@@ -103,15 +103,16 @@ def audit_leg(
     roots: list[dict[str, Any]] = []
     all_files: list[tuple[str, Path, str, str]] = []
     for root_id, (raw_path, dataset_id, provenance) in audit_roots().items():
-        root = Path(raw_path or os.devnull)
-        files = _files(root) if root.is_dir() else []
+        root = Path(raw_path) if raw_path else None
+        files = _files(root) if root is not None and root.is_dir() else []
         roots.append(
             {
                 "id": root_id,
-                "path": str(root),
+                "path": str(root) if root else None,
+                "configured": root is not None,
                 "dataset_id": dataset_id,
                 "provenance": provenance,
-                "exists": root.is_dir(),
+                "exists": root is not None and root.is_dir(),
                 "files": len(files),
             }
         )

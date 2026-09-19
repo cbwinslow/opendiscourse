@@ -39,18 +39,6 @@ locations:
     candidates:
       - {root: legacy, path: "fec_bulk_data"}
   # Legacy caches read by `research-db audit` (unverified, read-only).
-  audit.congcache:
-    dataset_id: congress.legislation
-    trust: legacy_cache_unverified
-    candidates: [{root: legacy, path: "epstein/raw-files/congress"}]
-  audit.conghist:
-    dataset_id: congress.legislation
-    trust: legacy_cache_unverified
-    candidates: [{root: legacy, path: "epstein/raw-files/congress_historical"}]
-  audit.govcache:
-    dataset_id: govinfo.bulk
-    trust: legacy_cache_unverified
-    candidates: [{root: legacy, path: "epstein/raw-files/govinfo"}]
   audit.govbulk:
     dataset_id: govinfo.bulk
     trust: legacy_cache_unverified
@@ -81,7 +69,7 @@ areas:
   - {root: active, path: pg17, kind: database, disposition: hold, reason: "active PostgreSQL tablespace (odspace); never touch as files"}
 
   # ---- legacy lake: congressional bulk data ----
-  - {root: legacy, path: epstein/raw-files/govinfo_bulk/billstatus, dataset_id: congress.govinfo_billstatus, kind: raw, disposition: adopt, trust: verified, reason: "77 of 96 zips byte-identical to GovInfo and 2 more content-identical (2026-09-19 check); 118-119 are registered artifacts"}
+  - {root: legacy, path: epstein/raw-files/govinfo_bulk/billstatus, dataset_id: congress.govinfo_billstatus, kind: raw, disposition: adopt, trust: unverified, reason: "2026-09-19 check against GovInfo: 77 of 96 zips byte-identical; 19 differ (the 118th/119th, refreshed upstream since download; 117/hr identical content re-zipped; 111/s has one changed member). Compare by zip-member CRC before use; 118-119 are registered artifacts"}
   - {root: legacy, path: epstein/raw-files/govinfo_bulk/bills, dataset_id: govinfo.bulk, kind: raw, disposition: adopt, trust: unverified, reason: "bill text XML; verify like BILLSTATUS before use"}
   - {root: legacy, path: epstein/raw-files/govinfo_bulk/billsum, dataset_id: govinfo.bulk, kind: raw, disposition: adopt, trust: unverified, reason: "CRS bill summaries; verify before use"}
   - {root: legacy, path: epstein/raw-files/govinfo_bulk/fr, dataset_id: govinfo.bulk, kind: raw, disposition: keep, trust: unverified, reason: "Federal Register; out of v1 scope, re-downloadable"}
@@ -102,7 +90,7 @@ areas:
   - {root: legacy, path: fec_bulk_data, dataset_id: fec.campaign_finance, kind: raw, disposition: adopt, trust: verified, reason: "50 registered FEC archives; relocate into the active lake before moving"}
   - {root: legacy, path: "epstein/fec/cm*.zip", dataset_id: fec.campaign_finance, kind: raw, disposition: adopt, trust: unverified, reason: "committee masters 2000-2024 (the linkage files 9.x thought missing)"}
   - {root: legacy, path: "epstein/fec/cn*.zip", dataset_id: fec.campaign_finance, kind: raw, disposition: adopt, trust: unverified, reason: "candidate masters 2000-2024"}
-  - {root: legacy, path: "epstein/fec/indiv*.zip", dataset_id: fec.campaign_finance, kind: raw, disposition: prune, reason: "duplicates of the registered fec_bulk_data archives (sha256 identical for 2000-2018 and 2024); indiv20 is a truncated 2.5 GB copy of a 5.9 GB file and indiv22 differs from the registered file (2026-09-19 hash check)"}
+  - {root: legacy, path: "epstein/fec/indiv*.zip", dataset_id: fec.campaign_finance, kind: raw, disposition: prune, reason: "duplicates of the registered fec_bulk_data archives (sha256 identical for 2000-2018 and 2024); indiv20 is a truncated 2.5 GB copy of the official 5.9 GB file (the registered copy matches the official size); indiv22 is an older version than the registered file, which is itself older than the current FEC file (2026-09-19 checks)"}
   - {root: legacy, path: "epstein/fec/cm.txt", kind: derived, disposition: prune, reason: "extracted copy of a committee master"}
   - {root: legacy, path: "epstein/fec/cn.txt", kind: derived, disposition: prune, reason: "extracted copy of a candidate master"}
   - {root: legacy, path: "epstein/fec/itcont.txt", kind: derived, disposition: prune, reason: "11 GB extraction of an indiv zip; re-extractable"}
@@ -144,12 +132,13 @@ areas:
   - {root: project, path: data/gdelt, kind: raw, disposition: prune, reason: "GDELT export samples; non-goal, re-downloadable"}
   - {root: project, path: data/openstates/2026-07-public.pgdump, dataset_id: openstates.dump, kind: raw, disposition: prune, reason: "10 GB OpenStates public dump, sha256 identical to the registered active-lake artifact data-2026-07 (2026-09-19 hash check)"}
   - {root: project, path: data/openstates/2026-07-schema.pgdump, dataset_id: openstates.dump, kind: raw, disposition: keep, reason: "OpenStates schema dump; differs byte-wise from the registered schema artifact, so kept until compared"}
-  - {root: project, path: data/openstates, dataset_id: openstates.dump, kind: raw, disposition: review, reason: "10 GB OpenStates pg_dumps; likely duplicates of the registered active-lake dump, compare checksums"}
+  - {root: project, path: "data/openstates/*", dataset_id: openstates.dump, kind: raw, disposition: review, reason: "10 GB OpenStates pg_dumps; likely duplicates of the registered active-lake dump, compare checksums"}
   - {root: project, path: data/BioguideProfiles.zip, kind: raw, disposition: keep, trust: unverified, reason: "BioGuide profile bulk file (21 MB); candidate biographical source"}
   - {root: project, path: data-lake, kind: scratch, disposition: prune, reason: "near-empty"}
   - {root: project, path: "epstein", kind: raw, disposition: hold, reason: "Epstein pipeline and outputs (29 GB); sensitive"}
   - {root: project, path: "epstein_backup_*.tar.gz", kind: derived, disposition: hold, reason: "Epstein backup"}
   - {root: project, path: openstates-monorepo, kind: upstream_checkout, disposition: review, reason: "9 GB OpenStates upstream checkout; re-cloneable"}
+  - {root: project, path: ".env", kind: scratch, disposition: hold, reason: "environment file; may contain secrets, never read or moved by tooling"}
   - {root: project, path: "*.log", kind: scratch, disposition: prune, reason: "restore logs"}
   - {root: project, path: logs, kind: scratch, disposition: prune, reason: "logs"}
   - {root: project, path: "congress", kind: link, disposition: keep, reason: "symlink into the legacy lake"}

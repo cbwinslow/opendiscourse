@@ -7,6 +7,7 @@ from pathlib import Path
 import psycopg
 import typer
 import yaml
+from sqlalchemy.exc import OperationalError
 
 from .audit import audit_leg
 from .browser import (
@@ -30,7 +31,6 @@ from .browser import (
 from .capacity import GiB, remote_size, storage_preview
 from .catalog import sync_inventory, validate_inventory
 from .censushealth import census_health
-from .config import settings
 from .congresshealth import congressional_health, recover_stale_congressional_runs
 from .contracts import load_contracts, validate_contracts
 from .coverage import coverage_report, format_table, normalize_congresses
@@ -91,7 +91,7 @@ from .ingestion.pep_load import load_pep, stage_pep
 from .ingestion.tiger_bulk import preview_tiger_bulk_plan, write_tiger_bulk_plan
 from .ingestion.tiger_load import load_tiger, stage_tiger
 from .ingestion.treasury import ingest_yield_curve
-from .lake import LakeError, format_inventory
+from .lake import format_inventory
 from .lake import inventory as lake_inventory
 from .legload import load_billstatus
 from .legreconcile import reconcile_billstatus
@@ -622,24 +622,24 @@ def lake_inventory_command(
     json_output: bool = typer.Option(False, "--json", help="Print the full JSON report."),
 ) -> None:
     """Report every lake root against inventory/lake_layout.yaml (read-only, no hashing)."""
+    unknown = set(disposition or ()) - set(DISPOSITIONS)
+    if unknown:
+        raise typer.BadParameter(f"use one of {DISPOSITIONS}", param_hint="--disposition")
     try:
-        if json_output:
+        paths = registered_local_paths()
+    except OperationalError as exc:
+        raise typer.BadParameter(f"database unreachable ({exc.__class__.__name__})") from exc
+    if json_output:
+        result = lake_inventory(registered=paths, measure_hold=measure_hold, only_root=root)
+    else:
+        with render_spinner("Inventorying the lake") as report:
             result = lake_inventory(
-                registered=registered_local_paths(), measure_hold=measure_hold, only_root=root
+                registered=paths, measure_hold=measure_hold, only_root=root, progress=report
             )
-        else:
-            with render_spinner("Inventorying the lake") as report:
-                result = lake_inventory(
-                    registered=registered_local_paths(),
-                    measure_hold=measure_hold,
-                    only_root=root,
-                    progress=report,
-                )
-    except LakeError as exc:
-        raise typer.BadParameter(str(exc)) from exc
-    meta = Path(settings.data_root).expanduser().resolve().parent / "meta" / "inventory"
-    meta.mkdir(parents=True, exist_ok=True)
-    (meta / "latest.json").write_text(json.dumps(result, indent=2, sort_keys=True))
+    if root is None:  # a partial report must never stand in for the full one
+        target = meta_dir() / "inventory"
+        target.mkdir(parents=True, exist_ok=True)
+        (target / "latest.json").write_text(json.dumps(result, indent=2, sort_keys=True))
     typer.echo(
         json.dumps(result, indent=2, sort_keys=True)
         if json_output

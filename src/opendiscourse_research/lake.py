@@ -6,8 +6,9 @@ templates tried in order) and *areas* (every directory or file the inventory
 should recognise, with a disposition). Roots are resolved from settings, so a
 different machine, or a folder that moved, changes a setting or one YAML line.
 
-The scan is read-only: it never hashes, never follows symlinks, and does not
-descend into ``hold`` (sensitive) areas.
+The scan is read-only: it never hashes, never follows symlinks, and never
+descends into ``hold`` (sensitive) areas. Deleting is a separate, explicit step
+(:mod:`opendiscourse_research.lake_prune`).
 """
 
 from __future__ import annotations
@@ -17,14 +18,16 @@ import os
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+import click
 import yaml
 
-from .config import settings
+from .config import PROJECT_ROOT, settings
 
-LAYOUT_FILE = Path(__file__).resolve().parents[2] / "inventory" / "lake_layout.yaml"
 DISPOSITIONS = ("adopt", "keep", "hold", "review", "prune")
 KINDS = (
     "raw",
@@ -37,8 +40,11 @@ KINDS = (
 )
 
 
-class LakeError(RuntimeError):
-    """A location could not be resolved; the message says how to fix it."""
+class LakeError(click.ClickException):
+    """A location could not be resolved; the message says how to fix it.
+
+    A ``ClickException`` so any CLI command shows it as a clean message.
+    """
 
 
 class LayoutError(ValueError):
@@ -79,6 +85,10 @@ class Area:
     def segments(self) -> tuple[str, ...]:
         return tuple(self.path.split("/"))
 
+    @property
+    def wildcards(self) -> int:
+        return sum(1 for s in self.segments if any(c in s for c in "*?["))
+
 
 @dataclass(frozen=True)
 class Layout:
@@ -89,18 +99,54 @@ class Layout:
     areas: tuple[Area, ...]
 
 
-def _relative(path: str, where: str) -> str:
-    """Reject absolute or escaping paths so the layout stays machine-independent."""
+def layout_file() -> Path:
+    """The layout file: ``LAKE_LAYOUT_FILE`` if set, else the checkout's."""
+    if settings.lake_layout_file:
+        return Path(settings.lake_layout_file)
+    return PROJECT_ROOT / "inventory" / "lake_layout.yaml"
+
+
+def _relative(path: object, where: str) -> str:
+    """Reject absolute, escaping or empty-segment paths so the layout stays portable."""
+    if not isinstance(path, str) or not path:
+        raise LayoutError(f"{where}: path must be a non-empty string")
     parts = path.split("/")
-    if not path or path.startswith(("/", "~")) or ".." in parts or ":" in parts[0]:
+    if (
+        path.startswith(("/", "~"))
+        or any(part in ("", ".", "..") for part in parts)
+        or ":" in parts[0]
+    ):
         raise LayoutError(f"{where}: path must be relative and inside its root: {path!r}")
     return path
 
 
-def load_layout(path: Path | None = None) -> Layout:
-    """Load and validate the layout file."""
-    source = Path(path or LAYOUT_FILE)
-    raw = yaml.safe_load(source.read_text())
+def _pattern(segment: str) -> str:
+    """A template segment like ``{congress}`` matches anything when comparing paths."""
+    out: list[str] = []
+    depth = 0
+    for char in segment:
+        if char == "{":
+            if depth == 0:
+                out.append("*")
+            depth += 1
+        elif char == "}":
+            depth -= 1
+        elif depth == 0:
+            out.append(char)
+    return "".join(out)
+
+
+def _overlaps(a: Sequence[str], b: Sequence[str]) -> bool:
+    """Whether one path (with wildcards/templates) is a prefix of the other."""
+    return all(
+        fnmatch.fnmatchcase(_pattern(x).replace("*", "a"), _pattern(y))
+        or fnmatch.fnmatchcase(_pattern(y).replace("*", "a"), _pattern(x))
+        for x, y in zip(a, b, strict=False)
+    )
+
+
+def _parse(source: Path, text: str) -> Layout:
+    raw = yaml.safe_load(text)
     if not isinstance(raw, dict) or raw.get("version") != 1:
         raise LayoutError(f"{source}: expected a mapping with version: 1")
     roots = dict(raw.get("roots") or {})
@@ -108,20 +154,24 @@ def load_layout(path: Path | None = None) -> Layout:
         raise LayoutError(f"{source}: no roots defined")
     locations: dict[str, Location] = {}
     for name, item in (raw.get("locations") or {}).items():
+        item = item or {}
         candidates = []
         for candidate in item.get("candidates") or []:
-            if candidate["root"] not in roots:
-                raise LayoutError(f"location {name}: unknown root {candidate['root']!r}")
+            if not isinstance(candidate, dict) or candidate.get("root") not in roots:
+                raise LayoutError(f"location {name}: candidate needs a known root")
             candidates.append(
-                Candidate(candidate["root"], _relative(candidate["path"], f"location {name}"))
+                Candidate(candidate["root"], _relative(candidate.get("path"), f"location {name}"))
             )
         if not candidates:
             raise LayoutError(f"location {name}: no candidates")
         locations[name] = Location(
             name, item.get("dataset_id"), item.get("trust"), tuple(candidates)
         )
-    areas = []
+    areas: list[Area] = []
+    seen: set[tuple[str, str]] = set()
     for item in raw.get("areas") or []:
+        if not isinstance(item, dict):
+            raise LayoutError(f"{source}: each area must be a mapping")
         where = f"area {item.get('root')}:{item.get('path')}"
         if item.get("root") not in roots:
             raise LayoutError(f"{where}: unknown root")
@@ -131,18 +181,52 @@ def load_layout(path: Path | None = None) -> Layout:
             raise LayoutError(f"{where}: kind must be one of {KINDS}")
         if not item.get("reason"):
             raise LayoutError(f"{where}: a reason is required")
+        key = (item["root"], _relative(item.get("path"), where))
+        if key in seen:
+            raise LayoutError(f"{where}: duplicate area")
+        seen.add(key)
         areas.append(
             Area(
                 item["root"],
-                _relative(item["path"], where),
+                key[1],
                 item.get("dataset_id"),
                 item["kind"],
                 item["disposition"],
                 item.get("trust"),
-                item["reason"],
+                str(item["reason"]),
             )
         )
+    for area in areas:
+        if area.disposition != "prune":
+            continue
+        for location in locations.values():
+            for candidate in location.candidates:
+                if candidate.root == area.root and _overlaps(
+                    area.segments, candidate.path.split("/")
+                ):
+                    raise LayoutError(
+                        f"prune area {area.root}:{area.path} overlaps location "
+                        f"{location.name!r}; pruning it would break that location"
+                    )
     return Layout(roots, locations, tuple(areas))
+
+
+@lru_cache(maxsize=8)
+def _load_cached(path: str, mtime_ns: int) -> Layout:
+    source = Path(path)
+    return _parse(source, source.read_text())
+
+
+def load_layout(path: Path | None = None) -> Layout:
+    """Load and validate the layout file (cached until the file changes)."""
+    source = Path(path or layout_file())
+    try:
+        return _load_cached(str(source), source.stat().st_mtime_ns)
+    except FileNotFoundError:
+        raise LayoutError(
+            f"Lake layout file not found: {source}. Run from the project checkout or set "
+            "LAKE_LAYOUT_FILE / OPENDISCOURSE_HOME."
+        ) from None
 
 
 def _optional(value: str | None) -> Path | None:
@@ -151,11 +235,24 @@ def _optional(value: str | None) -> Path | None:
 
 def resolve_roots() -> dict[str, Path | None]:
     """Map logical root names to directories from settings; unset roots are None."""
+    active = _optional(settings.lake_root) or Path(settings.data_root).expanduser().resolve().parent
     return {
-        "active": Path(settings.data_root).expanduser().resolve().parent,
+        "active": active,
         "legacy": _optional(settings.legacy_lake_root),
         "project": _optional(settings.legacy_project_root),
     }
+
+
+def meta_dir() -> Path:
+    """Where inventory and coverage reports are written (never under raw/)."""
+    return resolve_roots()["active"] / "meta"
+
+
+def _safe_key(value: object) -> str:
+    text = str(value)
+    if not text or os.sep in text or text in (".", ".."):
+        raise LakeError(f"Unsafe value for a path template: {value!r}")
+    return text
 
 
 def locate(
@@ -172,15 +269,13 @@ def locate(
         location = layout.locations[name]
     except KeyError:
         raise LakeError(f"Unknown lake location {name!r}") from None
-    for value in keys.values():
-        if os.sep in str(value) or ".." in str(value):
-            raise LakeError(f"Unsafe value for a path template: {value!r}")
+    safe = {key: _safe_key(value) for key, value in keys.items()}
     for candidate in location.candidates:
         base = roots.get(candidate.root)
         if base is None:
             continue
         try:
-            relative = candidate.path.format(**keys)
+            relative = candidate.path.format(**safe)
         except KeyError as exc:
             raise LakeError(f"Location {name!r} needs a value for {exc}") from exc
         found = base / relative
@@ -214,17 +309,30 @@ def _could_contain(area: Area, parts: Sequence[str]) -> bool:
     return len(area.segments) > len(parts) and _segment_match(area.segments, parts)
 
 
+def best_area(areas: Sequence[Area], parts: Sequence[str]) -> Area | None:
+    """The matching area: ``hold`` first, then fewest wildcards, then file order."""
+    matches = [(i, a) for i, a in enumerate(areas) if _exact(a, parts)]
+    if not matches:
+        return None
+    return min(
+        matches, key=lambda m: (m[1].disposition != "hold", m[1].wildcards, m[0])
+    )[1]
+
+
 def measure(path: Path) -> dict[str, Any]:
-    """Size, file count and newest mtime of a file or tree; symlinks are not followed."""
-    size = files = 0
+    """Size, file count and newest mtime of a file or tree; symlinks are not followed.
+
+    ``unreadable`` counts entries that could not be read, so sizes are known to
+    be lower bounds when it is non-zero.
+    """
+    size = files = unreadable = 0
     newest = 0.0
-    errors = 0
     stack = [path]
     while stack:
         current = stack.pop()
         try:
             info = current.lstat()
-            if not os.path.isdir(current) or current.is_symlink():
+            if current.is_symlink() or not current.is_dir():
                 size += info.st_size
                 files += 1
                 newest = max(newest, info.st_mtime)
@@ -232,8 +340,13 @@ def measure(path: Path) -> dict[str, Any]:
             with os.scandir(current) as entries:
                 stack.extend(Path(entry.path) for entry in entries)
         except OSError:
-            errors += 1
-    return {"size_bytes": size, "files": files, "newest_mtime": newest or None, "errors": errors}
+            unreadable += 1
+    return {
+        "size_bytes": size,
+        "files": files,
+        "newest_mtime": newest or None,
+        "unreadable": unreadable,
+    }
 
 
 def _entry_kind(path: Path) -> str:
@@ -242,9 +355,22 @@ def _entry_kind(path: Path) -> str:
     return "dir" if path.is_dir() else "file"
 
 
-def _registered(path: Path, registered: Sequence[str]) -> int:
-    prefix = str(path) + os.sep
-    return sum(1 for item in registered if item == str(path) or item.startswith(prefix))
+def normalize_registered(paths: Iterable[str]) -> tuple[list[str], list[str]]:
+    """Split registry paths into canonical absolute paths and unusable relative ones."""
+    real: list[str] = []
+    relative: list[str] = []
+    for item in paths:
+        (real if os.path.isabs(item) else relative).append(
+            os.path.realpath(item) if os.path.isabs(item) else item
+        )
+    return real, relative
+
+
+def registered_under(path: Path, registered_real: Sequence[str]) -> int:
+    """How many canonical registry paths are at or below ``path`` (symlinks resolved)."""
+    target = os.path.realpath(path)
+    prefix = target + os.sep
+    return sum(1 for item in registered_real if item == target or item.startswith(prefix))
 
 
 def scan_root(
@@ -252,7 +378,7 @@ def scan_root(
     base: Path,
     layout: Layout,
     *,
-    registered: Sequence[str] = (),
+    registered_real: Sequence[str] = (),
     measure_hold: bool = False,
     progress: Callable[[str], None] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -266,14 +392,19 @@ def scan_root(
         kind = _entry_kind(path)
         held = area is not None and area.disposition == "hold" and not measure_hold
         if kind == "link" or held:
-            stats: dict[str, Any] = {"size_bytes": None, "files": None, "newest_mtime": None}
+            stats: dict[str, Any] = {
+                "size_bytes": None,
+                "files": None,
+                "newest_mtime": None,
+                "unreadable": 0,
+            }
         else:
             stats = measure(path)
         row = {
             "root": root_name,
             "path": "/".join(parts),
             "fs_kind": kind,
-            "registered_artifacts": _registered(path, registered),
+            "registered_artifacts": registered_under(path, registered_real),
             **stats,
         }
         if kind == "link":
@@ -295,17 +426,30 @@ def scan_root(
             )
 
     def walk(parts: tuple[str, ...]) -> None:
+        directory = base.joinpath(*parts)
         try:
-            names = sorted(os.listdir(base.joinpath(*parts)))
-        except OSError:
+            names = sorted(os.listdir(directory))
+        except OSError as exc:
+            unclassified.append(
+                {
+                    "root": root_name,
+                    "path": "/".join(parts) or ".",
+                    "fs_kind": "dir",
+                    "size_bytes": None,
+                    "files": None,
+                    "unreadable": 1,
+                    "registered_artifacts": 0,
+                    "error": str(exc),
+                }
+            )
             return
         for name in names:
             child = (*parts, name)
-            area = next((a for a in areas if _exact(a, child)), None)
-            descend = any(_could_contain(a, child) for a in areas) and not (
-                base.joinpath(*child).is_symlink() or not base.joinpath(*child).is_dir()
-            )
-            if descend:
+            area = best_area(areas, child)
+            path = base.joinpath(*child)
+            real_dir = path.is_dir() and not path.is_symlink()
+            held = area is not None and area.disposition == "hold"
+            if real_dir and not held and any(_could_contain(a, child) for a in areas):
                 walk(child)
             else:
                 record(child, area)
@@ -326,6 +470,9 @@ def inventory(
     """Report every configured root against the layout, without changing anything."""
     layout = layout or load_layout()
     roots = resolve_roots() if roots is None else roots
+    if only_root and only_root not in layout.roots:
+        raise LakeError(f"Unknown root {only_root!r}; choose from {', '.join(layout.roots)}")
+    registered_real, registered_relative = normalize_registered(registered)
     report_roots: dict[str, Any] = {}
     all_areas: list[dict[str, Any]] = []
     unclassified: list[dict[str, Any]] = []
@@ -344,7 +491,7 @@ def inventory(
             name,
             base,
             layout,
-            registered=registered,
+            registered_real=registered_real,
             measure_hold=measure_hold,
             progress=progress,
         )
@@ -356,17 +503,22 @@ def inventory(
         bucket["areas"] += 1
         bucket["bytes"] += row["size_bytes"] or 0
     conflicts = [
-        row for row in all_areas
+        row
+        for row in all_areas
         if row["disposition"] == "prune" and row["registered_artifacts"]
     ]
     return {
-        "schema": 1,
+        "schema": 2,
         "kind": "lake_inventory",
+        "generated_at": datetime.now(UTC).isoformat(),
+        "layout_file": str(layout_file()),
+        "only_root": only_root,
         "roots": report_roots,
         "areas": sorted(all_areas, key=lambda r: (r["root"], r["path"])),
         "unclassified": unclassified,
         "summary": dict(summary),
         "prune_conflicts": conflicts,
+        "registered_relative_paths": len(registered_relative),
     }
 
 
@@ -383,6 +535,9 @@ def _human(size: int | None) -> str:
 
 def format_inventory(result: dict[str, Any], dispositions: Iterable[str] | None = None) -> str:
     """Render the inventory grouped by disposition, biggest first."""
+    unknown = set(dispositions or ()) - set(DISPOSITIONS)
+    if unknown:
+        raise LakeError(f"Unknown disposition {', '.join(sorted(unknown))}; use {DISPOSITIONS}")
     lines = []
     for name, info in result["roots"].items():
         lines.append(f"root {name}: {info['status']} {info['path'] or ''}".rstrip())
@@ -395,16 +550,25 @@ def format_inventory(result: dict[str, Any], dispositions: Iterable[str] | None 
         lines.append(f"\n{disposition.upper()}  {bucket['areas']} areas, {_human(bucket['bytes'])}")
         for row in sorted(rows, key=lambda r: -(r["size_bytes"] or 0)):
             flag = f" [{row['registered_artifacts']} registered]" if row["registered_artifacts"] else ""
+            if row.get("unreadable"):
+                flag += f" [{row['unreadable']} unreadable: size is a lower bound]"
+            files = row["files"] if row["files"] is not None else "-"
             lines.append(
-                f"  {_human(row['size_bytes']):>10}  {row['files'] if row['files'] is not None else '-':>8} files  "
+                f"  {_human(row['size_bytes']):>10}  {files:>8} files  "
                 f"{row['root']}:{row['path']}{flag}\n{'':>34}{row['reason']}"
             )
     if result["unclassified"]:
         lines.append(f"\nUNCLASSIFIED  {len(result['unclassified'])}")
         for row in sorted(result["unclassified"], key=lambda r: -(r["size_bytes"] or 0)):
-            lines.append(f"  {_human(row['size_bytes']):>10}  {row['root']}:{row['path']}")
+            note = f"  ({row['error']})" if row.get("error") else ""
+            lines.append(f"  {_human(row['size_bytes']):>10}  {row['root']}:{row['path']}{note}")
     if result["prune_conflicts"]:
         lines.append("\nPRUNE CONFLICTS (contain registered artifacts; do not delete):")
         for row in result["prune_conflicts"]:
             lines.append(f"  {row['root']}:{row['path']} ({row['registered_artifacts']})")
+    if result.get("registered_relative_paths"):
+        lines.append(
+            f"\n{result['registered_relative_paths']} registered artifact paths are relative "
+            "and cannot be matched; resolve them before pruning."
+        )
     return "\n".join(lines)

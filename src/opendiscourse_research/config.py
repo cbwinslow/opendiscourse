@@ -1,9 +1,12 @@
+import os
 from pathlib import Path
 
-from pydantic import field_validator
+from pydantic import ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+# The checkout that holds inventory/, .env and relative paths. Override with
+# OPENDISCOURSE_HOME when the package is not run from its source checkout.
+PROJECT_ROOT = Path(os.environ.get("OPENDISCOURSE_HOME") or Path(__file__).resolve().parents[2])
 
 
 class Settings(BaseSettings):
@@ -24,18 +27,34 @@ class Settings(BaseSettings):
     # expected under each. Set via LEGACY_LAKE_ROOT / LEGACY_PROJECT_ROOT.
     legacy_lake_root: str | None = None
     legacy_project_root: str | None = None
+    # Optional overrides: a layout file elsewhere, or a lake root that is not
+    # simply the parent of DATA_ROOT.
+    lake_layout_file: str | None = None
+    lake_root: str | None = None
 
-    @field_validator("data_root", "legacy_lake_root", "legacy_project_root", mode="after")
+    @field_validator(
+        "data_root",
+        "legacy_lake_root",
+        "legacy_project_root",
+        "lake_layout_file",
+        "lake_root",
+        mode="after",
+    )
     @classmethod
-    def _anchor_to_project(cls, value: str | None) -> str | None:
+    def _anchor_to_project(cls, value: str | None, info: ValidationInfo) -> str | None:
         """Resolve relative paths against the project root, not the caller's cwd.
 
         Without this the lake silently forked whenever a command ran from a
-        different directory.
+        different directory. Blank values mean unset (never the checkout itself).
         """
-        if value is None:
+        if value is None or not value.strip():
+            if info.field_name == "data_root":
+                raise ValueError("DATA_ROOT must not be empty")
             return None
-        path = Path(value).expanduser()
+        try:
+            path = Path(value.strip()).expanduser()
+        except RuntimeError as exc:  # ~unknownuser
+            raise ValueError(f"cannot expand path {value!r}: {exc}") from exc
         return str(path if path.is_absolute() else PROJECT_ROOT / path)
 
 
