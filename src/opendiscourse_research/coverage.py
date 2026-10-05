@@ -33,6 +33,9 @@ from .repositories.coverage import loaded_counts
 
 FIRST_CONGRESS = 108
 LAST_CONGRESS = 119
+# Congress 120 is accepted only when explicitly requested.  Defaults remain
+# pinned to the last Congress with verified operational coverage.
+SUPPORTED_LAST_CONGRESS = 120
 FIRST_BILLS_CONGRESS = 113
 BILL_TYPES = ("hconres", "hjres", "hr", "hres", "s", "sconres", "sjres", "sres")
 SENATE_SESSIONS = (1, 2)
@@ -478,10 +481,10 @@ def legislators_paths() -> list[Path]:
 def normalize_congresses(congresses: list[int] | None) -> list[int]:
     """Validate, de-duplicate and sort a Congress selection (default: all 108-119)."""
     selected = sorted(set(congresses or range(FIRST_CONGRESS, LAST_CONGRESS + 1)))
-    bad = [c for c in selected if not FIRST_CONGRESS <= c <= LAST_CONGRESS]
+    bad = [c for c in selected if not FIRST_CONGRESS <= c <= SUPPORTED_LAST_CONGRESS]
     if bad:
         raise ValueError(
-            f"Congress must be {FIRST_CONGRESS}-{LAST_CONGRESS}: {', '.join(map(str, bad))}"
+            f"Congress must be {FIRST_CONGRESS}-{SUPPORTED_LAST_CONGRESS}: {', '.join(map(str, bad))}"
         )
     return selected
 

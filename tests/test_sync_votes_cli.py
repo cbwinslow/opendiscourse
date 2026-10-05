@@ -37,13 +37,13 @@ def test_the_senate_chamber_is_chosen_from_the_registry_and_forwards_every_optio
 
 def test_the_senate_connector_refuses_a_congress_outside_the_supported_range() -> None:
     result = runner.invoke(app, ["sync-votes", "--chamber", "senate", "--congress", "500"])
-    assert result.exit_code == 1 and "108-119" in result.output
+    assert result.exit_code == 1 and "108-120" in result.output
 
 
 def test_a_congress_outside_the_supported_range_fails_with_the_range() -> None:
     result = runner.invoke(app, ["sync-votes", "--congress", "500"])
     assert result.exit_code == 1
-    assert "108-119" in result.output
+    assert "108-120" in result.output
 
 
 def test_the_command_is_documented() -> None:

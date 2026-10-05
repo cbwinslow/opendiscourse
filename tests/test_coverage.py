@@ -313,8 +313,8 @@ def test_cli_prints_table_and_pure_json_and_rejects_bad_congress(tmp_path, monke
     assert seen == {"congresses": [118], "refresh": True}  # de-duplicated
     as_json = runner.invoke(cli.app, ["coverage", "--json"])
     assert json.loads(as_json.output)["kind"] == "coverage"  # stdout is pure JSON
-    bad = runner.invoke(cli.app, ["coverage", "--congress", "120"])
-    assert bad.exit_code == 2 and "Traceback" not in bad.output
+    future = runner.invoke(cli.app, ["coverage", "--congress", "120"])
+    assert future.exit_code == 0 and "Traceback" not in future.output
 
 
 def test_partial_failures_make_totals_unknown_not_partial_sums(tmp_path):
@@ -505,8 +505,9 @@ def test_coverage_report_wires_cache_range_and_output_paths(tmp_path, monkeypatc
     assert json.loads((tmp_path / "meta" / "latest.json").read_text())["kind"] == "coverage"
     assert result["congresses"][0]["members"]["people"]["expected"] == 1
     assert result["official_requests"] > 0  # refresh really refetched
-    with pytest.raises(ValueError, match="108-119"):
-        coverage.coverage_report([120])
+    assert coverage.coverage_report([120])["congresses"][0]["congress"] == 120
+    with pytest.raises(ValueError, match="108-120"):
+        coverage.coverage_report([121])
 
 
 def test_coverage_report_keeps_fetched_counts_when_a_later_step_fails(tmp_path, monkeypatch):

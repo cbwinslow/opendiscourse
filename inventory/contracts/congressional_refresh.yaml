@@ -4,6 +4,23 @@ description: >-
   Enabling any contract requires credential, pacing, source-manifest, and
   validation approval in the same change.
 contracts:
+  - id: congress120wip
+    provider: govinfo
+    dataset: congress.govinfo_billstatus
+    kind: future_congress_readiness
+    target: core.bill
+    cadence: publisher_defined
+    enabled: false
+    approval: pending_source_manifest_and_operator_review
+    selection:
+      congress: 120
+    validation:
+      source_manifest_required: true
+      capacity_preview_required: true
+      idempotency_required: true
+    notes: >-
+      Readiness record only. Do not acquire, stage, or publish until GovInfo
+      lists Congress 120 and the operator approves the exact bounded run.
   - id: openstatesvotes
     provider: openstates
     dataset: openstates.legislation

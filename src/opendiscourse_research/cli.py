@@ -443,7 +443,7 @@ def validate_command(
         help="Compare one Congress's cached listing files to live GovInfo directory JSON.",
     ),
     congress: int | None = typer.Option(
-        None, min=1, max=119, help="Congress to compare when using --official."
+        None, min=1, max=120, help="Congress to compare when using --official."
     ),
     all_congresses: bool = typer.Option(
         False,
@@ -482,7 +482,7 @@ def plan_command(
     dataset: str = typer.Argument(
         "billstatus", help="Review-only planner; currently billstatus."
     ),
-    congress: int = typer.Option(119, min=1, max=119),
+    congress: int = typer.Option(119, min=1, max=120),
 ) -> None:
     """Create an exact disabled bulk backfill plan; never download its files."""
     if dataset != "billstatus":
@@ -509,7 +509,7 @@ def plan_command(
 
 @app.command("backfill-billstatus")
 def backfill_billstatus_command(
-    congress: int = typer.Option(119, min=1, max=119),
+    congress: int = typer.Option(119, min=1, max=120),
 ) -> None:
     """Download approved official BILLSTATUS XML into local ZIP archives."""
     with render_spinner("Backfilling approved GovInfo BILLSTATUS files") as report:
@@ -522,7 +522,7 @@ def reconcile_command(
     dataset: str = typer.Argument(
         "billstatus", help="Read-only reconciler; currently billstatus."
     ),
-    congress: int = typer.Option(118, min=1, max=119),
+    congress: int = typer.Option(118, min=1, max=120),
     limit: int | None = typer.Option(
         None,
         min=1,
@@ -552,7 +552,7 @@ def reconcile_command(
 
 @app.command("reconcile-openstates-votes")
 def reconcile_openstates_votes_command(
-    congress: int = typer.Option(118, min=1, max=119),
+    congress: int = typer.Option(118, min=1, max=120),
 ) -> None:
     """Reconcile OpenStates vote-event coverage with canonical roll calls."""
     typer.echo(
@@ -562,7 +562,7 @@ def reconcile_openstates_votes_command(
 
 @app.command("load-billstatus")
 def load_billstatus_command(
-    congress: int = typer.Option(118, min=1, max=119),
+    congress: int = typer.Option(118, min=1, max=120),
     limit: int | None = typer.Option(
         None,
         min=1,
@@ -902,7 +902,7 @@ def loaded_command(
 
 @app.command("coverage")
 def coverage_command(
-    congress: list[int] = typer.Option(None, help="Limit to a Congress (repeatable), 108-119."),
+    congress: list[int] = typer.Option(None, help="Limit to a Congress (repeatable), 108-120; default remains 108-119."),
     refresh_official: bool = typer.Option(False, help="Refetch official counts, ignoring the cache."),
     json_output: bool = typer.Option(False, "--json", help="Print the full JSON report."),
 ) -> None:
@@ -953,7 +953,7 @@ def load_openstates_organizations_command() -> None:
 
 @app.command("load-openstates-votes")
 def load_openstates_votes_command(
-    congress: int = typer.Option(118, min=1, max=119),
+    congress: int = typer.Option(118, min=1, max=120),
     limit: int = typer.Option(
         1, min=1, help="Vote events to load; begin with a smoke batch."
     ),

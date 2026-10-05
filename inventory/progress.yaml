@@ -189,45 +189,20 @@ items:
     next: Keep in place. Build a coverage comparator before registering any selected artifact.
   - id: fecbulk
     dataset: fec.campaign_finance
-    state: verify
+    state: ready
     scope: >-
-      50 official FEC bulk archives (~19.7 GiB) across four families --
-      indiv (individual contributions, 21 cols), oth (other committee-to-
-      committee transactions, 21 cols, same layout as indiv), pas2
-      (committee-to-committee/candidate transfers, 22 cols), oppexp
-      (operating expenditures, 25 named cols + a trailing-delimiter
-      artifact) -- 13 cycles each (2000-2024; oppexp from 2004), column
-      count stable within each family across every cycle checked. pas224.zip
-      matched the live https://www.fec.gov/files/bulk-downloads mirror
-      byte-for-byte. pas2 pilot: all 13 cycles registered as checksummed
-      ingest.artifact rows and staged into stage.fec_row via
-      `research-db ingest fec-bulk-register/-stage --family pas2`
-      (see inventory/contracts/fecbulk.yaml).
-    origin: /mnt/storage/data-lake/government/fec_bulk_data
-    provenance: legacy_cache_unverified
+      Disabled 2023--2024 official pilot: candidate master, committee master,
+      candidate-to-committee linkage, and pas2 only. It uses no legacy local archive.
+    origin: https://www.fec.gov/files/bulk-downloads/2024/
+    provenance: authoritative_official_publisher
     sensitivity: public
     validate: >-
-      pas2 schema and one cycle's size confirmed live against fec.gov; the
-      other three families' checksums are not yet spot-checked. FEC amends
-      filings after publication, so a size/checksum mismatch on an older
-      cycle would not necessarily mean corruption -- see the mismatch_policy
-      note in inventory/contracts/fecbulk.yaml before treating one as an
-      error.
+      A fresh official manifest must report positive sizes for cn24.zip,
+      cm24.zip, ccl24.zip, and pas224.zip and pass capacity preview before transfer.
     next: >-
-      NOTE (2026-09-19 measurement): stage.fec_row already holds pas2, oppexp
-      and oth for every cycle and indiv for 2000-2016 only (102M rows), with no
-      ledger detail or loaded artifacts, so provenance is unverified. Stage the
-      missing indiv cycles (2018-2024) only after the compact-layout and
-      partitioning decision in ADR-0003 (Story 9.1).
-      Original note: register and stage indiv, oth, and oppexp the same way
-      (fecindiv, fecoth, fecoppexp contracts already drafted, disabled). indiv is the
-      payoff run (2024 cycle alone is 11 GB uncompressed) -- run it after
-      pas2 has been spot-checked for correctness. No fact-table transform
-      exists yet. The BioGuide identity prerequisite is met (Story 3.1; FEC
-      candidate ids are in core.person_identifier, namespace fec). The person
-      join stays gated (person_join on fec.campaign_finance, Story 3.2) until a
-      reviewed contract opens it; committee-only rows also need the FEC
-      cn/cm/ccl linkage files, which are not on disk.
+      Save a fresh manifest and obtain explicit operator approval before transfer.
+      Individual contributions remain out of scope. Existing local FEC rows are
+      unverified and not an input or rebuild proof; no person join is enabled.
   - id: acshome
     dataset: census.acs_5_bulk
     state: loaded
@@ -376,7 +351,10 @@ items:
     provenance: authoritative_api_metadata_verified
     sensitivity: public
     validate: Snapshot checksum validation and vote-table population checks in tests/test_openstates_refresh.py.
-    next: No further action tracked here; refresh cadence for the dump is a separate operational decision.
+    next: Follow the strict political-core mapping programme in
+      _bmad-output/specs/spec-openstates-political-core/. Generate its
+      field/coverage inventory and drift gate before any broad core promotion;
+      the source snapshot remains read-only.
   - id: blspilot
     dataset: bls.laus
     state: verify

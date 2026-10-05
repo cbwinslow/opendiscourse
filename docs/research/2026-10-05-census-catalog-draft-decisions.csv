@@ -1,0 +1,574 @@
+family,title,vintages,first,last,microdata,proposed,topic,reason
+abscb,Annual Business Survey: Characteristics of Businesses: 2017,7,2017,2023,False,maybe,business output/ownership,business economics
+abscbo,Annual Business Survey: Characteristics of Business Owners: 2017,7,2017,2023,False,maybe,business output/ownership,business economics
+abscs,2017 Annual Business Survey: Company Summary,7,2017,2023,False,maybe,business output/ownership,business economics
+absmcb,"2020 Annual Business Survey: Technology, Financing, and Management Practices Characteristics of Business",4,2020,2023,False,maybe,business output/ownership,business economics
+absnesd,2018 Nonemployer Statistics by Demographics Series (NES-D): Company Summary,6,2018,2023,False,maybe,business output/ownership,business economics
+absnesdo,2018 Nonemployer Statistics by Demographics Series (NES-D): Owner Characteristics of Nonemployer Firms,6,2018,2023,False,maybe,business output/ownership,business economics
+abstcb,Annual Business Survey: Technology Characteristics of Businesses: 2018,1,2018,2018,False,maybe,business output/ownership,business economics
+acs/acs1,ACS 1-Year Detailed Tables,19,2005,2024,False,ingest,income/housing/education/demographics by place,pre-computed ACS tables; small
+acs/acs1/cprofile,ACS 1-Year Comparison Profiles,14,2010,2024,False,ingest,income/housing/education/demographics by place,pre-computed ACS tables; small
+acs/acs1/profile,ACS 1-Year Data Profiles,19,2005,2024,False,ingest,income/housing/education/demographics by place,pre-computed ACS tables; small
+acs/acs1/pums,2004 American Community Survey: 1-Year Estimates - Public Use Microdata Sample,20,2004,2024,True,ingest-decide-size,person-level microdata,"person records; see size table, loaded via archive connector"
+acs/acs1/pumspr,2005 American Community Survey: 1-Year Estimates - Puerto Rico Public Use Microdata Sample,19,2005,2024,True,ingest-decide-size,person-level microdata,"person records; see size table, loaded via archive connector"
+acs/acs1/sdataprofile/cd119,2023 ACS 1-Year Supplemental Data Profiles for Congressional Redistricting - 119th Congress,1,2023,2023,False,ingest,income/housing/education/demographics by place,pre-computed ACS tables; small
+acs/acs1/spp,American Community Survey: 1-Year Estimates: Selected Population Profiles 1-Year,16,2008,2024,False,ingest,income/housing/education/demographics by place,pre-computed ACS tables; small
+acs/acs1/subject,ACS 1-Year Subject Tables,14,2010,2024,False,ingest,income/housing/education/demographics by place,pre-computed ACS tables; small
+acs/acs3,American Community Survey: 3-Year Estimates: Detailed Tables 3-Year,6,2007,2013,False,ingest,income/housing/education/demographics by place,pre-computed ACS tables; small
+acs/acs3/cprofile,American Community Survey: 3-Year Estimates: Comparison Profiles 3-Year,2,2012,2013,False,ingest,income/housing/education/demographics by place,pre-computed ACS tables; small
+acs/acs3/profile,American Community Survey: 3-Year Estimates: Data Profiles 3-Year,7,2007,2013,False,ingest,income/housing/education/demographics by place,pre-computed ACS tables; small
+acs/acs3/spp,American Community Survey: 3-Year Estimates: Selected Population Profiles 3-Year,5,2009,2013,False,ingest,income/housing/education/demographics by place,pre-computed ACS tables; small
+acs/acs3/subject,American Community Survey: 3-Year Estimates: Subject Tables 3-Year,4,2010,2013,False,ingest,income/housing/education/demographics by place,pre-computed ACS tables; small
+acs/acs5,ACS 5-Year Detailed Tables,16,2009,2024,False,ingest,income/housing/education/demographics by place,pre-computed ACS tables; small
+acs/acs5/aian,ACS 5-Year AIAN Detailed Tables,3,2010,2021,False,ingest,income/housing/education/demographics by place,pre-computed ACS tables; small
+acs/acs5/aianprofile,American Community Survey: 5-Year Estimates: American Indian and Alaska Native Data Profiles 5-Year,3,2010,2021,False,ingest,income/housing/education/demographics by place,pre-computed ACS tables; small
+acs/acs5/cprofile,ACS 5-Year Comparison Profiles,10,2015,2024,False,ingest,income/housing/education/demographics by place,pre-computed ACS tables; small
+acs/acs5/eeo,American Community Survey: 5-Year Estimates: Equal Employment Opportunity 5-Year,1,2018,2018,False,ingest,income/housing/education/demographics by place,pre-computed ACS tables; small
+acs/acs5/profile,ACS 5-Year Data Profiles,16,2009,2024,False,ingest,income/housing/education/demographics by place,pre-computed ACS tables; small
+acs/acs5/pums,2005-2009 American Community Survey: 5-Year Estimates - Public Use Microdata Sample,16,2009,2024,True,ingest-decide-size,person-level microdata,"person records; see size table, loaded via archive connector"
+acs/acs5/pumspr,2005-2009 American Community Survey: 5-Year Estimates - Puerto Rico Public Use Microdata Sample,16,2009,2024,True,ingest-decide-size,person-level microdata,"person records; see size table, loaded via archive connector"
+acs/acs5/spt,American Community Survey: 5-Year Estimates: Selected Population Detailed Tables 5-Year,3,2010,2021,False,ingest,income/housing/education/demographics by place,pre-computed ACS tables; small
+acs/acs5/sptprofile,American Community Survey: 5-Year Estimates: Selected Population Data Profiles 5-Year,2,2010,2021,False,ingest,income/housing/education/demographics by place,pre-computed ACS tables; small
+acs/acs5/subject,ACS 5-Year Subject Tables,15,2010,2024,False,ingest,income/housing/education/demographics by place,pre-computed ACS tables; small
+acs/acsse,ACS 1-Year Supplemental Estimates,10,2014,2024,False,ingest,income/housing/education/demographics by place,pre-computed ACS tables; small
+acs/flows,2006-2010 American Community Survey: Migration Flows,13,2010,2022,False,ingest,migration,county-to-county migration flows
+acs1/cd113,2011 American Community Survey 1-Year Profiles for the 113th Congressional Districts,1,2011,2011,False,ingest,income/housing/education/demographics by place,pre-computed ACS tables; small
+acs1/cd115,2015 American Community Survey 1-Year Data Profile 115th Congressional District,1,2015,2015,False,ingest,income/housing/education/demographics by place,pre-computed ACS tables; small
+acs5,2005-2009 American Community Survey 5-Year Estimates,1,2009,2009,False,ingest,income/housing/education/demographics by place,pre-computed ACS tables; small
+aiesbasic,Annual Integrated Economic Survey: All Sectors: Summary Statistics for Employer Firms in the U.S. and Selected,2,2023,2024,False,maybe,business output/ownership,business economics
+aiesecom,Annual Integrated Economic Survey: Selected Sectors: E-commerce for Employer Firms in the U.S.: 2023,2,2023,2024,False,maybe,business output/ownership,business economics
+aiesexp01,Annual Integrated Economic Survey:  Selected Sectors: Total Operating Expenses for Employer Firms in the U.S.:,1,2023,2023,False,maybe,business output/ownership,business economics
+aiesexp02,Annual Integrated Economic Survey:  Selected Sectors: Detailed Operating Expenses for Employer Firms in the U.,2,2023,2024,False,maybe,business output/ownership,business economics
+aiesinv,Annual Integrated Economic Survey: Selected Sectors: Total Inventories for Employer Firms in the U.S.: 2023,2,2023,2024,False,maybe,business output/ownership,business economics
+aiesmiscsector,Annual Integrated Economic Survey: Selected Sectors: Miscellaneous Sector-Specific Statistics: 2023,2,2023,2024,False,maybe,business output/ownership,business economics
+aiesnonemp,Annual Integrated Economic Survey: Nonemployer Statistics: 2023,2,2023,2024,False,maybe,business output/ownership,business economics
+ase/csa,Economic Surveys: Annual Survey of Entrepreneurs: Annual Survey of Entrepreneurs Company Summary,3,2014,2016,False,maybe,business output/ownership,business economics
+ase/cscb,Economic Surveys: Annual Survey of Entrepreneurs: Annual Survey of Entrepreneurs Characteristics of Businesses,3,2014,2016,False,maybe,business output/ownership,business economics
+ase/cscbo,Economic Surveys: Annual Survey of Entrepreneurs: Annual Survey of Entrepreneurs Characteristics of Business O,3,2014,2016,False,maybe,business output/ownership,business economics
+cbp,1986 County Business Patterns: Business Patterns,38,1986,2023,False,ingest,business/employment by county/ZIP,"establishments, jobs, payroll"
+cfsarea,2012 Commodity Flow Survey - Geographic Area Series,3,2012,2022,False,skip,trade/transport/vehicles,not tied to current goals
+cfsexport,2012 Commodity Flow Survey - Exports Series,3,2012,2022,False,skip,trade/transport/vehicles,not tied to current goals
+cfshazmat,2012 Commodity Flow Survey - Hazardous Materials Series,3,2012,2022,False,skip,trade/transport/vehicles,not tied to current goals
+cfsprelim,2012 Commodity Flow Survey - Preliminary Report,2,2012,2017,False,skip,trade/transport/vehicles,not tied to current goals
+cfspum/cfspumdest,Commodity Flow Survey  Public Use Microdata: Destination of Shipments,2,2012,2017,True,skip,trade/transport/vehicles,not tied to current goals
+cfspum/cfspumorig,Commodity Flow Survey  Public Use Microdata: Origin of Shipments,2,2012,2017,True,skip,trade/transport/vehicles,not tied to current goals
+cfstemp,2017 Commodity Flow Survey - Temperature Control Series,2,2017,2022,False,skip,trade/transport/vehicles,not tied to current goals
+cps/arts/feb,Current Population Survey: Arts Benchmarking Supplement,7,2013,2025,True,skip,other CPS supplements,not tied to project goals
+cps/asec/mar,Mar 2014 Current Population Survey: Annual Social and Economic (March) Supplement,35,1992,2026,True,ingest,income/benefits/poverty microdata,"CPS ASEC: income, benefits, welfare receipt"
+cps/basic/apr,Apr 1994 Current Population Survey: Basic Monthly,38,1989,2026,True,maybe,employment (monthly microdata),large; later phase after size check
+cps/basic/aug,Aug 1994 Current Population Survey: Basic Monthly,38,1989,2026,True,maybe,employment (monthly microdata),large; later phase after size check
+cps/basic/dec,Dec 1994 Current Population Survey: Basic Monthly,37,1989,2025,True,maybe,employment (monthly microdata),large; later phase after size check
+cps/basic/feb,Feb 1994 Current Population Survey: Basic Monthly,38,1989,2026,True,maybe,employment (monthly microdata),large; later phase after size check
+cps/basic/jan,Jan 1994 Current Population Survey: Basic Monthly,38,1989,2026,True,maybe,employment (monthly microdata),large; later phase after size check
+cps/basic/jul,Jul 1994 Current Population Survey: Basic Monthly,38,1989,2026,True,maybe,employment (monthly microdata),large; later phase after size check
+cps/basic/jun,Jun 1994 Current Population Survey: Basic Monthly,38,1989,2026,True,maybe,employment (monthly microdata),large; later phase after size check
+cps/basic/mar,Mar 1994 Current Population Survey: Basic Monthly,38,1989,2026,True,maybe,employment (monthly microdata),large; later phase after size check
+cps/basic/may,May 1994 Current Population Survey: Basic Monthly,38,1989,2026,True,maybe,employment (monthly microdata),large; later phase after size check
+cps/basic/nov,Nov 1994 Current Population Survey: Basic Monthly,37,1989,2025,True,maybe,employment (monthly microdata),large; later phase after size check
+cps/basic/oct,Oct 1994 Current Population Survey: Basic Monthly,36,1989,2024,True,maybe,employment (monthly microdata),large; later phase after size check
+cps/basic/sep,Sep 1994 Current Population Survey: Basic Monthly,37,1989,2025,True,maybe,employment (monthly microdata),large; later phase after size check
+cps/civic/nov,Nov 2008 Current Population Survey: Civic Engagement Supplement,5,2008,2013,True,ingest,voting/civic,turnout and registration by demographics
+cps/contworker/feb,Feb 1995 Current Population Survey: Contingent Worker Supplement,5,1995,2005,True,maybe,welfare/benefits/employment,supplement microdata
+cps/contworker/may,May 2017 Current Population Survey: Contingent Worker Supplement,1,2017,2017,True,maybe,welfare/benefits/employment,supplement microdata
+cps/disability/jul,Current Population Survey: Disability Supplement,2,2019,2021,True,maybe,welfare/benefits/employment,supplement microdata
+cps/disability/may,May 2012 Current Population Survey: Disability Supplement,1,2012,2012,True,maybe,welfare/benefits/employment,supplement microdata
+cps/dwjt/feb,Feb 1996 Current Population Survey: Displaced Workers/Job Tenure,3,1996,2000,True,maybe,welfare/benefits/employment,supplement microdata
+cps/dwjt/jan,"Current Population Survey: Displaced Worker, Employee Tenure, and Occupational Mobility Supplement",12,2002,2024,True,maybe,welfare/benefits/employment,supplement microdata
+cps/fertility/jun,Jun 1998 Current Population Survey: Fertility Supplement,14,1998,2024,True,maybe,welfare/benefits/employment,supplement microdata
+cps/foodsec/apr,Apr 1995 Current Population Survey: Food Security Supplement,4,1995,2001,True,maybe,welfare/benefits/employment,supplement microdata
+cps/foodsec/aug,Aug 1998 Current Population Survey: Food Security Supplement,1,1998,1998,True,maybe,welfare/benefits/employment,supplement microdata
+cps/foodsec/dec,Current Population Survey: Food Security Supplement,24,2001,2024,True,maybe,welfare/benefits/employment,supplement microdata
+cps/foodsec/sep,Sep 2000 Current Population Survey: Food Security Supplement,1,2000,2000,True,maybe,welfare/benefits/employment,supplement microdata
+cps/immigration/aug,Aug 2008 Current Population Survey: Immigration/Emigration Supplement,1,2008,2008,True,maybe,welfare/benefits/employment,supplement microdata
+cps/internet/aug,Aug 2000 Current Population Survey: Computer and Internet Use Supplement,1,2000,2000,True,skip,other CPS supplements,not tied to project goals
+cps/internet/dec,Dec 1998 Current Population Survey: Computer and Internet Use Supplement,1,1998,1998,True,skip,other CPS supplements,not tied to project goals
+cps/internet/jul,Jul 2011 Current Population Survey: Computer and Internet Use Supplement,3,2011,2015,True,skip,other CPS supplements,not tied to project goals
+cps/internet/nov,Current Population Survey: Computer and Internet Use Supplement,5,1994,2023,True,skip,other CPS supplements,not tied to project goals
+cps/internet/oct,Oct 1997 Current Population Survey: Computer and Internet Use Supplement,6,1997,2012,True,skip,other CPS supplements,not tied to project goals
+cps/internet/sep,Sep 2001 Current Population Survey: Computer and Internet Use Supplement,1,2001,2001,True,skip,other CPS supplements,not tied to project goals
+cps/library/oct,Oct 2002 Current Population Survey: Library Use Supplement,1,2002,2002,True,skip,other CPS supplements,not tied to project goals
+cps/marital/jun,Jun 1995 Current Population Survey: Fertility and Marital History Supplement,1,1995,1995,True,skip,other CPS supplements,not tied to project goals
+cps/pubarts/aug,Aug 2002 Current Population Survey: Public Participation in the Arts Supplement,1,2002,2002,True,skip,other CPS supplements,not tied to project goals
+cps/pubarts/jul,Jul 2012 Current Population Survey: Public Participation in the Arts Supplement,3,2012,2022,True,skip,other CPS supplements,not tied to project goals
+cps/race/may,May 1995 Current Population Survey: Race and Ethnicity Supplement,1,1995,1995,True,skip,other CPS supplements,not tied to project goals
+cps/school/oct,Current Population Survey: School Enrollment Supplement,31,1994,2024,True,maybe,welfare/benefits/employment,supplement microdata
+cps/tobacco/aug,Aug 2006 Current Population Survey: Tobacco Use Supplement,2,2006,2010,True,skip,other CPS supplements,not tied to project goals
+cps/tobacco/jan,Current Population Survey: Tobacco Use Supplement,5,2007,2023,True,skip,other CPS supplements,not tied to project goals
+cps/tobacco/jul,Jul 2014 Current Population Survey: Tobacco Use Supplement,2,2014,2018,True,skip,other CPS supplements,not tied to project goals
+cps/tobacco/may,Current Population Survey: Tobacco Use Supplement,5,2006,2023,True,skip,other CPS supplements,not tied to project goals
+cps/tobacco/sep,Current Population Survey: Tobacco Use Supplement,1,2022,2022,True,skip,other CPS supplements,not tied to project goals
+cps/unbank/jan,Jan 2009 Current Population Survey: Unbanked/Underbanked Supplement,1,2009,2009,True,maybe,welfare/benefits/employment,supplement microdata
+cps/unbank/jun,Current Population Survey: Unbanked/Underbanked Supplement,7,2011,2023,True,maybe,welfare/benefits/employment,supplement microdata
+cps/vets/aug,Current Population Survey: Veterans Supplement,21,1995,2025,True,maybe,welfare/benefits/employment,supplement microdata
+cps/vets/jul,Jul 2010 Current Population Survey: Veterans Supplement,1,2010,2010,True,maybe,welfare/benefits/employment,supplement microdata
+cps/vets/sep,Sep 1997 Current Population Survey: Veterans Supplement,2,1997,1999,True,maybe,welfare/benefits/employment,supplement microdata
+cps/volunteer/sep,Current Population Survey: Volunteering and Civic Life Supplement,17,2002,2023,True,ingest,voting/civic,turnout and registration by demographics
+cps/voting/nov,Nov 1994 Current Population Survey: Voting Supplement,16,1994,2024,True,ingest,voting/civic,turnout and registration by demographics
+cps/worksched/may,May 1997 Current Population Survey: Work Schedules Supplement,3,1997,2004,True,skip,other CPS supplements,not tied to project goals
+cre,Community Resilience Estimates,9,2016,2024,False,ingest,vulnerability,community resilience
+crepuertorico,Community Resilience Estimates for Puerto Rico,5,2019,2024,False,ingest,vulnerability,community resilience
+dec/aian,Decennial Census: American Indian and Alaska Native Summary File,2,2000,2010,False,ingest,demographics/redistricting,core decennial counts and profiles
+dec/aianprofile,Decennial Census: American Indian and Alaska Native Demographic Profile,1,2000,2000,False,ingest,demographics/redistricting,core decennial counts and profiles
+dec/as,Decennial Census: American Samoa Summary File,2,2000,2010,False,maybe,island areas,territory files; low priority
+dec/asyoe,Decennial Census: American Samoa Year of Entry File,1,2010,2010,False,maybe,island areas,territory files; low priority
+dec/cd110h,Decennial Census: 110th Congressional District Summary File (100-Percent),1,2000,2000,False,ingest,voting districts,Decennial summary by congressional/state-legislative district
+dec/cd110hprofile,Decennial Census: 110th Congressional District Demographic Profile (100-Percent),1,2000,2000,False,ingest,voting districts,Decennial summary by congressional/state-legislative district
+dec/cd110s,Decennial Census: 110th Congressional District Summary File (Sample),1,2000,2000,False,ingest,voting districts,Decennial summary by congressional/state-legislative district
+dec/cd110sprofile,Decennial Census: 110th Congressional District Demographic Profile (Sample),1,2000,2000,False,ingest,voting districts,Decennial summary by congressional/state-legislative district
+dec/cd113,Decennial CD113,1,2010,2010,False,ingest,voting districts,Decennial summary by congressional/state-legislative district
+dec/cd113profile,Decennial Census: 113th Congressional District Demographic Profile,1,2010,2010,False,ingest,voting districts,Decennial summary by congressional/state-legislative district
+dec/cd115,Decennial CD115,1,2010,2010,False,ingest,voting districts,Decennial summary by congressional/state-legislative district
+dec/cd115profile,Decennial Census: 115th Congressional District Demographic Profile,1,2010,2010,False,ingest,voting districts,Decennial summary by congressional/state-legislative district
+dec/cd116,Decennial Congressional District 116,1,2010,2010,False,ingest,voting districts,Decennial summary by congressional/state-legislative district
+dec/cd118,Decennial Census: 118th Congressional District Summary File,1,2020,2020,False,ingest,voting districts,Decennial summary by congressional/state-legislative district
+dec/cd119,2020 Census 119th Congressional District,1,2020,2020,False,ingest,voting districts,Decennial summary by congressional/state-legislative district
+dec/cqr,Decennial Census: Count Question Resolution,1,2000,2000,False,ingest,demographics/redistricting,core decennial counts and profiles
+dec/crosstabas,Decennial Census of Island Areas: American Samoa Detailed Crosstabulations,1,2020,2020,False,maybe,island areas,territory files; low priority
+dec/crosstabgu,Decennial Census of Island Areas: Guam Detailed Crosstabulations,1,2020,2020,False,maybe,island areas,territory files; low priority
+dec/crosstabmp,Decennial Census of Island Areas: Commonwealth of the Northern Mariana Islands Detailed Crosstabulations,1,2020,2020,False,maybe,island areas,territory files; low priority
+dec/crosstabvi,Decennial Census of Island Areas: U.S. Virgin Islands Detailed Crosstabulations,1,2020,2020,False,maybe,island areas,territory files; low priority
+dec/ddhca,Decennial Census: Detailed Demographic and Housing Characteristics File A,1,2020,2020,False,ingest,demographics/redistricting,core decennial counts and profiles
+dec/ddhcb,2020 Detailed Demographic and Housing Characteristics File B,1,2020,2020,False,ingest,demographics/redistricting,core decennial counts and profiles
+dec/dhc,Decennial Census: Demographic and Housing Characteristics,1,2020,2020,False,ingest,demographics/redistricting,core decennial counts and profiles
+dec/dhcas,Decennial Census of Island Areas: American Samoa Demographic and Housing Characteristics,1,2020,2020,False,maybe,island areas,territory files; low priority
+dec/dhcgu,Decennial Census of Island Areas: Guam Demographic and Housing Characteristics,1,2020,2020,False,maybe,island areas,territory files; low priority
+dec/dhcmp,Decennial Census of Island Areas: Commonwealth of the Northern Mariana Islands Demographic and Housing Charact,1,2020,2020,False,maybe,island areas,territory files; low priority
+dec/dhcvi,Decennial Census of Island Areas: U.S. Virgin Islands Demographic and Housing Characteristics,1,2020,2020,False,maybe,island areas,territory files; low priority
+dec/dp,2020 Demographic Profile,1,2020,2020,False,ingest,demographics/redistricting,core decennial counts and profiles
+dec/dpas,Decennial Census of Island Areas: American Samoa Demographic Profile,1,2020,2020,False,maybe,island areas,territory files; low priority
+dec/dpgu,Decennial Census of Island Areas: Guam Demographic Profile,1,2020,2020,False,maybe,island areas,territory files; low priority
+dec/dpmp,2020 Commonwealth of the Northern Mariana Islands Demographic Profile,1,2020,2020,False,maybe,island areas,territory files; low priority
+dec/dpvi,Decennial Census of Island Areas: U.S. Virgin Islands Demographic Profile,1,2020,2020,False,maybe,island areas,territory files; low priority
+dec/gu,Decennial Census: Guam Summary File,2,2000,2010,False,maybe,island areas,territory files; low priority
+dec/guyoe,Decennial Census: Guam Year of Entry File,1,2010,2010,False,maybe,island areas,territory files; low priority
+dec/mp,Decennial Census: Commonwealth of the Northern Mariana Islands Summary File,2,2000,2010,False,maybe,island areas,territory files; low priority
+dec/mpyoe,Decennial Census: Commonwealth of the Northern Mariana Islands Year of Entry File,1,2010,2010,False,maybe,island areas,territory files; low priority
+dec/pes,Decennial Census: Decennial Post-Enumeration Survey,1,2020,2020,False,ingest,demographics/redistricting,core decennial counts and profiles
+dec/pl,Decennial Census: Redistricting Data (PL 94-171),3,2000,2020,False,ingest,demographics/redistricting,core decennial counts and profiles
+dec/plnat,Decennial Census: National Redistricting Data,1,2010,2010,False,ingest,demographics/redistricting,core decennial counts and profiles
+dec/responserate,Decennial Census: Decennial Self-Reponse Rate,2,2010,2020,False,ingest,demographics/redistricting,core decennial counts and profiles
+dec/sdhc,2020 Supplemental Demographic and Housing Characteristics File (S-DHC),1,2020,2020,False,ingest,demographics/redistricting,core decennial counts and profiles
+dec/selfresponserate,2020 Census Final Self-Response and Return Rates,1,2020,2020,False,ingest,demographics/redistricting,core decennial counts and profiles
+dec/sf1,Decennial SF1,2,2000,2010,False,ingest,demographics/redistricting,core decennial counts and profiles
+dec/sf2,Decennial SF2,2,2000,2010,False,ingest,demographics/redistricting,core decennial counts and profiles
+dec/sf2profile,Decennial Census: Summary File 2 Demographic Profile,1,2000,2000,False,ingest,demographics/redistricting,core decennial counts and profiles
+dec/sf3,Decennial Census: Summary File 3,1,2000,2000,False,ingest,demographics/redistricting,core decennial counts and profiles
+dec/sf3profile,Decennial Census: Summary File 3 Demographic Profile,1,2000,2000,False,ingest,demographics/redistricting,core decennial counts and profiles
+dec/sf4,Decennial Census: Summary File 4,1,2000,2000,False,ingest,demographics/redistricting,core decennial counts and profiles
+dec/sf4profile,Decennial Census: Summary File 4 Demographic Profile,1,2000,2000,False,ingest,demographics/redistricting,core decennial counts and profiles
+dec/sldh,Decennial Census: State Legislative District Summary File (100-Percent),1,2000,2000,False,ingest,voting districts,Decennial summary by congressional/state-legislative district
+dec/sldhprofile,Decennial Census: State Legislative District Demographic Profile (100-Percent),1,2000,2000,False,ingest,voting districts,Decennial summary by congressional/state-legislative district
+dec/slds,Decennial Census: State Legislative District Summary File (Sample),1,2000,2000,False,ingest,voting districts,Decennial summary by congressional/state-legislative district
+dec/sldsprofile,Decennial Census: State Legislative District Demographic Profile (Sample),1,2000,2000,False,ingest,voting districts,Decennial summary by congressional/state-legislative district
+dec/vi,Decennial Census: U.S. Virgin Islands Summary File,2,2000,2010,False,maybe,island areas,territory files; low priority
+ecn/islandareas,Economic Census of Island Areas: Core Statistics: Economic Census of Island Areas,3,2012,2022,False,skip,economic census subject series,niche industry tables
+ecn/islandareas/comp,"Island Areas: Comparative Statistics for American Samoa, Commonwealth of the Northern Mariana Islands, Guam, P",3,2012,2022,False,skip,economic census subject series,niche industry tables
+ecn/islandareas/ind,Economic Census of Island Areas: Core Statistics: Economic Census of Island Areas,3,2012,2022,False,skip,economic census subject series,niche industry tables
+ecn/islandareas/lines,Economic Census: Economic Census of Island Areas,1,2012,2012,False,skip,economic census subject series,niche industry tables
+ecn/islandareas/napcs,Economic Census: Economic Census of the United States: Economic Census of Island Areas,2,2017,2022,False,skip,economic census subject series,niche industry tables
+ecnadbnprop,Economic Census: Finance and Insurance: Administrative Expenses and Losses Incurred for Property and Casualty ,1,2017,2017,False,skip,economic census subject series,niche industry tables
+ecnadmben,"Finance and Insurance: Subject Series - Misc Subjects: Administrative Expenses and Benefits Paid for Life, Hea",2,2012,2017,False,skip,economic census subject series,niche industry tables
+ecnbasic,"Economic Census: Summary Statistics for the U.S., States, and Selected Geographies: 2017",3,2012,2022,False,maybe,business output/ownership,business economics
+ecnbranddeal,Finance and Insurance: Subject Series - Misc Subjects: Brokering and Dealing Services Income for the U.S.: 201,3,2012,2022,False,skip,economic census subject series,niche industry tables
+ecnbridge1,All sectors: Core Business Statistics Series: Industry Bridge Statistics on 2012 NAICS Basis With Distribution,3,2012,2022,False,skip,economic census subject series,niche industry tables
+ecnbridge2,All sectors: Core Business Statistics Series: Industry Bridge Statistics on 2007 NAICS Basis With Distribution,3,2012,2022,False,skip,economic census subject series,niche industry tables
+ecnbrordeal,Finance and Insurance: Subject Series - Misc Subjects: Brokering or Dealing Services Income for the U.S.: 2012,2,2012,2017,False,skip,economic census subject series,niche industry tables
+ecncashadv,Other Services (Except Public Administration): Subject Series - Misc Subjects: Receipts/Revenue from Repayment,1,2012,2012,False,skip,economic census subject series,niche industry tables
+ecnccard,Finance and Insurance: Subject Series - Misc Subjects: Credit Card Services Income for the U.S.: 2012,3,2012,2022,False,skip,economic census subject series,niche industry tables
+ecnclcust,2012 Economic Census - Economic Census US Economic Class of Customer,3,2012,2022,False,skip,economic census subject series,niche industry tables
+ecnclientorg,Economic Census: Administrative and Support and Waste Management and Remediation Services: Employees Leased to,1,2022,2022,False,skip,economic census subject series,niche industry tables
+ecncomm,"Wholesale Trade: Subject Series - Misc Subjects: Sales and Commissions of Electronic Markets, Agents, Brokers,",3,2012,2022,False,skip,economic census subject series,niche industry tables
+ecncomp,All sectors: Core Business Statistics Series: Comparative Statistics for the U.S. and the States (2007 NAICS B,3,2012,2022,False,maybe,business output/ownership,business economics
+ecnconact,Subject Series - Misc Subjects: Construction Activity for Selected Industries for the selected geographies: 20,3,2012,2022,False,skip,economic census subject series,niche industry tables
+ecnconcess,Accommodation and Food Services: Subject Series - Misc Subjects: Concession Operators for the U.S. and States:,1,2012,2012,False,skip,economic census subject series,niche industry tables
+ecncrfin,Finance and Insurance: Subject Series - Misc Subjects: Types of Credit Financing Services Income for the U.S.:,3,2012,2022,False,skip,economic census subject series,niche industry tables
+ecndirprem,Economic Census: Finance and Insurance: Direct Premiums Earned for the U.S.: 2017,1,2017,2017,False,skip,economic census subject series,niche industry tables
+ecndissmed,Information: Subject Series - Misc Subjects: Receipts by type of Dissemination Media for the U.S.: 2012,2,2012,2017,False,skip,economic census subject series,niche industry tables
+ecnecomm,Manufacturing: E-Commerce Statistics for the U.S.: 2022,1,2022,2022,False,skip,economic census subject series,niche industry tables
+ecnelmenu,Economic Census: Accommodation and Food Services: Establishments Using Electronic Devices for Self-Service Tab,2,2017,2022,False,skip,economic census subject series,niche industry tables
+ecnempfunc,Wholesale Trade: Subject Series - Misc Subjects: Employment by Primary Function for the U.S.: 2012,3,2012,2022,False,skip,economic census subject series,niche industry tables
+ecnentsup,2012 Economic Census - Economic Census US Enterprise Support,3,2012,2022,False,skip,economic census subject series,niche industry tables
+ecneoyinv,Wholesale Trade: Subject Series - Misc Subjects: End-of-Year Inventories for the U.S.: 2012 and 2011,3,2012,2022,False,skip,economic census subject series,niche industry tables
+ecneoyinvwh,Transportation and Warehousing: Subject Series - Misc Subjects: End-of-Year Inventories for the U.S.: 2012 and,2,2012,2017,False,skip,economic census subject series,niche industry tables
+ecnequip,Transportation and Warehousing: Subject Series - Misc Subjects: Revenue-Generating Equipment for Passenger Tra,1,2012,2012,False,skip,economic census subject series,niche industry tables
+ecnexpbyaux,Economic Census: Selected Sectors: Summary Statistics for Enterprise Support Establishments by Type of Expense,1,2022,2022,False,skip,economic census subject series,niche industry tables
+ecnexpnrg,Utilities: Subject Series - Misc Subjects: Exported Energy to Canada and Mexico for the U.S.: 2012,2,2012,2017,False,skip,economic census subject series,niche industry tables
+ecnexpsvc,2012 Economic Census - Economic Census Exported Services Data,2,2012,2017,False,skip,economic census subject series,niche industry tables
+ecnflspace,Retail Trade: Subject Series - Misc Subjects:States: Floor Space by Selected Industry for the U.S. and States:,2,2012,2017,False,skip,economic census subject series,niche industry tables
+ecnfoodsvc,Accommodation and Food Services: Subject Series - Misc Subjects: Primary Type of Food Service for the U.S. and,2,2012,2017,False,skip,economic census subject series,niche industry tables
+ecnfran,"Core Business Statistics Series, 2012: Franchise Status for Selected Industries and States",2,2012,2017,False,skip,economic census subject series,niche industry tables
+ecngrant,"Health Care and Social Assistance: Subject Series - Misc Subjects: Grants, Transferred Contributions and Simil",3,2012,2022,False,skip,economic census subject series,niche industry tables
+ecngrmargprof,"Economic Census: Wholesale Trade: Gross Margin, Gross Profit, and their Components for Merchant Wholesalers U.",1,2022,2022,False,skip,economic census subject series,niche industry tables
+ecnguest,Accommodation and Food Services: Subject Series - Misc Subjects: Number of Guestrooms for the U.S. and States:,1,2012,2012,False,skip,economic census subject series,niche industry tables
+ecnguestsize,Accommodation and Food Services: Subject Series - Misc Subjects: Guestroom Size of Establishments for the U.S.,1,2012,2012,False,skip,economic census subject series,niche industry tables
+ecnhosp,Health Care and Social Assistance: Subject Series - Misc Subjects: Ownership and Control of Government Hospita,3,2012,2022,False,skip,economic census subject series,niche industry tables
+ecnhotel,Economic Census: Accommodation and Food Services: Hotel Property Type for the U.S. and States: 2017,1,2017,2017,False,skip,economic census subject series,niche industry tables
+ecninstr,Economic Census: Educational Services: Modes of Instruction for the U.S.: 2017,1,2017,2017,False,skip,economic census subject series,niche industry tables
+ecninvval,Manufacturing: Summary Series: General Summary: Method of Inventory Valuation by Subsector and Industries: 201,3,2012,2022,False,skip,economic census subject series,niche industry tables
+ecnipa,Economic Census: Core Statistics: US Industry Product Data,1,2012,2012,False,skip,economic census subject series,niche industry tables
+ecnkob,Construction: Summary Series: General Summary: Value of Business Done for Kind-of-Business by Subsectors and I,3,2012,2022,False,skip,economic census subject series,niche industry tables
+ecnlabor,Other Services (Except Public Administration): Subject Series - Misc Subjects: Receipts from Labor Charges and,2,2012,2017,False,skip,economic census subject series,niche industry tables
+ecnlifomfg,Manufacturing: Summary Series: General Summary: Inventories with LIFO Valuation by Subsector and Industries: 2,3,2012,2022,False,skip,economic census subject series,niche industry tables
+ecnlifomine,Mining: Summary Series: General Summary: Inventories with LIFO Valuation by Subsector and Industries: 2012,3,2012,2022,False,skip,economic census subject series,niche industry tables
+ecnlifoval,Management of Companies and Enterprises: Subject Series - Misc Subjects: Inventories with LIFO Valuation for t,1,2012,2012,False,skip,economic census subject series,niche industry tables
+ecnlines,Economic Census: Economic Census of the United States: Economic Census US Lines Data,1,2012,2012,False,skip,economic census subject series,niche industry tables
+ecnloan,Finance and Insurance: Subject Series - Misc Subjects: Type of Loan Services Income for the U.S.: 2012,2,2012,2017,False,skip,economic census subject series,niche industry tables
+ecnloccons,Economic Census: Construction: Location of Construction Establishments by Employment Size for the U.S. and Sta,2,2017,2022,False,skip,economic census subject series,niche industry tables
+ecnlocmfg,Manufacturing: Subject Series: Location of Manufacturing Plants: Employment Size for Subsectors and Industries,3,2012,2022,False,skip,economic census subject series,niche industry tables
+ecnlocmine,Economic Census: Sector Statistics: Mining: Location of Mines by Employment Size for Subsectors and Industries,3,2012,2022,False,skip,economic census subject series,niche industry tables
+ecnmargin,Wholesale Trade: Subject Series - Misc Subjects: Gross Margin and its Components for Merchant Wholesalers for ,2,2012,2017,False,skip,economic census subject series,niche industry tables
+ecnmatfuel,"Mining: Subject Series: Materials Summary: Selected Supplies, Minerals Received for Preparation, Purchased Mac",3,2012,2022,False,skip,economic census subject series,niche industry tables
+ecnmealcost,Accommodation and Food Services: Subject Series - Misc Subjects: Average Cost Per Meal for the U.S. and States,1,2012,2012,False,skip,economic census subject series,niche industry tables
+ecnmenutype,Accommodation and Food Services: Subject Series - Misc Subjects: Principal Menu Type or Specialty for the U.S.,1,2012,2012,False,skip,economic census subject series,niche industry tables
+ecnnapcsind,Economic Census: Industry by Products Statistics for the U.S.: 2017,2,2017,2022,False,skip,economic census subject series,niche industry tables
+ecnnapcsprd,Economic Census: Products by Industry Statistics for the U.S.: 2017,2,2017,2022,False,skip,economic census subject series,niche industry tables
+ecnpatient,Health Care and Social Assistance: Subject Series - Misc Subjects: Receipts/Revenue by Type of Patient Care fo,3,2012,2022,False,skip,economic census subject series,niche industry tables
+ecnpetrfac,Wholesale Trade: Subject Series - Misc Subjects: Petroleum Bulk Storage Capacity by Type of Facility and Type ,2,2012,2017,False,skip,economic census subject series,niche industry tables
+ecnpetrprod,Wholesale Trade: Subject Series - Misc Subjects: Petroleum Bulk Storage Capacity by Type of Product and Storag,2,2012,2017,False,skip,economic census subject series,niche industry tables
+ecnpetrrec,Wholesale Trade: Subject Series - Misc Subjects: Primary Method of Receiving Petroleum Bulk Liquid Products fo,2,2012,2017,False,skip,economic census subject series,niche industry tables
+ecnpetrstat,Wholesale Trade: Subject Series - Misc Subjects: Petroleum Bulk Storage Capacity by Type of Station by Type of,2,2012,2017,False,skip,economic census subject series,niche industry tables
+ecnprofit,Wholesale Trade: Subject Series - Misc Subjects: Gross Profit and its Components for Merchant Wholesalers for ,2,2012,2017,False,skip,economic census subject series,niche industry tables
+ecnpurelec,Utilities: Subject Series - Misc Subjects: Cost of Purchased Electricity for Resale by Utilities for the U.S: ,3,2012,2022,False,skip,economic census subject series,niche industry tables
+ecnpurgas,Economic Census: Utilities: Cost of Purchased Natural Gas for Resale by Utilities for the U.S.: 2017,2,2017,2022,False,skip,economic census subject series,niche industry tables
+ecnpurmode,Transportation and Warehousing: Subject Series - Misc Subjects: Cost of Purchased Transportation by Mode of Sh,3,2012,2022,False,skip,economic census subject series,niche industry tables
+ecnrdacq,Management of Companies and Enterprises: Subject Series - Miscellaneous Subjects: Summary Statistics for Resea,1,2012,2012,False,skip,economic census subject series,niche industry tables
+ecnrdofc,Management of Companies and Enterprises: Subject Series - Misc Subjects: Research and Development for Corporat,3,2012,2022,False,skip,economic census subject series,niche industry tables
+ecnseat,Accommodation and Food Services: Subject Series - Misc Subjects: Seating Capacity for the U.S. and States: 201,1,2012,2012,False,skip,economic census subject series,niche industry tables
+ecnsize,2012 Economic Census - Economic Census US Economic Data by Size Category,3,2012,2022,False,maybe,business output/ownership,business economics
+ecnsocial,Health Care and Social Assistance: Subject Series - Misc Subjects: Receipts/Revenue by Type of Social Assistan,2,2012,2017,False,skip,economic census subject series,niche industry tables
+ecntelemeds,"Economic Census: Health Care and Social Assistance: Sales, Value of Shipments, or Revenue for Telemedicine Ser",1,2022,2022,False,skip,economic census subject series,niche industry tables
+ecntype,Mining: Geographic Area Series: Industry Statistics by Type of Operation for the State or Offshore Area: 2012,3,2012,2022,False,skip,economic census subject series,niche industry tables
+ecntypepayer,"Economic Census: Health Care and Social Assistance:  Sales, Value of Shipments, or Revenue by Type of Payer fo",2,2017,2022,False,skip,economic census subject series,niche industry tables
+ecntypop,Wholesale Trade: Subject Series - Misc Subjects: Detailed Type of Operation for the U.S.: 2012,3,2012,2022,False,skip,economic census subject series,niche industry tables
+ecnvalcon,Construction: Summary Series: General Summary: Value of Construction Work  for Location of Construction Work b,3,2012,2022,False,skip,economic census subject series,niche industry tables
+ewks,1997 Economic Census - All Sectors: Economy-Wide Key Statistics,4,1997,2012,False,maybe,business output/ownership,business economics
+geoinfo,2023 Geography Information,6,2020,2025,False,ingest,geography reference,geography codes; names
+intltrade/imp_exp,2014 International Trade: Historical Imports and Exports,5,2014,2018,False,skip,trade/transport/vehicles,not tied to current goals
+language,2013 American Community Survey - Table Packages: Detailed Language Spoken in the U.S.,1,2013,2013,False,ingest,income/housing/education/demographics by place,pre-computed ACS tables; small
+nonemp,1997 Nonemployer Statistics: Non Employer Statistics,28,1997,2024,False,ingest,business/employment by county/ZIP,"establishments, jobs, payroll"
+pdb/blockgroup,2015 Census Planning Database: Block Group,11,2015,2026,False,ingest,small-area demographics,tract/block-group planning database
+pdb/statecounty,2020 Planning Database - State and County Level,1,2020,2020,False,ingest,small-area demographics,tract/block-group planning database
+pdb/tract,2015 Census Planning Database: Tract Level,11,2015,2026,False,ingest,small-area demographics,tract/block-group planning database
+pep/agesex,Vintage 2014 Population Estimates: National Annual Resident Population Estimates by Single Year of Age and Sex,1,2014,2014,False,maybe,population estimates/projections,"older vintages, projections"
+pep/agespecial5,"Vintage 2014 Population Estimates: National, State, County Annual Resident Population Estimates by Age Groups,",1,2014,2014,False,maybe,population estimates/projections,"older vintages, projections"
+pep/agespecial6,"Vintage 2014 Population Estimates: National, State, County Annual Resident Population Estimates by Age Groups,",1,2014,2014,False,maybe,population estimates/projections,"older vintages, projections"
+pep/agespecialpr,Vintage 2014 Population Estimates: Puerto Rico Commonwealth and Municipios Annual Resident Population Estimate,1,2014,2014,False,maybe,population estimates/projections,"older vintages, projections"
+pep/charage,Vintage 2015 Population Estimates: Characteristics by Single Year of Age,5,2015,2019,False,ingest,population/migration components,"population estimates, migration components"
+pep/charagegroups,Vintage 2015 Population Estimates: Demographic Characteristics Estimates by Age Groups,5,2015,2019,False,ingest,population/migration components,"population estimates, migration components"
+pep/charv,"Population Estimates by Age, Sex, Race, and Hispanic Origin",1,2023,2023,False,ingest,population/migration components,"population estimates, migration components"
+pep/cochar5,"Vintage 2013 Population Estimates: County Population Estimates by 5 Year Age Groups, Sex, 5 Races, and Hispani",2,2013,2014,False,maybe,population estimates/projections,"older vintages, projections"
+pep/cochar6,"Vintage 2013 Population Estimates: County Population Estimates by 5 Year Age Groups, Sex, 6 Races, and Hispani",2,2013,2014,False,maybe,population estimates/projections,"older vintages, projections"
+pep/components,Vintage 2015 Population Estimates: Components of Change Estimates,5,2015,2019,False,ingest,population/migration components,"population estimates, migration components"
+pep/cty,Vintage 2013 Population Estimates: County Total Population and Components of Change,2,2013,2014,False,maybe,population estimates/projections,"older vintages, projections"
+pep/housing,"Vintage 2013 Population Estimates: Housing Unit Estimates for US, States, and Counties",7,2013,2019,False,ingest,population/migration components,"population estimates, migration components"
+pep/int_charage,2000 Population Estimates - 2000-2010 Intercensal Estimates: Characteristics by Single Year of Age,1,2000,2000,False,ingest,population/migration components,"population estimates, migration components"
+pep/int_charagegroups,"1990 Population Estimates - 1990-2000 Intercensal Estimates: County Estimates by 5 Year Age Groups, Race by Se",2,1990,2000,False,ingest,population/migration components,"population estimates, migration components"
+pep/int_housingunits,2000 Population Estimates - 2000-2010 Intercensal Estimates: Housing Units,1,2000,2000,False,ingest,population/migration components,"population estimates, migration components"
+pep/int_natcivpop,1990 Population Estimates - 1990-2000 Intercensal Estimates: United States Civilian Population Estimates by Ag,1,1990,1990,False,ingest,population/migration components,"population estimates, migration components"
+pep/int_natmonthly,2000 Population Estimates - 2000-2010 Intercensal Estimates: National Monthly Population Estimates,1,2000,2000,False,ingest,population/migration components,"population estimates, migration components"
+pep/int_natresafo,1990 Population Estimates - 1990-2000 Intercensal Estimates: United States Resident plus Armed Forces Overseas,1,1990,1990,False,ingest,population/migration components,"population estimates, migration components"
+pep/int_natrespop,1990 Population Estimates - 1990-2000 Intercensal Estimates: United States Resident Population Estimates by Ag,1,1990,1990,False,ingest,population/migration components,"population estimates, migration components"
+pep/int_population,2000 Population Estimates - 2000-2010 Intercensal Estimates: Population,1,2000,2000,False,ingest,population/migration components,"population estimates, migration components"
+pep/monthlynatchar5,"Vintage 2013 Population Estimates: National Monthly Population Estimates by Single Year of Age , Sex, 5 Races,",2,2013,2014,False,maybe,population estimates/projections,"older vintages, projections"
+pep/monthlynatchar6,"Vintage 2013 Population Estimates: National Monthly Population Estimates by Single Year of Age, Sex, 6 Races, ",2,2013,2014,False,maybe,population estimates/projections,"older vintages, projections"
+pep/natmonthly,Vintage 2015 Population Estimates: National Monthly Population Estimates,6,2015,2021,False,ingest,population/migration components,"population estimates, migration components"
+pep/natstprc,"Vintage 2013 Population Estimates: US, State, and PR Total Population and Components of Change",2,2013,2014,False,maybe,population estimates/projections,"older vintages, projections"
+pep/natstprc18,"Vintage 2013 Population Estimates: US, State, and PR Population Age 18+",2,2013,2014,False,maybe,population estimates/projections,"older vintages, projections"
+pep/population,Vintage 2015 Population Estimates: Population Estimates,6,2015,2021,False,ingest,population/migration components,"population estimates, migration components"
+pep/prcagesex,Vintage 2013 Population Estimates: Puerto Rico Commonwealth Estimates by Single Year of Age and Sex,2,2013,2014,False,maybe,population estimates/projections,"older vintages, projections"
+pep/prm,Vintage 2013 Population Estimates: Puerto Rico Municipios Total Population,2,2013,2014,False,maybe,population estimates/projections,"older vintages, projections"
+pep/prmagesex,Vintage 2013 Population Estimates: Puerto Rico Municipios Estimates by 5-Year Age Groups and Sex,2,2013,2014,False,maybe,population estimates/projections,"older vintages, projections"
+pep/projagegroups,"2014 National Population Projections: Projected Population by Age Groups, Sex, Race, and Hispanic Origin for t",1,2014,2014,False,maybe,population estimates/projections,"older vintages, projections"
+pep/projbirths,"2014 National Population Projections: Projected Births by Sex, Race, and Hispanic Origin for the United States",1,2014,2014,False,maybe,population estimates/projections,"older vintages, projections"
+pep/projdeaths,"2014 National Population Projections: Projected Deaths by Single Year of Age, Sex, Race, and Hispanic Origin f",1,2014,2014,False,maybe,population estimates/projections,"older vintages, projections"
+pep/projnat,"2014 National Population Projections: Projected Population by Single Year of Age, Sex, Race, Hispanic Origin, ",1,2014,2014,False,maybe,population estimates/projections,"older vintages, projections"
+pep/projnim,"2014 National Population Projections: Projected Net International Migration by Single Year of Age, Sex, Race, ",1,2014,2014,False,maybe,population estimates/projections,"older vintages, projections"
+pep/projpop,"2014 National Population Projections: Projected Population by Single Year of Age, Sex, Race, and Hispanic Orig",1,2014,2014,False,maybe,population estimates/projections,"older vintages, projections"
+pep/stchar5,"Vintage 2013 Population Estimates: State Population Estimates by Single Year of Age, Sex, 5 Races, and Hispani",2,2013,2014,False,maybe,population estimates/projections,"older vintages, projections"
+pep/stchar6,"Vintage 2013 Population Estimates: State Population Estimates by Single Year of Age, Sex, 6 Races, and Hispani",2,2013,2014,False,maybe,population estimates/projections,"older vintages, projections"
+pep/subcty,Vintage 2013 Population Estimates: Subcounty Population Places and MCDs,2,2013,2014,False,maybe,population estimates/projections,"older vintages, projections"
+popproj/agegroups,"National Population Projections: Projected Population by Age Group, Sex, Race, and Hispanic Origin for the Uni",1,2017,2017,False,maybe,population estimates/projections,"older vintages, projections"
+popproj/births,2012 National Population Projections: Projected Births,2,2012,2017,False,maybe,population estimates/projections,"older vintages, projections"
+popproj/deaths,2012 National Population Projections: Projected Deaths,2,2012,2017,False,maybe,population estimates/projections,"older vintages, projections"
+popproj/nat,"National Population Projections: Projected Population by Single Year of Age, Sex, Race, and Hispanic Origin, a",1,2017,2017,False,maybe,population estimates/projections,"older vintages, projections"
+popproj/nim,2012 National Population Projections: Projected Net International Migration by Single Year of age,2,2012,2017,False,maybe,population estimates/projections,"older vintages, projections"
+popproj/pop,2012 National Population Projections: Projected Population by Single Year of Age,2,2012,2017,False,maybe,population estimates/projections,"older vintages, projections"
+pubschlfin,2012 Public Elementary-Secondary Education Finance: Individual Unit Tables,1,2012,2012,False,ingest,education finance,school finance
+rhfs,Rental Housing Finance Survey,4,2015,2024,False,maybe,household hardship / rental finance,survey; check coverage
+sbo/cs,Economic Surveys: Survey of Business Owners: Survey of Business Owners Company Summary,1,2012,2012,False,maybe,business output/ownership,business economics
+sbo/cscb,Economic Surveys: Survey of Business Owners: Survey of Business Owners Characteristics of Business,1,2012,2012,False,maybe,business output/ownership,business economics
+sbo/cscbo,Economic Surveys: Survey of Business Owners: Survey of Business Owners Characteristics of Business Owners,1,2012,2012,False,maybe,business output/ownership,business economics
+sipp,2022 Survey of Income and Program Participation,4,2022,2025,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/benefit/1990panel,1990 Survey of Income and Program Participation - 1990 Panel: Type of Benefit and Year of Death Data,1,1990,1990,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/benefit/1991panel,1991 Survey of Income and Program Participation - 1991 Panel: Type of Benefit and Year of Death Data,1,1991,1991,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1990panel/wave1,Wave 1 Survey of Income and Program Participation - 1990 Panel: Core,1,1990,1990,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1990panel/wave2,Wave 2 Survey of Income and Program Participation - 1990 Panel: Core,1,1990,1990,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1990panel/wave3,Wave 3 Survey of Income and Program Participation - 1990 Panel: Core,1,1990,1990,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1990panel/wave4,Wave 4 Survey of Income and Program Participation - 1990 Panel: Core,1,1990,1990,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1990panel/wave5,Wave 5 Survey of Income and Program Participation - 1990 Panel: Core,1,1990,1990,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1990panel/wave6,Wave 6 Survey of Income and Program Participation - 1990 Panel: Core,1,1990,1990,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1990panel/wave7,Wave 7 Survey of Income and Program Participation - 1990 Panel: Core,1,1990,1990,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1990panel/wave8,Wave 8 Survey of Income and Program Participation - 1990 Panel: Core,1,1990,1990,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1991panel/wave1,Wave 1 Survey of Income and Program Participation - 1991 Panel: Core,1,1991,1991,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1991panel/wave2,Wave 2 Survey of Income and Program Participation - 1991 Panel: Core,1,1991,1991,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1991panel/wave3,Wave 3 Survey of Income and Program Participation - 1991 Panel: Core,1,1991,1991,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1991panel/wave4,Wave 4 Survey of Income and Program Participation - 1991 Panel: Core,1,1991,1991,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1991panel/wave5,Wave 5 Survey of Income and Program Participation - 1991 Panel: Core,1,1991,1991,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1991panel/wave6,Wave 6 Survey of Income and Program Participation - 1991 Panel: Core,1,1991,1991,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1991panel/wave7,Wave 7 Survey of Income and Program Participation - 1991 Panel: Core,1,1991,1991,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1991panel/wave8,Wave 8 Survey of Income and Program Participation - 1991 Panel: Core,1,1991,1991,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1992panel/wave1,Wave 1 Survey of Income and Program Participation - 1992 Panel: Core,1,1992,1992,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1992panel/wave2,Wave 2 Survey of Income and Program Participation - 1992 Panel: Core,1,1992,1992,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1992panel/wave3,Wave 3 Survey of Income and Program Participation - 1992 Panel: Core,1,1992,1992,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1992panel/wave4,Wave 4 Survey of Income and Program Participation - 1992 Panel: Core,1,1992,1992,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1992panel/wave5,Wave 5 Survey of Income and Program Participation - 1992 Panel: Core,1,1992,1992,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1992panel/wave6,Wave 6 Survey of Income and Program Participation - 1992 Panel: Core,1,1992,1992,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1992panel/wave7,Wave 7 Survey of Income and Program Participation - 1992 Panel: Core,1,1992,1992,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1992panel/wave8,Wave 8 Survey of Income and Program Participation - 1992 Panel: Core,1,1992,1992,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1992panel/wave9,Wave 9 Survey of Income and Program Participation - 1992 Panel: Core,1,1992,1992,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1993panel/wave1,Wave 1 Survey of Income and Program Participation - 1993 Panel: Core,1,1993,1993,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1993panel/wave2,Wave 2 Survey of Income and Program Participation - 1993 Panel: Core,1,1993,1993,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1993panel/wave3,Wave 3 Survey of Income and Program Participation - 1993 Panel: Core,1,1993,1993,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1993panel/wave4,Wave 4 Survey of Income and Program Participation - 1993 Panel: Core,1,1993,1993,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1993panel/wave5,Wave 5 Survey of Income and Program Participation - 1993 Panel: Core,1,1993,1993,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1993panel/wave6,Wave 6 Survey of Income and Program Participation - 1993 Panel: Core,1,1993,1993,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1993panel/wave7,Wave 7 Survey of Income and Program Participation - 1993 Panel: Core,1,1993,1993,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1993panel/wave8,Wave 8 Survey of Income and Program Participation - 1993 Panel: Core,1,1993,1993,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1993panel/wave9,Wave 9 Survey of Income and Program Participation - 1993 Panel: Core,1,1993,1993,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1996panel/wave1,Wave 1 Survey of Income and Program Participation - 1996 Panel: Core,1,1996,1996,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1996panel/wave10,Wave 10 Survey of Income and Program Participation - 1996 Panel: Core,1,1996,1996,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1996panel/wave11,Wave 11 Survey of Income and Program Participation - 1996 Panel: Core,1,1996,1996,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1996panel/wave12,Wave 12 Survey of Income and Program Participation - 1996 Panel: Core,1,1996,1996,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1996panel/wave2,Wave 2 Survey of Income and Program Participation - 1996 Panel: Core,1,1996,1996,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1996panel/wave3,Wave 3 Survey of Income and Program Participation - 1996 Panel: Core,1,1996,1996,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1996panel/wave4,Wave 4 Survey of Income and Program Participation - 1996 Panel: Core,1,1996,1996,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1996panel/wave5,Wave 5 Survey of Income and Program Participation - 1996 Panel: Core,1,1996,1996,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1996panel/wave6,Wave 6 Survey of Income and Program Participation - 1996 Panel: Core,1,1996,1996,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1996panel/wave7,Wave 7 Survey of Income and Program Participation - 1996 Panel: Core,1,1996,1996,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1996panel/wave8,Wave 8 Survey of Income and Program Participation - 1996 Panel: Core,1,1996,1996,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/1996panel/wave9,Wave 9 Survey of Income and Program Participation - 1996 Panel: Core,1,1996,1996,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/core/2001panel/wave1,Wave 1 Survey of Income and Program Participation - 2001 Panel: Core,1,2001,2001,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2001panel/wave2,Wave 2 Survey of Income and Program Participation - 2001 Panel: Core,1,2001,2001,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2001panel/wave3,Wave 3 Survey of Income and Program Participation - 2001 Panel: Core,1,2001,2001,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2001panel/wave4,Wave 4 Survey of Income and Program Participation - 2001 Panel: Core,1,2001,2001,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2001panel/wave5,Wave 5 Survey of Income and Program Participation - 2001 Panel: Core,1,2001,2001,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2001panel/wave6,Wave 6 Survey of Income and Program Participation - 2001 Panel: Core,1,2001,2001,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2001panel/wave7,Wave 7 Survey of Income and Program Participation - 2001 Panel: Core,1,2001,2001,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2001panel/wave8,Wave 8 Survey of Income and Program Participation - 2001 Panel: Core,1,2001,2001,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2001panel/wave9,Wave 9 Survey of Income and Program Participation - 2001 Panel: Core,1,2001,2001,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2004panel/wave1,Wave 1 Survey of Income and Program Participation - 2004 Panel: Core,1,2004,2004,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2004panel/wave10,Wave 10 Survey of Income and Program Participation - 2004 Panel: Core,1,2004,2004,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2004panel/wave11,Wave 11 Survey of Income and Program Participation - 2004 Panel: Core,1,2004,2004,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2004panel/wave12,Wave 12 Survey of Income and Program Participation - 2004 Panel: Core,1,2004,2004,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2004panel/wave2,Wave 2 Survey of Income and Program Participation - 2004 Panel: Core,1,2004,2004,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2004panel/wave3,Wave 3 Survey of Income and Program Participation - 2004 Panel: Core,1,2004,2004,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2004panel/wave4,Wave 4 Survey of Income and Program Participation - 2004 Panel: Core,1,2004,2004,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2004panel/wave5,Wave 5 Survey of Income and Program Participation - 2004 Panel: Core,1,2004,2004,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2004panel/wave6,Wave 6 Survey of Income and Program Participation - 2004 Panel: Core,1,2004,2004,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2004panel/wave7,Wave 7 Survey of Income and Program Participation - 2004 Panel: Core,1,2004,2004,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2004panel/wave8,Wave 8 Survey of Income and Program Participation - 2004 Panel: Core,1,2004,2004,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2004panel/wave9,Wave 9 Survey of Income and Program Participation - 2004 Panel: Core,1,2004,2004,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2008panel/wave1,Wave 1 Survey of Income and Program Participation - 2008 Panel: Core,1,2008,2008,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2008panel/wave10,Wave 10 Survey of Income and Program Participation - 2008 Panel: Core,1,2008,2008,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2008panel/wave11,Wave 11 Survey of Income and Program Participation - 2008 Panel: Core,1,2008,2008,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2008panel/wave12,Wave 12 Survey of Income and Program Participation - 2008 Panel: Core,1,2008,2008,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2008panel/wave13,Wave 13 Survey of Income and Program Participation - 2008 Panel: Core,1,2008,2008,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2008panel/wave14,Wave 14 Survey of Income and Program Participation - 2008 Panel: Core,1,2008,2008,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2008panel/wave15,Wave 15 Survey of Income and Program Participation - 2008 Panel: Core,1,2008,2008,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2008panel/wave16,Wave 16 Survey of Income and Program Participation - 2008 Panel: Core,1,2008,2008,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2008panel/wave2,Wave 2 Survey of Income and Program Participation - 2008 Panel: Core,1,2008,2008,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2008panel/wave3,Wave 3 Survey of Income and Program Participation - 2008 Panel: Core,1,2008,2008,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2008panel/wave4,Wave 4 Survey of Income and Program Participation - 2008 Panel: Core,1,2008,2008,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2008panel/wave5,Wave 5 Survey of Income and Program Participation - 2008 Panel: Core,1,2008,2008,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2008panel/wave6,Wave 6 Survey of Income and Program Participation - 2008 Panel: Core,1,2008,2008,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2008panel/wave7,Wave 7 Survey of Income and Program Participation - 2008 Panel: Core,1,2008,2008,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2008panel/wave8,Wave 8 Survey of Income and Program Participation - 2008 Panel: Core,1,2008,2008,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/core/2008panel/wave9,Wave 9 Survey of Income and Program Participation - 2008 Panel: Core,1,2008,2008,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/topical/1990panel/wave2,Wave 2 Survey of Income and Program Participation - 1990 Panel: Topical Modules,1,1990,1990,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1990panel/wave3,Wave 3 Survey of Income and Program Participation - 1990 Panel: Topical Modules,1,1990,1990,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1990panel/wave4,Wave 4 Survey of Income and Program Participation - 1990 Panel: Topical Modules,1,1990,1990,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1990panel/wave6,Wave 6 Survey of Income and Program Participation - 1990 Panel: Topical Modules,1,1990,1990,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1990panel/wave7,Wave 7 Survey of Income and Program Participation - 1990 Panel: Topical Modules,1,1990,1990,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1990panel/wave8,Wave 8 Survey of Income and Program Participation - 1990 Panel: Topical Modules,1,1990,1990,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1991panel/wave2,Wave 2 Survey of Income and Program Participation - 1991 Panel: Topical Modules,1,1991,1991,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1991panel/wave3,Wave 3 Survey of Income and Program Participation - 1991 Panel: Topical Modules,1,1991,1991,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1991panel/wave4,Wave 4 Survey of Income and Program Participation - 1991 Panel: Topical Modules,1,1991,1991,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1991panel/wave5,Wave 5 Survey of Income and Program Participation - 1991 Panel: Topical Modules,1,1991,1991,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1991panel/wave6,Wave 6 Survey of Income and Program Participation - 1991 Panel: Topical Modules,1,1991,1991,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1991panel/wave7,Wave 7 Survey of Income and Program Participation - 1991 Panel: Topical Modules,1,1991,1991,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1992panel/wave1,Wave 1 Survey of Income and Program Participation - 1992 Panel: Topical Modules,1,1992,1992,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1992panel/wave2,Wave 2 Survey of Income and Program Participation - 1992 Panel: Topical Modules,1,1992,1992,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1992panel/wave3,Wave 3 Survey of Income and Program Participation - 1992 Panel: Topical Modules,1,1992,1992,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1992panel/wave4,Wave 4 Survey of Income and Program Participation - 1992 Panel: Topical Modules,1,1992,1992,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1992panel/wave6,Wave 6 Survey of Income and Program Participation - 1992 Panel: Topical Modules,1,1992,1992,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1992panel/wave7,Wave 7 Survey of Income and Program Participation - 1992 Panel: Topical Modules,1,1992,1992,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1992panel/wave9,Wave 9 Survey of Income and Program Participation - 1992 Panel: Topical Modules,1,1992,1992,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1993panel/wave1,Wave 1 Survey of Income and Program Participation - 1993 Panel: Topical Modules,1,1993,1993,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1993panel/wave2,Wave 2 Survey of Income and Program Participation - 1993 Panel: Topical Modules,1,1993,1993,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1993panel/wave3,Wave 3 Survey of Income and Program Participation - 1993 Panel: Topical Modules,1,1993,1993,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1993panel/wave4,Wave 4 Survey of Income and Program Participation - 1993 Panel: Topical Modules,1,1993,1993,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1993panel/wave6,Wave 6 Survey of Income and Program Participation - 1993 Panel: Topical Modules,1,1993,1993,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1993panel/wave7,Wave 7 Survey of Income and Program Participation - 1993 Panel: Topical Modules,1,1993,1993,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1993panel/wave9,Wave 9 Survey of Income and Program Participation - 1993 Panel: Topical Modules,1,1993,1993,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1996panel/wave1,Wave 1 Survey of Income and Program Participation - 1996 Panel: Topical Modules,1,1996,1996,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1996panel/wave10,Wave 10 Survey of Income and Program Participation - 1996 Panel: Topical Modules,1,1996,1996,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1996panel/wave11,Wave 11 Survey of Income and Program Participation - 1996 Panel: Topical Modules,1,1996,1996,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1996panel/wave12,Wave 12 Survey of Income and Program Participation - 1996 Panel: Topical Modules,1,1996,1996,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1996panel/wave2,Wave 2 Survey of Income and Program Participation - 1996 Panel: Topical Modules,1,1996,1996,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1996panel/wave3,Wave 3 Survey of Income and Program Participation - 1996 Panel: Topical Modules,1,1996,1996,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1996panel/wave4,Wave 4 Survey of Income and Program Participation - 1996 Panel: Topical Modules,1,1996,1996,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1996panel/wave5,Wave 5 Survey of Income and Program Participation - 1996 Panel: Topical Modules,1,1996,1996,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1996panel/wave6,Wave 6 Survey of Income and Program Participation - 1996 Panel: Topical Modules,1,1996,1996,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1996panel/wave7,Wave 7 Survey of Income and Program Participation - 1996 Panel: Topical Modules,1,1996,1996,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1996panel/wave8,Wave 8 Survey of Income and Program Participation - 1996 Panel: Topical Modules,1,1996,1996,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/1996panel/wave9,Wave 9 Survey of Income and Program Participation - 1996 Panel: Topical Modules,1,1996,1996,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topical/2001panel/wave1,Wave 1 Survey of Income and Program Participation - 2001 Panel: Topical Modules,1,2001,2001,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/topical/2001panel/wave2,Wave 2 Survey of Income and Program Participation - 2001 Panel: Topical Modules,1,2001,2001,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/topical/2001panel/wave3,Wave 3 Survey of Income and Program Participation - 2001 Panel: Topical Modules,1,2001,2001,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/topical/2001panel/wave4,Wave 4 Survey of Income and Program Participation - 2001 Panel: Topical Modules,1,2001,2001,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/topical/2001panel/wave5,Wave 5 Survey of Income and Program Participation - 2001 Panel: Topical Modules,1,2001,2001,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/topical/2001panel/wave6,Wave 6 Survey of Income and Program Participation - 2001 Panel: Topical Modules,1,2001,2001,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/topical/2001panel/wave7,Wave 7 Survey of Income and Program Participation - 2001 Panel: Topical Modules,1,2001,2001,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/topical/2001panel/wave8,Wave 8 Survey of Income and Program Participation - 2001 Panel: Topical Modules,1,2001,2001,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/topical/2001panel/wave9,Wave 9 Survey of Income and Program Participation - 2001 Panel: Topical Modules,1,2001,2001,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/topical/2004panel/wave1,Wave 1 Survey of Income and Program Participation - 2004 Panel: Topical Modules,1,2004,2004,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/topical/2004panel/wave2,Wave 2 Survey of Income and Program Participation - 2004 Panel: Topical Modules,1,2004,2004,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/topical/2004panel/wave3,Wave 3 Survey of Income and Program Participation - 2004 Panel: Topical Modules,1,2004,2004,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/topical/2004panel/wave4,Wave 4 Survey of Income and Program Participation - 2004 Panel: Topical Modules,1,2004,2004,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/topical/2004panel/wave5,Wave 5 Survey of Income and Program Participation - 2004 Panel: Topical Modules,1,2004,2004,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/topical/2004panel/wave6,Wave 6 Survey of Income and Program Participation - 2004 Panel: Topical Modules,1,2004,2004,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/topical/2004panel/wave7,Wave 7 Survey of Income and Program Participation - 2004 Panel: Topical Modules,1,2004,2004,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/topical/2004panel/wave8,Wave 8 Survey of Income and Program Participation - 2004 Panel: Topical Modules,1,2004,2004,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/topical/2008panel/wave1,Wave 1 Survey of Income and Program Participation - 2008 Panel: Topical Modules,1,2008,2008,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/topical/2008panel/wave10,Wave 10 Survey of Income and Program Participation - 2008 Panel: Topical Modules,1,2008,2008,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/topical/2008panel/wave11,Wave 11 Survey of Income and Program Participation - 2008 Panel: Topical Modules,1,2008,2008,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/topical/2008panel/wave13,Wave 13 Survey of Income and Program Participation - 2008 Panel: Topical Modules,1,2008,2008,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/topical/2008panel/wave2,Wave 2 Survey of Income and Program Participation - 2008 Panel: Topical Modules,1,2008,2008,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/topical/2008panel/wave3,Wave 3 Survey of Income and Program Participation - 2008 Panel: Topical Modules,1,2008,2008,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/topical/2008panel/wave4,Wave 4 Survey of Income and Program Participation - 2008 Panel: Topical Modules,1,2008,2008,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/topical/2008panel/wave5,Wave 5 Survey of Income and Program Participation - 2008 Panel: Topical Modules,1,2008,2008,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/topical/2008panel/wave6,Wave 6 Survey of Income and Program Participation - 2008 Panel: Topical Modules,1,2008,2008,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/topical/2008panel/wave7,Wave 7 Survey of Income and Program Participation - 2008 Panel: Topical Modules,1,2008,2008,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/topical/2008panel/wave8,Wave 8 Survey of Income and Program Participation - 2008 Panel: Topical Modules,1,2008,2008,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/topical/2008panel/wave9,Wave 9 Survey of Income and Program Participation - 2008 Panel: Topical Modules,1,2008,2008,True,ingest,welfare/program participation,SIPP: benefits by demographics
+sipp/topicaled/1990panel/wave5,Wave 5 Survey of Income and Program Participation - 1990 Panel: Education Topical Modules,1,1990,1990,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topicaled/1991panel/wave8,Wave 8 Survey of Income and Program Participation - 1991 Panel: Education Topical Modules,1,1991,1991,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topicaled/1992panel/wave5,Wave 5 Survey of Income and Program Participation - 1992 Panel: Education Topical Modules,1,1992,1992,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topicaled/1992panel/wave8,Wave 8 Survey of Income and Program Participation - 1992 Panel: Education Topical Modules,1,1992,1992,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topicaled/1993panel/wave5,Wave 5 Survey of Income and Program Participation - 1993 Panel: Education Topical Modules,1,1993,1993,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topicaled/1993panel/wave8,Wave 8 Survey of Income and Program Participation - 1993 Panel: Education Topical Modules,1,1993,1993,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topicaledex/1990panel/wave5,Wave 5 Survey of Income and Program Participation - 1990 Panel: Education Extract Topical Modules,1,1990,1990,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topicaledex/1990panel/wave8,Wave 8 Survey of Income and Program Participation - 1990 Panel: Education Extract Topical Modules,1,1990,1990,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topicaledex/1991panel/wave5,Wave 5 Survey of Income and Program Participation - 1991 Panel: Education Extract Topical Modules,1,1991,1991,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topicaledex/1991panel/wave8,Wave 8 Survey of Income and Program Participation - 1991 Panel: Education Extract Topical Modules,1,1991,1991,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topicaledex/1992panel/wave5,Wave 5 Survey of Income and Program Participation - 1992 Panel: Education Extract Topical Modules,1,1992,1992,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topicaledex/1992panel/wave8,Wave 8 Survey of Income and Program Participation - 1992 Panel: Education Extract Topical Modules,1,1992,1992,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topicaledex/1993panel/wave5,Wave 5 Survey of Income and Program Participation - 1993 Panel: Education Extract Topical Modules,1,1993,1993,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topicaledex/1993panel/wave8,Wave 8 Survey of Income and Program Participation - 1993 Panel: Education Extract Topical Modules,1,1993,1993,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topicalex/1992panel/wave6,Wave 6 Survey of Income and Program Participation - 1992 Panel: Extract Topical Modules,1,1992,1992,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topicalex/1993panel/wave3,Wave 3 Survey of Income and Program Participation - 1993 Panel: Extract Topical Modules,1,1993,1993,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topicalres/1990panel/wave5,Wave 5 Survey of Income and Program Participation - 1990 Panel: Research Topical Modules,1,1990,1990,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topicalres/1991panel/wave8,Wave 8 Survey of Income and Program Participation - 1991 Panel: Research Topical Modules,1,1991,1991,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topicalres/1992panel/wave5,Wave 5 Survey of Income and Program Participation - 1992 Panel: Research Topical Modules,1,1992,1992,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topicalres/1992panel/wave8,Wave 8 Survey of Income and Program Participation - 1992 Panel: Research Topical Modules,1,1992,1992,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topicalres/1993panel/wave5,Wave 5 Survey of Income and Program Participation - 1993 Panel: Research Topical Modules,1,1993,1993,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topicalres/1993panel/wave8,Wave 8 Survey of Income and Program Participation - 1993 Panel: Research Topical Modules,1,1993,1993,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+sipp/topicalres/2001panel/wave8,Wave 8 Survey of Income and Program Participation - 2001 Panel: Research Topical Modules,1,2001,2001,True,maybe,welfare/program participation (1990s panels),historical SIPP waves
+surname,2000 Decennial Census of Population and Housing: Surnames,2,2000,2010,False,ingest,geography reference,geography codes; names
+timeseries/aies/historical,Annual Integrated Economic Survey: All Sectors: Summary Statistics for Employer Firms in the U.S. and Selected,1,,,False,maybe,business output/ownership,business economics
+timeseries/asm/area2012,Annual Economic Surveys: Annual Survey of Manufactures Area,1,,,False,maybe,business output/ownership,business economics
+timeseries/asm/area2017,Economic Surveys: Annual Survey of Manufactures: Annual Survey of Manufactures Area,1,,,False,maybe,business output/ownership,business economics
+timeseries/asm/benchmark2017,Annual Economic Surveys: Annual Survey of Manufactures Benchmark 2017,1,,,False,maybe,business output/ownership,business economics
+timeseries/asm/benchmark2022,Annual Economic Surveys: Annual Survey of Manufactures Benchmark: 2018 - 2021,1,,,False,maybe,business output/ownership,business economics
+timeseries/asm/industry,Time Series Annual Survey of Manufactures: Statistics for Industry Groups and Industries,1,,,False,maybe,business output/ownership,business economics
+timeseries/asm/product,Time Series Annual Survey of Manufactures: Value of Shipments for Product Classes,1,,,False,maybe,business output/ownership,business economics
+timeseries/asm/state,Time Series Annual Survey of Manufactures: Statistics for All Manufacturing by State,1,,,False,maybe,business output/ownership,business economics
+timeseries/asm/value2012,Annual Economic Surveys: Annual Survey of Manufactures Value,1,,,False,maybe,business output/ownership,business economics
+timeseries/asm/value2017,Economic Surveys: Annual Survey of Manufactures: Annual Survey of Manufactures Value,1,,,False,maybe,business output/ownership,business economics
+timeseries/bds,Time Series: Business Dynamics Statistics,1,,,False,ingest,employment/earnings,"jobs flows, earnings by demographics"
+timeseries/eits/advm3,"Time Series Economic Indicators Time Series -: Advance Report on Durable Goods Manufacturers' Shipments, Inven",1,,,False,maybe,economic indicators,housing/retail/trade monthly indicators
+timeseries/eits/bfs,Time Series Economic Indicators Time Series -: Business Formation Statistics,1,,,False,maybe,economic indicators,housing/retail/trade monthly indicators
+timeseries/eits/ftd,Time Series Economic Indicators Time Series -: U.S. International Trade in Goods and Services,1,,,False,maybe,economic indicators,housing/retail/trade monthly indicators
+timeseries/eits/ftdadv,Advance U.S. International Trade in Goods,1,,,False,maybe,economic indicators,housing/retail/trade monthly indicators
+timeseries/eits/hv,Time Series Economic Indicators Time Series -: Housing Vacancies and Homeownership,1,,,False,maybe,economic indicators,housing/retail/trade monthly indicators
+timeseries/eits/m3,"Time Series Economic Indicators Time Series -: Manufacturers Shipments, Inventories, and Orders",1,,,False,maybe,economic indicators,housing/retail/trade monthly indicators
+timeseries/eits/marts,Time Series Economic Indicators Time Series -: Advance Monthly Sales for Retail and Food Services,1,,,False,maybe,economic indicators,housing/retail/trade monthly indicators
+timeseries/eits/mhs,Time Series Economic Indicators Time Series -: Manufactured Homes Survey,1,,,False,maybe,economic indicators,housing/retail/trade monthly indicators
+timeseries/eits/mhs2,Time Series Economic Indicators Time Series -: Manufactured Housing Survey (2014-Present),1,,,False,maybe,economic indicators,housing/retail/trade monthly indicators
+timeseries/eits/mrts,Time Series Economic Indicators Time Series -: Monthly Retail Trade and Food Services,1,,,False,maybe,economic indicators,housing/retail/trade monthly indicators
+timeseries/eits/mrtsadv,Time Series Economic Indicators Time Series -: Advance Retail Inventories,1,,,False,maybe,economic indicators,housing/retail/trade monthly indicators
+timeseries/eits/mtis,Time Series Economic Indicators Time Series -: Manufacturing and Trade Inventories and Sales,1,,,False,maybe,economic indicators,housing/retail/trade monthly indicators
+timeseries/eits/mwts,Time Series Economic Indicators Time Series -: Monthly Wholesale Trade: Sales and Inventories,1,,,False,maybe,economic indicators,housing/retail/trade monthly indicators
+timeseries/eits/mwtsadv,Time Series Economic Indicators Time Series -: Advance Wholesale Inventories,1,,,False,maybe,economic indicators,housing/retail/trade monthly indicators
+timeseries/eits/qfr,Time Series Economic Indicators Time Series -: Quarterly Financial Report,1,,,False,maybe,economic indicators,housing/retail/trade monthly indicators
+timeseries/eits/qpr,Time Series Economic Indicators Time Series -: Quarterly Survey of Public Pensions,1,,,False,maybe,economic indicators,housing/retail/trade monthly indicators
+timeseries/eits/qss,Time Series Economic Indicators Time Series -: Quarterly Services Survey,1,,,False,maybe,economic indicators,housing/retail/trade monthly indicators
+timeseries/eits/qtax,Time Series Economic Indicators Time Series: Quarterly Summary of State and Local Taxes,1,,,False,maybe,economic indicators,housing/retail/trade monthly indicators
+timeseries/eits/resconst,Time Series Economic Indicators Time Series -: New Residential Construction,1,,,False,maybe,economic indicators,housing/retail/trade monthly indicators
+timeseries/eits/ressales,Time Series Economic Indicators Time Series -: New Home Sales,1,,,False,maybe,economic indicators,housing/retail/trade monthly indicators
+timeseries/eits/vip,Time Series Economic Indicators Time Series -: Construction Spending,1,,,False,maybe,economic indicators,housing/retail/trade monthly indicators
+timeseries/govsemp,Public Sector: Public Employment and Payroll: 1992-2025,1,,,False,ingest,government finance/tax/employment,"state and local finance, taxes, pensions, employment"
+timeseries/govslocalfin,Public Sector: State and Local Government Finances: 2017-2024,1,,,False,ingest,government finance/tax/employment,"state and local finance, taxes, pensions, employment"
+timeseries/govsorg,Public Sector: Government Organization: 1942-2026,1,,,False,ingest,government finance/tax/employment,"state and local finance, taxes, pensions, employment"
+timeseries/govspension,Public Sector: Public Pensions: 2012-2025,1,,,False,ingest,government finance/tax/employment,"state and local finance, taxes, pensions, employment"
+timeseries/govsschfin,Public Sector: School System Finances: 2012-2024,1,,,False,ingest,government finance/tax/employment,"state and local finance, taxes, pensions, employment"
+timeseries/govsstatefin,Public Sector: State Government Finance,1,,,False,ingest,government finance/tax/employment,"state and local finance, taxes, pensions, employment"
+timeseries/govsstatetax,Public Sector: State Government Tax Collections: 2016 - 2025,1,,,False,ingest,government finance/tax/employment,"state and local finance, taxes, pensions, employment"
+timeseries/healthins/sahie,Time Series Small Area Health Insurance Estimates,1,,,False,ingest,health insurance,SAHIE by county
+timeseries/hhpulse,Household Pulse Survey,1,,,False,maybe,household hardship / rental finance,survey; check coverage
+timeseries/hps,Household Pulse Survey: Coronavirus (COVID-19) Pandemic and Recovery,1,,,False,maybe,household hardship / rental finance,survey; check coverage
+timeseries/idb/1year,Time Series International Database: International Populations by Single Year of Age and Sex,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/idb/5year,Time Series International Database 5-Year Age Groups and Sex and Other Demographic Variables,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/exports/enduse,Time Series International Trade: Monthly U.S. Exports by End-use Code,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/exports/enduseexport,BETA - Time Series International Trade: Monthly U.S. Exports by End-use Code,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/exports/hitech,Time Series International Trade: Monthly U.S. Exports by Advanced Technology Code,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/exports/hitechexport,BETA - Time Series International Trade: Monthly U.S. Exports by Advanced Technology Code,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/exports/hs,Time Series International Trade: Monthly U.S. Exports by Harmonized System (HS) Code,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/exports/hsexport,BETA-Time Series International Trade: Monthly U.S. Exports by Harmonized System (HS) Code,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/exports/naics,Time Series International Trade: Monthly U.S. Exports by North American Industry Classification System (NAICS),1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/exports/naicsexport,BETA-Time Series International Trade: Monthly U.S. Exports by North American Industry Classification System (N,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/exports/porths,Time Series International Trade: Monthly U.S. Exports by Port and Harmonized System (HS) Code,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/exports/porthsexport,BETA - Time Series International Trade: Monthly U.S. Exports by Port and Harmonized System (HS) Code,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/exports/sitc,Time Series International Trade: Monthly U.S. Exports by Standard International Trade Classification (SITC) Co,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/exports/sitcexport,BETA - Time Series International Trade: Monthly U.S. Exports by Standard International Trade Classification (S,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/exports/statehs,Time Series International Trade: Monthly U.S. Exports by State and Harmonized System (HS) Code,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/exports/statehsexport,BETA-Time Series International Trade: Monthly U.S. Exports by State and Harmonized System (HS) Code,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/exports/statenaics,Time Series International Trade: Monthly U.S. Exports by State and North American Industry Classification Syst,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/exports/statenaicsexport,BETA-Time Series International Trade: Monthly U.S. Exports by State and North American Industry Classification,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/exports/usda,Time Series International Trade: Monthly U.S. Exports by Department of Agriculture Code,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/exports/usdaexport,BETA - Time Series International Trade: Monthly U.S. Exports by Department of Agriculture Code,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/imports/enduse,Time Series International Trade: Monthly U.S. Imports by End-use Code,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/imports/enduseimport,BETA-Time Series International Trade: Monthly U.S. Imports by End-use Code,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/imports/hitech,Time Series International Trade: Monthly U.S. Imports by Advanced Technology Code,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/imports/hitechimport,BETA-Time Series International Trade: Monthly U.S. Imports by Advanced Technology Code,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/imports/hs,Time Series International Trade: Monthly U.S. Imports by Harmonized System (HS) Code,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/imports/hsimport,BETA-Time Series International Trade: Monthly U.S. Imports by Harmonized System (HS) Code,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/imports/naics,Time Series International Trade: Monthly U.S. Imports by North American Industry Classification System (NAICS),1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/imports/naicsimport,BETA-Time Series International Trade: Monthly U.S. Imports by North American Industry Classification System (N,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/imports/porths,Time Series International Trade: Monthly U.S. Imports by Port and Harmonized System (HS) Code,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/imports/porthsimport,BETA-Time Series International Trade: Monthly U.S. Imports by Port and Harmonized System (HS) Code,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/imports/sitc,Time Series International Trade: Monthly U.S. Imports by Standard International Trade Classification (SITC) Co,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/imports/sitcimport,BETA-Time Series International Trade: Monthly U.S. Imports by Standard International Trade Classification (SIT,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/imports/statehs,Time Series International Trade: Monthly U.S. Imports by State and Harmonized System (HS) Code,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/imports/statehsimport,BETA-Time Series International Trade: Monthly U.S. Imports by State and Harmonized System (HS) Code,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/imports/statenaics,Time Series International Trade: Monthly U.S. Imports by State and North American Industry Classification Syst,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/imports/statenaicsimport,BETA-Time Series International Trade: Monthly U.S. Imports by State and North American Industry Classification,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/imports/usda,Time Series International Trade: Monthly U.S. Imports by Department of Agriculture Code,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/intltrade/imports/usdaimport,BETA-Time Series International Trade: Monthly U.S. Imports by Department of Agriculture Code,1,,,False,skip,trade/transport/vehicles,not tied to current goals
+timeseries/poverty/histpov2,Time Series Current Population Survey: Poverty Status,1,,,False,ingest,poverty/income,SAIPE county & school-district poverty/income
+timeseries/poverty/saipe,Time Series Small Area Income and Poverty Estimates: State and County,1,,,False,ingest,poverty/income,SAIPE county & school-district poverty/income
+timeseries/poverty/saipe/schdist,Time Series Small Area Income and Poverty Estimates: School Districts,1,,,False,ingest,poverty/income,SAIPE county & school-district poverty/income
+timeseries/pseo/earnings,Post-Secondary Employment Outcomes (PSEO) - Earnings,1,,,False,ingest,employment/earnings,"jobs flows, earnings by demographics"
+timeseries/pseo/flows,Post-Secondary Employment Outcomes (PSEO) - Flows,1,,,False,ingest,employment/earnings,"jobs flows, earnings by demographics"
+timeseries/qwi/rh,Time Series Longitudinal Employer-Household Dynamics - QWI: Race by Ethnicity,1,,,False,ingest,employment/earnings,"jobs flows, earnings by demographics"
+timeseries/qwi/sa,Time Series Longitudinal Employer-Household Dynamics - QWI: Sex by Age,1,,,False,ingest,employment/earnings,"jobs flows, earnings by demographics"
+timeseries/qwi/se,Time Series Longitudinal Employer-Household Dynamics - QWI: Sex by Education,1,,,False,ingest,employment/earnings,"jobs flows, earnings by demographics"
+timeseries/soma,Survey of Market Absorption,1,,,False,maybe,economic indicators,housing/retail/trade monthly indicators
+viusa,2021 Vehicle Inventory and Use Survey: All Vehicles,1,2021,2021,False,skip,trade/transport/vehicles,not tied to current goals
+viusb,"2021 Vehicle Inventory and Use Survey: Vehicles, excluding pickups, SUVs, light vans",1,2021,2021,False,skip,trade/transport/vehicles,not tied to current goals
+viusc,2021 Vehicle Inventory and Use Survey: In Use Vehicles,1,2021,2021,False,skip,trade/transport/vehicles,not tied to current goals
+viusd,"2021 Vehicle Inventory and Use Survey: In Use Vehicles, excluding pickups, SUVs, light vans",1,2021,2021,False,skip,trade/transport/vehicles,not tied to current goals
+viuse,2021 Vehicle Inventory and Use Survey: Business Use Vehicles,1,2021,2021,False,skip,trade/transport/vehicles,not tied to current goals
+viusf,"2021 Vehicle Inventory and Use Survey: Business Use Vehicles, excluding pickups, SUVs, light vans",1,2021,2021,False,skip,trade/transport/vehicles,not tied to current goals
+viuspuf,Vehicle Inventory and Use Survey 2021,1,2021,2021,True,skip,trade/transport/vehicles,not tied to current goals
+zbp,1994 County Business Patterns - Zip Code Business Patterns: Total For Zip Code,25,1994,2018,False,ingest,business/employment by county/ZIP,"establishments, jobs, payroll"

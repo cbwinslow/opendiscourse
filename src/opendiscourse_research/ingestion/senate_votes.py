@@ -17,7 +17,7 @@ from collections.abc import Callable, Sequence
 from datetime import date
 from typing import Any
 
-from ..coverage import FIRST_CONGRESS, LAST_CONGRESS
+from ..coverage import FIRST_CONGRESS, LAST_CONGRESS, SUPPORTED_LAST_CONGRESS
 from ..providers.remote_roll import RemoteRoll
 from ..providers.senate import PACE_SECONDS, SenateRemoteRoll, SenateVotes
 from ..repositories.votes import (
@@ -95,7 +95,7 @@ class SenateVotesConnector(RollCallVotesConnector):
         download_pace_seconds: float = PACE_SECONDS,
     ) -> None:
         super().__init__(
-            congresses,
+            congresses if congresses is not None else tuple(range(FIRST_CONGRESS, LAST_CONGRESS + 1)),
             remote=senate or SenateVotes(pace_seconds=download_pace_seconds),
             downloader=downloader,
             batch_size=batch_size,
@@ -107,7 +107,7 @@ class SenateVotesConnector(RollCallVotesConnector):
         self._bills_linked = 0
 
     def _bounds(self) -> tuple[int, int]:
-        return FIRST_CONGRESS, LAST_CONGRESS
+        return FIRST_CONGRESS, SUPPORTED_LAST_CONGRESS
 
     def _list_numbers(self, congress: int, year: int) -> list[int]:
         return self._remote.roll_numbers(congress, session_of(congress, year), year)  # type: ignore[no-any-return]

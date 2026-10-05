@@ -50,7 +50,7 @@ def sync() -> dict[str, Any]:
             "next": "Run `research-db audit` before browsing legacy legislative coverage.",
         }
     api_resources = 0
-    for congress in range(1, 120):
+    for congress in range(1, 121):
         for resource_type, title, summary in CONGRESS_RESOURCES:
             upsert_resource(
                 "congress.legislation",
@@ -84,7 +84,7 @@ def sync() -> dict[str, Any]:
     delete_resources_prefix("govinfo.bulk", "legacy:%")
     bulk_resources = 0
     billstatus_resources = 0
-    for congress in range(1, 120):
+    for congress in range(1, 121):
         for collection in GOVINFO_COLLECTIONS:
             local = coverage.get((collection, congress))
             metadata: dict[str, Any] = {
