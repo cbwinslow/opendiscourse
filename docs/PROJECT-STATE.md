@@ -1,5 +1,12 @@
 # Project state and handoff
 
+**OpenStates 133-column FDW drift gate live & Goal-Seek Prompt v2 ready (2026-12-16).**
+Audited all 13 `openstates_source` FDW tables (**133 / 133** columns) into `inventory/fields/openstates.dump.yaml`
+and added a fail-closed read-only drift gate (`ingestion/openstates_audit.py`, Story #100 CAP-2): verified live
+on port 5434 (`passed: true`, 0 unmapped tables, 0 unmapped columns). Updated `docs/GOAL-SEEK-PROMPT.md` to v2
+(Phases 3–5: 119th refresh/Congress 120, Federal Executives `executive.yaml`, OpenStates state promotion
+`#101`–`#102`, Governors & Local Legistar pilot, and Cross-Domain joins).
+
 **Phase 2 legislative & committee marts live, Dependabot #32 fixed, and all-layers source contracts drafted (2026-12-16).**
 Upgraded `semver` (`3.0.4 -> 3.2.1`) to close high-severity Dependabot alert #32. Completed Phase 2 dbt profile
 marts on live port 5434 (`dbt run` 2/2 succeeded, `dbt test` 8/8 passed): `mart.mart_member_legislative_profile`
