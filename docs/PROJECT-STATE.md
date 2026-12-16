@@ -1,5 +1,16 @@
 # Project state and handoff
 
+**Phase 2 federal voting profile marts live + R6/R11/R24/R3/R2 shipped (2026-12-16).**
+Built and tested `mart.mart_member_voting_profile` (table) and `mart.mart_member_vote_history` (view) in dbt
+on live port 5434 (`dbt run` 4/4 succeeded, `dbt test` 5/5 passed): **6,608** member × Congress × chamber
+profiles across **1,451** distinct members (Congresses 108–119, 556 profiles in the 119th) with versioned
+`v1` attendance, party agreement, split-party agreement, vote-kind counts, and full drill-down to official
+roll calls and bills. Also merged **PR #158 (R2)**, **PR #159 (R3)**, **PR #161 (R24)**, **PR #162 (R6
+`refresh-congress` + systemd templates)**, and ran **R11** (`expire-stale-runs`) live (7 dead `running` rows
+marked failed, 0 remaining). Next operator gates: approve unattended download byte limit for R6 timer and
+approve Congress 120 (starts 2027-01-03) for R8; next build phase: Phase 3 OpenStates promotion (Issues #100–#102)
+and Phase 4 Governor/Legistar source contracts.
+
 **R24 social-account handle history live (2026-12-16).**
 Applied Alembic revision `a9c4e2b81f30` (`core.person_social_account_history`), backfilled all 2,068 current
 social accounts into history (`active_history = 2,068`), registered on `PERSON_REFERENCES`, wired upsert +

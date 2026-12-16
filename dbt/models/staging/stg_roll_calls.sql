@@ -7,5 +7,7 @@ select
     external_id as roll_call_external_id,
     occurred_at,
     question,
-    result
+    result,
+    vote_kind,
+    vote_kind_version
 from {{ source('core', 'roll_call') }}

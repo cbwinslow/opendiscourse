@@ -32,3 +32,32 @@ models:
               arguments:
                 to: ref('stg_geography')
                 field: geography_id
+
+  - name: mart_member_voting_profile
+    description: >
+      One row per federal member x Congress x chamber with versioned attendance,
+      party agreement, split-party agreement, vote-kind breakdown, denominators,
+      and data-date bounds.
+    columns:
+      - name: person_id
+        tests: [not_null]
+      - name: legislative_session
+        tests: [not_null]
+      - name: chamber
+        tests: [not_null]
+      - name: total_recorded_votes
+        tests: [not_null]
+      - name: metric_version
+        tests: [not_null]
+
+  - name: mart_member_vote_history
+    description: >
+      One row per member x roll call with vote_kind, position, and linked bill
+      identity for direct evidence drill-down from mart_member_voting_profile.
+    columns:
+      - name: person_id
+        tests: [not_null]
+      - name: roll_call_id
+        tests: [not_null]
+      - name: position
+        tests: [not_null]

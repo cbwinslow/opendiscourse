@@ -41,11 +41,13 @@ Execution: one agent, in order, test first, one commit per task, PR, merge on gr
    - [x] R24: Preserve social-account handle history and retired accounts; handle unlisted social networks as partial instead of aborting member loads.
 3. **Federal freshness, portability & Congress 120:**
    - [x] R7, R22, R23: `load-legislators` and `sync-committee-membership` acquire latest upstream files directly.
-   - [ ] R11: Clean up the 7 stuck `running` rows in `ingest.run` and attribute voting runs.
-   - [ ] R6 + R9: Single portable `refresh-congress` command, size preview + operator-approved limit for systemd timer, refresh 119th bills/text/votes.
+   - [x] R11: Clean up the 7 stuck `running` rows in `ingest.run` and attribute voting runs.
+   - [x] R6 + R9: Single portable `refresh-congress` command (`research-db refresh-congress` + opt-in systemd templates); 119th refresh & timer await operator-approved download limit.
    - [ ] R8: Open Congress 120 (starts 2027-01-03) with manifest, capacity preview, and operator approval.
    - [ ] R10: Profile and speed up `research-db coverage`.
-4. **Profiles and static pages (Phase 2):** dbt `mart` models (attendance, party agreement, split-party agreement, legislation, committees) and static HTML pages.
+4. **Profiles and static pages (Phase 2):**
+   - [x] dbt `mart` models live (`mart_member_voting_profile`: 6,608 profiles across 1,451 members, Congresses 108–119; `mart_member_vote_history` drill-down view; 5/5 dbt tests passing).
+   - [ ] Optional static HTML profile pages (awaiting operator format confirmation).
 5. **All-layers expansion (Phases 3–5, operator mandate 2026-12-16):**
    - State legislatures: complete OpenStates read-only audit (Issue #100) and promote into `core`/`fact` (Issues #101–#102) — keep `opendiscourse` as master, never write into the `openstates` dump.
    - Executives & local governments: add `executive.yaml` (Presidents/VPs), then write verified source contracts and connectors for Governors (terms + OpenStates veto actions + verified executive-order source) and Local Governments (Granicus Legistar API / Council Data Project).
