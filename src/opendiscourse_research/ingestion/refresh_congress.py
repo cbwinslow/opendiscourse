@@ -1,0 +1,162 @@
+"""Ordered, resumable federal Congress refresh orchestrator (R6).
+
+Runs the existing portable federal Connectors and post-load linkers in strict
+dependency order:
+
+1. ``legislators`` — BioGuide identities, terms, offices, and social history
+2. ``committees`` — current committee and subcommittee assignments
+3. ``billstatus`` — GovInfo BILLSTATUS metadata, actions, sponsors, laws, CBO
+4. ``bill_text`` — GovInfo BILLS XML full text versions
+5. ``house_votes`` — House Clerk official roll-call XML
+6. ``senate_votes`` — Senate.gov official roll-call XML
+7. ``link_bills`` — link House + Senate (direct & amendment) roll calls to bills
+8. ``classify_votes`` — versioned ``vote_kind`` classification
+
+Designed to run identically on any citizen's checkout (using ``sys.executable -m
+opendiscourse_research.cli`` so no machine-specific paths are embedded). Each
+step is independently idempotent; callers can pass ``--dry-run`` to inspect the
+exact command plan without downloading a single byte, or ``--skip`` to resume.
+"""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from typing import Any
+
+DEFAULT_REFRESH_CONGRESSES: tuple[int, ...] = (119,)
+STEP_ORDER: tuple[str, ...] = (
+    "legislators",
+    "committees",
+    "billstatus",
+    "bill_text",
+    "house_votes",
+    "senate_votes",
+    "link_bills",
+    "classify_votes",
+)
+
+
+@dataclass(frozen=True)
+class RefreshStep:
+    """One ordered refresh step and the exact CLI argv that executes it."""
+
+    name: str
+    argv: tuple[str, ...]
+    network: bool
+
+
+def build_refresh_plan(
+    congresses: Sequence[int] = DEFAULT_REFRESH_CONGRESSES,
+    *,
+    skip: Sequence[str] = (),
+    python_executable: str | None = None,
+) -> list[RefreshStep]:
+    """Build the ordered list of refresh steps for the selected Congresses."""
+    unknown = sorted(set(skip) - set(STEP_ORDER))
+    if unknown:
+        raise ValueError(f"unknown refresh step(s): {', '.join(unknown)}")
+    if not congresses:
+        raise ValueError("at least one Congress is required")
+    for c in congresses:
+        if c < 108:
+            raise ValueError(
+                f"Congress {c} is outside the GovInfo/official-votes refresh range (108+)"
+            )
+
+    py = python_executable or sys.executable
+    base = (py, "-m", "opendiscourse_research.cli")
+    congress_flags: list[str] = []
+    for c in sorted(set(congresses)):
+        congress_flags.extend(["--congress", str(c)])
+    cflags = tuple(congress_flags)
+
+    all_steps = [
+        RefreshStep("legislators", (*base, "load-legislators"), network=True),
+        RefreshStep("committees", (*base, "sync-committee-membership"), network=True),
+        RefreshStep("billstatus", (*base, "sync-billstatus", *cflags), network=True),
+        RefreshStep("bill_text", (*base, "sync-bill-text", *cflags), network=True),
+        RefreshStep(
+            "house_votes", (*base, "sync-votes", "--chamber", "house", *cflags), network=True
+        ),
+        RefreshStep(
+            "senate_votes", (*base, "sync-votes", "--chamber", "senate", *cflags), network=True
+        ),
+        RefreshStep("link_bills", (*base, "link-vote-bills", *cflags), network=False),
+        RefreshStep("classify_votes", (*base, "classify-votes"), network=False),
+    ]
+    skip_set = set(skip)
+    return [step for step in all_steps if step.name not in skip_set]
+
+
+def _default_runner(argv: Sequence[str]) -> tuple[int, str, str]:
+    completed = subprocess.run(
+        list(argv),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return completed.returncode, completed.stdout, completed.stderr
+
+
+def run_refresh_congress(
+    congresses: Sequence[int] = DEFAULT_REFRESH_CONGRESSES,
+    *,
+    skip: Sequence[str] = (),
+    dry_run: bool = False,
+    stop_on_error: bool = True,
+    runner: Callable[[Sequence[str]], tuple[int, str, str]] = _default_runner,
+) -> dict[str, Any]:
+    """Execute (or preview) the ordered federal Congress refresh pipeline."""
+    plan = build_refresh_plan(congresses, skip=skip)
+    if dry_run:
+        return {
+            "dry_run": True,
+            "congresses": sorted(set(congresses)),
+            "status": "planned",
+            "steps": [
+                {"name": s.name, "network": s.network, "argv": list(s.argv), "status": "planned"}
+                for s in plan
+            ],
+        }
+
+    results: list[dict[str, Any]] = []
+    any_failed = False
+    any_partial = False
+
+    for step in plan:
+        started = time.monotonic()
+        rc, stdout, stderr = runner(step.argv)
+        elapsed = round(time.monotonic() - started, 2)
+        if rc == 0:
+            status = "succeeded"
+        elif rc == 2:
+            status = "partial"
+            any_partial = True
+        else:
+            status = "failed"
+            any_failed = True
+        entry: dict[str, Any] = {
+            "name": step.name,
+            "network": step.network,
+            "status": status,
+            "exit_code": rc,
+            "elapsed_seconds": elapsed,
+        }
+        if status != "succeeded":
+            tail = (stderr or stdout).strip().splitlines()[-5:]
+            entry["error_tail"] = "\n".join(tail)
+        results.append(entry)
+        if status == "failed" and stop_on_error:
+            break
+
+    overall = "failed" if any_failed else ("partial" if any_partial else "succeeded")
+    return {
+        "dry_run": False,
+        "congresses": sorted(set(congresses)),
+        "status": overall,
+        "steps": results,
+    }

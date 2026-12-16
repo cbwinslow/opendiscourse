@@ -106,6 +106,7 @@ from .ingestion.legislators import LegislatorsConnector
 from .ingestion.openstates import download_monthly_dump, resolve_published_month
 from .ingestion.pep_bulk import preview_pep_bulk_plan, write_pep_bulk_plan
 from .ingestion.pep_load import load_pep, stage_pep
+from .ingestion.refresh_congress import DEFAULT_REFRESH_CONGRESSES, run_refresh_congress
 from .ingestion.tiger_bulk import preview_tiger_bulk_plan, write_tiger_bulk_plan
 from .ingestion.tiger_load import load_tiger, stage_tiger
 from .ingestion.tiger_validate import validate_tiger_plan
@@ -819,6 +820,40 @@ def classify_votes_command() -> None:
     with connect() as conn:
         report = classify_roll_calls(conn)
     typer.echo(json.dumps(report, indent=2, sort_keys=True))
+
+
+@app.command("refresh-congress")
+def refresh_congress_command(
+    congress: list[int] | None = typer.Option(
+        None, "--congress", help="Repeatable; default 119 (current Congress)."
+    ),
+    skip: list[str] | None = typer.Option(
+        None, "--skip", help="Repeatable step name to skip when resuming."
+    ),
+    dry_run: bool = typer.Option(
+        False, "--dry-run", help="Print the ordered refresh plan without executing or downloading."
+    ),
+    continue_on_error: bool = typer.Option(
+        False, "--continue-on-error", help="Continue remaining steps even if one fails."
+    ),
+) -> None:
+    """Run (or preview) the ordered federal Congress refresh pipeline (R6)."""
+    targets = congress or list(DEFAULT_REFRESH_CONGRESSES)
+    try:
+        report = run_refresh_congress(
+            targets,
+            skip=skip or (),
+            dry_run=dry_run,
+            stop_on_error=not continue_on_error,
+        )
+    except ValueError as exc:
+        typer.secho(f"refresh-congress error: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(report, indent=2, sort_keys=True))
+    if report["status"] == "failed":
+        raise typer.Exit(1)
+    if report["status"] == "partial":
+        raise typer.Exit(2)
 
 
 @app.command("sync-voteview")
