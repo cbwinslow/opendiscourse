@@ -136,7 +136,7 @@ from .registry import status as registry_status
 from .registry import sync as registry_sync
 from .repositories.names import ENTITIES, UnrankedSource, resolve_names
 from .repositories.people import merge_reviewed_people
-from .repositories.runs import loaded_coverage
+from .repositories.runs import expire_stale_runs, loaded_coverage
 from .repositories.source_status import source_status
 from .repositories.votes import (
     classify_roll_calls,
@@ -854,6 +854,17 @@ def refresh_congress_command(
         raise typer.Exit(1)
     if report["status"] == "partial":
         raise typer.Exit(2)
+
+
+@app.command("expire-stale-runs")
+def expire_stale_runs_command(
+    older_than_hours: int = typer.Option(24, "--older-than-hours", min=1, help="Minimum age in hours."),
+    dataset: str | None = typer.Option(None, "--dataset", help="Optional dataset_id filter."),
+) -> None:
+    """Mark dead 'running' rows in ingest.run older than the cutoff as failed (R11). Downloads nothing."""
+    with connect() as conn:
+        report = expire_stale_runs(conn, older_than_hours=older_than_hours, dataset_id=dataset)
+    typer.echo(json.dumps(report, indent=2, sort_keys=True))
 
 
 @app.command("sync-voteview")
