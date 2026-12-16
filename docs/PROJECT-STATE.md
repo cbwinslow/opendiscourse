@@ -3,13 +3,13 @@
 **Phase 3 OpenStates single-state promotion pilot (Delaware) live on port 5434 (2026-12-16).**
 Built drift-gated, identifier-only state promotion pipeline (`ingestion/openstates_promote.py`,
 `research-db promote-openstates --jurisdiction <ocd_id>`). Guarded by `check_openstates_fdw_drift(conn)`
-(133/133 FDW columns), never writes to `openstates`, never name-matches people. Live Delaware pilot
-(`ocd-jurisdiction/country:us/state:de/government`, snapshot `data-2026-07`): **14** sessions, **48**
-organizations, **122** state legislators (0 conflicts), **5,464** state bills, **8,384** state roll calls,
-and **197,831** individual member votes promoted into `core`/`fact` (`68,167` OpenStates rows with
-`voter_id IS NULL` counted as `unresolved_person_votes`, never name-guessed). Second run was 100%
-idempotent (0 created/upserted). Also verified live that Granicus Legistar (`webapi.legistar.com/v1/seattle/bodies`)
-returns HTTP 403 without an API token; recorded in `docs/research/2026-12-16-all-layers-source-contracts.md`.
+(133/133 FDW columns), never writes to `openstates`, never name-matches people. Live Delaware pilot (`ocd-jurisdiction/country:us/state:de/government`, snapshot `data-2026-07`): **14**
+sessions, **48** organizations, **142** state legislators (0 conflicts), **5,467** state bills, **8,561**
+state roll calls, and **190,910** individual member votes promoted into `core`/`fact` (**97.65%** linked by
+OCD ID; `4,591` OpenStates rows with `voter_id IS NULL` counted as `unresolved_person_votes`, never
+name-guessed). Second run on `main` was 100% idempotent (0 created/upserted). Also verified live that Granicus
+Legistar (`webapi.legistar.com/v1/seattle/bodies`) returns HTTP 403 without an API token; recorded in
+`docs/research/2026-12-16-all-layers-source-contracts.md`.
 
 **Phase 4A Federal Executives (`congress.executives`) live on port 5434 (2026-12-16).**
 Added portable `ExecutivesConnector` (`ingestion/executives.py`, `research-db load-executives`) downloading
