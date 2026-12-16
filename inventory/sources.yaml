@@ -237,7 +237,19 @@ providers:
         notes: >-
           Public-domain CC0 upstream. Person joins use BioGuide only, never names.
           The field list also covers legislators-social-media.yaml and
-          legislators-district-offices.yaml. executive.yaml is not this dataset.
+          legislators-district-offices.yaml. executive.yaml is loaded separately as congress.executives.
+      - id: congress.executives
+        title: U.S. Presidents and Vice Presidents since 1789 (executive.yaml)
+        access: unitedstates/congress-legislators executive.yaml over HTTPS at the latest upstream commit
+        client: httpx; pyyaml
+        grain: executive × term
+        identifiers: [bioguide, govtrack, icpsr_prez, wikidata]
+        cadence: on_upstream_change
+        priority: 1
+        notes: >-
+          Public-domain CC0 upstream (~30 KB, 80 people). Links Presidents and Vice
+          Presidents who served in Congress by BioGuide, and identifies non-congressional
+          executives by GovTrack / ICPSR / Wikidata. Never matches by name.
       - id: congress.govinfo_billstatus
         title: GovInfo bulk bill status
         access: GovInfo bulk XML/JSON directory manifests

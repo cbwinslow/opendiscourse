@@ -1,0 +1,28 @@
+dataset: congress.executives
+audited_on: '2026-12-16'
+origin: >-
+  https://github.com/unitedstates/congress-legislators (executive.yaml) at one
+  pinned commit per run, downloaded over HTTPS into DATA_ROOT.
+capture:
+  whole_record: core.legislator_source_record
+  notes: >-
+    Every entry of executive.yaml is retained both as the raw file in DATA_ROOT
+    (ingest.artifact) and as a lossless JSON row in core.legislator_source_record
+    (source_file = 'executive.yaml'). People are resolved strictly by official
+    identifiers (BioGuide when present, else GovTrack/ICPSR/Wikidata), never by name.
+fields:
+  - name: id (bioguide, govtrack, icpsr_prez, icpsr, thomas, lis, fec, opensecrets, votesmart, cspan, wikipedia, wikidata, ballotpedia, google_entity_id, house_history, maplight, pictorial)
+    status: typed
+    where: core.person_identifier
+  - name: name (first, middle, last, suffix, nickname, official_full)
+    status: typed
+    where: core.person (full_name, given_name, family_name)
+  - name: bio (birthday, gender)
+    status: typed
+    where: core.person (birthday, gender)
+  - name: terms (type, start, end, party, how)
+    status: typed
+    where: core.membership (role = president / vice_president, start_date, end_date, metadata)
+  - name: any additional upstream keys on executive.yaml entries
+    status: whole_record_only
+    reason: preserved verbatim in core.legislator_source_record.record
