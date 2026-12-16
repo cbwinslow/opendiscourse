@@ -147,6 +147,49 @@ def test_view_and_table_exist_with_lookup_index(catalog_database: None) -> None:
         ).first()
 
 
+def test_expire_stale_runs_marks_old_running_failed_and_leaves_fresh_alone(
+    catalog_database: None,
+) -> None:
+    from opendiscourse_research.db import connect
+    from opendiscourse_research.repositories.runs import expire_stale_runs
+
+    with connect() as conn:
+        old_id = conn.execute(
+            "INSERT INTO ingest.run (dataset_id, mode, status, started_at) "
+            "VALUES ('congress.legislators', 'manual', 'running', now() - interval '48 hours') "
+            "RETURNING run_id"
+        ).fetchone()["run_id"]
+        fresh_id = conn.execute(
+            "INSERT INTO ingest.run (dataset_id, mode, status, started_at) "
+            "VALUES ('congress.legislators', 'manual', 'running', now() - interval '1 hour') "
+            "RETURNING run_id"
+        ).fetchone()["run_id"]
+        conn.commit()
+        try:
+            report = expire_stale_runs(conn, older_than_hours=24, dataset_id="congress.legislators")
+            conn.commit()
+            assert report["expired_count"] == 1
+            assert report["runs"][0]["run_id"] == str(old_id)
+            old_row = conn.execute(
+                "SELECT status, finished_at, error_message FROM ingest.run WHERE run_id = %s",
+                (old_id,),
+            ).fetchone()
+            fresh_row = conn.execute(
+                "SELECT status, finished_at FROM ingest.run WHERE run_id = %s",
+                (fresh_id,),
+            ).fetchone()
+            assert old_row["status"] == "failed" and old_row["finished_at"] is not None
+            assert "R11" in (old_row["error_message"] or "")
+            assert fresh_row["status"] == "running" and fresh_row["finished_at"] is None
+
+            # Idempotent rerun touches nothing.
+            again = expire_stale_runs(conn, older_than_hours=24, dataset_id="congress.legislators")
+            assert again["expired_count"] == 0
+        finally:
+            conn.execute("DELETE FROM ingest.run WHERE run_id IN (%s, %s)", (old_id, fresh_id))
+            conn.commit()
+
+
 # -- code_version (no database) ------------------------------------------------
 
 
