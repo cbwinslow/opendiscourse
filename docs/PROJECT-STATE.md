@@ -1,5 +1,15 @@
 # Project state and handoff
 
+**Phase 2 legislative & committee marts live, Dependabot #32 fixed, and all-layers source contracts drafted (2026-12-16).**
+Upgraded `semver` (`3.0.4 -> 3.2.1`) to close high-severity Dependabot alert #32. Completed Phase 2 dbt profile
+marts on live port 5434 (`dbt run` 2/2 succeeded, `dbt test` 8/8 passed): `mart.mart_member_legislative_profile`
+(**7,713** member × Congress rows across **1,572** members; 194,340 sponsored bills, 4,276 enacted laws) and
+`mart.mart_member_current_committees` (**3,919** current seats across **533** members and **228** committees,
+explicitly tagged `current_only`). Macro integrity check on live DB confirmed **0** NULL `person_id` across
+2,585,873 sponsorships, 3,919 committee seats, and 2,068 social accounts; **0** NULL `vote_kind`; **0** stuck
+`running` runs. Drafted portable all-layers source contracts (federal executives, OpenStates state promotion,
+governors, and local Legistar/CDP) in `docs/research/2026-12-16-all-layers-source-contracts.md`.
+
 **Phase 2 federal voting profile marts live + R6/R11/R24/R3/R2 shipped (2026-12-16).**
 Built and tested `mart.mart_member_voting_profile` (table) and `mart.mart_member_vote_history` (view) in dbt
 on live port 5434 (`dbt run` 4/4 succeeded, `dbt test` 5/5 passed): **6,608** member × Congress × chamber

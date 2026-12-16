@@ -5,6 +5,7 @@ sources:
     schema: core
     tables:
       - name: bill
+      - name: bill_law
       - name: roll_call
       - name: geography
       - name: person
