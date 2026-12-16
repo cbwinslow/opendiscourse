@@ -104,6 +104,7 @@ from .ingestion.executives import ExecutivesConnector
 from .ingestion.fec_bulk import preview_family, register_family, stage_family
 from .ingestion.fred import ingest_manifest, ingest_series
 from .ingestion.legislators import LegislatorsConnector
+from .ingestion.local_nyc_council import NycCouncilConnector
 from .ingestion.openstates import download_monthly_dump, resolve_published_month
 from .ingestion.openstates_promote import (
     promote_openstates_batch,
@@ -1059,6 +1060,32 @@ def load_executives_command() -> None:
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
     if connector.result.get("conflicts"):
         raise typer.Exit(2)
+
+
+@app.command("load-local-nyc")
+def load_local_nyc_command(
+    limit: int = typer.Option(
+        200,
+        "--limit",
+        min=1,
+        max=5000,
+        help="Maximum number of recent NYC Council bills/local laws to fetch.",
+    ),
+    offset: int = typer.Option(
+        0,
+        "--offset",
+        min=0,
+        help="Pagination offset into NYC Open Data dataset 6ctv-n46c.",
+    ),
+) -> None:
+    """Download NYC City Council bills and local laws from NYC Open Data (zero-auth local pilot)."""
+    connector = NycCouncilConnector(limit=limit, offset=offset)
+    try:
+        run_connector(connector)
+    except (OSError, RuntimeError, ValueError) as exc:
+        typer.secho(f"load-local-nyc failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
 
 
 @app.command("load-openstates-organizations")
