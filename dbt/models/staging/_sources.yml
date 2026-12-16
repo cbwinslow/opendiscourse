@@ -7,6 +7,11 @@ sources:
       - name: bill
       - name: roll_call
       - name: geography
+      - name: person
+      - name: person_identifier
+      - name: bill_sponsorship
+      - name: committee
+      - name: committee_assignment
   - name: fact
     schema: fact
     tables:
