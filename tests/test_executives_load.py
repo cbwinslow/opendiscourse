@@ -94,6 +94,31 @@ def test_parse_executives_refuses_entry_without_stable_id() -> None:
         parse_executives(bad)
 
 
+def test_parse_executives_drops_shared_upstream_identifier() -> None:
+    shared_yaml = b"""
+- id:
+    bioguide: B000789
+    govtrack: 401701
+    icpsr_prez: 99883
+  name: {first: John, last: Breckinridge}
+  terms: [{type: viceprez, start: '1857-03-04', end: '1861-03-04', party: Democrat}]
+- id:
+    bioguide: B001005
+    govtrack: 401967
+    icpsr_prez: 99883
+  name: {first: James, last: Buchanan}
+  terms: [{type: prez, start: '1857-03-04', end: '1861-03-04', party: Democrat}]
+"""
+    records = parse_executives(shared_yaml)
+    assert len(records) == 2
+    for rec in records:
+        assert ("icpsr_prez", "99883") not in rec.identifiers
+        # Full unmodified upstream block is still preserved in raw safety copy.
+        assert rec.raw["id"]["icpsr_prez"] == 99883
+    assert ("bioguide", "B000789") in records[0].identifiers
+    assert ("bioguide", "B001005") in records[1].identifiers
+
+
 @pytest.fixture(scope="module")
 def exec_db() -> Iterator[None]:
     with cloned_database():
