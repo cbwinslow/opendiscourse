@@ -1,5 +1,12 @@
 # Project state and handoff
 
+**Daily Congress refresh timer enabled (2 GB/day approved) + 10-state OpenStates batch live (2026-12-16).**
+- **R6 / R9 daily Congress refresh timer live:** Operator approved the **2 GB/day** unattended download limit. Installed and enabled `~/.config/systemd/user/od-refresh-congress.{service,timer}` (`05:15 UTC` daily, `Persistent=true`, `RandomizedDelaySec=15m`, using `/home/cbwinslow/.local/bin/uv`), verified active via `systemctl --user list-timers` and `research-db refresh-congress --dry-run`.
+- **10-state OpenStates batch live (`wy`, `nd`, `sd`, `nv`, `id`, `co`, `ks`, `vt`, `ut`, `ar`):** Promoted **10** more U.S. states via `research-db promote-openstates --all-states --skip-existing --limit 10` (23m41s, **0** person conflicts): **+67,925** bills, **+911,638** bill actions, **+320,682** sponsorships, **+81,964** roll calls, **+3,004,076** member votes, and **+3,508** state legislators. **16 / 56** U.S. states/territories are now promoted (40 remaining).
+- **Finding to fix before promoting the remaining 40 states (Utah `roll_call` key collision):** Utah had `30,367` OpenStates vote events but only `2,431` distinct `core.roll_call` rows inserted because `openstates_promote.py` used `v["identifier"] or v["id"]` as `external_id`, and Utah's scraper reuses short non-unique `v["identifier"]` strings across different roll calls in the same session. Fix: key `core.roll_call.external_id` on `v["id"]` (the globally unique `ocd-vote/...` ID) and keep `v["identifier"]` in `metadata`, then re-promote Utah cleanly.
+- **Refreshed dbt marts (live, 12/12 tests passed):** `mart.mart_state_member_voting_profile` = **11,274** rows (**2,286** state legislators across **12** states); `mart.mart_governor_bill_actions` = **59,063** Governor actions across **33,296** bills in **13** jurisdictions.
+- **Verified live warehouse totals (port 5434):** `core.jurisdiction` = **23**, `core.person` = **16,625**, `core.bill` = **272,474**, `core.bill_action` = **2,111,766**, `core.bill_sponsorship` = **2,979,601**, `core.roll_call` = **118,763**, `fact.member_vote` = **10,602,204**.
+
 **Phases 3B, 3C, 4B, and 4C complete and live on port 5434 (2026-12-16, PRs #169–#171).**
 All three layers of U.S. government (Federal Congress + Presidents/VPs, State/Territory Legislatures + Governors, and Local/Municipal) are now live, normalized, and provenance-backed in `opendiscourse`:
 
