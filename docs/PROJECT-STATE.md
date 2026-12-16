@@ -1,5 +1,22 @@
 # Project state and handoff
 
+**Phases 3B, 3C, 4B, and 4C complete and live on port 5434 (2026-12-16, PRs #169–#171).**
+All three layers of U.S. government (Federal Congress + Presidents/VPs, State/Territory Legislatures + Governors, and Local/Municipal) are now live, normalized, and provenance-backed in `opendiscourse`:
+
+- **Phase 3B (PR #169 — OpenStates bill actions, sponsorships & batch mode):** Extended `ingestion/openstates_promote.py` and `research-db promote-openstates` to promote `opencivicdata_billaction` → `core.bill_action` (preserving Governor signings, vetoes, and overrides) and `opencivicdata_billsponsorship` → `core.bill_sponsorship` (OCD `person_id` only; unlinked person and committee sponsorships preserved with `person_id = NULL`, never name-guessed). Optimized FDW reads from multi-way foreign-table joins to chunked `= ANY(%s)` indexed lookups (~16× faster: Delaware dropped from ~11m to 42s) and added resumable `--all-states` / repeatable `--jurisdiction` / `--limit` / `--skip-existing` batch mode targeting the 56 U.S. states, territories, and DC. Live-verified on **Delaware** (`28,940` bill actions, `59,016` sponsorships, 0-change rerun) plus **5 additional U.S. jurisdictions** (`AK`, `VI`, `GU`, `AS`, `MP` — adding Alaska's `3,822` bills, `91,519` bill actions, `12,074` sponsorships, `4,825` roll calls, `12,862` member votes, `172` legislators, 0 conflicts).
+- **Phase 4C (PR #170 — `B001005` shared-ID fix & executive mart):** Diagnosed the `B001005` `multiple_owners` conflict: upstream `executive.yaml` assigns `icpsr_prez: 99883` to **both** James Buchanan (`B001005`) and John Breckinridge (`B000789`). Updated `ingestion/executives.py:parse_executives()` to drop identifiers shared across >1 executive before person resolution while preserving the full unmodified upstream JSON in `core.legislator_source_record`. Deleted the bogus shared `('icpsr_prez', '99883')` row and re-ran `research-db load-executives` live: **80 / 80** U.S. Presidents & Vice Presidents (**131** terms) loaded with **0 conflicts**.
+- **Phase 3C + 4C dbt marts (PR #170):** Built and tested 3 new marts live (`dbt run` 3/3, `dbt test` 18/18 passed):
+  - `mart.mart_state_member_voting_profile`: **367** rows across **164** state legislators in DE and AK.
+  - `mart.mart_governor_bill_actions`: **3,846** Governor executive bill actions (`signed`, `vetoed`, `sent_to_governor`, `became_law`) across **2,979** bills in AK, DE, and VI.
+  - `mart.mart_executive_terms`: **131** Presidential/VP terms across **80** executives linked by `person_id`/BioGuide to Congressional voting and sponsorship history.
+- **Phase 4B (PR #171 — Zero-auth local government pilot):** Registered `nyc_open_data` / `local.nyc_council` (NYC Open Data Socrata `6ctv-n46c`, 11,622 bills & local laws, zero auth, public domain) with 13-field completeness checklist (`inventory/fields/local.nyc_council.yaml`), HTTP adapter `providers/nyc_open_data.py`, and 10-stage Connector `ingestion/local_nyc_council.py` (`research-db load-local-nyc`). Live pilot loaded **200** recent NYC Council bills (**121** enacted local laws, **4** sessions; rerun inserted `0` new rows).
+- **Verified live warehouse totals (port 5434):** `core.jurisdiction` = **13**, `core.person` = **13,117**, `core.membership` = **45,667**, `core.bill` = **204,549** (`us`: 194,367; `de`: 5,467; `ak`: 3,822; `gu`: 480; `vi`: 213; `ny_nyc`: 200), `core.bill_action` = **1,200,128**, `core.bill_sponsorship` = **2,658,919**, `core.roll_call` = **36,799**, `fact.member_vote` = **7,598,128**.
+- **Operator-gated / next items:**
+  1. Approve the unattended daily download byte limit (recommended: 2 GB/day) to enable `od-refresh-congress.timer` (R6/R9).
+  2. Congress 120 starts 2027-01-03 (R8).
+  3. Promote the remaining 50 states/territories from `openstates_source` whenever ready (`research-db promote-openstates --all-states --skip-existing --limit N`).
+  4. Begin Phase 5 cross-domain joins (Census/ACS/AHS housing, FRED, FEC campaign finance, STOCK Act disclosures, FBI crime) under `person_join` contracts.
+
 **Phase 3 OpenStates single-state promotion pilot (Delaware) live on port 5434 (2026-12-16).**
 Built drift-gated, identifier-only state promotion pipeline (`ingestion/openstates_promote.py`,
 `research-db promote-openstates --jurisdiction <ocd_id>`). Guarded by `check_openstates_fdw_drift(conn)`
