@@ -1,5 +1,15 @@
 # Project state and handoff
 
+**Phase 4A Federal Executives (`congress.executives`) live on port 5434 (2026-12-16).**
+Added portable `ExecutivesConnector` (`ingestion/executives.py`, `research-db load-executives`) downloading
+`unitedstates/congress-legislators` `executive.yaml` at pinned commit `7b6dfafc` into `DATA_ROOT` (29.8 KB).
+Live load results: **79 / 80** U.S. Presidents and Vice Presidents loaded (`52` matched to existing Congressional
+records by BioGuide/GovTrack, `27` created, `130` presidential/VP terms in `core.membership`, `79` lossless
+safety copies in `core.legislator_source_record`, `95` identifiers attached). One upstream identifier conflict
+(`B001005`, `multiple_owners`) was safely refused and recorded in `ingest.identity_conflict` (exit 2, partial);
+rerun was 100% idempotent (0 created/changed). Verified with `just check-fast` (798 passed) and
+`tests/test_executives_load.py` (3 passed).
+
 **OpenStates 133-column FDW drift gate live & Goal-Seek Prompt v2 ready (2026-12-16).**
 Audited all 13 `openstates_source` FDW tables (**133 / 133** columns) into `inventory/fields/openstates.dump.yaml`
 and added a fail-closed read-only drift gate (`ingestion/openstates_audit.py`, Story #100 CAP-2): verified live

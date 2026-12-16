@@ -100,6 +100,7 @@ from .ingestion.connector import run_connector
 from .ingestion.dhc_bulk import preview_dhc_bulk_plan, write_dhc_bulk_plan
 from .ingestion.dhc_load import load_dhc, stage_dhc
 from .ingestion.division_boundary import link_division_boundaries
+from .ingestion.executives import ExecutivesConnector
 from .ingestion.fec_bulk import preview_family, register_family, stage_family
 from .ingestion.fred import ingest_manifest, ingest_series
 from .ingestion.legislators import LegislatorsConnector
@@ -1040,6 +1041,20 @@ def load_legislators_command() -> None:
         except (OSError, RuntimeError, ValueError) as exc:
             raise typer.BadParameter(str(exc)) from None
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
+
+
+@app.command("load-executives")
+def load_executives_command() -> None:
+    """Download executive.yaml at the publisher's latest commit and load U.S. Presidents and Vice Presidents."""
+    connector = ExecutivesConnector()
+    try:
+        run_connector(connector)
+    except (OSError, RuntimeError, ValueError) as exc:
+        typer.secho(f"load-executives failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
+    if connector.result.get("conflicts"):
+        raise typer.Exit(2)
 
 
 @app.command("load-openstates-organizations")
