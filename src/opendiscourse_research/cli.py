@@ -105,6 +105,7 @@ from .ingestion.fec_bulk import preview_family, register_family, stage_family
 from .ingestion.fred import ingest_manifest, ingest_series
 from .ingestion.legislators import LegislatorsConnector
 from .ingestion.openstates import download_monthly_dump, resolve_published_month
+from .ingestion.openstates_promote import promote_openstates_jurisdiction
 from .ingestion.pep_bulk import preview_pep_bulk_plan, write_pep_bulk_plan
 from .ingestion.pep_load import load_pep, stage_pep
 from .ingestion.refresh_congress import DEFAULT_REFRESH_CONGRESSES, run_refresh_congress
@@ -1139,6 +1140,30 @@ def publish_openstates_compatibility_views_command() -> None:
     except (FileNotFoundError, ValueError, psycopg.Error) as exc:
         raise typer.BadParameter(str(exc)) from None
     typer.echo("Published OpenStates compatibility views.")
+
+
+@app.command("promote-openstates")
+def promote_openstates_command(
+    jurisdiction: str = typer.Option(
+        ...,
+        "--jurisdiction",
+        help="OCD jurisdiction id (e.g. ocd-jurisdiction/country:us/state:de/government).",
+    ),
+    snapshot_key: str = typer.Option(
+        "data-2026-07",
+        "--snapshot-key",
+        help="Retained openstates.dump artifact_key in ingest.current_artifact.",
+    ),
+) -> None:
+    """Promote one state jurisdiction from read-only openstates_source FDW into core/fact (Phase 3)."""
+    try:
+        report = promote_openstates_jurisdiction(jurisdiction, snapshot_key=snapshot_key)
+    except (RuntimeError, ValueError) as exc:
+        typer.secho(f"promote-openstates failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(report, indent=2, sort_keys=True))
+    if report.get("person_conflicts"):
+        raise typer.Exit(2)
 
 
 @app.command("congress-health")

@@ -48,8 +48,9 @@ Local U.S. governance is fragmented across thousands of municipalities; `opensta
 
 1. **Primary Portable Source — Granicus Legistar Public Web API:**
    - **Pattern:** `https://webapi.legistar.com/v1/{Client}/` (public OData REST API; e.g. `nyc`, `chicago`, `seattle`, `kingcounty`, `oakland`, `boston`, etc.)
+   - **Verified live check (2026-12-16):** Unauthenticated `GET https://webapi.legistar.com/v1/seattle/bodies?$top=3` returned **HTTP 403** (401 bytes). Legistar requires a registered API token or city-specific Socrata/open-data portal; do not assume unauthenticated bulk access.
    - **Core Endpoints:** `/matters` (ordinances/resolutions), `/matters/{id}/histories` (actions), `/events` (council/committee meetings), `/eventitems/{id}/votes` (individual council member roll-call votes), `/persons` and `/officerecords` (council members & terms).
    - **Target Model:** Maps directly into `core.jurisdiction`, `core.division` (`ocd-division/country:us/state:.../place:...`), `core.organization`, `core.person`, `core.bill`, `core.roll_call`, `fact.member_vote`, with raw JSON retained in `DATA_ROOT` and `*_source_record`.
-   - **Next Gate:** Verify rate limits, terms of use, and run a bounded single-city pilot contract (e.g., Seattle or NYC) before scaling to a curated list of Legistar municipalities.
+   - **Next Gate:** Obtain a Granicus Legistar API token (or select a public Socrata/Council Data Project city portal) before running a bounded single-city pilot.
 2. **Secondary Open-Source Ecosystem — Council Data Project (CDP):**
    - Open-source Python framework (`cdp-scrapers` / `cdp-backend`) for cities/counties with meeting transcripts, legislation, and votes; evaluate for reuse (`reuse.md`) alongside Legistar.
