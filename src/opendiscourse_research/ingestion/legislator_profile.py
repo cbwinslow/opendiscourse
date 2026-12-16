@@ -177,15 +177,20 @@ def _name_facts(record: Mapping[str, Any]) -> list[dict[str, Any]]:
     return facts
 
 
-def social_accounts(record: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """One row per network. The handle and the numeric id stay together."""
+def social_accounts_with_unknown(
+    record: Mapping[str, Any],
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """Extract known social accounts plus any unlisted network field names (R24).
+
+    Unlisted networks stay in the full safety copy (``core.legislator_source_record``)
+    and are returned so the loader can mark the run partial instead of aborting
+    the entire member load.
+    """
     entry_bioguide(record, "social record")
     social = record.get("social") or {}
     if not isinstance(social, dict):
         raise ValueError("social is not a mapping")
     unknown = sorted(set(social) - SOCIAL_KEYS)
-    if unknown:
-        raise ValueError(f"unknown social field: {', '.join(unknown)}")
     rows = []
     for network, handle_key, id_key in SOCIAL_PAIRS:
         handle = str(social.get(handle_key) or "").strip() or None
@@ -193,6 +198,14 @@ def social_accounts(record: Mapping[str, Any]) -> list[dict[str, Any]]:
         if handle is None and external is None:
             continue
         rows.append({"network": network, "handle": handle, "external_id": external})
+    return rows, unknown
+
+
+def social_accounts(record: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """One row per network. Refuses unknown social fields; use ``social_accounts_with_unknown`` for partial mode."""
+    rows, unknown = social_accounts_with_unknown(record)
+    if unknown:
+        raise ValueError(f"unknown social field: {', '.join(unknown)}")
     return rows
 
 

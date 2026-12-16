@@ -38,7 +38,7 @@ Execution: one agent, in order, test first, one commit per task, PR, merge on gr
    - [x] R3: Versioned `vote_kind` classification (`passage`, `amendment`, `procedural`, `nomination`, `treaty`, `election`, `other`).
    - [ ] R5: Record decision on the 2 remaining tally mismatches (`roll_call_count_disagreements.sql`).
    - [ ] R0: End-to-end voting-path review.
-   - [ ] R24: Preserve social-account handle history and retired accounts; handle unlisted social networks as partial instead of aborting member loads.
+   - [x] R24: Preserve social-account handle history and retired accounts; handle unlisted social networks as partial instead of aborting member loads.
 3. **Federal freshness, portability & Congress 120:**
    - [x] R7, R22, R23: `load-legislators` and `sync-committee-membership` acquire latest upstream files directly.
    - [ ] R11: Clean up the 7 stuck `running` rows in `ingest.run` and attribute voting runs.

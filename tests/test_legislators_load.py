@@ -84,6 +84,10 @@ def _remove_loaded_rows() -> None:
                 "(SELECT artifact_id FROM ingest.artifact WHERE dataset_id = 'congress.legislators')"
             ),
             (
+                "DELETE FROM core.person_social_account_history WHERE source_artifact_id IN "
+                "(SELECT artifact_id FROM ingest.artifact WHERE dataset_id = 'congress.legislators')"
+            ),
+            (
                 "DELETE FROM core.person_social_account WHERE source_artifact_id IN "
                 "(SELECT artifact_id FROM ingest.artifact WHERE dataset_id = 'congress.legislators')"
             ),
@@ -960,11 +964,18 @@ def test_profile_saves_biography_and_drops_a_removed_social_account(
     (upstream / "legislators-social-media.yaml").write_text("[]\n")
     third = _load(tmp_path, monkeypatch, upstream)
     assert third.result["social_removed"] == 1
+    assert third.result["social_history_retired"] == 1
     with connect() as conn:
         left = conn.execute(
             "SELECT count(*) AS n FROM core.person_social_account WHERE bioguide = %s", (bg,)
         ).fetchone()["n"]
+        history = conn.execute(
+            "SELECT network, handle, retired_at FROM core.person_social_account_history "
+            "WHERE bioguide = %s",
+            (bg,),
+        ).fetchall()
     assert left == 0
+    assert len(history) == 1 and history[0]["retired_at"] is not None
 
 
 def test_profile_keeps_the_later_end_for_duplicate_leadership_identity(
@@ -1007,7 +1018,7 @@ def test_profile_keeps_the_later_end_for_duplicate_leadership_identity(
     assert source_records == 1
 
 
-def test_every_network_the_publisher_lists_is_stored_and_an_unlisted_one_stops_the_load(
+def test_every_network_the_publisher_lists_is_stored_and_an_unlisted_one_marks_partial(
     catalog_database: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     bg = _bioguide()
@@ -1028,12 +1039,24 @@ def test_every_network_the_publisher_lists_is_stored_and_an_unlisted_one_stops_t
         (network, f"{network}-handle", None) for network in added
     }
 
+    # Rename one handle and add an unlisted network: old handle stays in history, run is partial.
+    renamed = social.replace("threads: threads-handle", "threads: threads-renamed")
     (upstream / "legislators-social-media.yaml").write_text(
-        social + "    not_a_network: someone\n"
+        renamed + "    not_a_network: someone\n"
     )
-    with pytest.raises(ValueError, match="unknown social field: not_a_network"):
-        _load(tmp_path, monkeypatch, upstream)
-    assert _latest_run()["status"] == "failed"
+    partial_run = _load(tmp_path, monkeypatch, upstream)
+    assert partial_run.result["unlisted_social_networks"] == ["not_a_network"]
+    assert _latest_run()["status"] == "partial"
+    with connect() as conn:
+        history = conn.execute(
+            "SELECT handle, retired_at FROM core.person_social_account_history "
+            "WHERE bioguide = %s AND network = 'threads' ORDER BY handle",
+            (bg,),
+        ).fetchall()
+    assert [(r["handle"], r["retired_at"] is not None) for r in history] == [
+        ("threads-handle", True),
+        ("threads-renamed", False),
+    ]
 
 
 def test_the_network_list_cannot_be_narrowed_while_an_added_network_has_rows(

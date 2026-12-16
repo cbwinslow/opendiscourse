@@ -129,6 +129,7 @@ def publish_legislator_profile(
         source_changed = _changed(cur, "upsert_profile_source_records")
         leadership_changed = _changed(cur, "upsert_profile_leadership")
         social_changed = _changed(cur, "upsert_profile_social")
+        social_history_changed = _changed(cur, "upsert_profile_social_history")
         offices_changed = _changed(cur, "upsert_profile_offices")
         names_changed = _changed(cur, "upsert_profile_names")
         cur.execute("SELECT set_config('opendiscourse.resolver', 'on', true)")
@@ -139,6 +140,7 @@ def publish_legislator_profile(
         )
         leadership_removed = _changed(cur, "delete_absent_profile_leadership")
         social_removed = _changed(cur, "delete_absent_profile_social")
+        social_history_retired = _changed(cur, "retire_absent_profile_social_history")
         offices_removed = _changed(cur, "delete_absent_profile_offices")
         cur.execute(_query("profile_unknown_bioguides"))
         unknown = [dict(row) for row in cur.fetchall()]
@@ -150,6 +152,8 @@ def publish_legislator_profile(
         "leadership_removed": leadership_removed,
         "social_changed": social_changed,
         "social_removed": social_removed,
+        "social_history_changed": social_history_changed,
+        "social_history_retired": social_history_retired,
         "offices_changed": offices_changed,
         "offices_removed": offices_removed,
         "profile_names_changed": names_changed,
