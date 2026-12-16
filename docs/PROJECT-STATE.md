@@ -1,5 +1,16 @@
 # Project state and handoff
 
+**Phase 3 OpenStates single-state promotion pilot (Delaware) live on port 5434 (2026-12-16).**
+Built drift-gated, identifier-only state promotion pipeline (`ingestion/openstates_promote.py`,
+`research-db promote-openstates --jurisdiction <ocd_id>`). Guarded by `check_openstates_fdw_drift(conn)`
+(133/133 FDW columns), never writes to `openstates`, never name-matches people. Live Delaware pilot
+(`ocd-jurisdiction/country:us/state:de/government`, snapshot `data-2026-07`): **14** sessions, **48**
+organizations, **122** state legislators (0 conflicts), **5,464** state bills, **8,384** state roll calls,
+and **197,831** individual member votes promoted into `core`/`fact` (`68,167` OpenStates rows with
+`voter_id IS NULL` counted as `unresolved_person_votes`, never name-guessed). Second run was 100%
+idempotent (0 created/upserted). Also verified live that Granicus Legistar (`webapi.legistar.com/v1/seattle/bodies`)
+returns HTTP 403 without an API token; recorded in `docs/research/2026-12-16-all-layers-source-contracts.md`.
+
 **Phase 4A Federal Executives (`congress.executives`) live on port 5434 (2026-12-16).**
 Added portable `ExecutivesConnector` (`ingestion/executives.py`, `research-db load-executives`) downloading
 `unitedstates/congress-legislators` `executive.yaml` at pinned commit `7b6dfafc` into `DATA_ROOT` (29.8 KB).
@@ -9,7 +20,6 @@ safety copies in `core.legislator_source_record`, `95` identifiers attached). On
 (`B001005`, `multiple_owners`) was safely refused and recorded in `ingest.identity_conflict` (exit 2, partial);
 rerun was 100% idempotent (0 created/changed). Verified with `just check-fast` (798 passed) and
 `tests/test_executives_load.py` (3 passed).
-
 **OpenStates 133-column FDW drift gate live & Goal-Seek Prompt v2 ready (2026-12-16).**
 Audited all 13 `openstates_source` FDW tables (**133 / 133** columns) into `inventory/fields/openstates.dump.yaml`
 and added a fail-closed read-only drift gate (`ingestion/openstates_audit.py`, Story #100 CAP-2): verified live
