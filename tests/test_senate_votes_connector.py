@@ -54,6 +54,7 @@ from opendiscourse_research.providers.senate import (
 from opendiscourse_research.repositories.legislation import register_artifact
 from opendiscourse_research.repositories.votes import (
     SENATE_OCD_ORGANIZATION,
+    classify_roll_calls,
     senate_external_id,
 )
 
@@ -847,6 +848,22 @@ def test_a_senate_amendment_links_to_its_parent_bill_both_at_upsert_and_late(sen
     # Rerunning again is idempotent: no new links.
     third = _sync(senate)
     assert third.result["linked_to_bills_at_end"] == 0
+    assert _roll(1)["vote_kind"] == "amendment"
+    assert _roll(1)["vote_kind_version"] == "v1"
+
+    # Simulate an older unclassified row and verify classify_roll_calls backfills idempotently.
+    with connect() as conn:
+        conn.execute(
+            "UPDATE core.roll_call SET vote_kind = NULL, vote_kind_version = NULL "
+            "WHERE jurisdiction = 'us' AND legislative_session = '997'"
+        )
+        conn.commit()
+        report = classify_roll_calls(conn)
+        conn.commit()
+        again = classify_roll_calls(conn)
+    assert report["updated"] >= 2
+    assert report["by_kind"]["amendment"] >= 2
+    assert again["updated"] == 0
 
 
 def test_an_older_file_that_names_no_document_congress_links_within_its_own_congress(senate: FakeSenate) -> None:

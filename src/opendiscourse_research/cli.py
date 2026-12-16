@@ -138,6 +138,7 @@ from .repositories.people import merge_reviewed_people
 from .repositories.runs import loaded_coverage
 from .repositories.source_status import source_status
 from .repositories.votes import (
+    classify_roll_calls,
     link_house_bills,
     link_senate_bills,
     prune_provider_votes,
@@ -810,6 +811,14 @@ def prune_provider_votes_command() -> None:
     with connect() as conn:
         removed = prune_provider_votes(conn)
     typer.echo(json.dumps({"removed": removed}))
+
+
+@app.command("classify-votes")
+def classify_votes_command() -> None:
+    """Classify stored roll calls into versioned vote_kind values and report any 'other' questions."""
+    with connect() as conn:
+        report = classify_roll_calls(conn)
+    typer.echo(json.dumps(report, indent=2, sort_keys=True))
 
 
 @app.command("sync-voteview")

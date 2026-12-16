@@ -13,7 +13,7 @@ INSERT INTO core.roll_call (
   document_congress, document_type, document_number, document_name, document_title, document_short_title,
   amendment_number, amendment_to_amendment_number, amendment_to_amendment_to_amendment_number,
   amendment_to_document_number, amendment_to_document_short_title, amendment_purpose,
-  tie_breaker_by, tie_breaker_vote, bill_id
+  tie_breaker_by, tie_breaker_vote, vote_kind, vote_kind_version, bill_id
 ) VALUES (
   'us', %(congress)s, 'senate', %(external_id)s, %(occurred_at)s, %(question)s, %(result)s, %(metadata)s,
   %(organization_id)s, %(legislative_session_id)s, %(roll_number)s, %(roll_year)s, %(congress_session)s,
@@ -25,6 +25,7 @@ INSERT INTO core.roll_call (
   %(document_short_title)s, %(amendment_number)s, %(amendment_to_amendment_number)s,
   %(amendment_to_amendment_to_amendment_number)s, %(amendment_to_document_number)s,
   %(amendment_to_document_short_title)s, %(amendment_purpose)s, %(tie_breaker_by)s, %(tie_breaker_vote)s,
+  %(vote_kind)s, %(vote_kind_version)s,
   (SELECT b.bill_id FROM core.bill b
    WHERE b.jurisdiction = 'us' AND b.legislative_session = %(link_congress)s::text
      AND b.bill_type = %(link_bill_type)s AND b.bill_number = %(link_bill_number)s)
@@ -66,5 +67,7 @@ ON CONFLICT (jurisdiction, legislative_session, external_id) DO UPDATE SET
   amendment_to_document_short_title = EXCLUDED.amendment_to_document_short_title,
   amendment_purpose = EXCLUDED.amendment_purpose,
   tie_breaker_by = EXCLUDED.tie_breaker_by,
-  tie_breaker_vote = EXCLUDED.tie_breaker_vote
+  tie_breaker_vote = EXCLUDED.tie_breaker_vote,
+  vote_kind = EXCLUDED.vote_kind,
+  vote_kind_version = EXCLUDED.vote_kind_version
 RETURNING roll_call_id, (xmax = 0) AS inserted, (metadata->>'source' = 'openstates') AS openstates;

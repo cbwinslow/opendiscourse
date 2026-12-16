@@ -35,7 +35,7 @@ Execution: one agent, in order, test first, one commit per task, PR, merge on gr
 
 2. **Federal voting accuracy & completeness (active, 2026-12-16):**
    - [x] R2: Senate amendment parent-bill links (2,988 bill-backed amendments linked; 14 `Treaty Doc.` left unlinked).
-   - [ ] R3: Versioned `vote_kind` classification (`passage`, `amendment`, `procedural`, `nomination`, `treaty`, `election`, `other`).
+   - [x] R3: Versioned `vote_kind` classification (`passage`, `amendment`, `procedural`, `nomination`, `treaty`, `election`, `other`).
    - [ ] R5: Record decision on the 2 remaining tally mismatches (`roll_call_count_disagreements.sql`).
    - [ ] R0: End-to-end voting-path review.
    - [ ] R24: Preserve social-account handle history and retired accounts; handle unlisted social networks as partial instead of aborting member loads.
