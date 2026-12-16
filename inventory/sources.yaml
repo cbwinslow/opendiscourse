@@ -467,3 +467,19 @@ providers:
         identifiers: [index_id, instrument_id, trade_date]
         cadence: daily
         priority: 2
+  - id: nyc_open_data
+    name: NYC Open Data (Socrata)
+    auth: none
+    datasets:
+      - id: local.nyc_council
+        title: New York City Council legislation (bills and local laws)
+        access: Public unauthenticated Socrata JSON API (data.cityofnewyork.us/resource/6ctv-n46c.json)
+        client: httpx
+        grain: matter_id (municipal bill or local law)
+        identifiers: [matter_id, file_num, law_number]
+        cadence: daily
+        priority: 3
+        notes: >-
+          Zero-auth municipal legislation pilot proving the local government layer
+          in core.jurisdiction and core.bill. Primary sponsor is a last-name string
+          only and is preserved in metadata without person_id name-matching.

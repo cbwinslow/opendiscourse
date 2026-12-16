@@ -1,0 +1,52 @@
+dataset: local.nyc_council
+audited_on: '2026-12-16'
+origin: >-
+  https://data.cityofnewyork.us/resource/6ctv-n46c.json (NYC Open Data public
+  Socrata endpoint, zero authentication required), downloaded over HTTPS into DATA_ROOT.
+capture:
+  whole_record: core.bill.metadata
+  notes: >-
+    Every fetched JSON batch is retained verbatim in DATA_ROOT (ingest.artifact
+    with SHA-256 checksum) and each row's full upstream JSON object is stored in
+    core.bill.metadata.raw so zero fields are dropped. primary_sponsor is a
+    surname string only and is never name-matched to core.person.
+fields:
+  - name: matter_id
+    status: typed
+    where: core.bill.metadata (matter_id) and fallback bill_number
+  - name: file_num
+    status: typed
+    where: core.bill (bill_type, bill_number, legislative_session) and metadata
+  - name: title
+    status: typed
+    where: core.bill.title
+  - name: status
+    status: typed
+    where: core.bill.latest_action
+  - name: intro_date
+    status: typed
+    where: core.bill.introduced_date
+  - name: modified_date
+    status: typed
+    where: core.bill.latest_action_date
+  - name: law_number
+    status: whole_record_only
+    reason: municipal local law number preserved in core.bill.metadata
+  - name: primary_sponsor
+    status: whole_record_only
+    reason: surname-only text; preserved in core.bill.metadata without name-matching core.person
+  - name: committee
+    status: whole_record_only
+    reason: municipal committee name preserved in core.bill.metadata
+  - name: name
+    status: whole_record_only
+    reason: short bill caption preserved in core.bill.metadata
+  - name: summary
+    status: whole_record_only
+    reason: full plain-language bill summary preserved in core.bill.metadata
+  - name: agenda_date
+    status: whole_record_only
+    reason: council agenda timestamp preserved in core.bill.metadata
+  - name: previous_file_number
+    status: whole_record_only
+    reason: prior session file reference preserved in core.bill.metadata
