@@ -166,22 +166,48 @@ def _votes(root: ElementTree.Element) -> list[dict[str, Any]]:
     return votes
 
 
-def _bill_link(congress: int, document: ElementTree.Element | None) -> dict[str, Any]:
-    """The bill a roll call's document names, when it names one.
+_BILL_LABEL = re.compile(
+    r"^(H\.R\.|S\.|H\.Res\.|S\.Res\.|H\.Con\.Res\.|S\.Con\.Res\.|H\.J\.Res\.|S\.J\.Res\.)\s*([0-9]+)$"
+)
+
+
+def _bill_link(
+    congress: int,
+    document: ElementTree.Element | None,
+    amendment: ElementTree.Element | None = None,
+) -> dict[str, Any]:
+    """The bill a roll call's document or amendment parent names, when it names one.
 
     A bill lives and dies within its Congress, so an older file with no ``document_congress`` refers
-    to the roll call's own Congress. Anything that is not a bill (a nomination, a treaty, an
-    amendment, an empty block) links to nothing: it stays in the document columns as printed.
+    to the roll call's own Congress. First checks the ``<document>`` block; if that does not name
+    one of the eight bill types (for example ``S.Amdt.`` or an empty block), falls back to
+    ``<amendment>/<amendment_to_document_number>`` when it matches an official bill label.
+    Nominations, treaties (``Treaty Doc.``), and blank blocks link to nothing.
     """
     empty = {"link_congress": None, "link_bill_type": None, "link_bill_number": None}
-    if document is None:
-        return empty
-    bill_type = BILL_TYPES.get(_text(document, "document_type") or "")
-    number = _text(document, "document_number")
-    if bill_type is None or number is None or not number.isdigit():
-        return empty
-    stated = _int(_text(document, "document_congress"), "document_congress")
-    return {"link_congress": stated or congress, "link_bill_type": bill_type, "link_bill_number": number}
+    stated = (
+        _int(_text(document, "document_congress"), "document_congress")
+        if document is not None
+        else None
+    )
+    if document is not None:
+        bill_type = BILL_TYPES.get(_text(document, "document_type") or "")
+        number = _text(document, "document_number")
+        if bill_type is not None and number is not None and number.isdigit():
+            return {
+                "link_congress": stated or congress,
+                "link_bill_type": bill_type,
+                "link_bill_number": number,
+            }
+    if amendment is not None:
+        parent = _text(amendment, "amendment_to_document_number") or ""
+        if match := _BILL_LABEL.match(parent):
+            return {
+                "link_congress": stated or congress,
+                "link_bill_type": BILL_TYPES[match[1]],
+                "link_bill_number": match[2],
+            }
+    return empty
 
 
 def parse_senate_vote(data: bytes) -> SenateVote:
@@ -249,7 +275,7 @@ def parse_senate_vote(data: bytes) -> SenateVote:
         "not_voting_total": _count(counts, "absent"),
         "tie_breaker_by": block(tie, "by_whom"),
         "tie_breaker_vote": block(tie, "tie_breaker_vote"),
-        **_bill_link(congress, document),
+        **_bill_link(congress, document, amendment),
     }
     roll["result"] = normalize_result(roll["vote_result"])
     notes = []

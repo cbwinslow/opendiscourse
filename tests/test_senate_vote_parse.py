@@ -264,3 +264,30 @@ def test_position_normalization(word: str, expected: str) -> None:
 )
 def test_result_normalization_keeps_only_plain_outcomes(text: str | None, expected: str | None) -> None:
     assert normalize_result(text) == expected
+
+
+def test_amendment_roll_call_extracts_parent_bill_link_and_ignores_treaties() -> None:
+    amend_doc = (
+        "<document><document_congress>118</document_congress><document_type>S.Amdt.</document_type>"
+        "<document_number>931</document_number><document_name>S.Amdt. 931</document_name></document>"
+        "<amendment><amendment_number>S.Amdt. 931</amendment_number>"
+        "<amendment_to_document_number>S.Con.Res. 11</amendment_to_document_number></amendment>"
+    )
+    parsed = parse_senate_vote(_doc(_member(), amend_doc))
+    assert (
+        parsed.roll["link_congress"],
+        parsed.roll["link_bill_type"],
+        parsed.roll["link_bill_number"],
+    ) == (118, "sconres", "11")
+
+    treaty_doc = (
+        "<document><document_congress>118</document_congress><document_type/><document_number/></document>"
+        "<amendment><amendment_number>S.Amdt. 4895</amendment_number>"
+        "<amendment_to_document_number>Treaty Doc. 118-5</amendment_to_document_number></amendment>"
+    )
+    treaty = parse_senate_vote(_doc(_member(), treaty_doc))
+    assert (
+        treaty.roll["link_congress"],
+        treaty.roll["link_bill_type"],
+        treaty.roll["link_bill_number"],
+    ) == (None, None, None)

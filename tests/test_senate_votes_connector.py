@@ -817,6 +817,38 @@ def test_a_bill_loaded_after_its_roll_call_is_linked_by_the_next_run_without_a_d
     assert connector.result["linked_to_bills_at_end"] == 1
 
 
+def test_a_senate_amendment_links_to_its_parent_bill_both_at_upsert_and_late(senate: FakeSenate) -> None:
+    amend_doc = (
+        f"<document><document_congress>{CONGRESS}</document_congress><document_type>S.Amdt.</document_type>"
+        "<document_number>931</document_number><document_name>S.Amdt. 931</document_name></document>"
+    )
+    amend_parent_1 = (
+        "<amendment><amendment_number>S.Amdt. 931</amendment_number>"
+        "<amendment_to_document_number>S. 10</amendment_to_document_number></amendment>"
+    )
+    amend_parent_2 = (
+        "<amendment><amendment_number>S.Amdt. 932</amendment_number>"
+        "<amendment_to_document_number>H.R. 20</amendment_to_document_number></amendment>"
+    )
+    senate.publish(YEAR, 1, _vote_xml(1, document=amend_doc, amendment=amend_parent_1, question="On the Amendment"), modified=MODIFIED)
+    senate.publish(YEAR, 2, _vote_xml(2, document=amend_doc, amendment=amend_parent_2, question="On the Amendment"), modified=MODIFIED)
+    parent_1 = _add_bill("s", 10)
+
+    first = _sync(senate)
+    assert str(_roll(1)["bill_id"]) == parent_1
+    assert _roll(2)["bill_id"] is None
+    assert first.result["linked_to_bills_at_end"] == 0
+
+    parent_2 = _add_bill("hr", 20)
+    second = _sync(senate)
+    assert str(_roll(2)["bill_id"]) == parent_2
+    assert second.result["linked_to_bills_at_end"] == 1
+
+    # Rerunning again is idempotent: no new links.
+    third = _sync(senate)
+    assert third.result["linked_to_bills_at_end"] == 0
+
+
 def test_an_older_file_that_names_no_document_congress_links_within_its_own_congress(senate: FakeSenate) -> None:
     old = (
         "<document><document_type>H.R.</document_type><document_number>2</document_number>"
