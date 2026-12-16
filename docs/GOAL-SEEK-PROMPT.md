@@ -1,79 +1,76 @@
-# Goal-Seek Prompt: OpenDiscourse Master Data & Verification Loop
+# Goal-Seek Prompt (v2 — Phases 3–5): All-Layers Data, Refresh, and Cross-Domain Joins
 
-Use this prompt with `/goal` when you want an agent to work thoroughly through the OpenDiscourse
-data-pipeline backlog with mandatory testing, independent review loops, and zero silent data loss.
+Use this prompt with `/goal` when you want an agent to continue building OpenDiscourse with
+strict test gates, independent review loops, portability guarantees, and zero silent data loss.
 
 ---
 
 ```text
-GOAL: Make OpenDiscourse a rock-solid, portable, zero-data-loss U.S. public-policy research
-warehouse (federal first, then state via OpenStates promotion, then executives/governors and
-local governments) where every fact is normalized, linked by official identifiers, and traceable
-to retained official source files.
+GOAL: Expand OpenDiscourse from its verified, normalized federal Congress baseline (PRs #158-#164)
+into a complete, portable, zero-data-loss U.S. public-policy warehouse covering ALL layers of
+government (Federal Congress + Executives, State Legislatures, State Governors, Local Governments)
+and cross-domain policy/economic/financial joins.
 
-BEFORE TOUCHING ANY CODE OR DATA:
-1. Read AGENTS.md, docs/PROJECT-STATE.md, _bmad-output/specs/spec-voting-first-redesign/SPEC.md,
-   and _bmad-output/specs/spec-voting-first-redesign/plan.md.
-2. Follow the hierarchy of truth: current code+tests > migrations/schema > ADRs > active spec >
-   GitHub > memory.
-3. Obey all non-negotiable invariants:
-   - Never name-match people (BioGuide / official IDs only).
-   - Never overwrite or delete retained source artifacts in DATA_ROOT.
-   - Never write to the read-only `openstates` database; promote from `openstates_source` into
-     `opendiscourse` (`core`/`fact`).
-   - Never ship machine-specific paths; every loader must run `download -> inventory -> ingest`
-     into DATA_ROOT on any citizen's fresh checkout.
-   - Never truncate or silently drop publisher fields: keep 100% lossless full-record safety
-     copies alongside typed searchable columns, and record every field in `inventory/fields/`.
-   - Stop and ask the operator before starting any new bulk download without a capacity preview,
-     enabling unattended timers (needs approved byte limit), or opening Congress 120.
+ALREADY COMPLETED & LIVE ON PORT 5434 (do NOT redo):
+- Federal Congress 106-119 normalized: 12,770 people, 45,536 terms, 559 committees, 3,919 seats,
+  194,367 bills, 4,283 laws, 135,136 bill text records, 23,413 roll calls, 7,394,356 member votes.
+- R1 + R2: 19,696 roll calls linked to bills (14,662 House + 5,034 Senate incl. 2,988 amendments).
+- R3: 100% of roll calls classified with versioned vote_kind (v1).
+- R24: core.person_social_account_history preserves all handle renames and retired accounts;
+  unlisted social networks mark the run partial instead of aborting.
+- R11: 0 stuck running rows; research-db expire-stale-runs available.
+- R6: Portable research-db refresh-congress command + opt-in systemd templates.
+- Phase 2: All 4 federal politician profile dbt marts live and tested (mart_member_voting_profile,
+  mart_member_vote_history, mart_member_legislative_profile, mart_member_current_committees).
+- Security: Dependabot #32 resolved (semver 3.2.1).
+- OpenStates Story #100 drift gate: inventory/fields/openstates.dump.yaml (all 133 FDW columns)
+  and ingestion/openstates_audit.py fail closed on any unmapped upstream column.
 
-EXECUTION QUEUE (work in strict order, one cohesive PR per item, squash-merge on green CI,
-and return the workspace checkout to `main` when done):
-1. R3 (Vote Kind): Add versioned `vote_kind` classification (passage, amendment, procedural,
-   nomination, treaty, election, other) from official question text; backfill live `core.roll_call`;
-   report any unmatched text in `other`.
-2. R24 (Social Handle History): Preserve historical social-media handles and retired accounts on
-   `core.person_social_account` (do not overwrite or hard-delete history), and handle newly added
-   unlisted social networks by keeping the full safety copy and marking the run partial instead of
-   aborting the whole member load.
-3. R11 (Stuck Runs & Attribution): Mark the 7 dead `running` rows in `ingest.run` failed with
-   evidence and ensure voting loaders record targets cleanly.
-4. R6 + R9 (Portable Refresh): Build `research-db refresh-congress` running legislators,
-   committees, bills, bill text, votes, and bill-linking in dependency order, resumable and
-   idempotent. Generate the exact capacity preview for refreshing 119th Congress bills/text/votes
-   and for the unattended systemd timer, and present the size preview for operator approval.
-5. R8 (Congress 120): Prepare the official manifest and capacity preview for Congress 120
-   (starting 2027-01-03) and present for operator approval.
-6. Phase 2 (Federal Voting Profiles): Build dbt `mart` models (attendance, party agreement,
-   split-party agreement, legislation, current committees) with versioned definitions,
-   denominators, and drill-through to official roll calls.
-7. Phase 3 (State Legislatures — OpenStates Promotion, Issues #100–#102): Complete the read-only
-   field disposition audit on `openstates_source`, then promote state jurisdictions, sessions,
-   people, memberships, bills, and votes into `core`/`fact` with full provenance and portability.
-8. Phase 4 (Executives & Local Governments): Add `executive.yaml` (Presidents/VPs), then write
-   verified source contracts and Connectors for Governors (terms, OpenStates veto actions,
-   verified executive-order sources) and Local Governments (Granicus Legistar API / Council Data
-   Project).
+NON-NEGOTIABLE RULES:
+1. Read AGENTS.md, docs/PROJECT-STATE.md, and docs/research/2026-12-16-all-layers-source-contracts.md.
+2. Never name-match people (official IDs only: BioGuide, OCD, LIS, ICPSR, verified bridges).
+3. Never overwrite or delete retained source files in DATA_ROOT.
+4. Keep opendiscourse (core/fact) as the single master database; NEVER write to the read-only
+   openstates database.
+5. Every Connector must be 100% portable (download -> inventory -> ingest into DATA_ROOT; zero
+   machine-specific paths).
+6. Stop and ask operator approval before: enabling unattended download timers (needs byte limit),
+   opening Congress 120 (starts 2027-01-03), or starting any new multi-GB bulk transfer without a
+   capacity preview.
 
-MANDATORY REVIEW & VERIFICATION LOOP (repeat for EVERY PR):
-1. Write tests FIRST (unit tests + DB tests covering happy path, failure, idempotency, resume,
-   and provenance).
-2. Run deterministic gates:
-   - `just check-fast` (must exit 0)
-   - Affected DB tests via `uv run pytest tests/<file>.py` WITHOUT `-n` (must exit 0)
-   - If schema changed: `uv run python scripts/render_baseline_ddl.py --check` (must exit 0)
-3. Run an independent review pass checking:
-   - Any silent data loss, truncation, or unrecorded fields?
-   - Any name-based joins, stale links on refresh, or machine-specific paths?
-   - Any SQL injection risk (bound parameters only) or missing provenance columns?
-   - Fix every material finding and re-run the full gate suite before opening/merging the PR.
-4. Apply approved changes to the live warehouse (`postgresql:///opendiscourse?port=5434`), verify
-   exact live row counts and zero regressions, and update `docs/PROJECT-STATE.md` and
-   `_bmad-output/specs/spec-voting-first-redesign/plan.md`.
+EXECUTION QUEUE (one cohesive PR per item, squash-merge on green CI, leave main checked out):
+1. R6/R9 + R8 (once operator approves 2 GB daily limit & Congress 120):
+   - Run `research-db refresh-congress --congress 119` to bring bills/text/votes current, rebuild
+     dbt profile marts, and enable `od-refresh-congress.timer`.
+   - Open Congress 120 with official GovInfo manifest and capacity preview.
+2. Phase 4A — Federal Executives (`congress.executives`, ~30 KB, CC0):
+   - Add Connector `ingestion/executives.py` downloading `executive.yaml` from
+     `unitedstates/congress-legislators` into DATA_ROOT, storing lossless safety copies in
+     `core.legislator_source_record`, linking the 67/80 BioGuide Presidents/VPs to existing
+     `core.person` rows, and loading presidential/VP terms into `core.membership`.
+3. Phase 3 — State Legislatures Promotion (OpenStates, Issues #101-#102):
+   - Run `check_openstates_fdw_drift(conn)` as a mandatory pre-flight gate.
+   - Build a bounded single-state pilot promotion first (e.g. one state's jurisdictions, sessions,
+     organizations, posts, people, bills, actions, sponsorships, vote events, and person votes)
+     into `core`/`fact` with full provenance and idempotency tests, then scale to all 56
+     state/territory jurisdictions.
+4. Phase 4B — State Governors & Local Governments:
+   - Governors: promote veto/signing actions from OpenStates bills; verify and contract a portable
+     historical governor-terms dataset (Harvard Dataverse/ICPSR) and executive-order source
+     (QuantGov) before coding Connectors.
+   - Local Governments: verify terms/rate limits and build a bounded single-city Granicus Legistar
+     Connector pilot (`https://webapi.legistar.com/v1/{Client}`) mapping ordinances, actions,
+     council members, and roll-call votes into `core`/`fact`.
+5. Phase 5 — Cross-Domain Joins & Bill Impact Analysis:
+   - FEC campaign finance (reviewed candidate/committee identifier bridge), STOCK Act disclosures,
+     district-linked Census/ACS/AHS housing (Epic 10), FRED macro series, and FBI crime data.
+   - Bill text chunking/search and optional static HTML politician profile pages over the dbt marts.
 
-REPORTING STYLE:
-Follow the operator reply rules in AGENTS.md: plain answer first, explain technical terms the first
-time, give options with a recommendation whenever a decision is needed, never hide a risk or
-failed check, and end with what happens next.
+MANDATORY REVIEW & VERIFICATION LOOP (every PR):
+1. Tests first (unit + DB tests covering happy path, failure, idempotency, resume, provenance).
+2. Run `just check-fast`, affected DB tests WITHOUT `-n`, and `scripts/render_baseline_ddl.py --check`
+   (whenever schema changes; all migrations MUST be adoption-safe with IF NOT EXISTS / IF EXISTS).
+3. Audit for silent data loss, name-matching, slow SQL plans (check Hash Join vs Nested Loop),
+   and portability violations before opening/merging each PR.
+4. Update `docs/PROJECT-STATE.md` and leave workspace checked out on `main`.
 ```
