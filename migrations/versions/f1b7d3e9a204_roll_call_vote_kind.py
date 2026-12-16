@@ -10,7 +10,6 @@ Revises: e5a3f9c1b846
 
 from collections.abc import Sequence
 
-import sqlalchemy as sa
 from alembic import op
 
 revision: str = "f1b7d3e9a204"
@@ -22,19 +21,28 @@ _ALLOWED = "'passage', 'amendment', 'procedural', 'nomination', 'treaty', 'elect
 
 
 def upgrade() -> None:
-    """Add vote_kind and vote_kind_version with an allowed-value check."""
-    op.add_column("roll_call", sa.Column("vote_kind", sa.Text(), nullable=True), schema="core")
-    op.add_column("roll_call", sa.Column("vote_kind_version", sa.Text(), nullable=True), schema="core")
-    op.create_check_constraint(
-        "roll_call_vote_kind_check",
-        "roll_call",
-        f"vote_kind IS NULL OR vote_kind IN ({_ALLOWED})",
-        schema="core",
+    """Add vote_kind and vote_kind_version (idempotently for bootstrap adoption)."""
+    op.execute("ALTER TABLE core.roll_call ADD COLUMN IF NOT EXISTS vote_kind TEXT")
+    op.execute("ALTER TABLE core.roll_call ADD COLUMN IF NOT EXISTS vote_kind_version TEXT")
+    op.execute(
+        f"""
+        DO $$ BEGIN
+            IF NOT EXISTS (
+                SELECT 1 FROM pg_constraint
+                WHERE conname = 'roll_call_vote_kind_check'
+                  AND conrelid = 'core.roll_call'::regclass
+            ) THEN
+                ALTER TABLE core.roll_call
+                    ADD CONSTRAINT roll_call_vote_kind_check
+                    CHECK (vote_kind IS NULL OR vote_kind IN ({_ALLOWED}));
+            END IF;
+        END $$
+        """
     )
 
 
 def downgrade() -> None:
     """Drop vote_kind check constraint and columns."""
-    op.drop_constraint("roll_call_vote_kind_check", "roll_call", schema="core", type_="check")
-    op.drop_column("roll_call", "vote_kind_version", schema="core")
-    op.drop_column("roll_call", "vote_kind", schema="core")
+    op.execute("ALTER TABLE core.roll_call DROP CONSTRAINT IF EXISTS roll_call_vote_kind_check")
+    op.execute("ALTER TABLE core.roll_call DROP COLUMN IF EXISTS vote_kind_version")
+    op.execute("ALTER TABLE core.roll_call DROP COLUMN IF EXISTS vote_kind")
