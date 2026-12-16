@@ -1,0 +1,10 @@
+[Unit]
+Description=Run OpenDiscourse federal Congress refresh daily at 05:15 UTC (R6)
+
+[Timer]
+OnCalendar=*-*-* 05:15:00 UTC
+Persistent=true
+RandomizedDelaySec=15m
+
+[Install]
+WantedBy=timers.target
