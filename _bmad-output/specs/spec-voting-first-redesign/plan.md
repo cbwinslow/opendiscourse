@@ -33,10 +33,21 @@ Execution: one agent, in order, test first, one commit per task, PR, merge on gr
 
 ## Later batches (plan each when reached)
 
-2. R2 Senate amendment links (read the parent-document fields; parent may not be a bill),
-   R3 vote kind, R5 mismatches (the comparison in `roll_call_count_disagreements.sql`
-   already counts Guilty/Not Guilty; start there), R0 review.
-3. R7, R6, R9, R8, R11, R10. The unattended timer needs an operator-approved size limit.
-4. Profiles and static pages.
-5. R14-R18. R14: tools in use are Antigravity/Gemini, Claude, Codex, OpenCode; confirm from
-   each tool's documentation which folders it reads before removing any.
+2. **Federal voting accuracy & completeness (active, 2026-12-16):**
+   - [x] R2: Senate amendment parent-bill links (2,988 bill-backed amendments linked; 14 `Treaty Doc.` left unlinked).
+   - [ ] R3: Versioned `vote_kind` classification (`passage`, `amendment`, `procedural`, `nomination`, `treaty`, `election`, `other`).
+   - [ ] R5: Record decision on the 2 remaining tally mismatches (`roll_call_count_disagreements.sql`).
+   - [ ] R0: End-to-end voting-path review.
+   - [ ] R24: Preserve social-account handle history and retired accounts; handle unlisted social networks as partial instead of aborting member loads.
+3. **Federal freshness, portability & Congress 120:**
+   - [x] R7, R22, R23: `load-legislators` and `sync-committee-membership` acquire latest upstream files directly.
+   - [ ] R11: Clean up the 7 stuck `running` rows in `ingest.run` and attribute voting runs.
+   - [ ] R6 + R9: Single portable `refresh-congress` command, size preview + operator-approved limit for systemd timer, refresh 119th bills/text/votes.
+   - [ ] R8: Open Congress 120 (starts 2027-01-03) with manifest, capacity preview, and operator approval.
+   - [ ] R10: Profile and speed up `research-db coverage`.
+4. **Profiles and static pages (Phase 2):** dbt `mart` models (attendance, party agreement, split-party agreement, legislation, committees) and static HTML pages.
+5. **All-layers expansion (Phases 3–5, operator mandate 2026-12-16):**
+   - State legislatures: complete OpenStates read-only audit (Issue #100) and promote into `core`/`fact` (Issues #101–#102) — keep `opendiscourse` as master, never write into the `openstates` dump.
+   - Executives & local governments: add `executive.yaml` (Presidents/VPs), then write verified source contracts and connectors for Governors (terms + OpenStates veto actions + verified executive-order source) and Local Governments (Granicus Legistar API / Council Data Project).
+   - Cross-domain joins: Campaign finance (FEC), STOCK Act disclosures, Census/ACS/AHS housing, FRED, and FBI crime data onto the verified `core.person` and `core.division` backbone.
+6. **Tidy-up:** R14–R18. R14: tools in use are Antigravity/Gemini, Claude, Codex, OpenCode; confirm from each tool's documentation which folders it reads before removing any.

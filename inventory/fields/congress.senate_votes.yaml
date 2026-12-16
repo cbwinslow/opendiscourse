@@ -57,8 +57,8 @@ fields:
   reason: the block is absent on a few 2021 rolls (the objection votes of 6 January), then all six columns are NULL
 - name: document link to a bill
   status: typed
-  where: core.roll_call.bill_id (set when document_type is H.R., S., H.Res., S.Res., H.Con.Res., S.Con.Res., H.J.Res. or S.J.Res. and core.bill holds that Congress, type and number; never by title; where an older file omits document_congress the roll call's own Congress is used, since a bill lives and dies within its Congress; nominations, treaties and amendments link to nothing)
-  reason: derived from the document block, not a field of the file; re-run at the end of every sync so a bill loaded later is linked
+  where: core.roll_call.bill_id (set when document_type is H.R., S., H.Res., S.Res., H.Con.Res., S.Con.Res., H.J.Res. or S.J.Res., or when an amendment roll call's amendment_to_document_number names one of those eight bill types, and core.bill holds that Congress, type and number; never by title; where an older file omits document_congress the roll call's own Congress is used, since a bill lives and dies within its Congress; nominations and treaties link to nothing)
+  reason: derived from the document/amendment blocks, not a field of the file; re-run at the end of every sync so a bill loaded later is linked
 - name: 'amendment: amendment_number, amendment_to_amendment_number, amendment_to_amendment_to_amendment_number, amendment_to_document_number, amendment_to_document_short_title, amendment_purpose'
   status: typed
   where: core.roll_call.amendment_number (the column the House's amendment-num fills), amendment_to_amendment_number, amendment_to_amendment_to_amendment_number, amendment_to_document_number, amendment_to_document_short_title, amendment_purpose

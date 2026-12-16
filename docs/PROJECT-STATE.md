@@ -1,5 +1,20 @@
 # Project state and handoff
 
+**R2 Senate amendment bill links live, completeness audit, and goal-seek loop (2026-12-16).**
+Audited all federal legislative field checklists (`inventory/fields/congress.*.yaml`): zero silent truncation
+(every source retains its raw file plus a lossless JSON safety copy in `core.*_source_record`). Confirmed
+architecture: keep `opendiscourse` (`core`/`fact`) as the single master database and promote OpenStates state
+data from read-only `openstates_source` FDW rather than inserting federal data into OpenStates (ADR-0002).
+Live R2 finding: **2,988** Senate amendment roll calls (initially estimated at 603) named a loaded parent bill
+in `amendment_to_document_number` (14 others named `Treaty Doc.` and stay unlinked). Updated
+`senate_vote_parse.py` and `sql/query/votes/link_senate_roll_call_bills.sql` (using a CTE hash-join key),
+ran `research-db link-vote-bills` on live port 5434 (**2,988** new Senate bill links; total Senate linked rose
+from 2,046 to **5,034**, total linked roll calls **19,696**; rerun linked 0). Added **R24** to
+`_bmad-output/specs/spec-voting-first-redesign/SPEC.md` (preserve social-account handle history and retired
+accounts; treat newly added unlisted social networks as partial runs) and drafted `docs/GOAL-SEEK-PROMPT.md`
+for `/goal` review-and-test loops. Open next: R3 (`vote_kind`), R24, R11 (7 stuck runs), R6/R9 (portable
+`refresh-congress` + 119th refresh), R8 (Congress 120 starts 2027-01-03).
+
 **Refresh inputs fixed and members reloaded (2026-11-27, second session).** Merged #150-#153. `load-legislators`
 and `sync-committee-membership` now download the publisher's latest commit (R7, R22). Live port 5434 is at revision
 `e5a3f9c1b846` (eight more social networks). Both loads ran from `unitedstates/congress-legislators` commit
