@@ -5,9 +5,14 @@ sources:
     schema: core
     tables:
       - name: bill
+      - name: bill_action
       - name: bill_law
       - name: roll_call
       - name: geography
+      - name: jurisdiction
+      - name: membership
+      - name: organization
+      - name: organization_identifier
       - name: person
       - name: person_identifier
       - name: bill_sponsorship

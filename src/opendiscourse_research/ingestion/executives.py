@@ -149,7 +149,31 @@ def parse_executives(content: bytes) -> list[ExecutiveRecord]:
                 raw=entry,
             )
         )
-    return parsed
+    # Drop identifiers shared across >1 executive in the upstream file (e.g.
+    # icpsr_prez=99883 assigned to both James Buchanan and John Breckinridge);
+    # the full unmodified upstream block stays preserved in raw/source_record.
+    id_counts: dict[Identifier, int] = {}
+    for rec in parsed:
+        for ident in set(rec.identifiers):
+            id_counts[ident] = id_counts.get(ident, 0) + 1
+    shared_ids = {ident for ident, count in id_counts.items() if count > 1}
+    if not shared_ids:
+        return parsed
+    return [
+        ExecutiveRecord(
+            member_key=rec.member_key,
+            bioguide_key=rec.bioguide_key,
+            full_name=rec.full_name,
+            given_name=rec.given_name,
+            family_name=rec.family_name,
+            birthday=rec.birthday,
+            gender=rec.gender,
+            identifiers=tuple(i for i in rec.identifiers if i not in shared_ids),
+            terms=rec.terms,
+            raw=rec.raw,
+        )
+        for rec in parsed
+    ]
 
 
 def _ensure_executive_organization(cur: Any) -> str:

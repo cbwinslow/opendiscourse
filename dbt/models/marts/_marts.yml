@@ -89,3 +89,53 @@ models:
         tests: [not_null]
       - name: coverage_scope
         tests: [not_null]
+
+  - name: mart_state_member_voting_profile
+    description: >
+      One row per promoted state/territory legislator x jurisdiction x session x
+      chamber with attendance and vote tallies derived from core/fact.
+    columns:
+      - name: person_id
+        tests: [not_null]
+      - name: jurisdiction
+        tests: [not_null]
+      - name: legislative_session
+        tests: [not_null]
+      - name: chamber
+        tests: [not_null]
+      - name: total_recorded_votes
+        tests: [not_null]
+      - name: metric_version
+        tests: [not_null]
+
+  - name: mart_governor_bill_actions
+    description: >
+      State Governor executive actions (signings, vetoes, overrides, receipts,
+      and enactments) extracted from promoted core.bill_action rows.
+    columns:
+      - name: bill_action_id
+        tests: [not_null, unique]
+      - name: bill_id
+        tests: [not_null]
+      - name: jurisdiction
+        tests: [not_null]
+      - name: action_category
+        tests: [not_null]
+      - name: metric_version
+        tests: [not_null]
+
+  - name: mart_executive_terms
+    description: >
+      U.S. Presidential and Vice-Presidential terms linked by person_id and
+      BioGuide ID to their Congressional voting and sponsorship history.
+    columns:
+      - name: membership_id
+        tests: [not_null, unique]
+      - name: person_id
+        tests: [not_null]
+      - name: role
+        tests: [not_null]
+      - name: start_date
+        tests: [not_null]
+      - name: metric_version
+        tests: [not_null]
