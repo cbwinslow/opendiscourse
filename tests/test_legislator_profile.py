@@ -6,6 +6,7 @@ from opendiscourse_research.ingestion.legislator_profile import (
     odd_genders,
     person_facts,
     social_accounts,
+    social_accounts_with_unknown,
 )
 from opendiscourse_research.ingestion.legislator_terms import parse_terms
 
@@ -60,6 +61,17 @@ def test_a_new_social_field_is_refused() -> None:
         assert "friendster" in str(exc)
     else:
         raise AssertionError("expected the new field to be refused")
+
+
+def test_social_accounts_with_unknown_keeps_known_and_reports_unlisted() -> None:
+    rows, unknown = social_accounts_with_unknown(
+        {
+            "id": {"bioguide": "R000600"},
+            "social": {"twitter": "RepAmata", "friendster": "someone", "myspace": "old"},
+        }
+    )
+    assert rows == [{"network": "twitter", "handle": "RepAmata", "external_id": None}]
+    assert unknown == ["friendster", "myspace"]
 
 
 def test_an_office_needs_both_coordinates() -> None:

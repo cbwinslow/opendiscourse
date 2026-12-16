@@ -55,6 +55,7 @@ PERSON_REFERENCES = (
     "core.voteview_member",
     "core.person_leadership",
     "core.person_social_account",
+    "core.person_social_account_history",
     "core.district_office",
 )
 

@@ -1589,6 +1589,44 @@ core_person_social_account = Table(
     schema="core",
 )
 
+core_person_social_account_history = Table(
+    "person_social_account_history",
+    SQLModel.metadata,
+    Column(
+        "person_social_account_history_id",
+        PostgreSQLUUID(as_uuid=True),
+        primary_key=True,
+        server_default=text("gen_random_uuid()"),
+    ),
+    Column("person_id", PostgreSQLUUID(as_uuid=True), ForeignKey("core.person.person_id", ondelete="CASCADE")),
+    Column("bioguide", Text, nullable=False),
+    Column("network", Text, nullable=False),
+    Column("handle", Text),
+    Column("external_id", Text),
+    Column("first_seen_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
+    Column("last_seen_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
+    Column("retired_at", DateTime(timezone=True)),
+    Column("source_artifact_id", PostgreSQLUUID(as_uuid=True), ForeignKey("ingest.artifact.artifact_id"), nullable=False),
+    Column("run_id", PostgreSQLUUID(as_uuid=True), ForeignKey("ingest.run.run_id"), nullable=False),
+    CheckConstraint("btrim(bioguide) <> ''", name="person_social_account_history_bioguide_check"),
+    CheckConstraint("btrim(network) <> ''", name="person_social_account_history_network_check"),
+    CheckConstraint(
+        "handle IS NOT NULL OR external_id IS NOT NULL",
+        name="person_social_account_history_value_check",
+    ),
+    Index(
+        "person_social_account_history_identity_idx",
+        "bioguide",
+        "network",
+        "handle",
+        "external_id",
+        unique=True,
+        postgresql_nulls_not_distinct=True,
+    ),
+    Index("person_social_account_history_person_idx", "person_id"),
+    schema="core",
+)
+
 
 core_district_office = Table(
     "district_office",

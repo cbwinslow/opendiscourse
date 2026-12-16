@@ -1,5 +1,12 @@
 # Project state and handoff
 
+**R24 social-account handle history live (2026-12-16).**
+Applied Alembic revision `a9c4e2b81f30` (`core.person_social_account_history`), backfilled all 2,068 current
+social accounts into history (`active_history = 2,068`), registered on `PERSON_REFERENCES`, wired upsert +
+non-destructive retirement on rename/drop, and changed unlisted social networks to preserve the full safety
+copy and mark the run `partial` instead of aborting the whole member load. Verified with `just check-fast`
+(789 passed) and `tests/test_legislators_load.py` (37 passed).
+
 **R3 `vote_kind` live across all 23,413 roll calls (2026-12-16).**
 Applied Alembic revision `f1b7d3e9a204` (`core.roll_call.vote_kind` + `vote_kind_version`, CHECK constraint)
 and ran `research-db classify-votes` on live port 5434 (`version = v1`): 7,808 passage, 6,942 amendment,

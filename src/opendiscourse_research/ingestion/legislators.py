@@ -41,7 +41,7 @@ from .legislator_profile import (
     load_yaml,
     odd_genders,
     person_facts,
-    social_accounts,
+    social_accounts_with_unknown,
 )
 from .legislator_terms import Term, parse_terms, plan_term
 
@@ -174,6 +174,7 @@ class LegislatorsConnector:
         self._people: dict[str, list[Legislator]] = {}
         self._records: dict[str, list[dict[str, Any]]] = {}
         self._social: list[dict[str, Any]] = []
+        self._unlisted_social_networks: list[str] = []
         self._offices: list[dict[str, Any]] = []
         self._commit_date = ""
         self._shared: list[dict[str, Any]] = []
@@ -273,8 +274,11 @@ class LegislatorsConnector:
         for name in FILES:
             for record in self._records[name]:
                 person_facts(record)
+        unlisted_networks: set[str] = set()
         for record in self._social:
-            social_accounts(record)
+            _, unknown_fields = social_accounts_with_unknown(record)
+            unlisted_networks.update(unknown_fields)
+        self._unlisted_social_networks = sorted(unlisted_networks)
         for record in self._offices:
             district_offices(record)
         self._report("parsed legislators")
@@ -351,6 +355,7 @@ class LegislatorsConnector:
             ),
             "upstream_commit": self._commit,
             "shared_upstream_identifiers": self._shared,
+            "unlisted_social_networks": self._unlisted_social_networks,
         }
         if self._run is not None:
             self._run.record_count = counts["legislators"]
@@ -468,7 +473,8 @@ class LegislatorsConnector:
         for record in self._social:
             bioguide = entry_bioguide(record, social_name)
             sources.append((social_name, bioguide, bioguide, dump(record), social_artifact, run))
-            for account in social_accounts(record):
+            accounts, _ = social_accounts_with_unknown(record)
+            for account in accounts:
                 social_rows.append(
                     (
                         bioguide,
@@ -542,6 +548,7 @@ class LegislatorsConnector:
                 or self.result["terms_unresolved"]
                 or self.result["profile_unknown_bioguides"]
                 or self.result["profile_unexpected_genders"]
+                or self.result["unlisted_social_networks"]
             )
             if failure is None and needs_review:
                 self._write_review_report(ctx)
