@@ -16,6 +16,7 @@ from uuid import UUID
 
 from psycopg.types.json import Jsonb
 
+from ..ingestion.vote_kind import VOTE_KIND_VERSION, classify_vote_kind
 from .billstatus import superseded_artifact_ids
 
 _QUERY_ROOT = Path(__file__).resolve().parents[3] / "sql" / "query" / "votes"
@@ -291,6 +292,42 @@ def prune_provider_votes(conn: Any) -> int:
     with conn.cursor() as cur:
         cur.execute(_query("delete_provider_votes_on_official_rolls"), {"roll_call_ids": None})
         return cur.rowcount
+
+
+def classify_roll_calls(conn: Any) -> dict[str, Any]:
+    """Classify unclassified or stale-version rows in ``core.roll_call`` and report any ``other`` texts."""
+    counts: dict[str, int] = {}
+    other_questions: dict[str, int] = {}
+    with conn.cursor() as cur:
+        cur.execute(
+            _query("list_roll_calls_for_classification"),
+            {"version": VOTE_KIND_VERSION},
+        )
+        rows = cur.fetchall()
+        updates: list[dict[str, Any]] = []
+        for row in rows:
+            kind = classify_vote_kind(row["question"], document_type=row["document_type"])
+            counts[kind] = counts.get(kind, 0) + 1
+            if kind == "other":
+                label = row["question"] or "(null)"
+                other_questions[label] = other_questions.get(label, 0) + 1
+            updates.append(
+                {
+                    "roll_call_id": row["roll_call_id"],
+                    "vote_kind": kind,
+                    "vote_kind_version": VOTE_KIND_VERSION,
+                }
+            )
+        if updates:
+            cur.executemany(_query("update_roll_call_vote_kind"), updates)
+    top_other = sorted(other_questions.items(), key=lambda kv: (-kv[1], kv[0]))[:30]
+    return {
+        "version": VOTE_KIND_VERSION,
+        "updated": len(updates),
+        "by_kind": dict(sorted(counts.items())),
+        "other_questions": [{"question": q, "count": c} for q, c in top_other],
+        "other_distinct": len(other_questions),
+    }
 
 
 def count_disagreements(conn: Any, roll_call_ids: list[str]) -> list[dict[str, Any]]:

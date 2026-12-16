@@ -1080,7 +1080,13 @@ core_roll_call = Table(
     Column("amendment_purpose", Text),
     Column("tie_breaker_by", Text),
     Column("tie_breaker_vote", Text),
+    Column("vote_kind", Text),
+    Column("vote_kind_version", Text),
     Column("source_artifact_id", PostgreSQLUUID(as_uuid=True), ForeignKey("ingest.artifact.artifact_id")),
+    CheckConstraint(
+        "vote_kind IS NULL OR vote_kind IN ('passage', 'amendment', 'procedural', 'nomination', 'treaty', 'election', 'other')",
+        name="roll_call_vote_kind_check",
+    ),
     UniqueConstraint("jurisdiction", "legislative_session", "external_id"),
     Index("roll_call_ocd_id_idx", "ocd_id", unique=True, postgresql_where=text("ocd_id IS NOT NULL")),
     Index("roll_call_bill_idx", "bill_id"),

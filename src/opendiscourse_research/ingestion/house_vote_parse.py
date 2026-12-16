@@ -24,6 +24,7 @@ from xml.etree import ElementTree
 from zoneinfo import ZoneInfo
 
 from .billstatus_record import record_problems, record_sha256, xml_to_record
+from .vote_kind import VOTE_KIND_VERSION, classify_vote_kind
 
 # Repeat within their parent or not depending on the roll call; always arrays so shapes do not vary.
 HOUSE_LIST_TAGS = frozenset({"recorded-vote", "totals-by-party", "totals-by-candidate"})
@@ -202,6 +203,8 @@ def parse_house_vote(data: bytes) -> HouseVote:
         "not_voting_total": total("not-voting-total"),
     }
     roll["result"] = normalize_result(roll["vote_result"])
+    roll["vote_kind"] = classify_vote_kind(roll["question"])
+    roll["vote_kind_version"] = VOTE_KIND_VERSION
     notes = []
     if etz and roll["occurred_at"] is None:
         notes.append("time_unusable")

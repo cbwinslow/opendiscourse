@@ -31,6 +31,7 @@ from xml.etree import ElementTree
 from zoneinfo import ZoneInfo
 
 from .billstatus_record import record_problems, record_sha256, xml_to_record
+from .vote_kind import VOTE_KIND_VERSION, classify_vote_kind
 
 SENATE_LIST_TAGS = frozenset({"member"})  # one senator or a hundred: always an array
 EASTERN = ZoneInfo("America/New_York")
@@ -278,6 +279,10 @@ def parse_senate_vote(data: bytes) -> SenateVote:
         **_bill_link(congress, document, amendment),
     }
     roll["result"] = normalize_result(roll["vote_result"])
+    roll["vote_kind"] = classify_vote_kind(
+        roll["question"], document_type=roll["document_type"]
+    )
+    roll["vote_kind_version"] = VOTE_KIND_VERSION
     notes = []
     if _text(root, "modify_date") and modified is None:
         notes.append("modified_unusable")

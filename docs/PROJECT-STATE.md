@@ -1,5 +1,12 @@
 # Project state and handoff
 
+**R3 `vote_kind` live across all 23,413 roll calls (2026-12-16).**
+Applied Alembic revision `f1b7d3e9a204` (`core.roll_call.vote_kind` + `vote_kind_version`, CHECK constraint)
+and ran `research-db classify-votes` on live port 5434 (`version = v1`): 7,808 passage, 6,942 amendment,
+6,736 procedural, 1,721 nomination, 31 election, 14 treaty, 161 other (99.3% classified; rerun updated 0).
+Wired into House and Senate parsers/upserts. Verified with `just check-fast` (788 passed) and House + Senate
+DB connector tests (105 passed).
+
 **R2 Senate amendment bill links live, completeness audit, and goal-seek loop (2026-12-16).**
 Audited all federal legislative field checklists (`inventory/fields/congress.*.yaml`): zero silent truncation
 (every source retains its raw file plus a lossless JSON safety copy in `core.*_source_record`). Confirmed

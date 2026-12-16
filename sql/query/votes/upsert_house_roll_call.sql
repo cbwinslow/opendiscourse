@@ -7,13 +7,15 @@ INSERT INTO core.roll_call (
   jurisdiction, legislative_session, chamber, external_id, occurred_at, question, result, metadata,
   organization_id, legislative_session_id, roll_number, roll_year, congress_session, legislative_number,
   vote_type, vote_result, majority_party, vote_description, amendment_number, amendment_author,
-  action_date, action_time_etz, yea_total, nay_total, present_total, not_voting_total, source_artifact_id
+  action_date, action_time_etz, yea_total, nay_total, present_total, not_voting_total,
+  vote_kind, vote_kind_version, source_artifact_id
 ) VALUES (
   'us', %(congress)s, 'house', %(external_id)s, %(occurred_at)s, %(question)s, %(result)s, %(metadata)s,
   %(organization_id)s, %(legislative_session_id)s, %(roll_number)s, %(roll_year)s, %(congress_session)s,
   %(legislative_number)s, %(vote_type)s, %(vote_result)s, %(majority_party)s, %(vote_description)s,
   %(amendment_number)s, %(amendment_author)s, %(action_date)s, %(action_time_etz)s, %(yea_total)s,
-  %(nay_total)s, %(present_total)s, %(not_voting_total)s, %(source_artifact_id)s
+  %(nay_total)s, %(present_total)s, %(not_voting_total)s,
+  %(vote_kind)s, %(vote_kind_version)s, %(source_artifact_id)s
 )
 ON CONFLICT (jurisdiction, legislative_session, external_id) DO UPDATE SET
   occurred_at = COALESCE(EXCLUDED.occurred_at, core.roll_call.occurred_at),
@@ -44,5 +46,7 @@ ON CONFLICT (jurisdiction, legislative_session, external_id) DO UPDATE SET
   nay_total = EXCLUDED.nay_total,
   present_total = EXCLUDED.present_total,
   not_voting_total = EXCLUDED.not_voting_total,
+  vote_kind = EXCLUDED.vote_kind,
+  vote_kind_version = EXCLUDED.vote_kind_version,
   source_artifact_id = EXCLUDED.source_artifact_id
 RETURNING roll_call_id, (xmax = 0) AS inserted, (metadata->>'source' = 'openstates') AS openstates;
