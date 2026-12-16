@@ -105,7 +105,10 @@ from .ingestion.fec_bulk import preview_family, register_family, stage_family
 from .ingestion.fred import ingest_manifest, ingest_series
 from .ingestion.legislators import LegislatorsConnector
 from .ingestion.openstates import download_monthly_dump, resolve_published_month
-from .ingestion.openstates_promote import promote_openstates_jurisdiction
+from .ingestion.openstates_promote import (
+    promote_openstates_batch,
+    promote_openstates_jurisdiction,
+)
 from .ingestion.pep_bulk import preview_pep_bulk_plan, write_pep_bulk_plan
 from .ingestion.pep_load import load_pep, stage_pep
 from .ingestion.refresh_congress import DEFAULT_REFRESH_CONGRESSES, run_refresh_congress
@@ -1144,10 +1147,26 @@ def publish_openstates_compatibility_views_command() -> None:
 
 @app.command("promote-openstates")
 def promote_openstates_command(
-    jurisdiction: str = typer.Option(
-        ...,
+    jurisdiction: list[str] = typer.Option(
+        None,
         "--jurisdiction",
-        help="OCD jurisdiction id (e.g. ocd-jurisdiction/country:us/state:de/government).",
+        help="OCD jurisdiction id (repeatable, e.g. ocd-jurisdiction/country:us/state:de/government).",
+    ),
+    all_states: bool = typer.Option(
+        False,
+        "--all-states",
+        help="Promote all non-federal jurisdictions in openstates_source ordered smallest-first.",
+    ),
+    limit: int | None = typer.Option(
+        None,
+        "--limit",
+        min=1,
+        help="Maximum number of jurisdictions to promote in this run.",
+    ),
+    skip_existing: bool = typer.Option(
+        False,
+        "--skip-existing",
+        help="Skip jurisdictions already present in core.jurisdiction.",
     ),
     snapshot_key: str = typer.Option(
         "data-2026-07",
@@ -1155,14 +1174,27 @@ def promote_openstates_command(
         help="Retained openstates.dump artifact_key in ingest.current_artifact.",
     ),
 ) -> None:
-    """Promote one state jurisdiction from read-only openstates_source FDW into core/fact (Phase 3)."""
+    """Promote one or more state jurisdictions from read-only openstates_source FDW into core/fact."""
     try:
-        report = promote_openstates_jurisdiction(jurisdiction, snapshot_key=snapshot_key)
+        if all_states or (jurisdiction and len(jurisdiction) > 1) or limit is not None or skip_existing:
+            report = promote_openstates_batch(
+                jurisdiction or None,
+                all_states=all_states,
+                snapshot_key=snapshot_key,
+                limit=limit,
+                skip_existing=skip_existing,
+            )
+            conflicts = report.get("total_person_conflicts", 0)
+        elif jurisdiction:
+            report = promote_openstates_jurisdiction(jurisdiction[0], snapshot_key=snapshot_key)
+            conflicts = report.get("person_conflicts", 0)
+        else:
+            raise ValueError("pass --jurisdiction <ocd_id> or --all-states")
     except (RuntimeError, ValueError) as exc:
         typer.secho(f"promote-openstates failed: {exc}", err=True, fg=typer.colors.RED)
         raise typer.Exit(1) from None
     typer.echo(json.dumps(report, indent=2, sort_keys=True))
-    if report.get("person_conflicts"):
+    if conflicts:
         raise typer.Exit(2)
 
 
