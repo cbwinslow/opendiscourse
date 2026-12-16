@@ -14,6 +14,7 @@ from opendiscourse_research.ingestion.openstates_promote import (
     jurisdiction_code_from_ocd,
     normalize_openstates_vote_option,
     parse_state_bill_identifier,
+    promote_openstates_batch,
     promote_openstates_jurisdiction,
 )
 from opendiscourse_research.repositories.legislation import register_artifact
@@ -51,6 +52,8 @@ def test_normalize_openstates_vote_option(raw: str, expected: str) -> None:
 
 def test_jurisdiction_code_from_ocd() -> None:
     assert jurisdiction_code_from_ocd("ocd-jurisdiction/country:us/state:de/government") == "de"
+    assert jurisdiction_code_from_ocd("ocd-jurisdiction/country:us/territory:vi/government") == "vi"
+    assert jurisdiction_code_from_ocd("ocd-jurisdiction/country:us/district:dc/government") == "dc"
 
 
 def test_refuses_federal_jurisdiction() -> None:
@@ -125,6 +128,16 @@ def test_promote_openstates_jurisdiction_end_to_end_and_idempotent(os_db: None) 
             "id uuid, option text, voter_name text, note text, vote_event_id text, voter_id text)"
         )
         conn.execute(
+            f"CREATE TABLE {schema}.opencivicdata_billaction ("
+            "id uuid, description text, date text, classification text[], "
+            "\"order\" int, bill_id text, organization_id text)"
+        )
+        conn.execute(
+            f"CREATE TABLE {schema}.opencivicdata_billsponsorship ("
+            "id uuid, name text, entity_type text, \"primary\" boolean, "
+            "classification text, bill_id text, organization_id text, person_id text)"
+        )
+        conn.execute(
             f"INSERT INTO {schema}.opencivicdata_jurisdiction VALUES "
             "(%s, 'Test State', 'https://zz.gov', 'state', 'ocd-division/country:us/state:zz', "
             "'{}'::jsonb, now(), now())",
@@ -163,6 +176,19 @@ def test_promote_openstates_jurisdiction_end_to_end_and_idempotent(os_db: None) 
             "(%s, 'no', 'Unlinked Name Only', '', 'ocd-vote/zz-v-1', NULL)",
             (str(uuid4()), str(uuid4())),
         )
+        conn.execute(
+            f"INSERT INTO {schema}.opencivicdata_billaction VALUES "
+            "(%s, 'Introduced in House', '2025-01-10', ARRAY['introduction'], 1, 'ocd-bill/zz-hb-1', 'ocd-organization/zz-house'), "
+            "(%s, 'Signed by Governor', '2025-03-01', ARRAY['executive-signature'], 2, 'ocd-bill/zz-hb-1', 'ocd-organization/zz-house')",
+            (str(uuid4()), str(uuid4())),
+        )
+        conn.execute(
+            f"INSERT INTO {schema}.opencivicdata_billsponsorship VALUES "
+            "(%s, 'Alice State', 'person', true, 'primary', 'ocd-bill/zz-hb-1', NULL, 'ocd-person/zz-1'), "
+            "(%s, 'Unlinked Sponsor', 'person', false, 'cosponsor', 'ocd-bill/zz-hb-1', NULL, NULL), "
+            "(%s, 'ZZ House Committee', 'organization', false, 'cosponsor', 'ocd-bill/zz-hb-1', 'ocd-organization/zz-house', NULL)",
+            (str(uuid4()), str(uuid4()), str(uuid4())),
+        )
         conn.commit()
 
     first = promote_openstates_jurisdiction(
@@ -172,6 +198,10 @@ def test_promote_openstates_jurisdiction_end_to_end_and_idempotent(os_db: None) 
     assert first["organizations"] == 1
     assert first["people_created"] == 1
     assert first["bills_upserted"] == 1
+    assert first["bill_actions_upserted"] == 2
+    assert first["bill_sponsorships_upserted"] == 3
+    assert first["unresolved_person_sponsorships"] == 1
+    assert first["organization_sponsorships"] == 1
     assert first["roll_calls_upserted"] == 1
     assert first["member_votes_upserted"] == 1
     assert first["unresolved_person_votes"] == 1  # unlinked name-only voter is NOT guessed!
@@ -182,6 +212,19 @@ def test_promote_openstates_jurisdiction_end_to_end_and_idempotent(os_db: None) 
     )
     assert second["people_created"] == 0
     assert second["bills_upserted"] == 0
+    assert second["bill_actions_upserted"] == 0
+    assert second["bill_sponsorships_upserted"] == 0
     assert second["roll_calls_upserted"] == 0
     assert second["member_votes_upserted"] == 0
     assert second["unresolved_person_votes"] == 1
+
+    # Batch mode with skip_existing=True skips already-promoted jurisdiction.
+    batch = promote_openstates_batch(
+        all_states=True,
+        snapshot_key="data-2026-07",
+        source_schema=schema,
+        skip_existing=True,
+        check_drift=False,
+    )
+    assert batch["promoted_count"] == 0
+    assert jur_id in batch["skipped_jurisdictions"]

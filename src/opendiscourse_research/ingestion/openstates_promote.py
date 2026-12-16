@@ -38,7 +38,7 @@ from .openstates_audit import check_openstates_fdw_drift
 
 SOURCE_ID = "openstates.dump"
 _BILL_ID_RE = re.compile(r"^\s*([A-Za-z][A-Za-z0-9.\- ]*?)\s*([0-9]+[A-Za-z]?)\s*$")
-_STATE_CODE_RE = re.compile(r"state:([a-z]{2})/government$")
+_STATE_CODE_RE = re.compile(r"(?:state|territory|district):([a-z]{2})/government$")
 _POS_MAP = {
     "yes": "yes",
     "yea": "yes",
@@ -144,6 +144,8 @@ def promote_openstates_jurisdiction(
             active_conn.commit()
             run.record_count = (
                 counts["bills_upserted"]
+                + counts["bill_actions_upserted"]
+                + counts["bill_sponsorships_upserted"]
                 + counts["roll_calls_upserted"]
                 + counts["member_votes_upserted"]
             )
@@ -151,6 +153,17 @@ def promote_openstates_jurisdiction(
                 "core.bill",
                 jurisdiction_id,
                 inserted=counts["bills_upserted"],
+            )
+            run.record_target(
+                "core.bill_action",
+                jurisdiction_id,
+                inserted=counts["bill_actions_upserted"],
+            )
+            run.record_target(
+                "core.bill_sponsorship",
+                jurisdiction_id,
+                inserted=counts["bill_sponsorships_upserted"],
+                skipped=counts["unresolved_person_sponsorships"],
             )
             run.record_target(
                 "core.roll_call",
@@ -170,6 +183,130 @@ def promote_openstates_jurisdiction(
     finally:
         if owns_conn:
             active_conn.close()
+
+
+def list_openstates_jurisdictions(
+    conn: Any,
+    *,
+    source_schema: str = "openstates_source",
+) -> list[str]:
+    """Return U.S. state/territory/DC OCD jurisdiction IDs ordered by bill count ascending."""
+    s = sql.Identifier(source_schema)
+    rows = conn.execute(
+        sql.SQL(
+            "SELECT j.id "
+            "FROM {}.opencivicdata_jurisdiction j "
+            "LEFT JOIN {}.opencivicdata_legislativesession ls ON ls.jurisdiction_id = j.id "
+            "LEFT JOIN {}.opencivicdata_bill b ON b.legislative_session_id = ls.id "
+            "WHERE j.classification = 'state' "
+            "  AND j.id LIKE %s "
+            "  AND j.id <> 'ocd-jurisdiction/country:us/government' "
+            "GROUP BY j.id "
+            "ORDER BY count(b.id) ASC, j.id ASC"
+        ).format(s, s, s),
+        ("ocd-jurisdiction/country:us/%",),
+    ).fetchall()
+    return [str(r["id"]) for r in rows]
+
+
+def promote_openstates_batch(
+    jurisdictions: list[str] | None = None,
+    *,
+    all_states: bool = False,
+    snapshot_key: str = "data-2026-07",
+    source_schema: str = "openstates_source",
+    limit: int | None = None,
+    skip_existing: bool = False,
+    check_drift: bool = True,
+    conn: Any | None = None,
+) -> dict[str, Any]:
+    """Promote multiple OpenStates jurisdictions with per-state commits and one upfront drift gate."""
+    if not all_states and not jurisdictions:
+        raise ValueError("specify at least one jurisdiction or set all_states=True")
+    if limit is not None and limit < 1:
+        raise ValueError("limit must be >= 1")
+
+    owns_conn = conn is None
+    active_conn = connect() if owns_conn else conn
+    try:
+        if check_drift:
+            drift = check_openstates_fdw_drift(active_conn, schema=source_schema)
+            if not drift["passed"]:
+                raise RuntimeError(
+                    f"OpenStates FDW drift gate failed: unmapped tables={drift['unmapped_tables']}, "
+                    f"unmapped columns={drift['unmapped_columns']}"
+                )
+
+        targets = (
+            list_openstates_jurisdictions(active_conn, source_schema=source_schema)
+            if all_states
+            else list(jurisdictions or [])
+        )
+        skipped: list[str] = []
+        if skip_existing:
+            existing = {
+                str(r["jurisdiction_id"])
+                for r in active_conn.execute("SELECT jurisdiction_id FROM core.jurisdiction").fetchall()
+            }
+            filtered: list[str] = []
+            for jid in targets:
+                if jid in existing:
+                    skipped.append(jid)
+                else:
+                    filtered.append(jid)
+            targets = filtered
+
+        if limit is not None:
+            targets = targets[:limit]
+
+        per_jurisdiction: list[dict[str, Any]] = []
+        for jid in targets:
+            per_jurisdiction.append(
+                promote_openstates_jurisdiction(
+                    jid,
+                    snapshot_key=snapshot_key,
+                    source_schema=source_schema,
+                    check_drift=False,
+                    conn=active_conn,
+                )
+            )
+
+        return {
+            "snapshot_key": snapshot_key,
+            "promoted_count": len(per_jurisdiction),
+            "skipped_count": len(skipped),
+            "skipped_jurisdictions": skipped,
+            "total_bills_upserted": sum(r["bills_upserted"] for r in per_jurisdiction),
+            "total_bill_actions_upserted": sum(r["bill_actions_upserted"] for r in per_jurisdiction),
+            "total_bill_sponsorships_upserted": sum(
+                r["bill_sponsorships_upserted"] for r in per_jurisdiction
+            ),
+            "total_roll_calls_upserted": sum(r["roll_calls_upserted"] for r in per_jurisdiction),
+            "total_member_votes_upserted": sum(
+                r["member_votes_upserted"] for r in per_jurisdiction
+            ),
+            "total_person_conflicts": sum(r["person_conflicts"] for r in per_jurisdiction),
+            "per_jurisdiction": per_jurisdiction,
+        }
+    finally:
+        if owns_conn:
+            active_conn.close()
+
+
+def _fetch_by_ids(
+    cur: Any,
+    query: sql.Composable,
+    ids: list[Any],
+    *,
+    chunk_size: int = 2000,
+) -> list[Any]:
+    """Fetch rows from an FDW table using chunked ``= ANY(%s)`` index lookups."""
+    if not ids:
+        return []
+    out: list[Any] = []
+    for i in range(0, len(ids), chunk_size):
+        out.extend(cur.execute(query, (ids[i : i + chunk_size],)).fetchall())
+    return out
 
 
 def _promote_in_transaction(
@@ -228,7 +365,9 @@ def _promote_in_transaction(
             (jurisdiction_id,),
         ).fetchall()
         session_map: dict[str, tuple[str, str]] = {}  # openstates_uuid -> (core_uuid, identifier)
+        session_uuids: list[str] = []
         for sess in sessions:
+            session_uuids.append(str(sess["id"]))
             row = cur.execute(
                 "INSERT INTO core.legislative_session "
                 "(jurisdiction_id, identifier, name, classification, starts_on, ends_on, active, "
@@ -300,35 +439,198 @@ def _promote_in_transaction(
                 )
             org_map[org["id"]] = (org_id, org["classification"])
 
-        # 4. People (OCD id + external identifiers only — NEVER name-matched!)
-        lock_person_identity(cur)
-        people_rows = cur.execute(
+        # 4. Bills (indexed by legislative_session_id)
+        bills = _fetch_by_ids(
+            cur,
             sql.SQL(
-                "SELECT DISTINCT p.id, p.name, p.given_name, p.family_name, p.gender, "
-                "p.birth_date, p.death_date, p.image, p.biography, p.primary_party, "
-                "p.email, p.\"current_role\", p.extras "
-                "FROM {}.opencivicdata_person p "
-                "WHERE p.current_jurisdiction_id = %s "
-                "   OR EXISTS ("
-                "     SELECT 1 FROM {}.opencivicdata_personvote pv "
-                "     JOIN {}.opencivicdata_voteevent ve ON ve.id = pv.vote_event_id "
-                "     JOIN {}.opencivicdata_legislativesession ls ON ls.id = ve.legislative_session_id "
-                "     WHERE pv.voter_id = p.id AND ls.jurisdiction_id = %s"
-                "   )"
-            ).format(s, s, s, s),
-            (jurisdiction_id, jurisdiction_id),
-        ).fetchall()
-        person_ids_ocd = [r["id"] for r in people_rows]
+                "SELECT id, identifier, title, classification, subject, "
+                "from_organization_id, legislative_session_id, first_action_date, "
+                "latest_action_date, latest_action_description, latest_passage_date, "
+                "citations, extras "
+                "FROM {}.opencivicdata_bill "
+                "WHERE legislative_session_id = ANY(%s::uuid[])"
+            ).format(s),
+            session_uuids,
+        )
+        bill_map: dict[str, str] = {}  # ocd_bill_id -> core.bill_id
+        bills_upserted = 0
+        for b in bills:
+            sess_info = session_map.get(str(b["legislative_session_id"]))
+            if sess_info is None:
+                continue
+            core_sess_id, sess_ident = sess_info
+            bill_type, bill_number = parse_state_bill_identifier(b["identifier"])
+            row = cur.execute(
+                "INSERT INTO core.bill "
+                "(jurisdiction, legislative_session, bill_type, bill_number, title, "
+                "introduced_date, latest_action_date, latest_action, legislative_session_id, "
+                "ocd_id, metadata) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                "ON CONFLICT (jurisdiction, legislative_session, bill_type, bill_number) DO UPDATE SET "
+                "title = EXCLUDED.title, introduced_date = EXCLUDED.introduced_date, "
+                "latest_action_date = EXCLUDED.latest_action_date, "
+                "latest_action = EXCLUDED.latest_action, "
+                "legislative_session_id = EXCLUDED.legislative_session_id, "
+                "ocd_id = COALESCE(core.bill.ocd_id, EXCLUDED.ocd_id), "
+                "metadata = EXCLUDED.metadata "
+                "RETURNING bill_id, (xmax = 0) AS inserted",
+                (
+                    jur_code,
+                    sess_ident,
+                    bill_type,
+                    bill_number,
+                    b["title"],
+                    _parse_optional_date(b["first_action_date"]),
+                    _parse_optional_date(b["latest_action_date"]),
+                    b["latest_action_description"],
+                    core_sess_id,
+                    b["id"],
+                    Jsonb(
+                        {
+                            "source": SOURCE_ID,
+                            "source_artifact_id": artifact_id,
+                            "openstates_identifier": b["identifier"],
+                            "classification": list(b["classification"] or []),
+                            "subjects": list(b["subject"] or []),
+                            "from_organization_id": b["from_organization_id"],
+                            "latest_passage_date": b["latest_passage_date"],
+                            "citations": b["citations"] or [],
+                            "extras": b["extras"] or {},
+                        }
+                    ),
+                ),
+            ).fetchone()
+            bill_map[b["id"]] = str(row["bill_id"])
+            if row["inserted"]:
+                bills_upserted += 1
+
+        # 5. Vote events -> core.roll_call (indexed by legislative_session_id)
+        votes = _fetch_by_ids(
+            cur,
+            sql.SQL(
+                "SELECT id, identifier, motion_text, motion_classification, "
+                "start_date, result, bill_id, legislative_session_id, "
+                "organization_id, \"order\", dedupe_key, extras "
+                "FROM {}.opencivicdata_voteevent "
+                "WHERE legislative_session_id = ANY(%s::uuid[])"
+            ).format(s),
+            session_uuids,
+        )
+        vote_map: dict[str, str] = {}  # ocd_vote_id -> core.roll_call_id
+        roll_calls_upserted = 0
+        for v in votes:
+            sess_info = session_map.get(str(v["legislative_session_id"]))
+            if sess_info is None:
+                continue
+            core_sess_id, sess_ident = sess_info
+            org_info = org_map.get(v["organization_id"])
+            core_org_id = org_info[0] if org_info else None
+            chamber = org_info[1] if org_info else None
+            ext_id = v["identifier"] or v["id"]
+            row = cur.execute(
+                "INSERT INTO core.roll_call "
+                "(jurisdiction, legislative_session, chamber, external_id, occurred_at, "
+                "question, result, bill_id, legislative_session_id, organization_id, "
+                "ocd_id, source_artifact_id, metadata) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                "ON CONFLICT (jurisdiction, legislative_session, external_id) DO UPDATE SET "
+                "question = EXCLUDED.question, result = EXCLUDED.result, "
+                "bill_id = COALESCE(EXCLUDED.bill_id, core.roll_call.bill_id), "
+                "source_artifact_id = EXCLUDED.source_artifact_id, "
+                "metadata = EXCLUDED.metadata "
+                "RETURNING roll_call_id, (xmax = 0) AS inserted",
+                (
+                    jur_code,
+                    sess_ident,
+                    chamber,
+                    ext_id,
+                    _parse_optional_date(v["start_date"]),
+                    v["motion_text"],
+                    v["result"],
+                    bill_map.get(v["bill_id"]) if v["bill_id"] else None,
+                    core_sess_id,
+                    core_org_id,
+                    v["id"],
+                    artifact_id,
+                    Jsonb(
+                        {
+                            "source": SOURCE_ID,
+                            "motion_classification": list(v["motion_classification"] or []),
+                            "order": v["order"],
+                            "dedupe_key": v["dedupe_key"],
+                            "extras": v["extras"] or {},
+                        }
+                    ),
+                ),
+            ).fetchone()
+            vote_map[v["id"]] = str(row["roll_call_id"])
+            if row["inserted"]:
+                roll_calls_upserted += 1
+
+        # 6. Pre-fetch person votes and sponsorships via indexed FK lookups so People can be resolved once
+        ocd_bill_ids = list(bill_map.keys())
+        ocd_vote_ids = list(vote_map.keys())
+        pv_rows = _fetch_by_ids(
+            cur,
+            sql.SQL(
+                "SELECT vote_event_id, voter_id, option, voter_name, note "
+                "FROM {}.opencivicdata_personvote "
+                "WHERE vote_event_id = ANY(%s::text[])"
+            ).format(s),
+            ocd_vote_ids,
+        )
+        bs_rows = _fetch_by_ids(
+            cur,
+            sql.SQL(
+                "SELECT id, bill_id, name, entity_type, \"primary\", "
+                "classification, organization_id, person_id "
+                "FROM {}.opencivicdata_billsponsorship "
+                "WHERE bill_id = ANY(%s::text[])"
+            ).format(s),
+            ocd_bill_ids,
+        )
+        bs_rows.sort(key=lambda r: (r["bill_id"], str(r["id"])))
+
+        # 7. People (OCD id + external identifiers only — NEVER name-matched!)
+        lock_person_identity(cur)
+        person_select = (
+            "SELECT id, name, given_name, family_name, gender, "
+            "birth_date, death_date, image, biography, primary_party, "
+            "email, \"current_role\", extras "
+            "FROM {}.opencivicdata_person "
+        )
+        people_by_ocd: dict[str, Any] = {}
+        for row in cur.execute(
+            sql.SQL(person_select + "WHERE current_jurisdiction_id = %s").format(s),
+            (jurisdiction_id,),
+        ).fetchall():
+            people_by_ocd[row["id"]] = row
+        referenced_person_ids = sorted(
+            (
+                {pv["voter_id"] for pv in pv_rows if pv["voter_id"]}
+                | {bs["person_id"] for bs in bs_rows if bs["person_id"]}
+            )
+            - set(people_by_ocd.keys())
+        )
+        for row in _fetch_by_ids(
+            cur,
+            sql.SQL(person_select + "WHERE id = ANY(%s::text[])").format(s),
+            referenced_person_ids,
+        ):
+            people_by_ocd[row["id"]] = row
+        people_rows = list(people_by_ocd.values())
+        person_ids_ocd = list(people_by_ocd.keys())
         extra_ids_by_person: dict[str, list[Identifier]] = {}
         if person_ids_ocd:
-            id_rows = cur.execute(
+            id_rows = _fetch_by_ids(
+                cur,
                 sql.SQL(
                     "SELECT person_id, scheme, identifier "
                     "FROM {}.opencivicdata_personidentifier "
                     "WHERE person_id = ANY(%s::text[])"
                 ).format(s),
-                (person_ids_ocd,),
-            ).fetchall()
+                person_ids_ocd,
+            )
             for r in id_rows:
                 scheme = (r["scheme"] or "").strip()
                 ident = (r["identifier"] or "").strip()
@@ -384,145 +686,7 @@ def _promote_in_transaction(
                     (bday, gender, pid),
                 )
 
-        # 5. Bills
-        bills = cur.execute(
-            sql.SQL(
-                "SELECT b.id, b.identifier, b.title, b.classification, b.subject, "
-                "b.from_organization_id, b.legislative_session_id, b.first_action_date, "
-                "b.latest_action_date, b.latest_action_description, b.latest_passage_date, "
-                "b.citations, b.extras "
-                "FROM {}.opencivicdata_bill b "
-                "JOIN {}.opencivicdata_legislativesession ls ON ls.id = b.legislative_session_id "
-                "WHERE ls.jurisdiction_id = %s"
-            ).format(s, s),
-            (jurisdiction_id,),
-        ).fetchall()
-        bill_map: dict[str, str] = {}  # ocd_bill_id -> core.bill_id
-        bills_upserted = 0
-        for b in bills:
-            sess_info = session_map.get(str(b["legislative_session_id"]))
-            if sess_info is None:
-                continue
-            core_sess_id, sess_ident = sess_info
-            bill_type, bill_number = parse_state_bill_identifier(b["identifier"])
-            row = cur.execute(
-                "INSERT INTO core.bill "
-                "(jurisdiction, legislative_session, bill_type, bill_number, title, "
-                "introduced_date, latest_action_date, latest_action, legislative_session_id, "
-                "ocd_id, metadata) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
-                "ON CONFLICT (jurisdiction, legislative_session, bill_type, bill_number) DO UPDATE SET "
-                "title = EXCLUDED.title, introduced_date = EXCLUDED.introduced_date, "
-                "latest_action_date = EXCLUDED.latest_action_date, "
-                "latest_action = EXCLUDED.latest_action, "
-                "legislative_session_id = EXCLUDED.legislative_session_id, "
-                "ocd_id = COALESCE(core.bill.ocd_id, EXCLUDED.ocd_id), "
-                "metadata = EXCLUDED.metadata "
-                "RETURNING bill_id, (xmax = 0) AS inserted",
-                (
-                    jur_code,
-                    sess_ident,
-                    bill_type,
-                    bill_number,
-                    b["title"],
-                    _parse_optional_date(b["first_action_date"]),
-                    _parse_optional_date(b["latest_action_date"]),
-                    b["latest_action_description"],
-                    core_sess_id,
-                    b["id"],
-                    Jsonb(
-                        {
-                            "source": SOURCE_ID,
-                            "source_artifact_id": artifact_id,
-                            "openstates_identifier": b["identifier"],
-                            "classification": list(b["classification"] or []),
-                            "subjects": list(b["subject"] or []),
-                            "from_organization_id": b["from_organization_id"],
-                            "latest_passage_date": b["latest_passage_date"],
-                            "citations": b["citations"] or [],
-                            "extras": b["extras"] or {},
-                        }
-                    ),
-                ),
-            ).fetchone()
-            bill_map[b["id"]] = str(row["bill_id"])
-            if row["inserted"]:
-                bills_upserted += 1
-
-        # 6. Vote events -> core.roll_call
-        votes = cur.execute(
-            sql.SQL(
-                "SELECT v.id, v.identifier, v.motion_text, v.motion_classification, "
-                "v.start_date, v.result, v.bill_id, v.legislative_session_id, "
-                "v.organization_id, v.order, v.dedupe_key, v.extras "
-                "FROM {}.opencivicdata_voteevent v "
-                "JOIN {}.opencivicdata_legislativesession ls ON ls.id = v.legislative_session_id "
-                "WHERE ls.jurisdiction_id = %s"
-            ).format(s, s),
-            (jurisdiction_id,),
-        ).fetchall()
-        vote_map: dict[str, str] = {}  # ocd_vote_id -> core.roll_call_id
-        roll_calls_upserted = 0
-        for v in votes:
-            sess_info = session_map.get(str(v["legislative_session_id"]))
-            if sess_info is None:
-                continue
-            core_sess_id, sess_ident = sess_info
-            org_info = org_map.get(v["organization_id"])
-            core_org_id = org_info[0] if org_info else None
-            chamber = org_info[1] if org_info else None
-            ext_id = v["identifier"] or v["id"]
-            row = cur.execute(
-                "INSERT INTO core.roll_call "
-                "(jurisdiction, legislative_session, chamber, external_id, occurred_at, "
-                "question, result, bill_id, legislative_session_id, organization_id, "
-                "ocd_id, source_artifact_id, metadata) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
-                "ON CONFLICT (jurisdiction, legislative_session, external_id) DO UPDATE SET "
-                "question = EXCLUDED.question, result = EXCLUDED.result, "
-                "bill_id = COALESCE(EXCLUDED.bill_id, core.roll_call.bill_id), "
-                "source_artifact_id = EXCLUDED.source_artifact_id, "
-                "metadata = EXCLUDED.metadata "
-                "RETURNING roll_call_id, (xmax = 0) AS inserted",
-                (
-                    jur_code,
-                    sess_ident,
-                    chamber,
-                    ext_id,
-                    _parse_optional_date(v["start_date"]),
-                    v["motion_text"],
-                    v["result"],
-                    bill_map.get(v["bill_id"]) if v["bill_id"] else None,
-                    core_sess_id,
-                    core_org_id,
-                    v["id"],
-                    artifact_id,
-                    Jsonb(
-                        {
-                            "source": SOURCE_ID,
-                            "motion_classification": list(v["motion_classification"] or []),
-                            "order": v["order"],
-                            "dedupe_key": v["dedupe_key"],
-                            "extras": v["extras"] or {},
-                        }
-                    ),
-                ),
-            ).fetchone()
-            vote_map[v["id"]] = str(row["roll_call_id"])
-            if row["inserted"]:
-                roll_calls_upserted += 1
-
-        # 7. Individual person votes -> fact.member_vote (identifier-only; unlinked counted)
-        pv_rows = cur.execute(
-            sql.SQL(
-                "SELECT pv.vote_event_id, pv.voter_id, pv.option, pv.voter_name, pv.note "
-                "FROM {}.opencivicdata_personvote pv "
-                "JOIN {}.opencivicdata_voteevent v ON v.id = pv.vote_event_id "
-                "JOIN {}.opencivicdata_legislativesession ls ON ls.id = v.legislative_session_id "
-                "WHERE ls.jurisdiction_id = %s"
-            ).format(s, s, s),
-            (jurisdiction_id,),
-        ).fetchall()
+        # 8. Individual person votes -> fact.member_vote (identifier-only; unlinked counted)
         unresolved_person_votes = 0
         mv_batch: list[tuple[Any, ...]] = []
         seen_pairs: set[tuple[str, str]] = set()
@@ -558,6 +722,119 @@ def _promote_in_transaction(
             )
             member_votes_upserted = cur.rowcount
 
+        # 9. Bill actions -> core.bill_action (preserves Governor signings, vetoes, overrides)
+        ba_rows = _fetch_by_ids(
+            cur,
+            sql.SQL(
+                "SELECT id, bill_id, date, description, classification, "
+                "\"order\", organization_id "
+                "FROM {}.opencivicdata_billaction "
+                "WHERE bill_id = ANY(%s::text[])"
+            ).format(s),
+            ocd_bill_ids,
+        )
+        ba_rows.sort(key=lambda r: (r["bill_id"], r["order"], r["date"] or "", str(r["id"])))
+        ba_batch: list[tuple[Any, ...]] = []
+        ordinal_by_bill: dict[str, int] = {}
+        for ba in ba_rows:
+            core_bill_id = bill_map.get(ba["bill_id"])
+            if core_bill_id is None:
+                continue
+            ordinal = ordinal_by_bill.get(core_bill_id, 0) + 1
+            ordinal_by_bill[core_bill_id] = ordinal
+            ba_batch.append(
+                (
+                    core_bill_id,
+                    _parse_optional_date(ba["date"]),
+                    ba["description"],
+                    list(ba["classification"] or []),
+                    artifact_id,
+                    "opencivicdata_billaction",
+                    ordinal,
+                    Jsonb(
+                        {
+                            "source": SOURCE_ID,
+                            "openstates_id": str(ba["id"]),
+                            "organization_id": ba["organization_id"],
+                            "order": ba["order"],
+                            "date_raw": ba["date"],
+                        }
+                    ),
+                )
+            )
+        bill_actions_upserted = 0
+        if ba_batch:
+            cur.executemany(
+                "INSERT INTO core.bill_action "
+                "(bill_id, action_date, description, classification, source_artifact_id, "
+                "source_member, source_ordinal, metadata) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
+                "ON CONFLICT (bill_id, source_artifact_id, source_member, source_ordinal) "
+                "WHERE source_artifact_id IS NOT NULL DO NOTHING",
+                ba_batch,
+            )
+            bill_actions_upserted = cur.rowcount
+
+        # 10. Bill sponsorships -> core.bill_sponsorship (identifier-only; unlinked preserved with NULL person_id)
+        bs_batch: list[tuple[Any, ...]] = []
+        seen_sponsorships: set[tuple[str, str, str, str]] = set()
+        unresolved_person_sponsorships = 0
+        organization_sponsorships = 0
+        for bs in bs_rows:
+            core_bill_id = bill_map.get(bs["bill_id"])
+            if core_bill_id is None:
+                continue
+            role = "sponsor" if bs["primary"] else "cosponsor"
+            pid = person_map.get(bs["person_id"]) if bs["person_id"] else None
+            if pid is not None:
+                ns = "openstates"
+                ext_id = bs["person_id"]
+            elif bs["entity_type"] == "organization" or bs["organization_id"]:
+                organization_sponsorships += 1
+                ns = "openstates_org"
+                ext_id = bs["organization_id"] or str(bs["id"])
+            else:
+                unresolved_person_sponsorships += 1
+                ns = "openstates_unlinked"
+                ext_id = str(bs["id"])
+            dedupe = (core_bill_id, ns, ext_id, role)
+            if dedupe in seen_sponsorships:
+                continue
+            seen_sponsorships.add(dedupe)
+            bs_batch.append(
+                (
+                    core_bill_id,
+                    pid,
+                    ns,
+                    ext_id,
+                    role,
+                    artifact_id,
+                    "opencivicdata_billsponsorship",
+                    Jsonb(
+                        {
+                            "source": SOURCE_ID,
+                            "openstates_id": str(bs["id"]),
+                            "name": bs["name"],
+                            "entity_type": bs["entity_type"],
+                            "classification": bs["classification"],
+                            "organization_id": bs["organization_id"],
+                        }
+                    ),
+                )
+            )
+        bill_sponsorships_upserted = 0
+        if bs_batch:
+            cur.executemany(
+                "INSERT INTO core.bill_sponsorship "
+                "(bill_id, person_id, member_namespace, member_external_id, role, "
+                "source_artifact_id, source_member, metadata) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
+                "ON CONFLICT (bill_id, member_namespace, member_external_id, role, "
+                "source_artifact_id, source_member) DO NOTHING",
+                bs_batch,
+            )
+            bill_sponsorships_upserted = cur.rowcount
+
     return {
         "jurisdiction_id": jurisdiction_id,
         "jurisdiction_code": jur_code,
@@ -569,6 +846,12 @@ def _promote_in_transaction(
         "person_conflicts": person_conflicts,
         "bills_total": len(bill_map),
         "bills_upserted": bills_upserted,
+        "bill_actions_total": len(ba_batch),
+        "bill_actions_upserted": bill_actions_upserted,
+        "bill_sponsorships_total": len(bs_batch),
+        "bill_sponsorships_upserted": bill_sponsorships_upserted,
+        "unresolved_person_sponsorships": unresolved_person_sponsorships,
+        "organization_sponsorships": organization_sponsorships,
         "roll_calls_total": len(vote_map),
         "roll_calls_upserted": roll_calls_upserted,
         "member_votes_upserted": member_votes_upserted,
