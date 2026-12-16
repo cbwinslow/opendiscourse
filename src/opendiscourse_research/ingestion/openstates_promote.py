@@ -526,7 +526,10 @@ def _promote_in_transaction(
             org_info = org_map.get(v["organization_id"])
             core_org_id = org_info[0] if org_info else None
             chamber = org_info[1] if org_info else None
-            ext_id = v["identifier"] or v["id"]
+            # Always key external_id on the globally unique OpenStates vote UUID
+            # (v["id"]) because some state scrapers (e.g. Utah) reuse short
+            # non-unique v["identifier"] labels across roll calls in one session.
+            ext_id = v["id"]
             row = cur.execute(
                 "INSERT INTO core.roll_call "
                 "(jurisdiction, legislative_session, chamber, external_id, occurred_at, "
@@ -555,6 +558,7 @@ def _promote_in_transaction(
                     Jsonb(
                         {
                             "source": SOURCE_ID,
+                            "identifier": v["identifier"],
                             "motion_classification": list(v["motion_classification"] or []),
                             "order": v["order"],
                             "dedupe_key": v["dedupe_key"],

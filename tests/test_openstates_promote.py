@@ -167,14 +167,17 @@ def test_promote_openstates_jurisdiction_end_to_end_and_idempotent(os_db: None) 
         conn.execute(
             f"INSERT INTO {schema}.opencivicdata_voteevent VALUES "
             "('ocd-vote/zz-v-1', 'roll-1', 'On Passage', ARRAY['passage'], '2025-02-20', 'pass', "
-            "'ocd-bill/zz-hb-1', %s, 'ocd-organization/zz-house', 1, 'k1', '{}'::jsonb)",
-            (sess_uuid,),
+            "'ocd-bill/zz-hb-1', %s, 'ocd-organization/zz-house', 1, 'k1', '{}'::jsonb), "
+            "('ocd-vote/zz-v-2', 'roll-1', 'On Amendment 1', ARRAY['amendment'], '2025-02-19', 'pass', "
+            "'ocd-bill/zz-hb-1', %s, 'ocd-organization/zz-house', 2, 'k2', '{}'::jsonb)",
+            (sess_uuid, sess_uuid),
         )
         conn.execute(
             f"INSERT INTO {schema}.opencivicdata_personvote VALUES "
             "(%s, 'yes', 'Alice State', '', 'ocd-vote/zz-v-1', 'ocd-person/zz-1'), "
-            "(%s, 'no', 'Unlinked Name Only', '', 'ocd-vote/zz-v-1', NULL)",
-            (str(uuid4()), str(uuid4())),
+            "(%s, 'no', 'Unlinked Name Only', '', 'ocd-vote/zz-v-1', NULL), "
+            "(%s, 'yes', 'Alice State', '', 'ocd-vote/zz-v-2', 'ocd-person/zz-1')",
+            (str(uuid4()), str(uuid4()), str(uuid4())),
         )
         conn.execute(
             f"INSERT INTO {schema}.opencivicdata_billaction VALUES "
@@ -202,8 +205,8 @@ def test_promote_openstates_jurisdiction_end_to_end_and_idempotent(os_db: None) 
     assert first["bill_sponsorships_upserted"] == 3
     assert first["unresolved_person_sponsorships"] == 1
     assert first["organization_sponsorships"] == 1
-    assert first["roll_calls_upserted"] == 1
-    assert first["member_votes_upserted"] == 1
+    assert first["roll_calls_upserted"] == 2  # duplicate short 'roll-1' labels do NOT collapse
+    assert first["member_votes_upserted"] == 2
     assert first["unresolved_person_votes"] == 1  # unlinked name-only voter is NOT guessed!
 
     # Second run is 100% idempotent.
