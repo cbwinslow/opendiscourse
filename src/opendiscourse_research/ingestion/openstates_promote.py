@@ -24,6 +24,7 @@ Invariants enforced:
 
 from __future__ import annotations
 
+import json
 import re
 from datetime import date
 from typing import Any
@@ -716,13 +717,24 @@ def _promote_in_transaction(
             )
         member_votes_upserted = 0
         if mv_batch:
-            cur.executemany(
+            cur.execute(
+                "CREATE TEMP TABLE _os_mv ("
+                "roll_call_id uuid, person_id uuid, position text, position_raw text, "
+                "name_at_vote text, source_artifact_id uuid) ON COMMIT DROP"
+            )
+            with cur.copy(
+                "COPY _os_mv (roll_call_id, person_id, position, position_raw, "
+                "name_at_vote, source_artifact_id) FROM STDIN"
+            ) as copy:
+                for mv_row in mv_batch:
+                    copy.write_row(mv_row)
+            cur.execute(
                 "INSERT INTO fact.member_vote "
                 "(roll_call_id, person_id, position, position_raw, name_at_vote, "
                 "source_artifact_id) "
-                "VALUES (%s, %s, %s, %s, %s, %s) "
-                "ON CONFLICT (roll_call_id, person_id) DO NOTHING",
-                mv_batch,
+                "SELECT roll_call_id, person_id, position, position_raw, name_at_vote, "
+                "source_artifact_id FROM _os_mv "
+                "ON CONFLICT (roll_call_id, person_id) DO NOTHING"
             )
             member_votes_upserted = cur.rowcount
 
@@ -755,7 +767,7 @@ def _promote_in_transaction(
                     artifact_id,
                     "opencivicdata_billaction",
                     ordinal,
-                    Jsonb(
+                    json.dumps(
                         {
                             "source": SOURCE_ID,
                             "openstates_id": str(ba["id"]),
@@ -768,14 +780,26 @@ def _promote_in_transaction(
             )
         bill_actions_upserted = 0
         if ba_batch:
-            cur.executemany(
+            cur.execute(
+                "CREATE TEMP TABLE _os_ba ("
+                "bill_id uuid, action_date timestamptz, description text, "
+                "classification text[], source_artifact_id uuid, source_member text, "
+                "source_ordinal int, metadata jsonb) ON COMMIT DROP"
+            )
+            with cur.copy(
+                "COPY _os_ba (bill_id, action_date, description, classification, "
+                "source_artifact_id, source_member, source_ordinal, metadata) FROM STDIN"
+            ) as copy:
+                for ba_row in ba_batch:
+                    copy.write_row(ba_row)
+            cur.execute(
                 "INSERT INTO core.bill_action "
                 "(bill_id, action_date, description, classification, source_artifact_id, "
                 "source_member, source_ordinal, metadata) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
+                "SELECT bill_id, action_date, description, classification, source_artifact_id, "
+                "source_member, source_ordinal, metadata FROM _os_ba "
                 "ON CONFLICT (bill_id, source_artifact_id, source_member, source_ordinal) "
-                "WHERE source_artifact_id IS NOT NULL DO NOTHING",
-                ba_batch,
+                "WHERE source_artifact_id IS NOT NULL DO NOTHING"
             )
             bill_actions_upserted = cur.rowcount
 
@@ -814,7 +838,7 @@ def _promote_in_transaction(
                     role,
                     artifact_id,
                     "opencivicdata_billsponsorship",
-                    Jsonb(
+                    json.dumps(
                         {
                             "source": SOURCE_ID,
                             "openstates_id": str(bs["id"]),
@@ -828,14 +852,26 @@ def _promote_in_transaction(
             )
         bill_sponsorships_upserted = 0
         if bs_batch:
-            cur.executemany(
+            cur.execute(
+                "CREATE TEMP TABLE _os_bs ("
+                "bill_id uuid, person_id uuid, member_namespace text, "
+                "member_external_id text, role text, source_artifact_id uuid, "
+                "source_member text, metadata jsonb) ON COMMIT DROP"
+            )
+            with cur.copy(
+                "COPY _os_bs (bill_id, person_id, member_namespace, member_external_id, "
+                "role, source_artifact_id, source_member, metadata) FROM STDIN"
+            ) as copy:
+                for bs_row in bs_batch:
+                    copy.write_row(bs_row)
+            cur.execute(
                 "INSERT INTO core.bill_sponsorship "
                 "(bill_id, person_id, member_namespace, member_external_id, role, "
                 "source_artifact_id, source_member, metadata) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
+                "SELECT bill_id, person_id, member_namespace, member_external_id, role, "
+                "source_artifact_id, source_member, metadata FROM _os_bs "
                 "ON CONFLICT (bill_id, member_namespace, member_external_id, role, "
-                "source_artifact_id, source_member) DO NOTHING",
-                bs_batch,
+                "source_artifact_id, source_member) DO NOTHING"
             )
             bill_sponsorships_upserted = cur.rowcount
 
