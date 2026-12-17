@@ -202,3 +202,36 @@ models:
         tests: [not_null]
       - name: metric_version
         tests: [not_null]
+
+  - name: mart_member_overview
+    description: >
+      Unified evidence-backed federal politician overview (grain: person_id)
+      combining career Congressional votes, sponsored/enacted laws, current
+      committees, Presidential/VP terms, and multi-cycle FEC fundraising.
+      Zero opaque single scores or verdict labels.
+    columns:
+      - name: person_id
+        tests: [not_null, unique]
+      - name: full_name
+        tests: [not_null]
+      - name: reliability_tier
+        tests: [not_null]
+      - name: metric_version
+        tests: [not_null]
+
+  - name: mart_bill_overview
+    description: >
+      Unified cross-layer bill overview (grain: bill_id) across federal, state,
+      and local jurisdictions with official titles, plain-language summaries
+      where published, sponsor counts, roll-call counts, and enacted law status.
+    columns:
+      - name: bill_id
+        tests: [not_null, unique]
+      - name: jurisdiction
+        tests: [not_null]
+      - name: government_layer
+        tests: [not_null]
+      - name: reliability_tier
+        tests: [not_null]
+      - name: metric_version
+        tests: [not_null]
