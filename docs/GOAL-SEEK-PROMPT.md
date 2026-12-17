@@ -1,84 +1,102 @@
-# Goal-Seek Prompt (v3): All-States Promotion, Governor Actions, Local Open-Data Pilot & Cross-Domain Marts
+# Goal-Seek Prompt (v4): FEC Campaign Finance, STOCK Act Trial, Remaining 40 States & Cross-Domain Joins
 
-Use this prompt with `/goal docs/GOAL-SEEK-PROMPT.md` to continue the autonomous build-test-review loop.
+Use this prompt with `/goal docs/GOAL-SEEK-PROMPT.md` to run the next autonomous build-test-review loop.
 
 ---
 
 ```text
-GOAL: Complete the multi-layer U.S. public-policy warehouse inside opendiscourse (core/fact/mart)
-with 100% provenance, zero silent data loss, zero name-matching, and full portability for any
-citizen checkout:
-  1. Complete State Legislatures promotion (all 56 states/territories, including bill actions,
-     Governor signings/vetoes, and bill sponsorships) + state politician voting profile dbt marts.
-  2. Add Governor terms/vetoes summary marts and a verified public Local Government open-data
-     pilot (Council Data Project / public Socrata city council portal — NOT unauthenticated
-     Legistar, which returned HTTP 403).
-  3. Advance Federal freshness (R6/R9/R8 when approved) and Cross-Domain joins (FEC, disclosures,
-     Census/ACS/AHS, FRED, crime).
+GOAL: Advance OpenDiscourse from a verified 3-layer legislative warehouse (Federal + 16 States + NYC)
+into a complete 50-state + cross-domain U.S. public-policy research warehouse inside `opendiscourse`
+(`core`/`fact`/`mart`) with 100% provenance, zero silent data loss, zero name-matching, and full
+portability for any citizen checkout:
+  1. Phase 5A (Work Order #3): FEC Campaign Finance — complete the reviewed BioGuide <-> FEC
+     candidate-committee join contract, load small FEC master/linkage/summary files (cn, cm, ccl,
+     webl/webk) via `fec_bulk.py` after a capacity preview, and build `mart.mart_member_campaign_finance`
+     (strictly identifier-joined via the 1,533 existing `namespace='fec'` IDs in `core.person_identifier`).
+  2. Phase 5B (Work Order #4): STOCK Act Disclosures & Trades (small trial first) — write a source
+     contract (official House Clerk FD/PTR XML index, license, size, coverage), build a bounded
+     trial Connector into `DATA_ROOT` + `core`/`fact`, and expose a timeline-only dbt mart (zero
+     verdict labels, zero market-price feeds).
+  3. Phase 5C: Remaining 40 U.S. States Promotion — promote the remaining 40 U.S. states/territories
+     from local `openstates_source` FDW in clean resumable batches (`--all-states --skip-existing
+     --limit 10`), verify 100% roll-call parity (`ocd-vote/...` key), and refresh
+     `mart.mart_state_member_voting_profile` and `mart.mart_governor_bill_actions`.
+  4. Phase 5D: Cross-Domain Economic & Housing Joins (FRED + Census/ACS/AHS) — audit existing
+     `fact.measurement` series and `core.geography_crosswalk`, and build a district-linked dbt mart
+     joining legislative representation/enacted bills to district housing & economic indicators.
 
-ALREADY COMPLETED & LIVE ON PORT 5434 (PRs #158-#167 — do NOT redo):
+ALREADY COMPLETED & LIVE ON PORT 5434 (PRs #158-#174 — do NOT redo):
 - Federal Congress 106-119 normalized, linked (19,696 roll calls -> bills incl. 2,988 Senate
   amendments), classified (100% vote_kind v1), social handle history (R24), 0 stuck runs (R11),
-  portable refresh-congress + opt-in systemd templates (R6), 0 open Dependabot alerts.
-- Federal profile dbt marts live & tested: mart_member_voting_profile (6,608 rows),
-  mart_member_vote_history, mart_member_legislative_profile (7,713 rows),
-  mart_member_current_committees (3,919 seats).
-- Federal Executives (PR #166): 79/80 U.S. Presidents & Vice Presidents + 130 terms live from
-  executive.yaml (1 upstream conflict B001005 safely logged in ingest.identity_conflict).
-- OpenStates 133-column FDW drift gate (PR #165) + State Promotion Pipeline & live Delaware pilot
-  (PR #167): 14 sessions, 48 orgs, 142 legislators, 5,467 bills, 8,561 roll calls, 190,910 member
-  votes (97.65% OCD-linked, 4,591 NULL voter_id counted, 100% idempotent on rerun).
+  portable `refresh-congress` + active daily systemd timer `od-refresh-congress.timer` (05:15 UTC,
+  2 GB/day operator-approved), 0 open Dependabot alerts.
+- Federal Executives (PR #166, #170): 80/80 U.S. Presidents & Vice Presidents (131 terms, 0
+  conflicts) linked to Congressional voting/sponsorship history in `mart.mart_executive_terms`.
+- Federal profile dbt marts live & tested: `mart_member_voting_profile` (6,608 rows),
+  `mart_member_vote_history`, `mart_member_legislative_profile` (7,713 rows),
+  `mart_member_current_committees` (3,919 seats).
+- OpenStates 133-column FDW drift gate (PR #165) + fast chunked state promotion with bill actions,
+  sponsorships, batch mode, and globally unique `ocd-vote` roll-call keys (PR #167, #169, #174):
+  16/56 U.S. states/territories live (DE, AK, VI, GU, AS, MP, WY, ND, SD, NV, ID, CO, KS, VT, UT,
+  AR — 272,474 total bills, 2,111,766 bill actions, 2,979,601 sponsorships, 146,699 roll calls,
+  10,963,891 member votes, 0 person conflicts).
+- State & Governor dbt marts live & tested: `mart_state_member_voting_profile` (11,109 rows across
+  2,286 legislators in 12 states), `mart_governor_bill_actions` (59,063 actions across 33,296 bills
+  in 13 jurisdictions).
+- Local Government Pilot (PR #171): zero-auth NYC Open Data City Council Legislation Connector
+  (`local.nyc_council`, `research-db load-local-nyc`, 200 recent bills / 121 enacted local laws live).
 
 NON-NEGOTIABLE RULES:
-1. Read AGENTS.md, docs/PROJECT-STATE.md, and docs/research/2026-12-16-all-layers-source-contracts.md.
-2. Never name-match people (official IDs only: BioGuide, OCD, LIS, ICPSR, GovTrack, verified bridges).
-3. Never overwrite or delete retained source files in DATA_ROOT.
-4. Keep opendiscourse (core/fact) as master; NEVER write to the read-only openstates database.
-5. Every migration MUST be adoption-safe (IF NOT EXISTS / IF EXISTS) and pass
+1. Read `AGENTS.md`, `docs/PROJECT-STATE.md`, and `inventory/contracts/fecbulk.yaml` before coding.
+2. Never name-match people (official IDs only: BioGuide, FEC candidate ID, OCD, LIS, ICPSR, GovTrack).
+   Call `identitygate.require_person_join` before promoting person-keyed campaign finance/disclosure rows.
+3. Never overwrite or delete retained source files in `DATA_ROOT`.
+4. Keep `opendiscourse` (`core`/`fact`) as master; NEVER write to the read-only `openstates` database.
+5. No market-price data, no news product, and NEVER verdict labels ("bribed", "insider trading", "lie"):
+   every derived mart carries `metric_version`, reliability tier, explicit denominators, and timelines.
+6. Every Alembic migration MUST be adoption-safe (`IF NOT EXISTS` / `IF EXISTS`) and pass
    `scripts/render_baseline_ddl.py --check`.
-6. Stop and ask operator approval before: enabling unattended download timers (needs byte limit),
-   opening Congress 120 (starts 2027-01-03), or starting any new multi-GB bulk network transfer
-   without a capacity preview. (Reading the local read-only openstates_source FDW requires zero
-   network downloads.)
+7. Stop and ask operator approval before: downloading multi-GB FEC itemized individual-contribution
+   (`indiv`) files, opening Congress 120 (starts 2027-01-03), or exceeding the 2 GB/day budget.
+   (Small FEC master/summary files < 50 MB and local `openstates_source` FDW promotion require zero
+   bulk transfer.)
 
-EXECUTION QUEUE (one cohesive PR per item, squash-merge on green CI, leave main checked out):
-1. Phase 3B — Enrich OpenStates Promotion with Bill Actions (incl. Governor Signings/Vetoes) &
-   Bill Sponsorships + Resumable Multi-State Batch Mode:
-   - Extend `ingestion/openstates_promote.py` to also promote `opencivicdata_billaction` ->
-     `core.bill_action` (preserving Governor signed/vetoed/override actions!) and
-     `opencivicdata_billsponsorship` -> `core.bill_sponsorship` (OCD person_id only; count
-     unlinked sponsorships without guessing).
-   - Add `--all-states` (or repeatable `--jurisdiction`) resumable per-state commit mode with
-     clear per-state progress reporting and fail-closed drift gate (`check_openstates_fdw_drift`).
-   - Add DB tests proving action/sponsorship promotion, idempotency, and zero name-matching.
-   - Re-run Delaware live to verify actions + sponsorships, then promote the next bounded batch
-     of states (or all remaining states with clean progress checkpoints and disk-space monitoring).
-2. Phase 3C — Multi-Jurisdiction Politician & Governor Action dbt Marts:
-   - Add `mart.mart_state_member_voting_profile` (attendance & vote counts for promoted state
-     legislators, drilling down to `core.roll_call` and `core.bill`).
-   - Add `mart.mart_governor_bill_actions` (extracting Governor signings, vetoes, and overrides
-     from promoted state `core.bill_action` rows with full bill & state provenance).
-   - Run `dbt run` and `dbt test` live on port 5434.
-3. Phase 4B — Local Government Open-Data Pilot (Zero-Auth Public Portal):
-   - Identify and verify one public, unauthenticated municipal council open-data source (e.g.,
-     Council Data Project public API / NYC Open Data Socrata legislation dataset) with a written
-     source contract (URL, license, size, identifiers).
-   - Build a portable, bounded pilot Connector into `core`/`fact` with unit + DB tests.
-4. Phase 4C — Resolve Upstream Conflict Review & Executive Profile Mart:
-   - Audit the single `B001005` (Aaron Burr) `multiple_owners` conflict in `ingest.identity_conflict`
-     and document the exact root cause for operator review (never auto-merge without evidence).
-   - Add `mart.mart_executive_terms` summarizing U.S. Presidents and Vice Presidents linked to
-     their Congressional voting/legislative history where BioGuide overlaps.
-5. Operator-Gated Items (pause and report exact previews if not yet approved):
-   - R6/R9: Run `research-db refresh-congress --congress 119` and enable daily timer once 2 GB
-     daily limit is explicitly approved.
-   - R8: Open Congress 120 once GovInfo publishes its manifest and operator approves.
+EXECUTION QUEUE (one cohesive PR per item, squash-merge on green CI, leave `main` checked out):
+1. Phase 5A — FEC Campaign Finance (Master, Linkage & Candidate Summary):
+   - Inspect `inventory/contracts/fecbulk.yaml`, `src/opendiscourse_research/ingestion/fec_bulk.py`,
+     and `inventory/sources.yaml` (`fec.campaign_finance` `person_join` block).
+   - Write/finalize the reviewed BioGuide <-> FEC candidate join contract (`docs/contracts/` or
+     `inventory/contracts/fecbulk.yaml`) proving how `core.person_identifier (namespace='fec')`
+     (1,533 members) joins to FEC `cn` (candidate master), `ccl` (candidate-committee linkage), and
+     `webl` (House/Senate current campaign financial summary — tiny < 5 MB per cycle!).
+   - Run capacity preview + load one recent cycle (2024) of `cn`, `cm`, `ccl`, and `webl` through
+     portable Connectors / `fec_bulk.py` with retained raw zips in `DATA_ROOT`, full field-completeness
+     checklist, and unit + DB tests (idempotency, failure, provenance, zero name-matching).
+   - Build and test `mart.mart_member_campaign_finance` (per member x cycle receipts, disbursements,
+     cash-on-hand, individual/PAC totals, `reliability_tier = 'established'`, `metric_version = 'v1'`).
+2. Phase 5C (Batch 1 of Remaining States) — Promote Next 10 U.S. States & Refresh State Marts:
+   - Run `research-db promote-openstates --all-states --skip-existing --limit 10` live on port 5434.
+   - Verify 0 person conflicts and 100% roll-call parity (`loaded_roll_calls == source_votes` for each
+     newly promoted state).
+   - Rebuild and test `mart.mart_state_member_voting_profile` and `mart.mart_governor_bill_actions`.
+3. Phase 5B — STOCK Act Financial Disclosures & Trades (Small Trial):
+   - Probe official U.S. House Clerk Financial Disclosure XML index (`disclosures-clerk.house.gov`,
+     e.g., 2024/2025 FD XML index — tiny, public, zero auth) to confirm HTTP 200, schema, and size.
+   - Write source contract + field checklist (`inventory/fields/disclosures.house_fd.yaml`), build a
+     bounded trial Connector (e.g., 2025 Periodic Transaction Report index rows -> `DATA_ROOT` +
+     `core`/`fact` with strict official-ID join / explicit unlinked count, never name-matching),
+     with unit + DB tests and a timeline-only dbt view.
+4. Phase 5D — Cross-Domain District Context Mart (Census/ACS/AHS + FRED):
+   - Audit existing `fact.measurement`, `core.geography_crosswalk`, and `ingestion/fred.py` live on
+     port 5434.
+   - Build a documented, tested dbt mart (`mart.mart_district_legislative_context`) linking
+     Congressional/state districts to available housing, demographic, and economic indicators.
 
 MANDATORY REVIEW & VERIFICATION LOOP (every PR):
 1. Tests first (unit + DB tests covering happy path, failure, idempotency, resume, provenance).
-2. Run `just check-fast`, affected DB tests WITHOUT `-n`, and `scripts/render_baseline_ddl.py --check`
-   when schema changes.
-3. Audit SQL plans (avoid slow OR nested loops), check for silent data loss, and confirm zero
-   machine-specific paths.
+2. Run `just check-fast`, affected DB tests WITHOUT `-n`, `dbt test` for any new/changed marts,
+   and `scripts/render_baseline_ddl.py --check` whenever schema changes.
+3. Audit SQL plans (avoid slow OR nested loops or multi-way FDW scans), check for silent data loss,
+   and confirm zero machine-specific paths.
 4. Update `docs/PROJECT-STATE.md`, squash-merge on green CI, and leave `main` checked out.
 ```
