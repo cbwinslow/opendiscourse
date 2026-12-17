@@ -158,3 +158,47 @@ models:
         tests: [not_null]
       - name: metric_version
         tests: [not_null]
+
+  - name: mart_house_disclosure_filings
+    description: >
+      Timeline-only view of U.S. House Clerk Financial Disclosure filings
+      (Periodic Transaction Reports, Annual Disclosures, Amendments) preserved
+      without person name-matching.
+    columns:
+      - name: document_id
+        tests: [not_null, unique]
+      - name: doc_id
+        tests: [not_null]
+      - name: filing_year
+        tests: [not_null]
+      - name: filing_type
+        tests: [not_null]
+      - name: person_join_status
+        tests: [not_null]
+      - name: reliability_tier
+        tests: [not_null]
+      - name: metric_version
+        tests: [not_null]
+
+  - name: mart_district_legislative_context
+    description: >
+      Cross-domain legislative district housing and demographic indicators
+      computed by crosswalk-weighting county Census ACS measurements via
+      core.geography_crosswalk (reliability_tier='estimated').
+    columns:
+      - name: district_geography_id
+        tests: [not_null]
+      - name: district_type
+        tests: [not_null]
+      - name: district_geoid
+        tests: [not_null]
+      - name: dataset_id
+        tests: [not_null]
+      - name: field_id
+        tests: [not_null]
+      - name: period_year
+        tests: [not_null]
+      - name: reliability_tier
+        tests: [not_null]
+      - name: metric_version
+        tests: [not_null]

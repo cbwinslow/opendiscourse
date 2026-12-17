@@ -1,0 +1,44 @@
+dataset: disclosures.financial
+audited_on: '2026-12-17'
+origin: >-
+  https://disclosures-clerk.house.gov/public_disc/financial-pdfs/{year}FD.zip
+  (official U.S. House of Representatives Office of the Clerk public-domain
+  Financial Disclosure XML index, zero authentication required), downloaded over
+  HTTPS into DATA_ROOT.
+capture:
+  whole_record: core.document.metadata
+  notes: >-
+    Every annual FD zip archive is retained verbatim in DATA_ROOT with SHA-256
+    checksum in ingest.artifact, and every <Member> filing entry in {year}FD.xml
+    is stored in core.document (document_type='house_financial_disclosure') with
+    all 9 XML fields preserved verbatim in metadata. Because the House Clerk XML
+    index carries filer name and StateDst without BioGuide ID, person_join
+    remains blocked and filers are NEVER name-matched to core.person.
+fields:
+  - name: DocID
+    status: typed
+    where: core.document (source_key, canonical_url, metadata)
+  - name: Year
+    status: typed
+    where: core.document (source_key, metadata)
+  - name: FilingType
+    status: typed
+    where: core.document (title, canonical_url, metadata)
+  - name: FilingDate
+    status: typed
+    where: core.document (published_at, metadata)
+  - name: StateDst
+    status: whole_record_only
+    reason: congressional state-district code preserved in core.document.metadata
+  - name: Prefix
+    status: whole_record_only
+    reason: filer honorific preserved verbatim in core.document.metadata
+  - name: First
+    status: whole_record_only
+    reason: filer first name preserved verbatim without person_id name-matching
+  - name: Last
+    status: whole_record_only
+    reason: filer last name preserved verbatim without person_id name-matching
+  - name: Suffix
+    status: whole_record_only
+    reason: filer name suffix preserved verbatim in core.document.metadata

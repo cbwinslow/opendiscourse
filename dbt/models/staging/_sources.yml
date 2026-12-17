@@ -7,8 +7,10 @@ sources:
       - name: bill
       - name: bill_action
       - name: bill_law
+      - name: document
       - name: roll_call
       - name: geography
+      - name: geography_crosswalk
       - name: jurisdiction
       - name: membership
       - name: organization
