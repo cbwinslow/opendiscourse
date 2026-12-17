@@ -400,17 +400,15 @@ providers:
         cadence: daily_and_filing_schedule
         priority: 2
         person_join:
-          state: blocked
+          state: ready
           key: bioguide
           via: fec
-          blocked_by: [reviewed_join_contract, fec_candidate_committee_linkage_files]
+          contract: fecsummary
           notes: >-
-            Identity prerequisite met by Story 3.1: core.person_identifier holds
-            FEC candidate ids (namespace fec) for the people in
-            congress-legislators. Still blocked: no reviewed contract says how
-            candidate-keyed rows join, and committee-only rows need the FEC
-            cn/cm/ccl linkage files, which are not on disk. Never join on
-            candidate or committee names.
+            Approved via contract fecsummary for portable FEC cn/cm/ccl/webl
+            archives joining strictly through core.person_identifier (namespace='fec')
+            into BioGuide-identified members. Never join on candidate or committee names.
+            Bulk itemized indiv/pas2 transfers remain disabled pending separate approval.
       - id: disclosures.financial
         title: Congressional financial disclosures and periodic transaction reports
         access: Official House and Senate disclosure portals, where bulk export is offered

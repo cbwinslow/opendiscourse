@@ -23,3 +23,7 @@ sources:
     tables:
       - name: member_vote
       - name: measurement
+  - name: stage
+    schema: stage
+    tables:
+      - name: fec_row

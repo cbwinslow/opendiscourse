@@ -30,13 +30,21 @@ def test_shipped_inventory_validates() -> None:
     assert validate_inventory() == []
 
 
-@pytest.mark.parametrize("dataset_id", PERSON_JOIN_DATASETS)
-def test_every_politician_source_is_blocked_with_reasons(dataset_id: str) -> None:
+@pytest.mark.parametrize("dataset_id", ("disclosures.financial", "elections.results"))
+def test_every_unapproved_politician_source_is_blocked_with_reasons(dataset_id: str) -> None:
     gate = person_join(dataset_id)
     assert gate["state"] == "blocked" and gate["key"] == "bioguide"
     assert gate["blocked_by"], "a blocked gate must say what unblocks it"
     with pytest.raises(PersonJoinBlocked, match="blocked by"):
         require_person_join(dataset_id)
+
+
+def test_fec_gate_is_ready_via_approved_contract() -> None:
+    gate = require_person_join("fec.campaign_finance")
+    assert gate["state"] == "ready"
+    assert gate["key"] == "bioguide"
+    assert gate["via"] == "fec"
+    assert gate["contract"] == "fecsummary"
 
 
 def test_fec_names_the_identifier_it_would_join_on() -> None:
@@ -62,7 +70,7 @@ def test_dropping_a_required_gate_is_an_error() -> None:
         ({"state": "maybe"}, "state must be one of"),
         ({"key": "full_name"}, "key must be bioguide"),
         ({"via": "full_name"}, "not a name"),
-        ({"blocked_by": []}, "non-empty blocked_by"),
+        ({"blocked_by": [], "state": "blocked"}, "non-empty blocked_by"),
     ],
 )
 def test_malformed_gate_is_rejected(override: dict, fragment: str) -> None:
@@ -91,7 +99,9 @@ def test_enabled_contract_may_not_write_core_while_blocked() -> None:
         {"id": "b", "dataset": "fec.campaign_finance", "target": "fact.contribution", "enabled": True},
         {"id": "c", "dataset": "fec.campaign_finance", "target": "core.person", "enabled": False},
     ]
-    errors = validate_person_joins(_inventory(), contracts)
+    errors = validate_person_joins(
+        _inventory(state="blocked", blocked_by=["pending_review"]), contracts
+    )
     assert len(errors) == 1 and "contract b writes fact.contribution" in errors[0]
 
 

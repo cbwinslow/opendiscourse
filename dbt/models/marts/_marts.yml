@@ -139,3 +139,22 @@ models:
         tests: [not_null]
       - name: metric_version
         tests: [not_null]
+
+  - name: mart_member_campaign_finance
+    description: >
+      Federal member campaign finance summary per person x FEC cycle, joined
+      strictly via official FEC candidate IDs in core.person_identifier
+      (namespace='fec') without name-matching.
+    columns:
+      - name: person_id
+        tests: [not_null]
+      - name: cycle
+        tests: [not_null]
+      - name: fec_candidate_id
+        tests: [not_null]
+      - name: total_receipts
+        tests: [not_null]
+      - name: reliability_tier
+        tests: [not_null]
+      - name: metric_version
+        tests: [not_null]

@@ -1,0 +1,27 @@
+dataset: fec.campaign_finance
+audited_on: '2026-12-17'
+origin: >-
+  https://www.fec.gov/files/bulk-downloads/{cycle}/{family}{yy}.zip (official
+  Federal Election Commission public-domain bulk archives: cn, cm, ccl, webl),
+  downloaded over HTTPS into DATA_ROOT.
+capture:
+  whole_record: stage.fec_row
+  notes: >-
+    Every downloaded zip archive is retained verbatim in DATA_ROOT with SHA-256
+    checksum in ingest.artifact, and every pipe-delimited row is stored with all
+    named columns in stage.fec_row.raw (JSONB). Politician joins in
+    mart.mart_member_campaign_finance use core.person_identifier (namespace='fec')
+    strictly, never candidate names.
+fields:
+  - name: "cn (15 columns: cand_id, cand_name, cand_pty_affiliation, cand_election_yr, cand_office_st, cand_office, cand_office_district, cand_ici, cand_status, cand_pcc, cand_st1, cand_st2, cand_city, cand_st, cand_zip)"
+    status: typed
+    where: stage.fec_row (family='cn')
+  - name: "cm (15 columns: cmte_id, cmte_nm, tres_nm, cmte_st1, cmte_st2, cmte_city, cmte_st, cmte_zip, cmte_dsgn, cmte_tp, cmte_pty_affiliation, cmte_filing_freq, org_tp, connected_org_nm, cand_id)"
+    status: typed
+    where: stage.fec_row (family='cm')
+  - name: "ccl (7 columns: cand_id, cand_election_yr, fec_election_yr, cmte_id, cmte_tp, cmte_dsgn, linkage_id)"
+    status: typed
+    where: stage.fec_row (family='ccl')
+  - name: "webl (30 columns: cand_id, cand_name, cand_ici, pty_cd, cand_pty_affiliation, ttl_receipts, trans_from_auth, ttl_disb, trans_to_auth, coh_bop, coh_cop, cand_contrib, cand_loans, other_loans, cand_loan_repay, other_loan_repay, debts_owed_by, ttl_indiv_contrib, cand_office_st, cand_office_district, spec_election, prim_election, run_election, gen_election, gen_election_percent, other_pol_cmte_contrib, pol_pty_contrib, cvg_end_dt, indiv_refunds, cmte_refunds)"
+    status: typed
+    where: stage.fec_row (family='webl') and mart.mart_member_campaign_finance

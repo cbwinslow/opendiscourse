@@ -102,6 +102,7 @@ from .ingestion.dhc_load import load_dhc, stage_dhc
 from .ingestion.division_boundary import link_division_boundaries
 from .ingestion.executives import ExecutivesConnector
 from .ingestion.fec_bulk import preview_family, register_family, stage_family
+from .ingestion.fec_summary import FecSummaryConnector
 from .ingestion.fred import ingest_manifest, ingest_series
 from .ingestion.legislators import LegislatorsConnector
 from .ingestion.local_nyc_council import NycCouncilConnector
@@ -1060,6 +1061,24 @@ def load_executives_command() -> None:
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
     if connector.result.get("conflicts"):
         raise typer.Exit(2)
+
+
+@app.command("load-fec-summary")
+def load_fec_summary_command(
+    cycle: int = typer.Option(
+        2024,
+        "--cycle",
+        help="Even-year FEC election cycle (e.g. 2024).",
+    ),
+) -> None:
+    """Download FEC cn/cm/ccl/webl archives for one cycle into DATA_ROOT and stage.fec_row."""
+    connector = FecSummaryConnector(cycle=cycle)
+    try:
+        run_connector(connector)
+    except (OSError, RuntimeError, ValueError) as exc:
+        typer.secho(f"load-fec-summary failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
 
 
 @app.command("load-local-nyc")

@@ -10,6 +10,30 @@ description: >-
   product from per-filing .fec raw filings: no street addresses, but the
   right grain for district-level contribution/spending joins.
 contracts:
+  - id: fecsummary
+    provider: elections
+    dataset: fec.campaign_finance
+    kind: fec_summary
+    target: stage.fec_row
+    cadence: per_cycle
+    enabled: true
+    approval: approved
+    selection:
+      families: [cn, cm, ccl, webl]
+      cycles: [2024]
+      scope: candidate_master_committee_master_linkage_and_house_senate_campaign_summary
+    storage:
+      stage_multiplier: 1.0
+      database_multiplier: 1.5
+      reserve_gib: 1
+    notes: >-
+      Portable network-downloaded FEC candidate master (cn, ~356 KB), committee
+      master (cm, ~883 KB), candidate-committee linkage (ccl, ~94 KB), and
+      House/Senate current campaign financial summary (webl, ~122 KB) — ~1.45 MB
+      total per cycle from https://www.fec.gov/files/bulk-downloads/{cycle}/.
+      Joins to core.person strictly through official FEC candidate IDs already
+      held in core.person_identifier (namespace='fec', 1,533 members from
+      congress-legislators), never by candidate display name.
   - id: fecpas2
     provider: elections
     dataset: fec.campaign_finance
