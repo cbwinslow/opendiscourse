@@ -104,6 +104,7 @@ from .ingestion.executives import ExecutivesConnector
 from .ingestion.fec_bulk import preview_family, register_family, stage_family
 from .ingestion.fec_summary import FecSummaryConnector
 from .ingestion.fred import ingest_manifest, ingest_series
+from .ingestion.house_fd import HouseFdConnector
 from .ingestion.legislators import LegislatorsConnector
 from .ingestion.local_nyc_council import NycCouncilConnector
 from .ingestion.openstates import download_monthly_dump, resolve_published_month
@@ -1077,6 +1078,32 @@ def load_fec_summary_command(
         run_connector(connector)
     except (OSError, RuntimeError, ValueError) as exc:
         typer.secho(f"load-fec-summary failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
+
+
+@app.command("load-house-fd")
+def load_house_fd_command(
+    year: int = typer.Option(
+        2025,
+        "--year",
+        min=2008,
+        max=2100,
+        help="Filing year for the House Clerk Financial Disclosure XML index.",
+    ),
+    limit: int | None = typer.Option(
+        None,
+        "--limit",
+        min=1,
+        help="Optional cap on number of filings loaded (for bounded trials).",
+    ),
+) -> None:
+    """Download U.S. House Clerk Financial Disclosure XML index into DATA_ROOT and core.document."""
+    connector = HouseFdConnector(year=year, limit=limit)
+    try:
+        run_connector(connector)
+    except (OSError, RuntimeError, ValueError) as exc:
+        typer.secho(f"load-house-fd failed: {exc}", err=True, fg=typer.colors.RED)
         raise typer.Exit(1) from None
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
 
