@@ -117,6 +117,7 @@ from .ingestion.pep_bulk import preview_pep_bulk_plan, write_pep_bulk_plan
 from .ingestion.pep_load import load_pep, stage_pep
 from .ingestion.refresh_congress import DEFAULT_REFRESH_CONGRESSES, run_refresh_congress
 from .ingestion.refresh_openstates import run_refresh_openstates
+from .ingestion.senate_lda import SenateLdaConnector
 from .ingestion.tiger_bulk import preview_tiger_bulk_plan, write_tiger_bulk_plan
 from .ingestion.tiger_load import load_tiger, stage_tiger
 from .ingestion.tiger_validate import validate_tiger_plan
@@ -1080,6 +1081,23 @@ def load_fec_summary_command(
         run_connector(connector)
     except (OSError, RuntimeError, ValueError) as exc:
         typer.secho(f"load-fec-summary failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
+
+
+@app.command("load-senate-lda")
+def load_senate_lda_command(
+    year: int = typer.Option(2025, "--year", min=1999, max=2100, help="LDA filing year."),
+    limit: int = typer.Option(
+        100, "--limit", min=1, max=500, help="Maximum filings to fetch in this bounded run."
+    ),
+) -> None:
+    """Download U.S. Senate LDA federal lobbying filings into DATA_ROOT, core.organization, and core.document."""
+    connector = SenateLdaConnector(year=year, limit=limit)
+    try:
+        run_connector(connector)
+    except (OSError, RuntimeError, ValueError) as exc:
+        typer.secho(f"load-senate-lda failed: {exc}", err=True, fg=typer.colors.RED)
         raise typer.Exit(1) from None
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
 

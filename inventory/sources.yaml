@@ -481,3 +481,20 @@ providers:
           Zero-auth municipal legislation pilot proving the local government layer
           in core.jurisdiction and core.bill. Primary sponsor is a last-name string
           only and is preserved in metadata without person_id name-matching.
+  - id: senate_lda
+    name: U.S. Senate Office of Public Records (LDA)
+    auth: none
+    datasets:
+      - id: senate.lda_lobbying
+        title: Federal Lobbying Disclosure Act (LDA) quarterly filings, registrants, and clients
+        access: Public unauthenticated REST API (https://lda.gov/api/v1/filings/)
+        client: httpx
+        grain: filing_uuid
+        identifiers: [filing_uuid, registrant_id, client_id]
+        cadence: quarterly
+        priority: 1
+        notes: >-
+          Official federal lobbying filings with registrant and client IDs
+          resolved into core.organization + core.organization_identifier.
+          Lobbyist names are preserved verbatim in core.document.metadata and
+          never name-matched to core.person.
