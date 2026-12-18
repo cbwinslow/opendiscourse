@@ -116,6 +116,7 @@ from .ingestion.openstates_promote import (
 from .ingestion.pep_bulk import preview_pep_bulk_plan, write_pep_bulk_plan
 from .ingestion.pep_load import load_pep, stage_pep
 from .ingestion.refresh_congress import DEFAULT_REFRESH_CONGRESSES, run_refresh_congress
+from .ingestion.refresh_openstates import run_refresh_openstates
 from .ingestion.tiger_bulk import preview_tiger_bulk_plan, write_tiger_bulk_plan
 from .ingestion.tiger_load import load_tiger, stage_tiger
 from .ingestion.tiger_validate import validate_tiger_plan
@@ -1217,6 +1218,53 @@ def publish_openstates_compatibility_views_command() -> None:
     except (FileNotFoundError, ValueError, psycopg.Error) as exc:
         raise typer.BadParameter(str(exc)) from None
     typer.echo("Published OpenStates compatibility views.")
+
+
+@app.command("refresh-openstates")
+def refresh_openstates_command(
+    snapshot_key: str = typer.Option(
+        "data-2026-07",
+        "--snapshot-key",
+        help="Retained openstates.dump artifact_key in ingest.current_artifact.",
+    ),
+    month: str | None = typer.Option(
+        None,
+        "--month",
+        help="Optional YYYY-MM month to pass to download-openstates-dump.",
+    ),
+    limit: int | None = typer.Option(
+        None,
+        "--limit",
+        min=1,
+        help="Optional cap on number of states to promote in this run.",
+    ),
+    skip: list[str] = typer.Option(
+        None,
+        "--skip",
+        help="Step name to skip (repeatable: download_dump, drift_check, promote_states, rebuild_marts).",
+    ),
+    dry_run: bool = typer.Option(
+        False,
+        "--dry-run",
+        help="Print the exact ordered command plan without downloading or mutating data.",
+    ),
+) -> None:
+    """Run or preview the ordered monthly OpenStates refresh pipeline (Phase 6B)."""
+    try:
+        report = run_refresh_openstates(
+            snapshot_key=snapshot_key,
+            month=month,
+            limit=limit,
+            skip=skip or (),
+            dry_run=dry_run,
+        )
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from None
+    typer.echo(json.dumps(report, indent=2, sort_keys=True))
+    if report["status"] == "failed":
+        raise typer.Exit(1)
+    if report["status"] == "partial":
+        raise typer.Exit(2)
 
 
 @app.command("promote-openstates")

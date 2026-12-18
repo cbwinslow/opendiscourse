@@ -8,6 +8,9 @@ Type=oneshot
 WorkingDirectory=%h/workspace/opendiscourse
 # Do NOT enable this unit until the operator has reviewed a fresh capacity
 # preview and approved the unattended download budget (SPEC R6).
+# Exit code 2 indicates all steps completed with a non-fatal partial warning
+# (e.g. GovInfo bill_text publishing a partial zip); exit code 1 is a failure.
+SuccessExitStatus=2
 ExecStart=/usr/bin/env uv run research-db refresh-congress --congress 119
 StandardOutput=journal
 StandardError=journal
