@@ -711,9 +711,9 @@ datasets:
     native: [docket, opinion, judge_person, party_organization]
     rule: context_only
     gate: person_join
-    status: planned
-    verified: false
-    connector: new (CourtListener REST API / RECAP bulk data; evaluate courtlistener-orm per reuse.md)
+    status: partial
+    verified: true
+    connector: ingestion/courtlistener.py (REST API v4 search, token auth; bounded pilot)
     notes: >-
       Federal and state court dockets, opinions, and RECAP documents from the
       Free Law Project. Links cases to existing bills, statutes, members, and

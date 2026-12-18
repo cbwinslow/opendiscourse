@@ -1,5 +1,13 @@
 # Project state and handoff
 
+**Full-year 2024 hearings and CourtListener pilot loaded (2026-12-18).**
+- `research-db load-govinfo-hearings --year 2024 --full-year`: 934 hearings (909 new, 25 updated from the pilot), 0 without text, 26,249 roster entries all resolved by BioGuide. Contract `govhearings` notes the operator approval; rerun adds nothing. `mart_hearing_roster` / `mart_person_evidence`: 11/11 dbt tests pass.
+- CourtListener (`courtlistener.cases`, roadmap `partial`): `research-db load-courtlistener --court scotus --year 2024 --limit N` (token from `COURTLISTENER_API_KEY`, never logged). Pilot: 60 Supreme Court opinion clusters (2024-01-05..01-08; the feed has several entries per day), rerun 0 inserted / 60 updated. Context-only: judges and panels stay raw strings, citations as printed, no person/org/bill joins (no `person_join` block declared). New `mart_court_cases`, 9/9 dbt tests.
+- Telemetry (PR #202) captured both loads: file log `logs/opendiscourse.jsonl`, `research-db run-report`. Gap: events logged before `IngestionRun` starts (e.g. sitemap/package fetches) reach the file but not `ingest.run_event`.
+- CI note: `tests/test_fec_summary.py` was flaky (zip stamped with the clock); fixed with a fixed timestamp.
+- **Open:** other courts/years beyond the 500-cluster cap, Congressional Record backfill (~1.9 GB/yr), stuck `openstates.dump` run 3984e2ab and its "could not determine data type of parameter $2" failure.
+- **Loop memory:** 8A-8D, bill backfill, FTS index, telemetry, full-year hearings and CourtListener pilot done; 8C-3 broader CourtListener scope awaits operator.
+
 **Telemetry and run reporting added (2026-12-18).**
 - New `telemetry.py` (JSON-lines log, secret redaction, HTTP timing), table `ingest.run_event` (migration `c5a1e7d93b48`), `IngestionRun` emits run_started/finished/failed, `research-db run-report`. See `docs/telemetry.md`.
 - First report showed one run stuck in `running` since 2026-12-17 (`openstates.dump`, run 3984e2ab) and one failure ("could not determine data type of parameter $2", `openstates.dump`, 2026-12-18 01:11). Neither is fixed here.

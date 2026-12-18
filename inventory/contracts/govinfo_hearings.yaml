@@ -16,7 +16,8 @@ contracts:
     selection:
       collection: CHRG
       years: [2024]
-      max_hearings_per_run: 200
+      max_hearings_per_run: 200   # pilot; --full-year lifts it to one year (~900, ~150 MB)
+      full_year_approved: [2024]  # operator approval 2026-12-18
       scope: hearing_metadata_roster_bioguide_ids_witness_strings_and_text_rendition
     storage:
       stage_multiplier: 0.0

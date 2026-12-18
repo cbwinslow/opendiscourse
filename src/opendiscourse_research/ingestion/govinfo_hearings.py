@@ -39,6 +39,7 @@ SOURCE_ID = "govinfo.hearings"
 DOCUMENT_TYPE = "govinfo_hearing"
 CAPACITY_RESERVE_BYTES = 1 * GiB
 MAX_PILOT_LIMIT = 200
+MAX_FULL_YEAR_LIMIT = 2000  # one year is ~900 hearings (~150 MB); anything larger is a bug
 MODS_NS = {"m": "http://www.loc.gov/mods/v3"}
 _WS = re.compile(r"\s+")
 
@@ -167,15 +168,19 @@ class GovInfoHearingsConnector:
         *,
         year: int = 2024,
         limit: int = 25,
+        full_year: bool = False,
         client: GovInfoHearingsClient | None = None,
         retain_dir: Path | None = None,
     ) -> None:
         if year < 1990 or year > 2100:
             raise ValueError(f"hearing year out of range: {year}")
-        if limit < 1 or limit > MAX_PILOT_LIMIT:
+        if full_year:
+            limit = MAX_FULL_YEAR_LIMIT
+        elif limit < 1 or limit > MAX_PILOT_LIMIT:
             raise ValueError(f"limit must be between 1 and {MAX_PILOT_LIMIT}, got {limit}")
         self.year = year
         self.limit = limit
+        self.full_year = full_year
         self._client = client or GovInfoHearingsClient()
         self._owns_client = client is None
         self.retain_dir = retain_dir or (Path(settings.data_root) / "hearings" / "govinfo")
@@ -190,11 +195,15 @@ class GovInfoHearingsConnector:
 
     @property
     def _key(self) -> str:
-        return f"govinfo-hearings/{self.year}-limit-{self.limit}"
+        return f"govinfo-hearings/{self.year}-{self._tag}"
 
     @property
     def _path(self) -> Path:
-        return self.retain_dir / f"chrg-{self.year}-limit-{self.limit}.zip"
+        return self.retain_dir / f"chrg-{self.year}-{self._tag}.zip"
+
+    @property
+    def _tag(self) -> str:
+        return "full" if self.full_year else f"limit-{self.limit}"
 
     def discover(self, ctx: ConnectorContext) -> ConnectorContext:
         ctx.artifact_urls = (self._client.sitemap_url(self.year),)
@@ -250,7 +259,7 @@ class GovInfoHearingsConnector:
             checksum_sha256=self._checksum,
             bytes_downloaded=len(self._bundle),
             content_type="application/zip",
-            metadata={"year": self.year, "limit": self.limit, "packages": len(self._items)},
+            metadata={"year": self.year, "limit": self.limit, "full_year": self.full_year, "packages": len(self._items)},
         )
         self._artifact_id = str(reg["artifact_id"]) if isinstance(reg, dict) else str(reg)
         return ctx
@@ -270,7 +279,7 @@ class GovInfoHearingsConnector:
 
     def publish(self, ctx: ConnectorContext) -> ConnectorContext:
         self._run = IngestionRun(
-            SOURCE_ID, mode="backfill", parameters={"year": self.year, "limit": self.limit}
+            SOURCE_ID, mode="backfill", parameters={"year": self.year, "limit": self.limit, "full_year": self.full_year}
         )
         self._run.__enter__()
         inserted = updated = 0
