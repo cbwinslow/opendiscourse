@@ -136,3 +136,16 @@ def test_rebuild_replaces_chunks_without_duplicating(tmp_path: Path) -> None:
         chunk_bills(conn, congresses=[997])
         again = chunk_bills(conn, congresses=[997], rebuild=True)
     assert again["documents_chunked"] == 1 and _count() == 2
+
+
+def test_fulltext_index_exists(database: None) -> None:
+    """Clause text is covered by the GIN full-text index the search surface relies on."""
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT indexdef FROM pg_indexes WHERE schemaname = 'core' "
+            "AND indexname = 'document_chunk_text_fts_idx'"
+        ).fetchone()
+    assert row is not None
+    indexdef = row["indexdef"]
+    assert "gin" in indexdef.lower()
+    assert "to_tsvector('english'::regconfig, text)" in indexdef

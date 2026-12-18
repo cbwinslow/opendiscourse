@@ -1,5 +1,9 @@
 # Project state and handoff
 
+**Bill-clause full-text index added (2026-12-18).**
+- Migration `b3e8d1f46a27`: GIN index `core.document_chunk_text_fts_idx` on `to_tsvector('english', text)` (201 MB, built live in ~8 min; schema only). A "rural broadband" search over 943k chunks now takes ~3 ms via the index. Queries must use the same `to_tsvector('english', text)` expression.
+- `render_baseline_ddl.py --check` clean; `just check-fast` 866 passed; DB test `test_fulltext_index_exists` passes.
+
 **Bill-text backfill done (2026-12-18).**
 - `research-db chunk-bills` over every loaded Congress: 133,280 documents chunked this run (the rest were already done by the pilot), 923,213 chunks written, 0 failures. Totals now 943,322 chunks over 137,544 bill documents. Local files only, nothing downloaded; no retained files touched.
 - `mart_bill_clauses` rebuilt; 6/6 dbt tests pass. A GIN full-text index migration is still deferred.
