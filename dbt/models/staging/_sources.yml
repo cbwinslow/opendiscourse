@@ -32,6 +32,7 @@ sources:
       - name: measurement
       - name: acs_table_row_field
       - name: cvap_estimate
+      - name: cbp_district_estimate
   - name: stage
     schema: stage
     tables:

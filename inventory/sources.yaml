@@ -108,6 +108,14 @@ providers:
         identifiers: [GEOID, lnnumber, release]
         cadence: annual
         priority: 1
+      - id: census.cbp_district
+        title: County Business Patterns by congressional district (workbook)
+        access: bulk workbook (xlsx) from the Economic Programs pages
+        client: httpx
+        grain: congressional district x 2-digit NAICS sector x reference year
+        identifiers: [state FIPS, district, NAICS, reference year]
+        cadence: annual
+        priority: 1
       - id: census.business_patterns
         title: County Business Patterns and Nonemployer Statistics
         access: REST API and bulk files
