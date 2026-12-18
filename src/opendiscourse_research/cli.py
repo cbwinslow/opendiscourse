@@ -1052,6 +1052,18 @@ def coverage_command(
     typer.echo(format_table(result))
 
 
+@app.command("datasets")
+def datasets_command(
+    state: str | None = typer.Option(
+        None, "--state", help="Show only done, partial, ready, gated, needs_contract or needs_source."
+    ),
+) -> None:
+    """List every roadmap dataset with its state and next blocking step (no network, no database)."""
+    from .dataset_board import board_payload, build_board
+
+    typer.echo(json.dumps(board_payload(build_board(), state), indent=2, sort_keys=True))
+
+
 @app.command("person-join-status")
 def person_join_status_command() -> None:
     """Show which politician-join sources are still gated, and why."""
