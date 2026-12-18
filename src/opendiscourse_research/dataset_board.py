@@ -112,6 +112,42 @@ def build_board(
     return rows
 
 
+def build_universe(root: Path = ROOT) -> list[dict[str, Any]]:
+    """Every dataset the project knows about, so none is forgotten.
+
+    Merges three layers: roadmap rows (``planned``/``partial``/``done``), datasets
+    registered in ``sources.yaml`` that the roadmap does not list, and documented
+    candidates. Policy exclusions are listed with their reason. Adding a row to any
+    inventory file makes it appear here without further edits.
+    """
+    inventory = root / "inventory"
+    board = {row.dataset: row for row in build_board(root)}
+    rows: list[dict[str, Any]] = [
+        {"id": r.dataset, "layer": "roadmap", "domain": r.dataset.split(".")[0], "state": r.state, "gate": r.gate}
+        for r in board.values()
+    ]
+    registered = _source_ids(_read(inventory / "sources.yaml"))
+    candidates = _read(inventory / "candidate-datasets.yaml")
+    excluded = {str(item["id"]) for item in candidates.get("excluded", []) or []}
+    for dataset in sorted(registered - set(board) - excluded):
+        rows.append({"id": dataset, "layer": "registered", "domain": dataset.split(".")[0], "state": "registered", "gate": ""})
+    for item in candidates.get("candidates", []) or []:
+        rows.append(
+            {
+                "id": str(item["id"]),
+                "layer": "candidate",
+                "domain": str(item.get("domain", "")),
+                "state": "candidate",
+                "gate": str(item.get("gate", "")),
+                "what": item.get("what", ""),
+                "verify": item.get("verify", []),
+            }
+        )
+    for item in candidates.get("excluded", []) or []:
+        rows.append({"id": str(item["id"]), "layer": "excluded", "domain": "", "state": "excluded", "gate": "", "reason": item.get("reason", "")})
+    return rows
+
+
 def summarize(rows: list[BoardRow]) -> dict[str, int]:
     """Count datasets by state."""
     return dict(sorted(Counter(row.state for row in rows).items()))

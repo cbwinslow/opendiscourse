@@ -1057,10 +1057,20 @@ def datasets_command(
     state: str | None = typer.Option(
         None, "--state", help="Show only done, partial, ready, gated, needs_contract or needs_source."
     ),
+    universe: bool = typer.Option(
+        False, "--universe", help="List every known dataset: roadmap, registered, candidate and excluded."
+    ),
 ) -> None:
     """List every roadmap dataset with its state and next blocking step (no network, no database)."""
-    from .dataset_board import board_payload, build_board
+    from .dataset_board import board_payload, build_board, build_universe
 
+    if universe:
+        rows = build_universe()
+        counts: dict[str, int] = {}
+        for row in rows:
+            counts[row["layer"]] = counts.get(row["layer"], 0) + 1
+        typer.echo(json.dumps({"layers": counts, "datasets": rows}, indent=2, sort_keys=True))
+        return
     typer.echo(json.dumps(board_payload(build_board(), state), indent=2, sort_keys=True))
 
 

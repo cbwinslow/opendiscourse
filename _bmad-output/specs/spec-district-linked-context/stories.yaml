@@ -66,7 +66,7 @@ stories:
   - id: "10.3"
     github_issue: 118
     title: Link political divisions to boundary vintages and define crosswalk evidence
-    status: ready
+    status: done
     depends_on: ["10.2"]
     gate: v1_spine
     deliverables:
@@ -87,7 +87,7 @@ stories:
   - id: "10.4"
     github_issue: 119
     title: Publish packed 2024 ACS congressional-district facts
-    status: blocked
+    status: ready
     depends_on: ["10.1", "10.2", "10.3"]
     gate: v1_spine
     deliverables:

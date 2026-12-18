@@ -1,0 +1,34 @@
+version: 1
+description: >-
+  Datasets named in project docs that are not yet in dataset-roadmap.yaml or
+  sources.yaml. A candidate is an idea, not an authorization: before any load it
+  needs a verified endpoint, licence, size and a contract. "verify" lists what is
+  still unconfirmed. Origin: docs/data-source-map.md section 5 and AGENTS.md policy.
+candidates:
+  - {id: govtrack.bulk, domain: congress, what: "bills, votes, members from the 93rd Congress", key: govtrack_id, verify: [endpoint, licence, size]}
+  - {id: govinfo.plaw_statute_uscode, domain: congress, what: "public laws, Statutes at Large, U.S. Code", key: citation, verify: [package list, size]}
+  - {id: congress_gov.api_extras, domain: congress, what: "amendment detail and text, committee reports and prints, meetings, nominations, treaties, communications, CRS reports", key: congress.gov id, verify: [rate limit, key]}
+  - {id: cbp.policy_topics, domain: congress, what: "Adler-Wilkerson policy-topic codes on bills", key: bill id, verify: [licence, coverage]}
+  - {id: govinfo.crpt_cdoc_serialset, domain: congress, what: "committee reports, congressional documents, Serial Set", key: package id, verify: [size]}
+  - {id: house.docs_hearings_markups, domain: congress, what: "House committee hearings, markups, witness lists from docs.house.gov", key: event id, verify: [terms, stable URLs]}
+  - {id: crs.everycrsreport, domain: congress, what: "CRS reports in bulk", key: report number, verify: [licence, mirror reliability]}
+  - {id: fec.linkage_and_ie, domain: money, what: "FEC cn/cm/ccl linkage, independent expenditures, raw filings", key: fec_id, gate: person_join, verify: [size]}
+  - {id: opensecrets.bulk, domain: money, what: "contributions, lobbying, personal finance", key: crp id, verify: [registration, licence restricts commercial use]}
+  - {id: senate.efd, domain: money, what: "Senate electronic financial disclosures and periodic transaction reports", key: filer name only, gate: person_join, verify: [identifier bridge, terms]}
+  - {id: appropriations.earmarks, domain: money, what: "congressionally directed spending per member", key: member, gate: person_join, verify: [publisher format]}
+  - {id: federal_register.api, domain: executive, what: "rules, proposed rules, notices, executive orders", key: document number, verify: [endpoint, size]}
+  - {id: regulations_gov.dockets, domain: executive, what: "dockets and public comments", key: docket id, verify: [api key, rate limit]}
+  - {id: reginfo.oira_reviews, domain: executive, what: "OIRA regulatory reviews", key: RIN, verify: [bulk files]}
+  - {id: cbo.publications, domain: executive, what: "CBO reports and cost estimates beyond bill-attached ones", key: publication id, verify: [licence]}
+  - {id: gao.reports, domain: executive, what: "GAO reports via GovInfo GAOREPORTS", key: report number, verify: [size]}
+  - {id: courtlistener.bulk, domain: courts, what: "bulk opinions, dockets, judges beyond the 500-cluster pilot cap", key: cluster id, verify: [size, operator approval]}
+  - {id: elections.openelections, domain: elections, what: "precinct and district results", key: ocd division, gate: person_join, verify: [coverage]}
+  - {id: elections.vest, domain: elections, what: "precinct boundaries with results", key: precinct, verify: [licence, size]}
+  - {id: lewis.historical_districts, domain: elections, what: "historical congressional district boundaries 1789-2012", key: district id, verify: [licence]}
+  - {id: legiscan.bulk, domain: states, what: "state bills next to the OpenStates dump", key: legiscan id, verify: [licence, key]}
+  - {id: gdelt.statement_evidence, domain: evidence, what: "evidence that a statement was reported (link plus short quote)", key: url, verify: [policy: lower trust, never a news product]}
+excluded:
+  - {id: markets.prices, reason: "AGENTS.md: no market-price data"}
+  - {id: markets.indices, reason: "AGENTS.md: no market-price data"}
+  - {id: news.articles, reason: "AGENTS.md: no news product"}
+  - {id: votesmart_ballotpedia_cspan, reason: "identifier cross-references only, not datasets"}
