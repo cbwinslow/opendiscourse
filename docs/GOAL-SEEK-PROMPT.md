@@ -1,103 +1,100 @@
-# Goal-Seek Prompt (v5): Complete All 56 U.S. States, Multi-Cycle FEC & Disclosures, and Unified Politician Profiles
+# Goal-Seek Prompt (v6): 13/13 OpenStates Tables, Monthly Refresh Workflow, Portability Audit & Future Roadmap
 
 Use this prompt with `/goal docs/GOAL-SEEK-PROMPT.md` to run the next autonomous build-test-review loop.
 
 ---
 
 ```text
-GOAL: Complete nationwide 56/56 U.S. legislative coverage and multi-cycle cross-domain depth inside
-`opendiscourse` (`core`/`fact`/`mart`) with 100% provenance, zero silent data loss, zero
-name-matching, and full portability for any citizen checkout:
-  1. Load multi-cycle FEC campaign finance summaries (2018, 2020, 2022, and 2026 if published —
-     ~1.5 MB/cycle straight from fec.gov) and rebuild `mart.mart_member_campaign_finance`.
-  2. Load multi-year U.S. House Clerk Financial Disclosure XML indexes (2020–2024 — ~100 KB/year,
-     zero auth, zero name-matching) and verify `mart.mart_house_disclosure_filings`.
-  3. Promote ALL remaining 30 U.S. states/territories from local `openstates_source` FDW in clean
-     resumable batches (`--all-states --skip-existing --limit 10`), verify 100% roll-call parity
-     and 0 person conflicts on every state, and rebuild `mart.mart_state_member_voting_profile` and
-     `mart.mart_governor_bill_actions` across all 56/56 U.S. jurisdictions!
-  4. Build a unified, evidence-backed federal politician profile dbt mart (`mart.mart_member_overview`
-     combining voting attendance/party agreement, sponsored/enacted laws, current committees,
-     executive terms, and multi-cycle FEC campaign finance — strictly BioGuide-joined, versioned,
-     with explicit reliability tiers and ZERO opaque single scores or verdict labels).
-  5. Build Work Order #5 foundation: a `mart.mart_bill_overview` dbt view exposing bill identity,
-     official title, CRS/NYC plain-language summaries (where present), sponsor/cosponsor counts,
-     enacted public-law / local-law status, and linked roll-call counts across federal, state, and
-     local layers.
+GOAL: Harden OpenDiscourse into a completely self-contained, 100%-complete, portable, and
+reusable U.S. public-policy research platform before opening the next wave of external domains
+(NGOs, lobbying, federal grants):
+  1. Phase 6A — Complete 13 / 13 OpenStates tables: extend `openstates_promote.py` to also promote
+     `opencivicdata_division`, `opencivicdata_post`, and `opencivicdata_billdocument` into
+     `core.division`, `core.post`, `core.document`, and `core.bill_document` using fast Postgres
+     `COPY` temp tables, test idempotency, and backfill all 56/56 U.S. jurisdictions live.
+  2. Phase 6B — Monthly OpenStates Refresh Workflow & Overnight `bill_text` Partial Diagnosis:
+     - Inspect why `od-refresh-congress.service`'s first overnight run exited 2 (`bill_text`
+       returned `partial`) and fix or cleanly document expected partial-run handling.
+     - Build a portable, decoupled `ingestion/refresh_openstates.py` (`research-db refresh-openstates`
+       with `--dry-run`, `--month`, `--skip-download`, `--skip-restore`, `--limit`) tying together:
+       resolve latest monthly `.pgdump` -> capacity preview -> download into `DATA_ROOT` ->
+       optional restore into separate read-only `openstates` DB -> 133-column `check_openstates_fdw_drift`
+       -> idempotent `promote-openstates --all-states` -> dbt mart refresh. Ship opt-in disabled
+       systemd monthly timer templates (`scripts/ops/od-refresh-openstates.{service,timer}`).
+  3. Phase 6C — Citizen Portability Verification & Future Dataset Roadmap:
+     - Verify a fresh database bootstrap (`alembic upgrade head`, `sync_inventory`,
+       `validate_inventory`, `validate_contracts`, `validate_person_joins`,
+       `scripts/render_baseline_ddl.py --check`) and audit `src/` for any accidental
+       machine-specific paths.
+     - Record high-value next-wave datasets cleanly in `inventory/dataset-roadmap.yaml` (and
+       `inventory/sources.yaml` as planned/gated, without writing ingestion code yet):
+       - **IRS Form 990 (Nonprofits / NGOs by EIN, Schedule I grants, Schedule C lobbying)**
+       - **Senate LDA (Federal Lobbying Disclosure Act API — bill lobbying & spending)**
+       - **USAspending.gov (Federal Grants & Contracts by recipient EIN & Congressional district)**
 
-ALREADY COMPLETED & LIVE ON PORT 5434 (PRs #158-#178 — do NOT redo):
-- Federal Congress 106-119 normalized, linked (19,696 roll calls -> bills incl. 2,988 Senate
-  amendments), classified (100% vote_kind v1), social handle history (R24), 0 stuck runs (R11),
-  portable `refresh-congress` + active daily systemd timer `od-refresh-congress.timer` (05:15 UTC,
-  2 GB/day operator-approved), 0 open Dependabot alerts.
-- Federal Executives: 80/80 U.S. Presidents & Vice Presidents (131 terms, 0 conflicts) linked to
-  Congressional history in `mart.mart_executive_terms`.
-- 26/56 U.S. states/territories/DC promoted live with 0 conflicts & 100% roll-call parity under
-  globally unique `ocd-vote` keys (393,059 bills, 3,087,704 bill actions, 3,488,731 sponsorships,
-  217,196 roll calls, 14,413,278 member votes, 20,866 people).
-- Local Government Pilot: zero-auth NYC City Council Legislation Connector (`local.nyc_council`,
-  200 recent bills / 121 enacted local laws live).
-- Phase 5A FEC 2024 cycle live (41,730 rows staged; `mart_member_campaign_finance`: 565 rows,
-  557 BioGuide-linked members, $2.684B receipts, $458.09M PACs).
-- Phase 5B House Clerk 2025 FD live (2,977 filings incl. 515 STOCK Act PTRs;
-  `mart_house_disclosure_filings`, never name-matched).
-- Phase 5D District Context live (`mart_district_legislative_context`: 13,860 rows across 126
-  districts and 110 Census ACS metrics).
+ALREADY COMPLETED & LIVE ON PORT 5434 (PRs #158-#182 — do NOT redo):
+- Federal Congress 106-119 normalized, linked, classified (`vote_kind` v1), social handle history
+  (R24), 0 stuck runs (R11), active daily timer `od-refresh-congress.timer` (05:15 UTC, 2 GB/day
+  operator-approved).
+- Federal Executives: 80/80 U.S. Presidents & VPs (131 terms, 0 conflicts) in `mart_executive_terms`.
+- All **56 / 56** U.S. states, territories, and DC promoted live for 10/13 OpenStates tables with
+  0 person conflicts & 100% roll-call parity (`COPY` bulk inserts): ~47.21M member votes, ~1.69M
+  bills, ~14.14M bill actions, ~8.72M sponsorships, ~1.22M roll calls, ~31,707 people.
+- Multi-cycle FEC (`2018`–`2026`, 5 cycles, $12.91B, 925 BioGuide-linked members), multi-year House
+  Clerk Financial Disclosures (`2020`–`2025`, 16,060 filings / 3,463 STOCK Act PTRs, never
+  name-matched), NYC City Council pilot (200 bills / 121 local laws), and all dbt marts live & tested:
+  `mart_member_overview` (12,798), `mart_bill_overview`, `mart_member_voting_profile`,
+  `mart_member_legislative_profile`, `mart_member_current_committees`, `mart_member_campaign_finance`,
+  `mart_house_disclosure_filings`, `mart_state_member_voting_profile` (60,620),
+  `mart_governor_bill_actions` (415,676), `mart_district_legislative_context` (13,860).
 
 NON-NEGOTIABLE RULES:
-1. Read `AGENTS.md` and `docs/PROJECT-STATE.md` before starting.
-2. Never name-match people (official IDs only: BioGuide, FEC candidate ID, OCD, LIS, ICPSR, GovTrack).
+1. Read `AGENTS.md`, `docs/PROJECT-STATE.md`, and `inventory/fields/openstates.dump.yaml` first.
+2. Never name-match people (official IDs only: BioGuide, FEC, OCD, EIN for organizations/NGOs).
 3. Never overwrite or delete retained source files in `DATA_ROOT`.
-4. Keep `opendiscourse` (`core`/`fact`) as master; NEVER write to the read-only `openstates` database.
-5. No market-price data, no news product, NEVER an opaque single score, and NEVER verdict labels
-   ("bribed", "insider trading", "lie"): every derived mart carries `metric_version`, reliability
-   tier (`established`, `estimated`, `exploratory`), explicit denominators, and drill-down keys.
-6. Every Alembic migration MUST be adoption-safe (`IF NOT EXISTS` / `IF EXISTS`) and pass
+4. Keep `opendiscourse` (`core`/`fact`) as master; NEVER write to the read-only `openstates`
+   database from promotion code (only an explicit operator-run restore step refreshes `openstates`).
+5. Every Alembic migration MUST be adoption-safe (`IF NOT EXISTS` / `IF EXISTS`) and pass
    `scripts/render_baseline_ddl.py --check`.
-7. Stop and ask operator approval before: downloading multi-GB FEC itemized individual-contribution
-   (`indiv`) files, opening Congress 120 (starts 2027-01-03), or exceeding the 2 GB/day budget.
+6. Do NOT enable `od-refresh-openstates.timer` without explicit operator approval of its monthly
+   download budget (~4-8 GB/month compressed `.pgdump`). Keep the template disabled by default.
+7. Do NOT get sidetracked into building NGO/lobbying connectors in this loop — only register them
+   cleanly on the roadmap after Phases 6A and 6B are verified and merged.
 
-EXECUTION QUEUE (one cohesive PR per code change, squash-merge on green CI, leave `main` checked out):
-1. Multi-Cycle FEC Summaries (2018, 2020, 2022, + 2026 if live HTTP 200):
-   - Check HTTP 200 on `2018`, `2020`, `2022`, and `2026` FEC `cn/cm/ccl/webl` archives (~1.5 MB each).
-   - Run `uv run research-db load-fec-summary --cycle <YYYY>` for each available cycle.
-   - Rebuild & test `mart.mart_member_campaign_finance` via `dbt run` + `dbt test` and verify
-     multi-cycle member coverage.
-2. Multi-Year House Clerk Financial Disclosures (2020–2024):
-   - Run `uv run research-db load-house-fd --year <YYYY>` for 2020, 2021, 2022, 2023, 2024
-     (~100 KB/year, zero auth, zero name-matching).
-   - Verify `mart.mart_house_disclosure_filings` totals by year and filing type (PTRs, Annual, etc.).
-3. Complete All Remaining 30 U.S. States Promotion (26/56 -> 56/56):
-   - Run `uv run research-db promote-openstates --all-states --skip-existing --limit 10` in batches
-     until `promoted_count == 0` (56/56 U.S. states, territories, and DC promoted!).
-   - Verify 0 person conflicts and 100% roll-call parity (`roll_calls_upserted == roll_calls_total`)
-     on every newly promoted state; monitor disk space (`df -h`) between batches.
-   - Rebuild & test `mart.mart_state_member_voting_profile` and `mart.mart_governor_bill_actions`
-     across all 56 jurisdictions.
-4. Unified Evidence-Backed Profile & Bill Overview dbt Marts (PR):
-   - Add `dbt/models/marts/mart_member_overview.sql` (table, grain `person_id`): combines BioGuide,
-     full name, career Congressional voting totals & attendance (`mart_member_voting_profile`),
-     career sponsored/enacted laws (`mart_member_legislative_profile`), current committee count
-     (`mart_member_current_committees`), executive terms count (`mart_executive_terms`), and
-     multi-cycle FEC fundraising totals (`mart_member_campaign_finance`) — zero opaque scores,
-     explicit `reliability_tier = 'established'` and `metric_version = 'v1'`.
-   - Add `dbt/models/marts/mart_bill_overview.sql` (view, grain `bill_id`): exposes bill identity
-     across all layers (federal, state, local), title, introduced/latest action dates, enacted law
-     count (`core.bill_law` + NYC `law_number`), sponsor/cosponsor counts (`core.bill_sponsorship`),
-     linked roll-call count (`core.roll_call`), and plain-language summary text where present in
-     `metadata` — `metric_version = 'v1'`.
-   - Add dbt schema tests in `dbt/models/marts/_marts.yml`, run `dbt run` + `dbt test` live, run
-     `just check-fast`, open PR, squash-merge on green CI.
-5. Final Audit & Project State Sync:
-   - Verify all 56/56 U.S. jurisdictions, multi-cycle FEC, multi-year House disclosures, and all
-     dbt marts live on port 5434.
-   - Update `docs/PROJECT-STATE.md` with exact verified counts, merge to `main`, verify clean
-     `git status` on `main` and green `just check-fast`.
+EXECUTION QUEUE (one cohesive PR per item, squash-merge on green CI, leave `main` checked out):
+1. Phase 6A — Complete 13 / 13 OpenStates Tables (`division`, `post`, `billdocument`):
+   - Inspect `core.division`, `core.post`, `core.document`, and `core.bill_document` schemas on
+     port 5434 so every column, unique constraint, and foreign key matches cleanly.
+   - Extend `ingestion/openstates_promote.py` to promote `opencivicdata_division`,
+     `opencivicdata_post`, and `opencivicdata_billdocument` using chunked FDW lookups and Postgres
+     `COPY` temp tables + `ON CONFLICT DO NOTHING / DO UPDATE`.
+   - Extend `tests/test_openstates_promote.py` to assert all 13 tables promote and rerun with 0
+     duplicates; run `just check-fast` + `uv run pytest tests/test_openstates_promote.py`.
+   - Open PR, squash-merge on green CI, then backfill the 3 new tables across all 56/56 states
+     live (note: verify runtime & disk space; consider a `--tables` or fast path so we don't
+     unnecessarily re-read 47M `personvote` rows during the 3-table backfill!).
+2. Phase 6B — Overnight `bill_text` Diagnosis + Portable `refresh-openstates` Workflow:
+   - Diagnose `bill_text` exit-code-2 / `partial` status from the Dec 17 05:15 UTC systemd run;
+     fix root cause or configure `SuccessExitStatus=2` / clear reporting if partial is expected
+     upstream behavior.
+   - Build `ingestion/refresh_openstates.py` + CLI `research-db refresh-openstates` (`--dry-run`,
+     `--month`, `--skip-download`, `--skip-restore`, `--limit`) + unit tests + disabled systemd
+     monthly timer templates (`scripts/ops/od-refresh-openstates.{service,timer}`).
+   - Verify `--dry-run` live, run `just check-fast` + unit tests, open PR, squash-merge on green CI.
+3. Phase 6C — Portability Audit & Next-Wave Dataset Roadmap (NGOs / Lobbying / Grants):
+   - Audit `src/` for any hardcoded machine-specific paths (e.g. `/mnt/`, `/home/`), verify clean
+     fresh-DB bootstrap & inventory/contract/person-join validators pass.
+   - Add planned roadmap entries for **IRS Form 990 (NGOs / Nonprofits)**, **Senate LDA (Federal
+     Lobbying)**, and **USAspending.gov (Federal Grants & Contracts)** to
+     `inventory/dataset-roadmap.yaml` (and `inventory/sources.yaml` if appropriate without breaking
+     `validate_inventory` / `test_identity_gate.py`).
+   - Run `just check-fast` + `tests/test_inventory_valid.py` + `tests/test_identity_gate.py`,
+     update `docs/PROJECT-STATE.md`, open PR, squash-merge on green CI, leave `main` checked out.
 
 MANDATORY REVIEW & VERIFICATION LOOP (every PR):
-1. Tests first (unit + DB tests + dbt tests).
-2. Run `just check-fast`, affected DB tests WITHOUT `-n`, and `dbt test` on all new/changed marts.
-3. Audit SQL plans, disk space, and live row counts; confirm zero silent data loss and zero
-   machine-specific paths.
+1. Tests first (unit + DB tests covering happy path, failure, idempotency, provenance).
+2. Run `just check-fast`, affected DB tests WITHOUT `-n`, and `scripts/render_baseline_ddl.py --check`
+   when schema changes.
+3. Audit SQL plans and live row counts; confirm zero silent data loss and zero machine-specific paths.
 4. Update `docs/PROJECT-STATE.md`, squash-merge on green CI, and leave `main` checked out.
 ```
