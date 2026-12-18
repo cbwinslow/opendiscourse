@@ -428,10 +428,10 @@ datasets:
     direct: true
     rule: direct
     gate: slice_proven
-    status: planned
-    verified: false
-    connector: new (evaluate usaspending-orm per reuse.md)
-    notes: Filters exist for original and current CD; store which one a row used.
+    status: partial
+    verified: true
+    connector: ingestion/usaspending.py (official api.usaspending.gov REST API; bounded pilot loaded)
+    notes: Filters exist for original and current CD; store which one a row used. Search rows carry place-of-performance state; award detail supplies congressional_code mapped to core.geography district geoid.
   - id: gao.cpf_cds
     priority: P1
     stage: 10
