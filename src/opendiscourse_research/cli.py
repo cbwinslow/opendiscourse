@@ -1187,6 +1187,41 @@ def pack_acs_districts_command(
         raise typer.Exit(2)
 
 
+@app.command("district-metrics")
+def district_metrics_command(
+    district: str | None = typer.Option(None, "--district", help="Congressional district GEOID, e.g. 0101 (state FIPS + district)."),
+    validate: bool = typer.Option(False, "--validate", help="Check the registry against the live ACS field catalog."),
+) -> None:
+    """Validate the curated district metric registry, or print one district's metrics (descriptive, with margins)."""
+    from .district_metrics import (
+        evaluate,
+        load_registry,
+        precision_band,
+        validate_registry,
+    )
+    from .repositories import acs_table_row as repo
+
+    registry = load_registry()
+    with connect() as conn:
+        labels = repo.catalog_labels(conn, int(registry["period"]["release_year"]))
+        problems = validate_registry(registry, labels)
+        if validate or problems:
+            typer.echo(json.dumps({"valid": not problems, "problems": problems}, indent=2))
+            if problems:
+                raise typer.Exit(2)
+            return
+        if not district:
+            raise typer.BadParameter("give --district or --validate")
+        facts = repo.district_facts(conn, int(registry["period"]["release_year"]), district)
+    if not facts:
+        raise typer.BadParameter(f"no packed facts for district {district}")
+    out = []
+    for metric in registry["metrics"]:
+        got = evaluate(metric, facts)
+        out.append({**got.__dict__, "label": metric["label"], "unit": metric["unit"], "precision": precision_band(got.cv, registry)})
+    typer.echo(json.dumps({"district": district, "period": registry["period"], "metrics": out}, indent=2, default=str))
+
+
 @app.command("run-report")
 def run_report_command(
     days: int = typer.Option(7, "--days", min=1, max=365, help="Look-back window."),

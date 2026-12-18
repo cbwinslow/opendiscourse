@@ -67,3 +67,26 @@ def count_rows(conn: psycopg.Connection, release_year: int) -> int:
     """Stored packed rows for one release."""
     row = conn.execute("SELECT count(*) AS n FROM fact.acs_table_row WHERE release_year = %s", (release_year,)).fetchone()
     return int(row["n"] if isinstance(row, dict) else row[0])
+
+
+def catalog_labels(conn: psycopg.Connection, release_year: int) -> dict[str, str]:
+    """Field id to catalog label for one ACS release."""
+    rows = conn.execute(
+        "SELECT field_id, label FROM catalog.dataset_field "
+        "WHERE dataset_id = 'census.acs_5_bulk' AND valid_from = make_date(%s, 1, 1)",
+        (release_year,),
+    ).fetchall()
+    return {r["field_id"]: r["label"] or "" for r in rows}
+
+
+def district_facts(conn: psycopg.Connection, release_year: int, geoid: str) -> dict[str, tuple[float | None, float | None]]:
+    """Every packed estimate and margin for one district, keyed by estimate field id."""
+    rows = conn.execute(
+        """
+        SELECT v.estimate_field_id, v.estimate, v.margin_of_error
+        FROM fact.acs_table_row_field v JOIN core.geography g USING (geography_id)
+        WHERE v.release_year = %s AND g.geography_type = 'congressional_district' AND g.geoid = %s
+        """,
+        (release_year, geoid),
+    ).fetchall()
+    return {r["estimate_field_id"]: (r["estimate"], r["margin_of_error"]) for r in rows}

@@ -48,31 +48,35 @@ def clean_value(token: str) -> float | None:
         return None
 
 
-def parse_header(header: str) -> tuple[list[str], list[str]]:
-    """Return paired ``(estimate_ids, moe_ids)`` in file order; reject unpaired or foreign columns."""
-    names = header.rstrip("\r\n").lstrip("﻿").split("|")
+def parse_header(header: str) -> list[tuple[str, int, int]]:
+    """Return ``(estimate_id, estimate_column, margin_column)`` per field, in file order.
+
+    Column positions come from the header itself, so both the interleaved layout
+    (E001, M001, E002, M002 ...) and a block layout are read correctly. An estimate
+    without a margin column, a margin without an estimate, a duplicate, or any other
+    column is rejected.
+    """
+    names = header.rstrip("\r\n").lstrip("\ufeff").split("|")
     if not names or names[0] != "GEO_ID":
         raise PackError("first column is not GEO_ID")
-    estimates: list[str] = []
-    moes: dict[tuple[str, str], str] = {}
-    for name in names[1:]:
+    estimates: dict[tuple[str, str], tuple[str, int]] = {}
+    moes: dict[tuple[str, str], int] = {}
+    for position, name in enumerate(names[1:], start=1):
         if (m := _EST.match(name)) is not None:
-            estimates.append(name)
+            key = (m.group(1), m.group(2))
+            if key in estimates:
+                raise PackError(f"duplicate column {name}")
+            estimates[key] = (name, position)
         elif (m := _MOE.match(name)) is not None:
-            moes[(m.group(1), m.group(2))] = name
+            key = (m.group(1), m.group(2))
+            if key in moes:
+                raise PackError(f"duplicate column {name}")
+            moes[key] = position
         else:
             raise PackError(f"unexpected column {name!r}")
-    paired: list[str] = []
-    for name in estimates:
-        m = _EST.match(name)
-        assert m is not None
-        key = (m.group(1), m.group(2))
-        if key not in moes:
-            raise PackError(f"estimate {name} has no margin of error column")
-        paired.append(moes[key])
-    if len(moes) != len(estimates):
-        raise PackError("margin of error columns without an estimate")
-    return estimates, paired
+    if set(estimates) != set(moes):
+        raise PackError("estimate and margin of error columns do not pair up")
+    return [(name, position, moes[key]) for key, (name, position) in estimates.items()]
 
 
 def field_order_sha256(field_ids: list[str]) -> str:
@@ -80,26 +84,25 @@ def field_order_sha256(field_ids: list[str]) -> str:
     return hashlib.sha256("\n".join(field_ids).encode()).hexdigest()
 
 
-def pack_line(line: str, estimate_count: int, header_order: list[int]) -> tuple[str, list[float | None], list[float | None]]:
-    """Split one data line into ``(geoid, estimates, margins)`` in catalog order.
+def pack_line(line: str, columns: list[tuple[int, int]]) -> tuple[str, list[float | None], list[float | None]]:
+    """Split one data line into ``(geoid, estimates, margins)``.
 
-    ``header_order`` maps catalog position to the file's estimate index.
+    ``columns`` lists ``(estimate_column, margin_column)`` in catalog order.
     """
     cells = line.rstrip("\r\n").split("|")
-    if len(cells) != 1 + 2 * estimate_count:
-        raise PackError(f"expected {1 + 2 * estimate_count} cells, found {len(cells)}")
+    width = max(max(e, m) for e, m in columns) + 1
+    if len(cells) != width:
+        raise PackError(f"expected {width} cells, found {len(cells)}")
     geoid = cells[0].split("US", 1)[1] if "US" in cells[0] else ""
-    estimates = [clean_value(cells[1 + i]) for i in range(estimate_count)]
-    margins = [clean_value(cells[1 + estimate_count + i]) for i in range(estimate_count)]
-    return geoid, [estimates[i] for i in header_order], [margins[i] for i in header_order]
+    return geoid, [clean_value(cells[e]) for e, _ in columns], [clean_value(cells[m]) for _, m in columns]
 
 
-def _file_estimate_order(estimates: list[str], moes: list[str], catalog: list[str]) -> tuple[list[int], int]:
-    """Order file columns by the catalog. File layout is E columns then M columns, in the same order."""
-    if sorted(estimates) != sorted(catalog):
+def _catalog_columns(layout: list[tuple[str, int, int]], catalog: list[str]) -> list[tuple[int, int]]:
+    """Arrange the file's column pairs in catalog order; the field sets must be identical."""
+    by_id = {name: (e, m) for name, e, m in layout}
+    if sorted(by_id) != sorted(catalog):
         raise PackError("file estimate fields differ from the field catalog")
-    index = {name: i for i, name in enumerate(estimates)}
-    return [index[name] for name in catalog], len(estimates)
+    return [by_id[name] for name in catalog]
 
 
 def pack_table(
@@ -113,18 +116,14 @@ def pack_table(
     rows: list[tuple[Any, ...]] = []
     with path.open("rb") as handle:
         header = handle.readline().decode("utf-8-sig")
-        estimates, moes = parse_header(header)
-        order, count = _file_estimate_order(estimates, moes, catalog_fields)
-        # The file stores every E column first, then every M column, paired by position.
-        if [e.replace("_E", "_M") for e in estimates] != moes:
-            raise PackError("margin of error columns are not in estimate order")
+        columns = _catalog_columns(parse_header(header), catalog_fields)
         sha = field_order_sha256(catalog_fields)
         ordinal = 1
         for raw in handle:
             ordinal += 1
             if not raw.startswith(DISTRICT_PREFIX):
                 continue
-            geoid, est, moe = pack_line(raw.decode("utf-8"), count, order)
+            geoid, est, moe = pack_line(raw.decode("utf-8"), columns)
             if geoid not in districts:
                 raise PackError(f"district {geoid} has no {release_year} boundary")
             geography_id, boundary_id = districts[geoid]
