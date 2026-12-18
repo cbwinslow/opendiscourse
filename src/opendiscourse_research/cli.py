@@ -109,6 +109,7 @@ from .ingestion.legislators import LegislatorsConnector
 from .ingestion.local_nyc_council import NycCouncilConnector
 from .ingestion.openstates import download_monthly_dump, resolve_published_month
 from .ingestion.openstates_promote import (
+    backfill_openstates_auxiliary_tables,
     promote_openstates_batch,
     promote_openstates_jurisdiction,
 )
@@ -1241,6 +1242,11 @@ def promote_openstates_command(
         "--skip-existing",
         help="Skip jurisdictions already present in core.jurisdiction.",
     ),
+    auxiliary_only: bool = typer.Option(
+        False,
+        "--auxiliary-only",
+        help="Fast nationwide backfill of division, post, and bill_document for already-promoted states.",
+    ),
     snapshot_key: str = typer.Option(
         "data-2026-07",
         "--snapshot-key",
@@ -1249,7 +1255,10 @@ def promote_openstates_command(
 ) -> None:
     """Promote one or more state jurisdictions from read-only openstates_source FDW into core/fact."""
     try:
-        if all_states or (jurisdiction and len(jurisdiction) > 1) or limit is not None or skip_existing:
+        if auxiliary_only:
+            report = backfill_openstates_auxiliary_tables(snapshot_key=snapshot_key)
+            conflicts = 0
+        elif all_states or (jurisdiction and len(jurisdiction) > 1) or limit is not None or skip_existing:
             report = promote_openstates_batch(
                 jurisdiction or None,
                 all_states=all_states,

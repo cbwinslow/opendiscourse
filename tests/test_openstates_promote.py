@@ -138,6 +138,20 @@ def test_promote_openstates_jurisdiction_end_to_end_and_idempotent(os_db: None) 
             "classification text, bill_id text, organization_id text, person_id text)"
         )
         conn.execute(
+            f"CREATE TABLE {schema}.opencivicdata_division ("
+            "id text, name text, country text, subtype1 text, subid1 text, "
+            "subtype2 text, subid2 text, redirect_id text)"
+        )
+        conn.execute(
+            f"CREATE TABLE {schema}.opencivicdata_post ("
+            "id text, label text, role text, division_id text, organization_id text, "
+            "maximum_memberships int, extras jsonb)"
+        )
+        conn.execute(
+            f"CREATE TABLE {schema}.opencivicdata_billdocument ("
+            "id uuid, bill_id text, note text, date text, classification text, extras jsonb)"
+        )
+        conn.execute(
             f"INSERT INTO {schema}.opencivicdata_jurisdiction VALUES "
             "(%s, 'Test State', 'https://zz.gov', 'state', 'ocd-division/country:us/state:zz', "
             "'{}'::jsonb, now(), now())",
@@ -192,6 +206,21 @@ def test_promote_openstates_jurisdiction_end_to_end_and_idempotent(os_db: None) 
             "(%s, 'ZZ House Committee', 'organization', false, 'cosponsor', 'ocd-bill/zz-hb-1', 'ocd-organization/zz-house', NULL)",
             (str(uuid4()), str(uuid4()), str(uuid4())),
         )
+        conn.execute(
+            f"INSERT INTO {schema}.opencivicdata_division VALUES "
+            "('ocd-division/country:us/state:zz', 'Test State', 'us', 'state', 'zz', NULL, NULL, NULL), "
+            "('ocd-division/country:us/state:zz/sldl:1', 'ZZ District 1', 'us', 'state', 'zz', 'sldl', '1', NULL)"
+        )
+        conn.execute(
+            f"INSERT INTO {schema}.opencivicdata_post VALUES "
+            "('ocd-post/zz-house-1', '1', 'Representative', 'ocd-division/country:us/state:zz/sldl:1', "
+            "'ocd-organization/zz-house', 1, '{}'::jsonb)"
+        )
+        conn.execute(
+            f"INSERT INTO {schema}.opencivicdata_billdocument VALUES "
+            "(%s, 'ocd-bill/zz-hb-1', 'Fiscal Note', '2025-02-01', 'fiscal-note', '{}'::jsonb)",
+            (str(uuid4()),),
+        )
         conn.commit()
 
     first = promote_openstates_jurisdiction(
@@ -199,8 +228,11 @@ def test_promote_openstates_jurisdiction_end_to_end_and_idempotent(os_db: None) 
     )
     assert first["sessions"] == 1
     assert first["organizations"] == 1
+    assert first["divisions_upserted"] == 2
+    assert first["posts_upserted"] == 1
     assert first["people_created"] == 1
     assert first["bills_upserted"] == 1
+    assert first["bill_documents_upserted"] == 1
     assert first["bill_actions_upserted"] == 2
     assert first["bill_sponsorships_upserted"] == 3
     assert first["unresolved_person_sponsorships"] == 1
@@ -213,8 +245,11 @@ def test_promote_openstates_jurisdiction_end_to_end_and_idempotent(os_db: None) 
     second = promote_openstates_jurisdiction(
         jur_id, snapshot_key="data-2026-07", source_schema=schema, check_drift=False
     )
+    assert second["divisions_upserted"] == 0
+    assert second["posts_upserted"] == 0
     assert second["people_created"] == 0
     assert second["bills_upserted"] == 0
+    assert second["bill_documents_upserted"] == 0
     assert second["bill_actions_upserted"] == 0
     assert second["bill_sponsorships_upserted"] == 0
     assert second["roll_calls_upserted"] == 0
