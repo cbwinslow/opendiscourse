@@ -182,10 +182,25 @@ def export(
     relation: str = typer.Argument(..., help=f"Named relation: {', '.join(available_exports())}"),
     output: Path = typer.Option(..., "--output", "-o", help="New destination file."),
     format_: str = typer.Option("csv", "--format", help="csv, jsonl, or parquet."),
+    identifier: str | None = typer.Option(
+        None, "--id", help="Official identifier, e.g. bioguide:S000148 or ein:530196605."
+    ),
+    where: list[str] = typer.Option(
+        [], "--where", help="Reviewed column filter as column=value; repeatable."
+    ),
+    limit: int | None = typer.Option(None, "--limit", min=1, help="Maximum rows to export."),
 ) -> None:
     """Export one approved research relation without accepting arbitrary SQL."""
+    filters: dict[str, str] = {}
+    for item in where:
+        column, sep, value = item.partition("=")
+        if not sep or not column.strip():
+            raise typer.BadParameter(f"--where must look like column=value, got {item!r}")
+        filters[column.strip()] = value
     try:
-        count = export_relation(relation, output, format_)
+        count = export_relation(
+            relation, output, format_, filters=filters, identifier=identifier, limit=limit
+        )
     except (FileExistsError, RuntimeError, ValueError) as exc:
         raise typer.BadParameter(str(exc)) from None
     typer.echo(f"Exported {count} {relation} rows to {output}.")

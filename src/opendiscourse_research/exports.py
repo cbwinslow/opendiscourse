@@ -43,29 +43,210 @@ EXPORTS = {
 }
 
 
+# Read-only exports over the evidence marts (Phase 8D). Every column, filter and
+# ordering is reviewed here; callers pass values only, never SQL. Large relations
+# require a filter (or an explicit row limit) so an export can never pull tens of
+# millions of rows into memory. ``identifier`` filters resolve through the official
+# identifier tables (never a display name).
+MAX_EXPORT_ROWS = 1_000_000
+DEFAULT_MART_LIMIT = 100_000
+
+
+class MartExport:
+    """One reviewed mart export: columns, allowed filters, and whether a filter is required."""
+
+    def __init__(
+        self,
+        relation: str,
+        fields: tuple[str, ...],
+        order_by: str,
+        filters: tuple[str, ...] = (),
+        identifier: tuple[str, str, frozenset[str]] | None = None,
+        requires_filter: bool = False,
+    ) -> None:
+        self.relation = relation
+        self.fields = fields
+        self.order_by = order_by
+        self.filters = filters
+        # (entity column, identifier table, allowed namespaces)
+        self.identifier = identifier
+        self.requires_filter = requires_filter
+
+
+_EVIDENCE_TAIL = (
+    "domain",
+    "source_record_id",
+    "occurred_at",
+    "title",
+    "role",
+    "amount",
+    "canonical_url",
+    "source_artifact_id",
+    "reliability_tier",
+    "metric_version",
+)
+_PERSON_NAMESPACES = frozenset({"bioguide", "fec"})
+_ORG_NAMESPACES = frozenset({"ein", "uei", "senate_lda_registrant", "senate_lda_client"})
+
+MART_EXPORTS: dict[str, MartExport] = {
+    "person_evidence": MartExport(
+        "mart.mart_person_evidence",
+        ("person_id", *_EVIDENCE_TAIL),
+        "person_id, occurred_at, domain, source_record_id",
+        filters=("domain",),
+        identifier=("person_id", "core.person_identifier", _PERSON_NAMESPACES),
+        requires_filter=True,
+    ),
+    "organization_evidence": MartExport(
+        "mart.mart_organization_evidence",
+        ("organization_id", *_EVIDENCE_TAIL),
+        "organization_id, occurred_at, domain, source_record_id",
+        filters=("domain",),
+        identifier=("organization_id", "core.organization_identifier", _ORG_NAMESPACES),
+    ),
+    "hearing_roster": MartExport(
+        "mart.mart_hearing_roster",
+        (
+            "document_id", "package_id", "hearing_title", "congress", "chamber", "hearing_date",
+            "committee_authority_id", "committee_name", "bioguide_id", "roster_role", "party",
+            "state", "person_id", "person_join_status", "canonical_url", "source_artifact_id",
+            "reliability_tier", "metric_version",
+        ),
+        "hearing_date, package_id, bioguide_id",
+        filters=("congress", "package_id", "bioguide_id"),
+    ),
+    "floor_speeches": MartExport(
+        "mart.mart_floor_speeches",
+        (
+            "document_id", "granule_id", "issue_id", "title", "published_at", "granule_class",
+            "chamber", "citation", "page_start", "page_end", "bioguide_id", "speaker_role",
+            "party", "state", "person_id", "person_join_status", "canonical_url", "html_url",
+            "pdf_url", "source_artifact_id", "reliability_tier", "metric_version",
+        ),
+        "published_at, granule_id, bioguide_id",
+        filters=("issue_id", "bioguide_id"),
+    ),
+    "record_bill_references": MartExport(
+        "mart.mart_record_bill_references",
+        (
+            "document_id", "granule_id", "issue_id", "title", "published_at", "congress",
+            "bill_type", "bill_number", "reference_context", "bill_id", "bill_link_status",
+            "canonical_url", "source_artifact_id", "reliability_tier", "metric_version",
+        ),
+        "published_at, granule_id, bill_type, bill_number",
+        filters=("issue_id", "congress", "bill_type", "bill_number"),
+    ),
+    "bill_clauses": MartExport(
+        "mart.mart_bill_clauses",
+        (
+            "chunk_id", "document_id", "ordinal", "congress", "bill_type", "bill_number",
+            "version_code", "bill_stage", "section_number", "heading", "structural_path",
+            "xml_id", "token_count", "clause_text", "canonical_url", "source_artifact_id",
+            "reliability_tier", "metric_version",
+        ),
+        "congress, bill_type, bill_number, version_code, ordinal",
+        filters=("congress", "bill_type", "bill_number", "version_code"),
+        requires_filter=True,
+    ),
+}
+
+
 def available_exports() -> tuple[str, ...]:
     """Return the stable names accepted by the researcher export API."""
-    return tuple(EXPORTS)
+    return (*EXPORTS, *MART_EXPORTS)
 
 
-def export_relation(name: str, output: Path, format_: str) -> int:
-    """Export one approved relation without accepting arbitrary SQL input."""
+def _mart_statement(
+    spec: MartExport, filters: dict[str, str], identifier: str | None, limit: int | None
+) -> tuple[str, list[Any], int]:
+    """Build a bound-parameter SELECT for a reviewed mart export (values only from callers)."""
+    unknown = sorted(set(filters) - set(spec.filters))
+    if unknown:
+        raise ValueError(
+            f"Unsupported filter(s) {unknown} for {spec.relation}; allowed: {list(spec.filters)}"
+        )
+    where: list[str] = []
+    params: list[Any] = []
+    for column, value in filters.items():
+        where.append(f"{column}::text = %s")
+        params.append(str(value))
+    if identifier is not None:
+        if spec.identifier is None:
+            raise ValueError(f"{spec.relation} does not support an identifier filter")
+        entity_col, table, namespaces = spec.identifier
+        namespace, sep, external = identifier.partition(":")
+        if not sep or not external.strip() or namespace not in namespaces:
+            raise ValueError(
+                f"identifier must be namespace:value with namespace in {sorted(namespaces)}; "
+                "names are never accepted"
+            )
+        where.append(
+            f"{entity_col} IN (SELECT {entity_col} FROM {table} "
+            "WHERE namespace = %s AND external_id = %s)"
+        )
+        params += [namespace, external.strip()]
+    if spec.requires_filter and not where and limit is None:
+        raise ValueError(
+            f"{spec.relation} is large: pass a filter ({', '.join(spec.filters) or 'identifier'}) "
+            "or an explicit --limit"
+        )
+    if limit is not None and not 1 <= limit <= MAX_EXPORT_ROWS:
+        raise ValueError(f"limit must be between 1 and {MAX_EXPORT_ROWS}")
+    cap = limit if limit is not None else DEFAULT_MART_LIMIT
+    sql = f"SELECT {', '.join(spec.fields)} FROM {spec.relation}"
+    if where:
+        sql += " WHERE " + " AND ".join(where)
+    sql += f" ORDER BY {spec.order_by} LIMIT %s"
+    params.append(cap + 1)  # fetch one extra row so truncation is detectable, never silent
+    return sql, params, cap
+
+
+def export_relation(
+    name: str,
+    output: Path,
+    format_: str,
+    *,
+    filters: dict[str, str] | None = None,
+    identifier: str | None = None,
+    limit: int | None = None,
+) -> int:
+    """Export one approved relation without accepting arbitrary SQL input.
+
+    Mart exports accept only reviewed filters, an official ``namespace:value``
+    identifier, and a row limit. A result larger than the limit raises instead of
+    being silently cut short.
+    """
     if format_ not in _FORMATS:
         raise ValueError(f"format must be one of: {', '.join(_FORMATS)}")
-    try:
+    params: list[Any] | None = None
+    cap: int | None = None
+    if name in MART_EXPORTS:
+        spec = MART_EXPORTS[name]
+        fields = spec.fields
+        statement, params, cap = _mart_statement(spec, filters or {}, identifier, limit)
+    elif name in EXPORTS:
+        if filters or identifier or limit is not None:
+            raise ValueError(f"{name} does not take filters or a limit")
         fields, statement = EXPORTS[name]
-    except KeyError as exc:
-        raise ValueError(f"Unknown export {name!r}; choose one of: {', '.join(EXPORTS)}") from exc
+    else:
+        raise ValueError(
+            f"Unknown export {name!r}; choose one of: {', '.join(available_exports())}"
+        )
     if output.exists():
         raise FileExistsError(f"Refusing to overwrite existing export: {output}")
     output.parent.mkdir(parents=True, exist_ok=True)
     with spinner(f"Exporting {name} as {format_}") as update:
         try:
             with connect() as connection, connection.cursor() as cursor:
-                cursor.execute(statement)
+                cursor.execute(statement, params)
                 rows = cursor.fetchall()
         except psycopg.Error as exc:
             raise RuntimeError(f"Export query failed: {exc}") from exc
+        if cap is not None and len(rows) > cap:
+            raise ValueError(
+                f"{name} has more than {cap} matching rows; narrow the filter or raise --limit "
+                f"(maximum {MAX_EXPORT_ROWS})"
+            )
         update(f"Writing {len(rows)} {name} rows")
         _write(rows, output, format_, fields)
     return len(rows)

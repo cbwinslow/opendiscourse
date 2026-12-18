@@ -1,5 +1,11 @@
 # Project state and handoff
 
+**Phase 8D (read-only export surface) done (2026-12-18); v8 loop complete except the CourtListener token gate.**
+- `research-db export` now covers six allowlisted mart relations (`person_evidence`, `organization_evidence`, `bill_clauses`, `hearing_roster`, `floor_speeches`, `record_bill_references`) with reviewed `--where column=value` filters, `--id namespace:value` (official identifiers only; names rejected) and `--limit` (default 100,000, max 1,000,000). Large relations need a filter or limit; a result bigger than the limit raises instead of truncating; outputs are never overwritten. Bound parameters only, no SQL accepted.
+- Added `docs/citizen-checkout.md` (download -> inventory -> ingest -> mart -> export on a clean machine).
+- **Still open for the operator:** CourtListener API token (`courtlistener.cases` planned), full-year hearings (~150 MB), Congressional Record backfill (~1.9 GB/year), and the 137,506-bill chunk backfill (~1.3 GB).
+- **Loop memory:** 8A, 8B (pilot), 8C-1, 8C-2, 8D done; 8C-3 blocked on operator token.
+
 **Phase 8C-2 (GovInfo Congressional Record pilot) live on port 5434 (2026-12-18); CourtListener still gated.**
 - Probed: a daily issue zip (`/content/pkg/CREC-YYYY-MM-DD.zip`, zero-auth) is ~9.5 MB and holds per-granule HTML/PDF plus `mods.xml`; the MODS marks speakers by official BioGuide id (`congMember@bioGuideId`, role SPEAKING) and prints bill references (congress, type, number). `bulkdata/CREC` is 404.
 - Added `govinfo.congressional_record` (inventory source `govinfo_record`, approved contract `govrecord`, field checklist, roadmap `partial`), `providers/govinfo_record.py`, 10-stage `ingestion/govinfo_record.py`, `research-db load-govinfo-record --year 2024 --limit 2` (hard cap 5 issues, ~50 MB). Issue zips retained byte for byte in `DATA_ROOT` (SHA-256). Live pilot: **2 issues, 61 granules, 16 with BioGuide speakers (all resolved), 37 bill references (all matched to `core.bill` by congress+type+number)**; rerun inserted 0 / updated 61. `person_join` for this dataset is `ready` via `bioguide`.
