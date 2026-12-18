@@ -17,16 +17,17 @@ Run with Claude Code: `/loop Read docs/GOAL-SEEK-PROMPT.md and execute the next 
 3. **Build test-first.** Failure, idempotency, resume and provenance cases included. Portable paths only; no `/mnt`,
    no drive letters, no bash-only logic in Python, no `fcntl`/POSIX-only imports without a fallback.
 4. **Verify.** `just check-fast`; affected DB tests without `-n`; `dbt test` on changed marts;
-   `render_baseline_ddl.py --check` after any schema change; `research-db schema-audit` after index or table changes.
+   `uv run python scripts/render_baseline_ddl.py --check` after any schema change; `research-db schema-audit` after index or table changes.
 5. **Review.** Run an independent review of your own diff (`code-review`, `pr-gatekeeper`, or `silent-failure-hunter`
    for error handling); fix real findings, record skipped ones with reasons.
 6. **Docs sweep.** Update everything the change touches: PROJECT-STATE entry, `inventory/dataset-roadmap.yaml`,
    `.env.example`, `docs/citizen-checkout.md`, README, skill files, `stories.yaml`; grep the old names so nothing
    stale remains.
-7. **Ship.** Small commits, PR, squash-merge on green CI (standing instruction), leave the main checkout on `main`.
-   Remove your worktree and branch when merged. Delete only scratch files you created; never retained artifacts.
-8. **Record and loop.** Write what was done, what is open and the next phase into PROJECT-STATE. Stop and ask the
-   operator before any multi-GB download, new key or paid tier, non-adoption-safe migration, or name-matching join.
+7. **Record.** Before merging, write what was done, what is open and the next phase into PROJECT-STATE and commit it
+   on the PR branch, so a clean checkout of `main` carries the handoff.
+8. **Ship and loop.** Small commits, PR, squash-merge on green CI (standing instruction), leave the main checkout on
+   `main`; remove your worktree and branch when merged; delete only scratch files you created, never retained
+   artifacts. Stop and ask the operator before any multi-GB download, new key or paid tier, non-adoption-safe migration, or name-matching join.
    When no phase remains output `<!-- GOAL_COMPLETE -->` and schedule nothing.
 
 Tools to use: `research-db run-report`, `schema-audit`, `datasets --universe`, `entity-profile`; the postgres, context7,
@@ -34,7 +35,10 @@ codebase-memory and serena MCP servers; subagents (`postgres-pro`, `database-opt
 
 Operator replies: plain answer first, terms explained, options with a recommendation, what happens next.
 
-## Phases v9 (first unfinished wins)
+## Phases v9
+
+Operator direction in PROJECT-STATE (district chain first) takes precedence over this order; otherwise first
+unfinished wins.
 
 - 9A Portability: done 2026-12-18 (legacy paths, `rate_gate`). Open: CI jobs on Windows and macOS, PowerShell or Python
   equivalents of `scripts/ci/*.sh` and `bootstrap_upstream.sh`, citizen-checkout dry run on a clean machine.
@@ -42,7 +46,7 @@ Operator replies: plain answer first, terms explained, options with a recommenda
   `EXPLAIN` on real queries; propose adoption-safe index migrations (operator approves multi-GB index builds).
 - 9C Docs and contracts tightening after PROJECT-STATE settles (it is very long; split history into an archive file).
 - 9D Optional Parquet/DuckDB export beside `research-db export` (analytics extra already exists).
-- 9E Story 10.4 onward per `docs/PROJECT-STATE.md` loop memory.
+- 9E District chain: Stories 10.4-10.6 are merged; continue from the loop memory in `docs/PROJECT-STATE.md`.
 
 ---
 

@@ -35,14 +35,14 @@ def build_report(conn: Connection, *, limit: int = 25) -> dict[str, Any]:
         "stats_reset": stats_reset["stats_reset"] if stats_reset else None,
         "largest_tables": run(sql.LARGEST_TABLES, limit=limit),
         "unused_indexes": run(sql.UNUSED_INDEXES, limit=limit, min_bytes=MIN_INDEX_BYTES),
-        "duplicate_indexes": run(sql.DUPLICATE_INDEXES),
-        "foreign_keys_without_index": run(sql.FOREIGN_KEYS_WITHOUT_INDEX),
-        "tables_without_primary_key": run(sql.TABLES_WITHOUT_PRIMARY_KEY),
+        "duplicate_indexes": run(sql.DUPLICATE_INDEXES, limit=limit),
+        "foreign_keys_without_index": run(sql.FOREIGN_KEYS_WITHOUT_INDEX, limit=limit),
+        "tables_without_primary_key": run(sql.TABLES_WITHOUT_PRIMARY_KEY, limit=limit),
         "seq_scan_heavy": run(sql.SEQ_SCAN_HEAVY, limit=limit, min_rows=MIN_SEQ_ROWS),
         "dead_tuples": run(sql.DEAD_TUPLES, limit=limit),
         "never_analyzed": run(sql.NEVER_ANALYZED, limit=limit),
-        "type_smells": run(sql.TYPE_SMELLS),
-        "search_indexes": run(sql.SEARCH_INDEXES),
+        "type_smells": run(sql.TYPE_SMELLS, limit=limit),
+        "search_indexes": run(sql.SEARCH_INDEXES, limit=limit),
     }
 
 

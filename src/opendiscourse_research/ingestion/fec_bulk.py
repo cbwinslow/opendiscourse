@@ -144,9 +144,9 @@ INNER_MEMBER = {
 LEGACY_PARTS = ("government", "fec_bulk_data")
 
 
-def legacy_root() -> Path:
-    """Return the optional local FEC archive folder, or a path that does not exist."""
-    return legacy_lake_path(*LEGACY_PARTS) or Path("__no_legacy_lake_configured__")
+def legacy_root() -> Path | None:
+    """Return the optional local FEC archive folder, or None when no lake is configured."""
+    return legacy_lake_path(*LEGACY_PARTS)
 
 _CYCLE_FILE = re.compile(r"^([a-z0-9]+?)(\d{2})\.zip$")
 
@@ -167,6 +167,8 @@ def discover_family(family: str, root: Path | None = None) -> list[dict[str, Any
     if family not in FIELDS:
         raise ValueError(f"Unknown FEC bulk family: {family!r}")
     root = legacy_root() if root is None else root
+    if root is None:
+        return []
     found = []
     for path in sorted(root.glob(f"{family}[0-9][0-9].zip")):
         match = _CYCLE_FILE.match(path.name)

@@ -26,6 +26,12 @@ def billstatus_groups(
             "Run `research-db validate billstatus --official --all` before loading"
         )
     payload = json.loads(report.read_text())
+    if payload.get("legacy_root") != str(billstatus_root()):
+        raise ValueError(
+            "The validation report was made for a different BILLSTATUS cache "
+            f"({payload.get('legacy_root')!r}); run `research-db validate billstatus "
+            "--official --all` again for the current LEGACY_LAKE_ROOT"
+        )
     comparisons = {
         item["bill_type"]: item
         for item in payload.get("official_comparison", [])

@@ -193,6 +193,7 @@ def validate_billstatus(
         "kind": "billstatusvalidate",
         "generated_at": datetime.now(UTC).isoformat(),
         "read_only": True,
+        "legacy_root": str(billstatus_root()),
         "sample_per_group": sample,
         "groups": groups,
         "sample_identities": identities,

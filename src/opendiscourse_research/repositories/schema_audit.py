@@ -36,10 +36,11 @@ JOIN pg_class t ON t.oid = i.indrelid
 JOIN pg_namespace n ON n.oid = t.relnamespace
 WHERE {SCOPE}
 GROUP BY n.nspname, t.relname, i.indrelid, i.indkey::text, i.indclass::text,
+         i.indoption::text, i.indcollation::text, i.indisunique,
          coalesce(pg_get_expr(i.indpred, i.indrelid), ''),
          coalesce(pg_get_expr(i.indexprs, i.indrelid), '')
 HAVING count(*) > 1
-ORDER BY bytes DESC
+ORDER BY bytes DESC LIMIT %(limit)s
 """
 
 FOREIGN_KEYS_WITHOUT_INDEX = f"""
@@ -54,10 +55,13 @@ JOIN pg_namespace n ON n.oid = t.relnamespace
 WHERE con.contype = 'f' AND {SCOPE}
   AND NOT EXISTS (
     SELECT 1 FROM pg_index i
-    WHERE i.indrelid = con.conrelid
-      AND (i.indkey::int2[])[0:cardinality(con.conkey) - 1] = con.conkey
+    WHERE i.indrelid = con.conrelid AND i.indisvalid AND i.indpred IS NULL
+      AND i.indnkeyatts >= cardinality(con.conkey)
+      AND (SELECT array_agg(k ORDER BY k)
+             FROM unnest((i.indkey::int2[])[0:cardinality(con.conkey) - 1]) AS k)
+        = (SELECT array_agg(k ORDER BY k) FROM unnest(con.conkey) AS k)
   )
-ORDER BY approx_rows DESC
+ORDER BY approx_rows DESC LIMIT %(limit)s
 """
 
 TABLES_WITHOUT_PRIMARY_KEY = f"""
@@ -65,7 +69,7 @@ SELECT n.nspname AS schema, c.relname AS table, c.reltuples::bigint AS approx_ro
 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE c.relkind IN ('r', 'p') AND {SCOPE}
   AND NOT EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid = c.oid AND i.indisprimary)
-ORDER BY approx_rows DESC
+ORDER BY approx_rows DESC LIMIT %(limit)s
 """
 
 SEQ_SCAN_HEAVY = f"""
@@ -115,7 +119,7 @@ WHERE a.attnum > 0 AND NOT a.attisdropped AND c.relkind IN ('r', 'p') AND {SCOPE
     OR a.atttypid = 'timestamp'::regtype OR a.atttypid = 'money'::regtype
     OR (a.atttypid = 'text'::regtype AND a.attname ~ '(^|_)(year|congress|cycle)$')
   )
-ORDER BY n.nspname, c.relname, a.attname
+ORDER BY n.nspname, c.relname, a.attname LIMIT %(limit)s
 """
 
 SEARCH_INDEXES = f"""
@@ -128,5 +132,5 @@ JOIN pg_class t ON t.oid = i.indrelid
 JOIN pg_am am ON am.oid = ic.relam
 JOIN pg_namespace n ON n.oid = t.relnamespace
 WHERE am.amname IN ('gin', 'gist', 'brin', 'hnsw', 'ivfflat') AND {SCOPE}
-ORDER BY bytes DESC
+ORDER BY bytes DESC LIMIT %(limit)s
 """
