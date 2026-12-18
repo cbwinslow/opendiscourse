@@ -1,6 +1,18 @@
 # Goal-Seek Prompt (v8): Entity Evidence Marts, Bill-Clause Chunks, Court/Hearing/Record Connectors
 
-Use this prompt with `/goal docs/GOAL-SEEK-PROMPT.md` to run the next autonomous build-test-review loop.
+Run the next autonomous build-test-review loop with either:
+- Antigravity: `/goal docs/GOAL-SEEK-PROMPT.md`
+- Claude Code: `/loop Read docs/GOAL-SEEK-PROMPT.md and execute the next unfinished phase end to end (see "Claude Code loop contract").` (no interval = self-paced)
+
+## Claude Code loop contract
+
+Each iteration: (1) read this file, AGENTS.md, docs/PROJECT-STATE.md; (2) pick the first phase not
+marked done in PROJECT-STATE; (3) build it test-first, run the verification loop, open a PR and
+squash-merge on green CI; (4) record the phase in PROJECT-STATE.md (that file is the loop's memory,
+because each iteration starts without chat history); (5) stop and ask the operator before any
+multi-GB download, new key/paid tier, schema migration that is not adoption-safe, or an identity join
+that would need name matching; (6) when 8A-8D are all merged and recorded, output
+`<!-- GOAL_COMPLETE -->` and do not schedule another iteration.
 v7 (Phases 7A-7D, PRs #189-#192: Senate LDA, IRS 990, USAspending, entity-graph blueprint) is complete.
 Design source: `docs/research/2026-12-18-entity-graph-and-bill-clauses.md` (sections 3-6).
 
