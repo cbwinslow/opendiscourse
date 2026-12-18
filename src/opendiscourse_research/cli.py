@@ -41,6 +41,7 @@ from .coverage import (
     normalize_congresses,
 )
 from .db import apply_migrations, connect
+from .entity_profile import build_profile, parse_entity_ref
 from .exports import available_exports, export_relation
 from .feedback import (
     progress as render_progress,
@@ -1102,6 +1103,31 @@ def load_irs_990_command(
         typer.secho(f"load-irs-990 failed: {exc}", err=True, fg=typer.colors.RED)
         raise typer.Exit(1) from None
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
+
+
+@app.command("entity-profile")
+def entity_profile_command(
+    person: str | None = typer.Option(None, "--person", help="Person as bioguide:ID or fec:ID."),
+    org: str | None = typer.Option(
+        None, "--org", help="Organization as ein:ID, uei:ID, senate_lda_registrant:ID or senate_lda_client:ID."
+    ),
+    limit: int = typer.Option(200, "--limit", min=1, max=5000, help="Maximum evidence rows."),
+) -> None:
+    """Read-only profile of one person or organization by official identifier (never by name)."""
+    if (person is None) == (org is None):
+        typer.secho("Give exactly one of --person or --org.", err=True, fg=typer.colors.RED)
+        raise typer.Exit(2)
+    kind, ref = ("person", person) if person else ("organization", org or "")
+    try:
+        namespace, external_id = parse_entity_ref(kind, ref)
+    except ValueError as exc:
+        typer.secho(str(exc), err=True, fg=typer.colors.RED)
+        raise typer.Exit(2) from None
+    with connect() as conn:
+        profile = build_profile(conn, kind, namespace, external_id, limit)
+    typer.echo(json.dumps(profile, indent=2, sort_keys=True, default=str))
+    if profile["status"] == "unresolved":
+        raise typer.Exit(1)
 
 
 @app.command("load-usaspending")
