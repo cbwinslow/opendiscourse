@@ -2012,6 +2012,11 @@ core_document_chunk = Table(
     CheckConstraint("ordinal >= 0", name="document_chunk_ordinal_check"),
     UniqueConstraint("document_id", "ordinal"),
     UniqueConstraint("document_id", "checksum_sha256"),
+    Index(
+        "document_chunk_text_fts_idx",
+        text("to_tsvector('english', text)"),
+        postgresql_using="gin",
+    ),
     schema="core",
 )
 
