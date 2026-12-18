@@ -146,6 +146,13 @@ class DatasetField(SQLModel, table=True):
     metadata_: dict[str, Any] = Field(
         default_factory=dict, sa_column=_json_object_column()
     )
+    source_artifact_id: UUID | None = Field(
+        default=None,
+        sa_column=Column(
+            PostgreSQLUUID(as_uuid=True), ForeignKey("ingest.artifact.artifact_id")
+        ),
+    )
+    source_ordinal: int | None = Field(default=None, sa_column=Column(BigInteger))
 
 
 class Plan(SQLModel, table=True):

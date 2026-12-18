@@ -16,6 +16,7 @@ from sqlalchemy import (
     Index,
     Integer,
     Numeric,
+    SmallInteger,
     Table,
     Text,
     UniqueConstraint,
@@ -1860,6 +1861,52 @@ fact_acs_bulk_estimate = Table(
     ),
     schema="fact",
 )
+
+
+fact_acs_table_row = Table(
+    "acs_table_row",
+    SQLModel.metadata,
+    Column("release_year", SmallInteger, primary_key=True),
+    Column("period_start", Date, nullable=False),
+    Column("period_end", Date, nullable=False),
+    Column("survey_window_years", SmallInteger, nullable=False),
+    Column(
+        "geography_id",
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("core.geography.geography_id"),
+        primary_key=True,
+    ),
+    Column(
+        "boundary_id",
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("core.geography_boundary.boundary_id"),
+    ),
+    Column("table_id", Text, primary_key=True),
+    Column("field_count", SmallInteger, nullable=False),
+    Column("field_order_sha256", Text, nullable=False),
+    Column("estimates", ARRAY(Float(precision=53)), nullable=False),
+    Column("margins_of_error", ARRAY(Float(precision=53)), nullable=False),
+    Column(
+        "source_artifact_id",
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("ingest.artifact.artifact_id"),
+        nullable=False,
+    ),
+    Column("source_ordinal", BigInteger, nullable=False),
+    Column("loaded_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
+    CheckConstraint("field_count > 0", name="acs_table_row_field_count_check"),
+    CheckConstraint("cardinality(estimates) = field_count", name="acs_table_row_estimates_len_check"),
+    CheckConstraint("cardinality(margins_of_error) = field_count", name="acs_table_row_moe_len_check"),
+    CheckConstraint("period_start < period_end", name="acs_table_row_period_check"),
+    Index("acs_table_row_geo_idx", "geography_id", "table_id"),
+    schema="fact",
+    postgresql_partition_by="LIST (release_year)",
+)
+
+
+def acs_table_row_table():
+    """Return the packed ACS table-row fact table (ADR-0006)."""
+    return fact_acs_table_row
 
 
 def acs_bulk_estimate_table():

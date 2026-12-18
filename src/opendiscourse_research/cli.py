@@ -1166,6 +1166,27 @@ def chunk_bills_command(
         raise typer.Exit(2)
 
 
+@app.command("pack-acs-districts")
+def pack_acs_districts_command(
+    release_year: int = typer.Option(2024, "--release-year", help="ACS 5-year release; 2024 only until reviewed."),
+    table: list[str] | None = typer.Option(None, "--table", help="Repeatable table id, e.g. B01001; default all retained."),
+    limit: int | None = typer.Option(None, "--limit", min=1, help="Maximum tables in this run."),
+) -> None:
+    """Pack retained ACS Detailed Tables into fact.acs_table_row for congressional districts (no download)."""
+    from .ingestion.acs_packed import PackError, load_acs_packed
+
+    if release_year != 2024:
+        raise typer.BadParameter("only the 2024 release is approved (Story 10.4)")
+    with render_spinner("Packing ACS district tables") as note:
+        try:
+            report = load_acs_packed(release_year=release_year, tables=table, limit=limit, report=note)
+        except PackError as exc:
+            raise typer.BadParameter(str(exc)) from None
+    typer.echo(json.dumps(report, indent=2, sort_keys=True, default=str))
+    if report["failed"]:
+        raise typer.Exit(2)
+
+
 @app.command("run-report")
 def run_report_command(
     days: int = typer.Option(7, "--days", min=1, max=365, help="Look-back window."),
