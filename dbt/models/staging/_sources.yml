@@ -8,6 +8,7 @@ sources:
       - name: bill_action
       - name: bill_law
       - name: document
+      - name: document_chunk
       - name: roll_call
       - name: geography
       - name: geography_crosswalk
