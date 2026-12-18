@@ -459,6 +459,8 @@ models:
                 values: [complete, partial, none]
       - name: period_start
         tests: [not_null]
+      - name: cvap_estimate
+        description: Citizen voting-age population (Census special tabulation, estimate with margin); NULL where not tabulated.
       - name: caveat
         tests: [not_null]
 

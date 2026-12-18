@@ -1287,6 +1287,22 @@ def load_govinfo_record_command(
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
 
 
+@app.command("load-cvap")
+def load_cvap_command(
+    release: int = typer.Option(2024, "--release", help="CVAP release (ACS window end year); 2024 only."),
+) -> None:
+    """Download the official Census CVAP zip (~59 MB) and load congressional and state-legislative district rows."""
+    from .ingestion.cvap import CvapConnector
+
+    try:
+        connector = CvapConnector(release=release)
+        run_connector(connector)
+    except (OSError, RuntimeError, ValueError) as exc:
+        typer.secho(f"load-cvap failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
+
+
 @app.command("load-courtlistener")
 def load_courtlistener_command(
     court: str = typer.Option("scotus", "--court", help="CourtListener court id, e.g. scotus."),

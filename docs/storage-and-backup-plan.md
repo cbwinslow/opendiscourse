@@ -29,7 +29,7 @@ the array, not against losing the machine.
 
 - **`scripts/ops/backup_opendiscourse.sh`**: dumps the whole schema plus the rows of everything hard to rebuild
   (identities, bills, terms, the artifact registry, the run ledger, small fact tables). It leaves out the rows
-  (not the empty tables) of `stage.*`, `fact.acs_bulk_estimate`, `fact.business_pattern`, `fact.acs_table_row*` (packed district facts, rebuilt by
+  (not the empty tables) of `stage.*`, `fact.acs_bulk_estimate`, `fact.business_pattern`, `fact.cvap_estimate` (rebuilt by `research-db load-cvap`), `fact.acs_table_row*` (packed district facts, rebuilt by
   `research-db pack-acs-districts`; it points at the boundary rows), `core.geography_boundary` and `core.division_boundary` (which only points at those shapes; added
   2026-11-27), all rebuilt from raw files by their loaders. After reloading the shapes, `research-db ingest link-divisions`
   rebuilds the links. Result: **about 0.75 GB instead of 238 GB**, in about

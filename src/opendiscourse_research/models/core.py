@@ -1904,6 +1904,54 @@ fact_acs_table_row = Table(
 )
 
 
+fact_cvap_estimate = Table(
+    "cvap_estimate",
+    SQLModel.metadata,
+    Column("release_year", SmallInteger, primary_key=True),
+    Column("period_start", Date, nullable=False),
+    Column("period_end", Date, nullable=False),
+    Column(
+        "geography_id",
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("core.geography.geography_id"),
+        primary_key=True,
+    ),
+    Column(
+        "boundary_id",
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("core.geography_boundary.boundary_id"),
+    ),
+    Column("line_number", SmallInteger, primary_key=True),
+    Column("line_title", Text, nullable=False),
+    Column("total_estimate", Float(precision=53)),
+    Column("total_moe", Float(precision=53)),
+    Column("voting_age_estimate", Float(precision=53)),
+    Column("voting_age_moe", Float(precision=53)),
+    Column("citizen_estimate", Float(precision=53)),
+    Column("citizen_moe", Float(precision=53)),
+    Column("cvap_estimate", Float(precision=53)),
+    Column("cvap_moe", Float(precision=53)),
+    Column(
+        "source_artifact_id",
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("ingest.artifact.artifact_id"),
+        nullable=False,
+    ),
+    Column("source_member", Text, nullable=False),
+    Column("source_ordinal", BigInteger, nullable=False),
+    Column("loaded_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
+    CheckConstraint("line_number BETWEEN 1 AND 13", name="cvap_estimate_line_check"),
+    CheckConstraint("period_start < period_end", name="cvap_estimate_period_check"),
+    Index("cvap_estimate_boundary_idx", "boundary_id"),
+    schema="fact",
+)
+
+
+def cvap_estimate_table():
+    """Return the CVAP estimate fact table."""
+    return fact_cvap_estimate
+
+
 def acs_table_row_table():
     """Return the packed ACS table-row fact table (ADR-0006)."""
     return fact_acs_table_row

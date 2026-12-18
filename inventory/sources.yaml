@@ -100,6 +100,14 @@ providers:
         cadence: per redistricting cycle
         priority: 1
         notes: Whole-block tabulation assignment to the 119th Congress and 2024 state legislative plans. Not legal boundary truth where a plan splits a block; TIGER polygons remain that truth.
+      - id: census.cvap
+        title: Citizen Voting Age Population special tabulation (2020-2024 5-year ACS)
+        access: bulk zip of CSV files from the Redistricting Data Office
+        client: httpx
+        grain: geography x race/ethnicity line (13) x release
+        identifiers: [GEOID, lnnumber, release]
+        cadence: annual
+        priority: 1
       - id: census.business_patterns
         title: County Business Patterns and Nonemployer Statistics
         access: REST API and bulk files

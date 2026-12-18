@@ -1,0 +1,23 @@
+dataset: census.cvap
+audited_on: '2026-12-18'
+origin: >-
+  https://www2.census.gov/programs-surveys/decennial/rdo/datasets/2024/2024-cvap/CVAP_2020-2024_ACS_csv_files.zip
+  (HTTPS, no authentication), downloaded into DATA_ROOT.
+capture:
+  whole_record: ingest.artifact zip (the complete published file set, checksummed in DATA_ROOT)
+  notes: >-
+    The full zip is retained; district layers (CD, SLDUC, SLDLC) are typed into fact.cvap_estimate.
+    Other layers in the zip remain evidence only until a later story loads them.
+fields:
+  - {name: geoname, status: whole_record_only, reason: display label; the GEOID is the key}
+  - {name: lntitle, status: typed, where: fact.cvap_estimate.line_title}
+  - {name: geoid, status: typed, where: core.geography.geoid via fact.cvap_estimate.geography_id}
+  - {name: lnnumber, status: typed, where: fact.cvap_estimate.line_number}
+  - {name: tot_est, status: typed, where: fact.cvap_estimate.total_estimate}
+  - {name: tot_moe, status: typed, where: fact.cvap_estimate.total_moe}
+  - {name: adu_est, status: typed, where: fact.cvap_estimate.voting_age_estimate}
+  - {name: adu_moe, status: typed, where: fact.cvap_estimate.voting_age_moe}
+  - {name: cit_est, status: typed, where: fact.cvap_estimate.citizen_estimate}
+  - {name: cit_moe, status: typed, where: fact.cvap_estimate.citizen_moe}
+  - {name: cvap_est, status: typed, where: fact.cvap_estimate.cvap_estimate}
+  - {name: cvap_moe, status: typed, where: fact.cvap_estimate.cvap_moe}

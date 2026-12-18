@@ -1,0 +1,31 @@
+version: 1
+description: >-
+  Census Bureau CVAP special tabulation from the 2020-2024 5-year ACS. Source: one public zip
+  (about 59 MB, 612 MB unpacked) of CSV files at www2.census.gov, released 2026-01-30 with
+  technical documentation CVAP_2020-2024_ACS_documentation_v1.pdf. Licence: federal government
+  work published by the U.S. Census Bureau; cite the publisher. Loaded geographies: 119th
+  Congress districts (CD.csv, 440 districts), 2024 state senate (SLDUC.csv, 1,964) and state house
+  (SLDLC.csv, 4,879), 13 lines each. Block group, tract, place, county, MCD, state and nation
+  files stay in the retained zip, not loaded.
+contracts:
+  - id: censuscvap
+    provider: census
+    dataset: census.cvap
+    kind: census_cvap
+    target: fact.cvap_estimate
+    cadence: annual
+    enabled: true
+    approval: approved
+    selection:
+      releases: [2024]
+      layers: [CD, SLDUC, SLDLC]
+      scope: district_cvap_by_race_ethnicity_line_with_margins_of_error
+    storage:
+      stage_multiplier: 0.0
+      database_multiplier: 0.1
+      reserve_gib: 1
+    notes: >-
+      CVAP is an estimate with a margin of error, a special tabulation of ACS data, not a
+      count of registered or eligible voters. A district whose GEOID has no 2024 boundary fails
+      the load. Rows are context for the district mart and make no claim about turnout or
+      outcomes. Other releases or layers need a new contract entry.

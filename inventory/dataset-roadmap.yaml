@@ -296,10 +296,10 @@ datasets:
     direct: true
     rule: direct
     gate: slice_proven
-    status: planned
-    verified: false
-    connector: new
-    notes: 2020-2024 special tabulation (released 2026-01-30 per research; verify). Denominator for turnout and registration.
+    status: partial
+    verified: true
+    connector: ingestion/cvap.py (CD, SLDU, SLDL layers; other layers retained)
+    notes: 2020-2024 special tabulation (released 2026-01-30, verified 2026-12-18; official zip about 59 MB). Denominator for turnout and registration.
   - id: census.cbp
     existing: census.business_patterns
     priority: P1
