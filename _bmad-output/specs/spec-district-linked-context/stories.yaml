@@ -151,7 +151,7 @@ stories:
 
   - id: "10.7"
     title: Add CVAP on the exact 2024/119th geography
-    status: ready
+    status: done
     depends_on: ["10.6"]
     gate: slice_proven
     completion:
