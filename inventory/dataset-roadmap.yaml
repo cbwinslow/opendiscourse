@@ -705,3 +705,49 @@ datasets:
       Federal Lobbying Disclosure Act (LDA) quarterly filings, contributions
       (LD-203), lobbying expenses, and specific bill numbers lobbied. Links to
       core.bill by canonical bill identifier; never name-match lobbyists to core.person.
+  - id: courtlistener.cases
+    priority: P2
+    stage: 12
+    native: [docket, opinion, judge_person, party_organization]
+    rule: context_only
+    gate: person_join
+    status: planned
+    verified: false
+    connector: new (CourtListener REST API / RECAP bulk data; evaluate courtlistener-orm per reuse.md)
+    notes: >-
+      Federal and state court dockets, opinions, and RECAP documents from the
+      Free Law Project. Links cases to existing bills, statutes, members, and
+      organizations only by official CourtListener docket/opinion IDs and
+      reviewed identity namespaces; judge and party person joins stay gated by
+      person_join and never use display-name matching.
+  - id: govinfo.congressional_record
+    priority: P2
+    stage: 12
+    native: [floor_speech, member, bill, organization]
+    rule: member_attributed
+    gate: person_join
+    status: planned
+    verified: false
+    connector: new (GovInfo bulkdata Congressional Record XML; zero-auth HTTPS)
+    notes: >-
+      Congressional Record floor speeches and debates from GovInfo bulk XML.
+      Chamber speakers link to core.person strictly by BioGuide identifiers,
+      never by display-name matching; speech text is chunked into
+      core.document_chunk for clause-level search and links to the bills
+      discussed by canonical bill identifier.
+  - id: govinfo.hearings
+    priority: P2
+    stage: 12
+    native: [hearing, committee, witness_person, organization, bill]
+    rule: context_only
+    gate: person_join
+    status: planned
+    verified: false
+    connector: new (GovInfo bulkdata Committee Hearings XML; zero-auth HTTPS)
+    notes: >-
+      Committee hearings, witness lists, prepared statements, and exhibits from
+      GovInfo bulk XML. Committee links resolve through core.committee
+      identifiers; witness organizations may resolve by official EIN/UEI only
+      and witness people remain gated by person_join with no name matching.
+      Hearing text is chunked into core.document_chunk for search and evidence
+      links.
