@@ -1,0 +1,15 @@
+[Unit]
+Description=OpenDiscourse monthly OpenStates refresh (Phase 6B — disabled by default)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/workspace/opendiscourse
+# Do NOT enable this unit until the operator has approved the monthly
+# OpenStates dump download budget (~4-8 GB/month compressed .pgdump)
+# and configured the read-only openstates DB restore hook.
+SuccessExitStatus=2
+ExecStart=/usr/bin/env uv run research-db refresh-openstates --skip download_dump
+StandardOutput=journal
+StandardError=journal

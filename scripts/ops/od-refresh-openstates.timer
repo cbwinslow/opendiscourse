@@ -1,0 +1,10 @@
+[Unit]
+Description=Run OpenDiscourse monthly OpenStates refresh on the 5th of each month at 06:00 UTC
+
+[Timer]
+OnCalendar=*-*-05 06:00:00 UTC
+Persistent=true
+RandomizedDelaySec=30m
+
+[Install]
+WantedBy=timers.target
