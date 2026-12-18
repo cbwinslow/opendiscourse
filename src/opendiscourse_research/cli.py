@@ -63,6 +63,7 @@ from .ingestion.acs_load import (
     stage_acs_bulk,
     stage_acs_bulk_parallel,
 )
+from .ingestion.bill_chunks import chunk_bills
 from .ingestion.bill_text import BillTextConnector
 from .ingestion.billstatus import BillStatusConnector
 from .ingestion.bls import ingest_manifest as ingest_bls_manifest
@@ -1103,6 +1104,26 @@ def load_irs_990_command(
         typer.secho(f"load-irs-990 failed: {exc}", err=True, fg=typer.colors.RED)
         raise typer.Exit(1) from None
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
+
+
+@app.command("chunk-bills")
+def chunk_bills_command(
+    congress: list[int] | None = typer.Option(
+        None, "--congress", help="Repeatable; default is every loaded Congress."
+    ),
+    limit: int | None = typer.Option(
+        None, "--limit", min=1, help="Maximum bill-text documents to chunk in this run."
+    ),
+    rebuild: bool = typer.Option(
+        False, "--rebuild", help="Re-chunk documents that already have chunks (no embeddings)."
+    ),
+) -> None:
+    """Split retained GovInfo BILLS XML into clause-level core.document_chunk rows."""
+    with connect() as conn, render_spinner("Chunking bill text") as note:
+        report = chunk_bills(conn, congresses=congress, limit=limit, rebuild=rebuild, advance=note)
+    typer.echo(json.dumps(report, indent=2, sort_keys=True, default=str))
+    if report["failures"]:
+        raise typer.Exit(2)
 
 
 @app.command("entity-profile")

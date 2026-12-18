@@ -329,3 +329,19 @@ models:
         tests: [not_null]
       - name: metric_version
         tests: [not_null]
+
+  - name: mart_bill_clauses
+    description: >
+      Read-only clause-level search surface over deterministic chunks of GovInfo
+      BILLS XML (bill identity, structural path, XML locator, source artifact).
+    columns:
+      - name: chunk_id
+        tests: [not_null, unique]
+      - name: document_id
+        tests: [not_null]
+      - name: clause_text
+        tests: [not_null]
+      - name: source_artifact_id
+        tests: [not_null]
+      - name: metric_version
+        tests: [not_null]
