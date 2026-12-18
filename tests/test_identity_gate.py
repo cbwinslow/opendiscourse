@@ -23,8 +23,8 @@ def _inventory(**gate: object) -> dict:
         for dataset in provider["datasets"]:
             if dataset["id"] == "fec.campaign_finance":
                 dataset["person_join"] = {**dataset["person_join"], **gate}
-            elif dataset["id"] == "govinfo.hearings":
-                dataset.pop("person_join", None)
+            elif dataset["id"] not in PERSON_JOIN_DATASETS:
+                dataset.pop("person_join", None)  # optional gates are tested on their own
     return inventory
 
 

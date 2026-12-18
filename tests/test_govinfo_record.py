@@ -1,0 +1,164 @@
+"""Unit and DB tests for the GovInfo Congressional Record Connector (Phase 8C)."""
+
+from __future__ import annotations
+
+import io
+import zipfile
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+from db_cluster import cloned_database
+
+from opendiscourse_research.catalog import sync_inventory
+from opendiscourse_research.config import settings
+from opendiscourse_research.db import connect
+from opendiscourse_research.ingestion.connector import run_connector
+from opendiscourse_research.ingestion.govinfo_record import (
+    DOCUMENT_TYPE,
+    GovInfoRecordConnector,
+    parse_issue,
+)
+
+ISSUE = "CREC-2024-01-05"
+HTML = b"<html><body><pre>Ms. NORTON. Mr. Speaker, I rise today.</pre></body></html>"
+MODS = f"""<?xml version="1.0"?>
+<mods xmlns="http://www.loc.gov/mods/v3" xmlns:xlink="http://www.w3.org/1999/xlink">
+  <relatedItem type="constituent" ID="id-{ISSUE}-pt1-PgE1-2">
+    <titleInfo><title>THANKING A STAFFER</title></titleInfo>
+    <identifier type="preferred citation">170 Cong. Rec. E1</identifier>
+    <location>
+      <url displayLabel="Content Detail">https://www.govinfo.gov/app/details/{ISSUE}/{ISSUE}-pt1-PgE1-2</url>
+      <url displayLabel="HTML rendition">https://www.govinfo.gov/content/pkg/{ISSUE}/html/{ISSUE}-pt1-PgE1-2.htm</url>
+      <url displayLabel="PDF rendition">https://www.govinfo.gov/content/pkg/{ISSUE}/pdf/{ISSUE}-pt1-PgE1-2.pdf</url>
+    </location>
+    <part type="article"><extent unit="pages"><start>E1</start><end>E2</end></extent></part>
+    <extension>
+      <granuleClass>EXTENSIONS</granuleClass><accessId>{ISSUE}-pt1-PgE1-2</accessId>
+      <subGranuleClass>ALLOTHER</subGranuleClass><chamber>HOUSE</chamber>
+      <granuleDate>2024-01-05</granuleDate>
+      <congMember bioGuideId="N000147" chamber="H" congress="118" party="D" role="SPEAKING" state="DC">
+        <name type="parsed">Ms. NORTON</name></congMember>
+      <congMember chamber="H" role="SPEAKING"><name type="parsed">Nobody Id</name></congMember>
+      <bill congress="118" context="FIRSTPARAGRAPH" number="5" type="HRES"/>
+    </extension>
+  </relatedItem>
+  <relatedItem type="constituent" ID="id-{ISSUE}-pt1-PgD7">
+    <titleInfo><title>Daily Digest</title></titleInfo>
+    <extension><granuleClass>DAILYDIGEST</granuleClass><accessId>{ISSUE}-pt1-PgD7</accessId>
+    <granuleDate>2024-01-05</granuleDate></extension>
+  </relatedItem>
+  <relatedItem type="otherFormat"><titleInfo><title>no access id</title></titleInfo></relatedItem>
+</mods>""".encode()
+
+
+def make_zip(mods: bytes | None = MODS) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        if mods is not None:
+            z.writestr(f"{ISSUE}/mods.xml", mods)
+        z.writestr(f"{ISSUE}/html/{ISSUE}-pt1-PgE1-2.htm", HTML)
+    return buf.getvalue()
+
+
+def test_parse_issue_extracts_granules_speakers_and_bill_references() -> None:
+    granules = parse_issue(ISSUE, make_zip())
+    assert [g.access_id for g in granules] == [f"{ISSUE}-pt1-PgE1-2", f"{ISSUE}-pt1-PgD7"]
+    speech, digest = granules
+    assert speech.granule_class == "EXTENSIONS" and speech.chamber == "HOUSE"
+    assert (speech.page_start, speech.page_end) == ("E1", "E2")
+    assert speech.citation == "170 Cong. Rec. E1" and speech.congress == 118
+    # only speakers carrying an official BioGuide id are kept
+    assert [s["bioguide_id"] for s in speech.speakers] == ["N000147"]
+    assert speech.bills == (
+        {"congress": "118", "type": "HRES", "number": "5", "context": "FIRSTPARAGRAPH"},
+    )
+    assert speech.html_member and speech.html_sha256 and speech.html_bytes == len(HTML)
+    assert digest.html_member is None and digest.speakers == ()
+
+
+def test_parse_issue_rejects_bad_archives() -> None:
+    with pytest.raises(ValueError):
+        parse_issue(ISSUE, b"not a zip")
+    with pytest.raises(ValueError):
+        parse_issue(ISSUE, make_zip(mods=None))
+    with pytest.raises(ValueError):
+        parse_issue(ISSUE, make_zip(mods=b"<mods"))
+
+
+class _FakeClient:
+    def sitemap_url(self, year: int) -> str:
+        return f"https://example.invalid/CREC_{year}_sitemap.xml"
+
+    def issue_url(self, issue: str) -> str:
+        return f"https://example.invalid/{issue}.zip"
+
+    def estimate_bytes(self, issues: int) -> int:
+        return issues * 1024
+
+    def list_issues(self, year: int) -> list[str]:
+        return [ISSUE, "CREC-2024-01-08"]
+
+    def fetch_issue(self, issue: str) -> bytes:
+        return make_zip().replace(ISSUE.encode(), issue.encode()) if issue != ISSUE else make_zip()
+
+    def close(self) -> None:
+        pass
+
+
+@pytest.fixture(scope="module")
+def database() -> Iterator[None]:
+    with cloned_database():
+        sync_inventory()
+        try:
+            yield
+        finally:
+            _clean()
+
+
+def _clean() -> None:
+    with connect() as conn:
+        conn.execute("DELETE FROM core.document WHERE document_type = %s", (DOCUMENT_TYPE,))
+        conn.execute(
+            "DELETE FROM ingest.run_target WHERE run_id IN (SELECT run_id FROM ingest.run "
+            "WHERE dataset_id = 'govinfo.congressional_record')"
+        )
+        conn.execute("DELETE FROM ingest.run WHERE dataset_id = 'govinfo.congressional_record'")
+        conn.execute("DELETE FROM ingest.artifact WHERE dataset_id = 'govinfo.congressional_record'")
+        conn.commit()
+
+
+@pytest.fixture
+def _fresh(database: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    monkeypatch.setattr(settings, "data_root", str(tmp_path / "lake" / "raw"))
+    _clean()
+    yield
+    _clean()
+
+
+@pytest.mark.db
+@pytest.mark.usefixtures("_fresh")
+def test_connector_loads_granules_idempotently_and_retains_the_zip() -> None:
+    first = GovInfoRecordConnector(year=2024, limit=1, client=_FakeClient())
+    run_connector(first)
+    second = GovInfoRecordConnector(year=2024, limit=1, client=_FakeClient())
+    run_connector(second)
+    assert first.result["documents_inserted"] == 2 and first.result["granules_with_speakers"] == 1
+    assert second.result["documents_inserted"] == 0 and second.result["documents_updated"] == 2
+    with connect() as conn:
+        doc = conn.execute(
+            "SELECT d.metadata, d.congress, a.local_path, a.status FROM core.document d "
+            "JOIN ingest.artifact a ON a.artifact_id = d.artifact_id "
+            "WHERE d.document_type = %s AND d.source_key = %s",
+            (DOCUMENT_TYPE, f"{ISSUE}-pt1-PgE1-2"),
+        ).fetchone()
+    assert doc["congress"] == 118 and Path(doc["local_path"]).is_file()
+    assert doc["metadata"]["speakers"][0]["bioguide_id"] == "N000147"
+    assert doc["metadata"]["bill_references"][0]["number"] == "5"
+
+
+def test_limit_bounds_are_enforced() -> None:
+    with pytest.raises(ValueError):
+        GovInfoRecordConnector(limit=0, client=_FakeClient())
+    with pytest.raises(ValueError):
+        GovInfoRecordConnector(limit=50, client=_FakeClient())

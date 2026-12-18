@@ -107,6 +107,7 @@ from .ingestion.fec_bulk import preview_family, register_family, stage_family
 from .ingestion.fec_summary import FecSummaryConnector
 from .ingestion.fred import ingest_manifest, ingest_series
 from .ingestion.govinfo_hearings import GovInfoHearingsConnector
+from .ingestion.govinfo_record import GovInfoRecordConnector
 from .ingestion.house_fd import HouseFdConnector
 from .ingestion.irs_990 import Irs990Connector
 from .ingestion.legislators import LegislatorsConnector
@@ -1150,6 +1151,23 @@ def entity_profile_command(
     typer.echo(json.dumps(profile, indent=2, sort_keys=True, default=str))
     if profile["status"] == "unresolved":
         raise typer.Exit(1)
+
+
+@app.command("load-govinfo-record")
+def load_govinfo_record_command(
+    year: int = typer.Option(2024, "--year", min=1994, max=2100, help="Congressional Record year."),
+    limit: int = typer.Option(
+        1, "--limit", min=1, max=5, help="Maximum daily issues (about 10 MB each) in this run."
+    ),
+) -> None:
+    """Load bounded GovInfo Congressional Record issues into DATA_ROOT and core.document."""
+    connector = GovInfoRecordConnector(year=year, limit=limit)
+    try:
+        run_connector(connector)
+    except (OSError, RuntimeError, ValueError) as exc:
+        typer.secho(f"load-govinfo-record failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
 
 
 @app.command("load-govinfo-hearings")

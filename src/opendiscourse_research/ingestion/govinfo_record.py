@@ -1,0 +1,363 @@
+"""Portable GovInfo Congressional Record Connector (``govinfo.congressional_record``, Phase 8C).
+
+Downloads whole daily issue zips (no API key) from GovInfo into ``DATA_ROOT`` byte for
+byte, registers each as an artifact with SHA-256, and stores one ``core.document``
+(``document_type = 'govinfo_crec_granule'``) per granule (a speech, a section of
+proceedings, an extension of remarks, a Daily Digest part) from the issue's MODS.
+
+Speakers are kept as official BioGuide ids (``congMember@bioGuideId``) and resolved to
+``core.person`` only through ``core.person_identifier`` in the marts; names are never
+matched. Bill references carry congress, type and number as printed by GPO.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import re
+import zipfile
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path, PurePosixPath
+from typing import Any
+from xml.etree import ElementTree
+
+from psycopg.types.json import Jsonb
+
+from ..artifact_storage import retained_path
+from ..capacity import GiB, RemoteObject, storage_preview
+from ..config import settings
+from ..db import connect
+from ..providers.govinfo_record import GovInfoRecordClient
+from ..repositories.legislation import register_artifact
+from .base import IngestionRun
+from .connector import ConnectorContext
+
+SOURCE_ID = "govinfo.congressional_record"
+DOCUMENT_TYPE = "govinfo_crec_granule"
+CAPACITY_RESERVE_BYTES = 2 * GiB
+MAX_PILOT_ISSUES = 5
+NS = "{http://www.loc.gov/mods/v3}"
+_WS = re.compile(r"\s+")
+
+
+@dataclass(frozen=True)
+class Granule:
+    """One Congressional Record granule parsed from the issue MODS."""
+
+    issue: str
+    access_id: str
+    title: str
+    granule_class: str | None
+    sub_class: str | None
+    chamber: str | None
+    granule_date: str | None
+    citation: str | None
+    page_start: str | None
+    page_end: str | None
+    detail_url: str | None
+    html_url: str | None
+    pdf_url: str | None
+    speakers: tuple[dict[str, str], ...]
+    bills: tuple[dict[str, str], ...]
+    congress: int | None
+    html_member: str | None
+    html_sha256: str | None
+    html_bytes: int
+
+
+def _t(text: str | None) -> str:
+    return _WS.sub(" ", text or "").strip()
+
+
+def parse_issue(issue: str, content: bytes) -> list[Granule]:
+    """Parse one issue zip into granules; raises ValueError if it is not a CREC issue."""
+    try:
+        bundle = zipfile.ZipFile(io.BytesIO(content))
+    except zipfile.BadZipFile as exc:
+        raise ValueError(f"{issue}: not a zip archive") from exc
+    names = bundle.namelist()
+    mods_name = next((n for n in names if PurePosixPath(n).name == "mods.xml"), None)
+    if mods_name is None:
+        raise ValueError(f"{issue}: issue zip has no mods.xml")
+    try:
+        root = ElementTree.fromstring(bundle.read(mods_name))
+    except ElementTree.ParseError as exc:
+        raise ValueError(f"{issue}: unparseable mods.xml: {exc}") from exc
+    html_members = {PurePosixPath(n).stem: n for n in names if n.endswith(".htm")}
+    out: list[Granule] = []
+    for item in root.iterfind(f"{NS}relatedItem"):
+        access_id = _t(item.findtext(f".//{NS}extension/{NS}accessId"))
+        if not access_id:
+            continue
+        urls = {
+            _t(u.get("displayLabel")): _t(u.text) for u in item.iterfind(f"{NS}location/{NS}url")
+        }
+        speakers = tuple(
+            {
+                "bioguide_id": m.get("bioGuideId", ""),
+                "role": m.get("role", ""),
+                "party": m.get("party", ""),
+                "state": m.get("state", ""),
+                "chamber": m.get("chamber", ""),
+            }
+            for m in item.iter(f"{NS}congMember")
+            if m.get("bioGuideId")
+        )
+        bills = tuple(
+            {
+                "congress": b.get("congress", ""),
+                "type": b.get("type", ""),
+                "number": b.get("number", ""),
+                "context": b.get("context", ""),
+            }
+            for b in item.iter(f"{NS}bill")
+            if b.get("type") and b.get("number")
+        )
+        member = html_members.get(access_id)
+        html = bundle.read(member) if member else None
+        congress = next(
+            (int(m.get("congress")) for m in item.iter(f"{NS}congMember") if m.get("congress")),
+            None,
+        )
+        out.append(
+            Granule(
+                issue=issue,
+                access_id=access_id,
+                title=_t(item.findtext(f"{NS}titleInfo/{NS}title")),
+                granule_class=_t(item.findtext(f".//{NS}granuleClass")) or None,
+                sub_class=_t(item.findtext(f".//{NS}subGranuleClass")) or None,
+                chamber=_t(item.findtext(f".//{NS}extension/{NS}chamber")) or None,
+                granule_date=_t(item.findtext(f".//{NS}granuleDate")) or None,
+                citation=_t(item.findtext(f"{NS}identifier[@type='preferred citation']")) or None,
+                page_start=_t(item.findtext(f".//{NS}part/{NS}extent/{NS}start")) or None,
+                page_end=_t(item.findtext(f".//{NS}part/{NS}extent/{NS}end")) or None,
+                detail_url=urls.get("Content Detail") or None,
+                html_url=urls.get("HTML rendition") or None,
+                pdf_url=urls.get("PDF rendition") or None,
+                speakers=speakers,
+                bills=bills,
+                congress=congress,
+                html_member=member,
+                html_sha256=hashlib.sha256(html).hexdigest() if html else None,
+                html_bytes=len(html) if html else 0,
+            )
+        )
+    return out
+
+
+class GovInfoRecordConnector:
+    """10-stage Connector for GovInfo Congressional Record daily issues (bounded pilot)."""
+
+    source_id = SOURCE_ID
+
+    def __init__(
+        self,
+        *,
+        year: int = 2024,
+        limit: int = 1,
+        client: GovInfoRecordClient | None = None,
+        retain_dir: Path | None = None,
+    ) -> None:
+        if year < 1994 or year > 2100:
+            raise ValueError(f"Congressional Record year out of range: {year}")
+        if limit < 1 or limit > MAX_PILOT_ISSUES:
+            raise ValueError(f"limit must be between 1 and {MAX_PILOT_ISSUES}, got {limit}")
+        self.year = year
+        self.limit = limit
+        self._client = client or GovInfoRecordClient()
+        self._owns_client = client is None
+        self.retain_dir = retain_dir or (
+            Path(settings.data_root) / "congressional_record" / "govinfo"
+        )
+        self._issues: list[str] = []
+        self._content: dict[str, bytes] = {}
+        self._checksums: dict[str, str] = {}
+        self._artifact_ids: dict[str, str] = {}
+        self._granules: list[Granule] = []
+        self._run: IngestionRun | None = None
+        self.result: dict[str, Any] = {}
+
+    def _path(self, issue: str) -> Path:
+        return self.retain_dir / str(self.year) / f"{issue}.zip"
+
+    def discover(self, ctx: ConnectorContext) -> ConnectorContext:
+        ctx.artifact_urls = (self._client.sitemap_url(self.year),)
+        return ctx
+
+    def select(self, ctx: ConnectorContext) -> ConnectorContext:
+        self._issues = self._client.list_issues(self.year)[: self.limit]
+        if not self._issues:
+            raise ValueError(f"GovInfo sitemap lists no Congressional Record issues for {self.year}")
+        ctx.selected_ids = tuple(self._issues)
+        return ctx
+
+    def plan(self, ctx: ConnectorContext) -> ConnectorContext:
+        preview = storage_preview(
+            [
+                RemoteObject(url=self._client.issue_url(i), bytes=self._client.estimate_bytes(1))
+                for i in self._issues
+            ],
+            raw_path=self.retain_dir,
+            stage_multiplier=0.0,
+            database_multiplier=0.5,
+            reserve_bytes=CAPACITY_RESERVE_BYTES,
+        )
+        if not preview["approved"]:
+            raise RuntimeError(
+                f"capacity gate: {preview['reason']} for {preview['path']} "
+                f"(need {preview['peak_required_bytes']} bytes, "
+                f"{preview['filesystem_free_bytes']} free)"
+            )
+        return ctx
+
+    def extract(self, ctx: ConnectorContext) -> ConnectorContext:
+        try:
+            for issue in self._issues:
+                self._content[issue] = self._client.fetch_issue(issue)
+                self._checksums[issue] = hashlib.sha256(self._content[issue]).hexdigest()
+        finally:
+            if self._owns_client:
+                self._client.close()
+        ctx.checksums = tuple(self._checksums[i] for i in self._issues)
+        return ctx
+
+    def evidence(self, ctx: ConnectorContext) -> ConnectorContext:
+        for issue in self._issues:
+            dest = retained_path(self._path(issue), self._checksums[issue])
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            if not dest.exists():
+                dest.write_bytes(self._content[issue])
+            reg = register_artifact(
+                SOURCE_ID,
+                self._client.issue_url(issue),
+                str(dest),
+                f"govinfo-crec/{issue}",
+                status="downloaded",
+                checksum_sha256=self._checksums[issue],
+                bytes_downloaded=len(self._content[issue]),
+                content_type="application/zip",
+                metadata={"issue": issue, "year": self.year},
+            )
+            self._artifact_ids[issue] = (
+                str(reg["artifact_id"]) if isinstance(reg, dict) else str(reg)
+            )
+        return ctx
+
+    def stage(self, ctx: ConnectorContext) -> ConnectorContext:
+        for issue in self._issues:
+            self._granules.extend(parse_issue(issue, self._content[issue]))
+        return ctx
+
+    def normalize(self, ctx: ConnectorContext) -> ConnectorContext:
+        return ctx
+
+    def validate(self, ctx: ConnectorContext) -> ConnectorContext:
+        if not self._granules:
+            raise ValueError("no Congressional Record granules were parsed")
+        for g in self._granules:
+            if not g.access_id.startswith(g.issue):
+                raise ValueError(f"granule {g.access_id} does not belong to issue {g.issue}")
+        return ctx
+
+    def publish(self, ctx: ConnectorContext) -> ConnectorContext:
+        self._run = IngestionRun(
+            SOURCE_ID, mode="backfill", parameters={"year": self.year, "limit": self.limit}
+        )
+        self._run.__enter__()
+        inserted = updated = 0
+        with connect() as conn:
+            with conn.cursor() as cur:
+                for g in self._granules:
+                    published = None
+                    if g.granule_date:
+                        try:
+                            published = datetime.fromisoformat(g.granule_date).replace(tzinfo=UTC)
+                        except ValueError:
+                            published = None
+                    row = cur.execute(
+                        "INSERT INTO core.document "
+                        "(document_type, source_key, title, published_at, canonical_url, "
+                        "checksum_sha256, artifact_id, congress, source_member, metadata) "
+                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                        "ON CONFLICT (document_type, source_key) DO UPDATE SET "
+                        "title = EXCLUDED.title, published_at = EXCLUDED.published_at, "
+                        "canonical_url = EXCLUDED.canonical_url, "
+                        "checksum_sha256 = EXCLUDED.checksum_sha256, "
+                        "artifact_id = EXCLUDED.artifact_id, congress = EXCLUDED.congress, "
+                        "source_member = EXCLUDED.source_member, metadata = EXCLUDED.metadata "
+                        "RETURNING (xmax = 0) AS inserted",
+                        (
+                            DOCUMENT_TYPE,
+                            g.access_id,
+                            g.title or g.access_id,
+                            published,
+                            g.detail_url or g.html_url,
+                            g.html_sha256,
+                            self._artifact_ids[g.issue],
+                            g.congress,
+                            g.html_member,
+                            Jsonb(
+                                {
+                                    "source": SOURCE_ID,
+                                    "issue": g.issue,
+                                    "granule_class": g.granule_class,
+                                    "sub_class": g.sub_class,
+                                    "chamber": g.chamber,
+                                    "granule_date": g.granule_date,
+                                    "citation": g.citation,
+                                    "page_start": g.page_start,
+                                    "page_end": g.page_end,
+                                    "speakers": list(g.speakers),
+                                    "bill_references": list(g.bills),
+                                    "html_url": g.html_url,
+                                    "pdf_url": g.pdf_url,
+                                    "html_bytes": g.html_bytes,
+                                }
+                            ),
+                        ),
+                    ).fetchone()
+                    if row["inserted"]:
+                        inserted += 1
+                    else:
+                        updated += 1
+                for issue in self._issues:
+                    register_artifact(
+                        SOURCE_ID,
+                        self._client.issue_url(issue),
+                        str(retained_path(self._path(issue), self._checksums[issue])),
+                        f"govinfo-crec/{issue}",
+                        status="loaded",
+                        checksum_sha256=self._checksums[issue],
+                        bytes_downloaded=len(self._content[issue]),
+                        content_type="application/zip",
+                        metadata={"issue": issue, "year": self.year},
+                        conn=conn,
+                    )
+            conn.commit()
+        self.result = {
+            "year": self.year,
+            "issues": list(self._issues),
+            "granules_parsed": len(self._granules),
+            "granules_with_speakers": sum(1 for g in self._granules if g.speakers),
+            "bill_references": sum(len(g.bills) for g in self._granules),
+            "documents_inserted": inserted,
+            "documents_updated": updated,
+            "artifact_ids": dict(self._artifact_ids),
+        }
+        self._run.record_count = len(self._granules)
+        self._run.record_target(
+            "core.document", f"govinfo-crec:{self.year}", inserted=inserted, updated=updated
+        )
+        return ctx
+
+    def checkpoint(self, ctx: ConnectorContext) -> ConnectorContext:
+        if self._run is None:
+            return ctx
+        if ctx.error or not self.result:
+            exc = RuntimeError(ctx.error or "interrupted before publish finished")
+            self._run.__exit__(type(exc), exc, None)
+        else:
+            self._run.__exit__(None, None, None)
+        self._run = None
+        return ctx

@@ -301,7 +301,7 @@ models:
           - not_null
           - accepted_values:
               arguments:
-                values: [vote, bill_sponsorship, committee_seat, campaign_finance, hearing_roster]
+                values: [vote, bill_sponsorship, committee_seat, campaign_finance, hearing_roster, floor_speech]
       - name: source_record_id
         tests: [not_null]
       - name: reliability_tier
@@ -362,5 +362,41 @@ models:
           - accepted_values:
               arguments:
                 values: [resolved_by_bioguide, unresolved_bioguide_id]
+      - name: metric_version
+        tests: [not_null]
+
+  - name: mart_floor_speeches
+    description: >
+      One row per Congressional Record granule and speaker, joined to core.person
+      only by official BioGuide id; unresolved ids kept with a null person_id.
+    columns:
+      - name: document_id
+        tests: [not_null]
+      - name: granule_id
+        tests: [not_null]
+      - name: bioguide_id
+        tests: [not_null]
+      - name: person_join_status
+        tests:
+          - accepted_values:
+              arguments:
+                values: [resolved_by_bioguide, unresolved_bioguide_id]
+      - name: metric_version
+        tests: [not_null]
+
+  - name: mart_record_bill_references
+    description: >
+      One row per bill reference printed in a Congressional Record granule, linked
+      to core.bill only by exact congress, type and number; unmatched kept.
+    columns:
+      - name: document_id
+        tests: [not_null]
+      - name: bill_number
+        tests: [not_null]
+      - name: bill_link_status
+        tests:
+          - accepted_values:
+              arguments:
+                values: [matched_by_identifier, bill_not_in_warehouse]
       - name: metric_version
         tests: [not_null]

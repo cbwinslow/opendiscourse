@@ -1,0 +1,89 @@
+"""HTTP-only client for GovInfo Congressional Record daily issues (``CREC``), no API key.
+
+Issue ids come from GovInfo's public per-year sitemap; each issue is one package zip
+(about 10 MB) holding per-granule HTML/PDF plus MODS metadata.
+"""
+
+from __future__ import annotations
+
+import re
+import time
+import zipfile
+from io import BytesIO
+from xml.etree import ElementTree
+
+import httpx
+
+SITEMAP_URL = "https://www.govinfo.gov/sitemap/CREC_{year}_sitemap.xml"
+ISSUE_URL = "https://www.govinfo.gov/content/pkg/{issue}.zip"
+DEFAULT_USER_AGENT = "opendiscourse-research/0.1 (public-policy research warehouse)"
+ISSUE_ID = re.compile(r"^CREC-\d{4}-\d{2}-\d{2}$")
+_DETAILS = re.compile(r"/app/details/(CREC-\d{4}-\d{2}-\d{2})$")
+RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
+PACE_SECONDS = 1.0
+ESTIMATED_ISSUE_BYTES = 16 * 1024 * 1024
+
+
+class GovInfoRecordClient:
+    """Thin, polite HTTP adapter for the GovInfo CREC collection."""
+
+    def __init__(
+        self,
+        *,
+        timeout: float = 180.0,
+        client: httpx.Client | None = None,
+        pace_seconds: float = PACE_SECONDS,
+        retries: int = 3,
+    ) -> None:
+        self._owns_client = client is None
+        self._client = client or httpx.Client(
+            timeout=timeout,
+            headers={"User-Agent": DEFAULT_USER_AGENT},
+            follow_redirects=True,
+        )
+        self._pace = pace_seconds
+        self._retries = retries
+
+    def sitemap_url(self, year: int) -> str:
+        return SITEMAP_URL.format(year=year)
+
+    def issue_url(self, issue: str) -> str:
+        if not ISSUE_ID.match(issue):
+            raise ValueError(f"not a Congressional Record issue id: {issue!r}")
+        return ISSUE_URL.format(issue=issue)
+
+    def estimate_bytes(self, issues: int) -> int:
+        return max(1, issues) * ESTIMATED_ISSUE_BYTES
+
+    def _get(self, url: str) -> bytes:
+        for attempt in range(self._retries + 1):
+            resp = self._client.get(url)
+            if resp.status_code in RETRY_STATUSES and attempt < self._retries:
+                time.sleep(self._pace * (2**attempt) * 2)
+                continue
+            resp.raise_for_status()
+            return resp.content
+        raise RuntimeError(f"unreachable: {url}")  # pragma: no cover
+
+    def list_issues(self, year: int) -> list[str]:
+        """Sorted issue ids (CREC-YYYY-MM-DD) listed in the year's sitemap."""
+        root = ElementTree.fromstring(self._get(self.sitemap_url(year)))
+        ids = set()
+        for el in root.iter():
+            if el.tag.endswith("}loc") or el.tag == "loc":
+                match = _DETAILS.search((el.text or "").strip())
+                if match:
+                    ids.add(match.group(1))
+        return sorted(ids)
+
+    def fetch_issue(self, issue: str) -> bytes:
+        """Download one issue zip and check that it really is a zip."""
+        content = self._get(self.issue_url(issue))
+        time.sleep(self._pace)
+        if not zipfile.is_zipfile(BytesIO(content)):
+            raise ValueError(f"{issue}: response was not a zip archive")
+        return content
+
+    def close(self) -> None:
+        if self._owns_client:
+            self._client.close()
