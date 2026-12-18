@@ -423,3 +423,53 @@ models:
                 values: [context_only]
       - name: metric_version
         tests: [not_null]
+
+  - name: mart_district_metric_value
+    description: >
+      Curated ACS 5-year metrics per congressional district (2024 release, 119th boundary), with
+      Census margin-of-error rules. Descriptive only. Suppressed components give NULL, never zero.
+    columns:
+      - name: geography_id
+        tests: [not_null]
+      - name: metric_id
+        tests: [not_null]
+      - name: status
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [ok, missing, zero_denominator]
+      - name: reliability_tier
+        tests: [not_null]
+
+  - name: mart_congressional_district_period
+    description: >
+      One row per division x boundary vintage x observation period (119th Congress boundary,
+      2020-2024 ACS window). Descriptive context; not causal attribution to a member.
+    columns:
+      - name: division_id
+        tests: [not_null]
+      - name: boundary_id
+        tests: [not_null, unique]
+      - name: coverage_status
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [complete, partial, none]
+      - name: period_start
+        tests: [not_null]
+      - name: caveat
+        tests: [not_null]
+
+  - name: mart_district_members
+    description: >
+      119th-Congress district holders by stable identifiers (membership -> post -> division ->
+      boundary). Names are display only.
+    columns:
+      - name: membership_id
+        tests: [not_null, unique]
+      - name: bioguide_id
+        tests: [not_null]
+      - name: district_geoid
+        tests: [not_null]

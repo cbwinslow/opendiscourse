@@ -83,3 +83,13 @@ def test_precision_bands() -> None:
     assert precision_band(0.2, REG) == "medium"
     assert precision_band(0.5, REG) == "low"
     assert precision_band(None, REG) == "unknown"
+
+
+def test_dbt_model_components_match_the_registry() -> None:
+    from pathlib import Path
+
+    from opendiscourse_research.district_metrics import generated_block, render_components_sql
+
+    model = (Path(__file__).resolve().parents[1] / "dbt/models/marts/mart_district_metric_value.sql").read_text()
+    block = "\n".join(line for line in generated_block(model).splitlines() if not line.strip().startswith("--"))
+    assert block.strip() == render_components_sql(REG).strip(), "regenerate the model's component rows from the registry"
