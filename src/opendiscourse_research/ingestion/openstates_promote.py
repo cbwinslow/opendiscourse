@@ -147,13 +147,31 @@ def promote_openstates_jurisdiction(
                 counts["bills_upserted"]
                 + counts["bill_actions_upserted"]
                 + counts["bill_sponsorships_upserted"]
+                + counts["bill_documents_upserted"]
+                + counts["posts_upserted"]
+                + counts["divisions_upserted"]
                 + counts["roll_calls_upserted"]
                 + counts["member_votes_upserted"]
+            )
+            run.record_target(
+                "core.division",
+                jurisdiction_id,
+                inserted=counts["divisions_upserted"],
+            )
+            run.record_target(
+                "core.post",
+                jurisdiction_id,
+                inserted=counts["posts_upserted"],
             )
             run.record_target(
                 "core.bill",
                 jurisdiction_id,
                 inserted=counts["bills_upserted"],
+            )
+            run.record_target(
+                "core.bill_document",
+                jurisdiction_id,
+                inserted=counts["bill_documents_upserted"],
             )
             run.record_target(
                 "core.bill_action",
@@ -278,6 +296,11 @@ def promote_openstates_batch(
             "skipped_count": len(skipped),
             "skipped_jurisdictions": skipped,
             "total_bills_upserted": sum(r["bills_upserted"] for r in per_jurisdiction),
+            "total_divisions_upserted": sum(r["divisions_upserted"] for r in per_jurisdiction),
+            "total_posts_upserted": sum(r["posts_upserted"] for r in per_jurisdiction),
+            "total_bill_documents_upserted": sum(
+                r["bill_documents_upserted"] for r in per_jurisdiction
+            ),
             "total_bill_actions_upserted": sum(r["bill_actions_upserted"] for r in per_jurisdiction),
             "total_bill_sponsorships_upserted": sum(
                 r["bill_sponsorships_upserted"] for r in per_jurisdiction
@@ -439,6 +462,95 @@ def _promote_in_transaction(
                     (org_id, org["id"]),
                 )
             org_map[org["id"]] = (org_id, org["classification"])
+
+        # 3b. Posts & Divisions -> core.division + core.post
+        post_rows = _fetch_by_ids(
+            cur,
+            sql.SQL(
+                "SELECT id, label, role, division_id, organization_id, "
+                "maximum_memberships, extras "
+                "FROM {}.opencivicdata_post "
+                "WHERE organization_id = ANY(%s::text[])"
+            ).format(s),
+            list(org_map.keys()),
+        )
+        needed_div_ids = sorted(
+            {d for d in [jur["division_id"], *(p["division_id"] for p in post_rows)] if d}
+        )
+        div_rows = _fetch_by_ids(
+            cur,
+            sql.SQL(
+                "SELECT id, name, country, subtype1, subid1, subtype2, subid2, redirect_id "
+                "FROM {}.opencivicdata_division "
+                "WHERE id = ANY(%s::text[])"
+            ).format(s),
+            needed_div_ids,
+        )
+        division_map: dict[str, str] = {}
+        divisions_upserted = 0
+        for d in div_rows:
+            classification = (d["subtype2"] or d["subtype1"] or "political_division").strip()
+            row = cur.execute(
+                "INSERT INTO core.division "
+                "(ocd_division_id, label, classification, source_artifact_id, metadata) "
+                "VALUES (%s, %s, %s, %s, %s) "
+                "ON CONFLICT (ocd_division_id) WHERE ocd_division_id IS NOT NULL DO UPDATE SET "
+                "label = EXCLUDED.label, classification = EXCLUDED.classification, "
+                "source_artifact_id = EXCLUDED.source_artifact_id, metadata = EXCLUDED.metadata "
+                "RETURNING division_id, (xmax = 0) AS inserted",
+                (
+                    d["id"],
+                    d["name"] or d["id"],
+                    classification,
+                    artifact_id,
+                    Jsonb(
+                        {
+                            "source": SOURCE_ID,
+                            "country": d["country"],
+                            "subtype1": d["subtype1"],
+                            "subid1": d["subid1"],
+                            "subtype2": d["subtype2"],
+                            "subid2": d["subid2"],
+                            "redirect_id": d["redirect_id"],
+                        }
+                    ),
+                ),
+            ).fetchone()
+            division_map[d["id"]] = str(row["division_id"])
+            if row["inserted"]:
+                divisions_upserted += 1
+
+        posts_upserted = 0
+        for post in post_rows:
+            org_info = org_map.get(post["organization_id"])
+            if org_info is None:
+                continue
+            core_org_id = org_info[0]
+            core_div_id = division_map.get(post["division_id"]) if post["division_id"] else None
+            row = cur.execute(
+                "INSERT INTO core.post "
+                "(organization_id, division_id, ocd_id, label, role, source_artifact_id, metadata) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s) "
+                "ON CONFLICT (ocd_id) WHERE ocd_id IS NOT NULL DO NOTHING "
+                "RETURNING post_id",
+                (
+                    core_org_id,
+                    core_div_id,
+                    post["id"],
+                    post["label"] or post["id"],
+                    post["role"] or None,
+                    artifact_id,
+                    Jsonb(
+                        {
+                            "source": SOURCE_ID,
+                            "maximum_memberships": post["maximum_memberships"],
+                            "extras": post["extras"] or {},
+                        }
+                    ),
+                ),
+            ).fetchone()
+            if row is not None:
+                posts_upserted += 1
 
         # 4. Bills (indexed by legislative_session_id)
         bills = _fetch_by_ids(
@@ -875,17 +987,100 @@ def _promote_in_transaction(
             )
             bill_sponsorships_upserted = cur.rowcount
 
+        # 11. Bill documents -> core.document + core.bill_document (COPY temp tables)
+        bd_rows = _fetch_by_ids(
+            cur,
+            sql.SQL(
+                "SELECT id, bill_id, note, date, classification, extras "
+                "FROM {}.opencivicdata_billdocument "
+                "WHERE bill_id = ANY(%s::text[])"
+            ).format(s),
+            ocd_bill_ids,
+        )
+        doc_batch: list[tuple[Any, ...]] = []
+        bdoc_batch: list[tuple[Any, ...]] = []
+        for bd in bd_rows:
+            core_bill_id = bill_map.get(bd["bill_id"])
+            if core_bill_id is None:
+                continue
+            source_key = str(bd["id"])
+            relation = (bd["classification"] or "").strip() or "document"
+            doc_batch.append(
+                (
+                    "openstates_bill_document",
+                    source_key,
+                    bd["note"] or source_key,
+                    _parse_optional_date(bd["date"]),
+                    artifact_id,
+                    "opencivicdata_billdocument",
+                    json.dumps(
+                        {
+                            "source": SOURCE_ID,
+                            "openstates_id": source_key,
+                            "classification": bd["classification"],
+                            "date_raw": bd["date"],
+                            "extras": bd["extras"] or {},
+                        }
+                    ),
+                )
+            )
+            bdoc_batch.append((core_bill_id, source_key, relation))
+        bill_documents_upserted = 0
+        if doc_batch:
+            cur.execute(
+                "CREATE TEMP TABLE _os_doc ("
+                "document_type text, source_key text, title text, published_at timestamptz, "
+                "artifact_id uuid, source_member text, metadata jsonb) ON COMMIT DROP"
+            )
+            with cur.copy(
+                "COPY _os_doc (document_type, source_key, title, published_at, "
+                "artifact_id, source_member, metadata) FROM STDIN"
+            ) as copy:
+                for d_row in doc_batch:
+                    copy.write_row(d_row)
+            cur.execute(
+                "INSERT INTO core.document "
+                "(document_type, source_key, title, published_at, artifact_id, "
+                "source_member, metadata) "
+                "SELECT document_type, source_key, title, published_at, artifact_id, "
+                "source_member, metadata FROM _os_doc "
+                "ON CONFLICT (document_type, source_key) DO NOTHING"
+            )
+            cur.execute(
+                "CREATE TEMP TABLE _os_bdoc ("
+                "bill_id uuid, source_key text, relation text) ON COMMIT DROP"
+            )
+            with cur.copy("COPY _os_bdoc (bill_id, source_key, relation) FROM STDIN") as copy:
+                for bd_row in bdoc_batch:
+                    copy.write_row(bd_row)
+            cur.execute(
+                "INSERT INTO core.bill_document (bill_id, document_id, relation) "
+                "SELECT t.bill_id, d.document_id, t.relation "
+                "FROM _os_bdoc t "
+                "JOIN core.document d "
+                "  ON d.document_type = 'openstates_bill_document' "
+                " AND d.source_key = t.source_key "
+                "ON CONFLICT (bill_id, document_id, relation) DO NOTHING"
+            )
+            bill_documents_upserted = cur.rowcount
+
     return {
         "jurisdiction_id": jurisdiction_id,
         "jurisdiction_code": jur_code,
         "snapshot_key": snapshot_key,
         "sessions": len(session_map),
         "organizations": len(org_map),
+        "divisions_total": len(division_map),
+        "divisions_upserted": divisions_upserted,
+        "posts_total": len(post_rows),
+        "posts_upserted": posts_upserted,
         "people_created": people_created,
         "people_matched": people_matched,
         "person_conflicts": person_conflicts,
         "bills_total": len(bill_map),
         "bills_upserted": bills_upserted,
+        "bill_documents_total": len(bdoc_batch),
+        "bill_documents_upserted": bill_documents_upserted,
         "bill_actions_total": len(ba_batch),
         "bill_actions_upserted": bill_actions_upserted,
         "bill_sponsorships_total": len(bs_batch),
@@ -897,3 +1092,199 @@ def _promote_in_transaction(
         "member_votes_upserted": member_votes_upserted,
         "unresolved_person_votes": unresolved_person_votes,
     }
+
+
+def backfill_openstates_auxiliary_tables(
+    *,
+    snapshot_key: str = "data-2026-07",
+    source_schema: str = "openstates_source",
+    check_drift: bool = True,
+    conn: Any | None = None,
+) -> dict[str, Any]:
+    """Fast nationwide backfill of ``core.division``, ``core.post``, and ``core.bill_document``.
+
+    Joins ``source_schema`` directly against already-promoted ``core.organization_identifier``
+    and ``core.bill`` rows so all 56 jurisdictions backfill in one pass without re-scanning
+    ``opencivicdata_personvote``.
+    """
+    s = sql.Identifier(source_schema)
+    owns_conn = conn is None
+    active_conn = connect() if owns_conn else conn
+    try:
+        if check_drift:
+            drift = check_openstates_fdw_drift(active_conn, schema=source_schema)
+            if not drift["passed"]:
+                raise RuntimeError(
+                    f"OpenStates FDW drift gate failed: unmapped tables={drift['unmapped_tables']}, "
+                    f"unmapped columns={drift['unmapped_columns']}"
+                )
+        with IngestionRun(
+            SOURCE_ID,
+            mode="backfill",
+            parameters={"scope": "auxiliary_tables", "snapshot_key": snapshot_key},
+        ) as run:
+            with active_conn.cursor() as cur:
+                artifact_id = _resolve_snapshot_artifact_id(cur, snapshot_key)
+                # 1. Divisions referenced by promoted jurisdictions or posts
+                cur.execute(
+                    sql.SQL(
+                        "INSERT INTO core.division "
+                        "(ocd_division_id, label, classification, source_artifact_id, metadata) "
+                        "SELECT DISTINCT d.id, COALESCE(NULLIF(d.name, ''), d.id), "
+                        "COALESCE(NULLIF(d.subtype2, ''), NULLIF(d.subtype1, ''), 'political_division'), "
+                        "%s::uuid, "
+                        "jsonb_build_object("
+                        "  'source', %s::text, 'country', d.country, "
+                        "  'subtype1', d.subtype1, 'subid1', d.subid1, "
+                        "  'subtype2', d.subtype2, 'subid2', d.subid2, "
+                        "  'redirect_id', d.redirect_id"
+                        ") "
+                        "FROM {}.opencivicdata_division d "
+                        "WHERE d.id IN ("
+                        "  SELECT p.division_id FROM {}.opencivicdata_post p "
+                        "  JOIN core.organization_identifier oi "
+                        "    ON oi.namespace = 'ocd' AND oi.external_id = p.organization_id "
+                        "  WHERE p.division_id IS NOT NULL"
+                        "  UNION "
+                        "  SELECT j.division_id FROM {}.opencivicdata_jurisdiction j "
+                        "  JOIN core.jurisdiction cj ON cj.jurisdiction_id = j.id "
+                        "  WHERE j.division_id IS NOT NULL"
+                        ") "
+                        "ON CONFLICT (ocd_division_id) WHERE ocd_division_id IS NOT NULL DO NOTHING"
+                    ).format(s, s, s),
+                    (artifact_id, SOURCE_ID),
+                )
+                divisions_inserted = cur.rowcount
+
+                # 2. Posts for all promoted organizations
+                cur.execute(
+                    sql.SQL(
+                        "INSERT INTO core.post "
+                        "(organization_id, division_id, ocd_id, label, role, source_artifact_id, metadata) "
+                        "SELECT oi.organization_id, cd.division_id, p.id, "
+                        "COALESCE(NULLIF(p.label, ''), p.id), NULLIF(p.role, ''), %s::uuid, "
+                        "jsonb_build_object("
+                        "  'source', %s::text, 'maximum_memberships', p.maximum_memberships, "
+                        "  'extras', COALESCE(p.extras, '{{}}'::jsonb)"
+                        ") "
+                        "FROM {}.opencivicdata_post p "
+                        "JOIN core.organization_identifier oi "
+                        "  ON oi.namespace = 'ocd' AND oi.external_id = p.organization_id "
+                        "LEFT JOIN core.division cd ON cd.ocd_division_id = p.division_id "
+                        "ON CONFLICT (ocd_id) WHERE ocd_id IS NOT NULL DO NOTHING"
+                    ).format(s),
+                    (artifact_id, SOURCE_ID),
+                )
+                posts_inserted = cur.rowcount
+
+                # 3. Bill documents in per-jurisdiction chunks for promoted bills
+                jurs = [
+                    str(r["jurisdiction"])
+                    for r in cur.execute(
+                        "SELECT DISTINCT jurisdiction FROM core.bill "
+                        "WHERE ocd_id IS NOT NULL AND jurisdiction <> 'us' "
+                        "ORDER BY jurisdiction"
+                    ).fetchall()
+                ]
+                docs_inserted = 0
+                bdocs_inserted = 0
+                for jur_code in jurs:
+                    bill_rows = cur.execute(
+                        "SELECT bill_id, ocd_id FROM core.bill "
+                        "WHERE jurisdiction = %s AND ocd_id IS NOT NULL",
+                        (jur_code,),
+                    ).fetchall()
+                    bmap = {str(r["ocd_id"]): str(r["bill_id"]) for r in bill_rows}
+                    if not bmap:
+                        continue
+                    bd_rows = _fetch_by_ids(
+                        cur,
+                        sql.SQL(
+                            "SELECT id, bill_id, note, date, classification, extras "
+                            "FROM {}.opencivicdata_billdocument "
+                            "WHERE bill_id = ANY(%s::text[])"
+                        ).format(s),
+                        list(bmap.keys()),
+                    )
+                    if not bd_rows:
+                        continue
+                    cur.execute(
+                        "CREATE TEMP TABLE _os_doc_aux ("
+                        "document_type text, source_key text, title text, published_at timestamptz, "
+                        "artifact_id uuid, source_member text, metadata jsonb) ON COMMIT DROP"
+                    )
+                    cur.execute(
+                        "CREATE TEMP TABLE _os_bdoc_aux ("
+                        "bill_id uuid, source_key text, relation text) ON COMMIT DROP"
+                    )
+                    with cur.copy(
+                        "COPY _os_doc_aux (document_type, source_key, title, published_at, "
+                        "artifact_id, source_member, metadata) FROM STDIN"
+                    ) as copy_doc:
+                        for bd in bd_rows:
+                            if bd["bill_id"] not in bmap:
+                                continue
+                            skey = str(bd["id"])
+                            copy_doc.write_row(
+                                (
+                                    "openstates_bill_document",
+                                    skey,
+                                    bd["note"] or skey,
+                                    _parse_optional_date(bd["date"]),
+                                    artifact_id,
+                                    "opencivicdata_billdocument",
+                                    json.dumps(
+                                        {
+                                            "source": SOURCE_ID,
+                                            "openstates_id": skey,
+                                            "classification": bd["classification"],
+                                            "date_raw": bd["date"],
+                                            "extras": bd["extras"] or {},
+                                        }
+                                    ),
+                                )
+                            )
+                    with cur.copy(
+                        "COPY _os_bdoc_aux (bill_id, source_key, relation) FROM STDIN"
+                    ) as copy_bd:
+                        for bd in bd_rows:
+                            cbid = bmap.get(bd["bill_id"])
+                            if cbid is None:
+                                continue
+                            rel = (bd["classification"] or "").strip() or "document"
+                            copy_bd.write_row((cbid, str(bd["id"]), rel))
+                    cur.execute(
+                        "INSERT INTO core.document "
+                        "(document_type, source_key, title, published_at, artifact_id, "
+                        "source_member, metadata) "
+                        "SELECT document_type, source_key, title, published_at, artifact_id, "
+                        "source_member, metadata FROM _os_doc_aux "
+                        "ON CONFLICT (document_type, source_key) DO NOTHING"
+                    )
+                    docs_inserted += cur.rowcount
+                    cur.execute(
+                        "INSERT INTO core.bill_document (bill_id, document_id, relation) "
+                        "SELECT t.bill_id, d.document_id, t.relation "
+                        "FROM _os_bdoc_aux t "
+                        "JOIN core.document d "
+                        "  ON d.document_type = 'openstates_bill_document' "
+                        " AND d.source_key = t.source_key "
+                        "ON CONFLICT (bill_id, document_id, relation) DO NOTHING"
+                    )
+                    bdocs_inserted += cur.rowcount
+                    active_conn.commit()
+            run.record_count = divisions_inserted + posts_inserted + bdocs_inserted
+            run.record_target("core.division", "all-states", inserted=divisions_inserted)
+            run.record_target("core.post", "all-states", inserted=posts_inserted)
+            run.record_target("core.bill_document", "all-states", inserted=bdocs_inserted)
+            return {
+                "snapshot_key": snapshot_key,
+                "jurisdictions_scanned": len(jurs),
+                "divisions_inserted": divisions_inserted,
+                "posts_inserted": posts_inserted,
+                "documents_inserted": docs_inserted,
+                "bill_documents_inserted": bdocs_inserted,
+            }
+    finally:
+        if owns_conn:
+            active_conn.close()
