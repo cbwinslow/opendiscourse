@@ -21,11 +21,16 @@ sources:
       - name: bill_sponsorship
       - name: committee
       - name: committee_assignment
+      - name: post
+      - name: division
+      - name: division_boundary
+      - name: geography_boundary
   - name: fact
     schema: fact
     tables:
       - name: member_vote
       - name: measurement
+      - name: acs_table_row_field
   - name: stage
     schema: stage
     tables:

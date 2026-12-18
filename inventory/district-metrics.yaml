@@ -1,0 +1,55 @@
+version: 1
+registry_version: "2026-12-18.1"
+story: "10.5"
+description: >-
+  Curated district metrics over the packed 2024 ACS 5-year congressional-district facts
+  (fact.acs_table_row). Raw ACS stays whole; this registry only selects and combines fields.
+  Metrics are descriptive. They carry no political evaluation and make no causal claim.
+period:
+  release_year: 2024
+  period_start: "2020-01-01"
+  period_end: "2024-12-31"
+  boundary: "119th Congress, TIGER 2024"
+  note: >-
+    A 5-year estimate is a pooled window. Adjacent overlapping releases are not independent
+    annual observations; never present a 2024 vs 2023 difference as year-over-year change.
+missing_values: >-
+  If any component estimate is NULL (suppressed or not applicable) the metric is NULL with
+  status "missing". A NULL margin of error leaves the value but gives a NULL margin.
+margin_of_error:
+  confidence: 90%
+  sum: "sqrt(sum of squared component margins)"
+  proportion: >-
+    Census handbook proportion formula: sqrt(moe_num^2 - p^2 * moe_den^2) / den; when the radicand is
+    negative, the ratio formula sqrt(moe_num^2 + p^2 * moe_den^2) / den. The numerator must be a
+    subset of the denominator universe.
+precision_bands:
+  note: project convention for display only, not a Census rule
+  high_max_cv: 0.15
+  medium_max_cv: 0.30
+metrics:
+  - {id: total_population, label: Total population, unit: count, kind: estimate, table: B01003, numerator: [B01003_E001], labels: {B01003_E001: Total}}
+  - {id: median_age, label: Median age, unit: years, kind: estimate, table: B01002, numerator: [B01002_E001], labels: {B01002_E001: "Total:"}}
+  - {id: median_household_income, label: Median household income (2024 dollars), unit: dollars, kind: estimate, table: B19013, numerator: [B19013_E001], labels: {B19013_E001: Median household income}}
+  - {id: per_capita_income, label: Per capita income (2024 dollars), unit: dollars, kind: estimate, table: B19301, numerator: [B19301_E001], labels: {B19301_E001: Per capita income}}
+  - {id: population_under_18, label: Population under 18, unit: count, kind: estimate, table: B09001, numerator: [B09001_E001], labels: {B09001_E001: "Total:"}}
+  - id: population_65_plus
+    label: Population 65 and over
+    unit: count
+    kind: sum
+    table: B01001
+    numerator: [B01001_E020, B01001_E021, B01001_E022, B01001_E023, B01001_E024, B01001_E025, B01001_E044, B01001_E045, B01001_E046, B01001_E047, B01001_E048, B01001_E049]
+    labels: {B01001_E020: 65 and 66, B01001_E025: 85 years and over, B01001_E044: 65 and 66, B01001_E049: 85 years and over}
+  - id: age_65_plus_share
+    label: Share of population 65 and over
+    unit: percent
+    kind: proportion
+    table: B01001
+    numerator: [B01001_E020, B01001_E021, B01001_E022, B01001_E023, B01001_E024, B01001_E025, B01001_E044, B01001_E045, B01001_E046, B01001_E047, B01001_E048, B01001_E049]
+    denominator: [B01001_E001]
+    labels: {B01001_E001: "Total:", B01001_E020: 65 and 66}
+  - {id: poverty_rate, label: Share below the poverty level, unit: percent, kind: proportion, table: B17001, numerator: [B17001_E002], denominator: [B17001_E001], labels: {B17001_E002: below poverty level, B17001_E001: "Total:"}}
+  - {id: bachelors_or_higher_rate, label: "Share of adults 25+ with a bachelor's degree or higher", unit: percent, kind: proportion, table: B15003, numerator: [B15003_E022, B15003_E023, B15003_E024, B15003_E025], denominator: [B15003_E001], labels: {B15003_E022: Bachelor, B15003_E025: Doctorate, B15003_E001: "Total:"}}
+  - {id: unemployment_rate, label: Unemployment rate (civilian labor force), unit: percent, kind: proportion, table: B23025, numerator: [B23025_E005], denominator: [B23025_E003], labels: {B23025_E005: Unemployed, B23025_E003: Civilian labor force}}
+  - {id: foreign_born_share, label: Share foreign-born, unit: percent, kind: proportion, table: B05002, numerator: [B05002_E013], denominator: [B05002_E001], labels: {B05002_E013: Foreign-born, B05002_E001: "Total:"}}
+  - {id: hispanic_share, label: Share Hispanic or Latino (any race), unit: percent, kind: proportion, table: B03003, numerator: [B03003_E003], denominator: [B03003_E001], labels: {B03003_E003: Hispanic or Latino, B03003_E001: "Total:"}}

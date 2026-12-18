@@ -87,7 +87,7 @@ stories:
   - id: "10.4"
     github_issue: 119
     title: Publish packed 2024 ACS congressional-district facts
-    status: ready
+    status: done
     depends_on: ["10.1", "10.2", "10.3"]
     gate: v1_spine
     deliverables:
@@ -110,7 +110,7 @@ stories:
   - id: "10.5"
     github_issue: 120
     title: Define the curated district metric registry
-    status: blocked
+    status: done
     depends_on: ["10.4"]
     gate: v1_spine
     deliverables:
@@ -130,7 +130,7 @@ stories:
   - id: "10.6"
     github_issue: 121
     title: Prove the 119th congressional-district-period mart
-    status: blocked
+    status: done
     depends_on: ["10.5"]
     gate: v1_spine
     deliverables:
@@ -151,7 +151,7 @@ stories:
 
   - id: "10.7"
     title: Add CVAP on the exact 2024/119th geography
-    status: blocked
+    status: ready
     depends_on: ["10.6"]
     gate: slice_proven
     completion:
@@ -165,7 +165,7 @@ stories:
 
   - id: "10.8"
     title: Add County Business Patterns congressional-district facts
-    status: blocked
+    status: ready
     depends_on: ["10.6"]
     gate: slice_proven
     completion:
@@ -179,7 +179,7 @@ stories:
 
   - id: "10.9"
     title: Add IRS SOI congressional-district tax statistics
-    status: blocked
+    status: ready
     depends_on: ["10.6"]
     gate: slice_proven
     completion:
@@ -193,7 +193,7 @@ stories:
 
   - id: "10.10"
     title: Add LODES block employment and commuting context
-    status: blocked
+    status: ready
     depends_on: ["10.6"]
     gate: slice_proven
     completion:
@@ -208,7 +208,7 @@ stories:
 
   - id: "10.11"
     title: Add USAspending district award flows
-    status: blocked
+    status: ready
     depends_on: ["10.6"]
     gate: slice_proven
     completion:

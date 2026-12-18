@@ -40,6 +40,10 @@ def include_object(object_: object, name: str | None, type_: str, reflected: boo
     # Its dedicated PostGIS regression test proves the index's actual shape.
     if type_ == "index" and name == "resource_fts_idx":
         return False
+    # Year partitions of a modeled partitioned table (fact.acs_table_row_2024 ...)
+    # are created by migrations, not modeled one by one.
+    if type_ == "table" and name and name.startswith("acs_table_row_") and name[-4:].isdigit():
+        return False
     return True
 
 
