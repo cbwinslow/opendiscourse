@@ -27,7 +27,10 @@ def _human(size: int) -> str:
 
 def build_report(conn: Connection, *, limit: int = 25) -> dict[str, Any]:
     """Collect every finding group and the stats-reset caveat."""
-    run = lambda query, **params: conn.execute(query, params).fetchall()
+
+    def run(query: str, **params: Any) -> list[dict[str, Any]]:
+        return conn.execute(query, params).fetchall()
+
     stats_reset = conn.execute(
         "SELECT stats_reset FROM pg_stat_database WHERE datname = current_database()"
     ).fetchone()
