@@ -1,0 +1,57 @@
+dataset: govinfo.hearings
+audited_on: '2026-12-18'
+origin: >-
+  https://www.govinfo.gov/sitemap/CHRG_{year}_sitemap.xml (package list),
+  https://www.govinfo.gov/metadata/pkg/{package}/mods.xml (MODS metadata) and
+  https://www.govinfo.gov/content/pkg/{package}/html/{package}.htm (GPO text),
+  zero authentication, downloaded over HTTPS into DATA_ROOT.
+capture:
+  whole_record: ingest.artifact bundle (verbatim MODS and text per package)
+  notes: >-
+    Every MODS record and text rendition is retained verbatim in a deterministic
+    zip bundle in DATA_ROOT with SHA-256 in ingest.artifact. Typed fields live in
+    core.document (document_type='govinfo_hearing') and its metadata; the
+    complete original MODS stays authoritative for anything not typed here.
+fields:
+  - name: package_id
+    status: typed
+    where: core.document.source_key
+  - name: title
+    status: typed
+    where: core.document.title
+  - name: dateIssued
+    status: typed
+    where: core.document.published_at and metadata.date_issued
+  - name: heldDate
+    status: typed
+    where: core.document.metadata.held_date
+  - name: congress
+    status: typed
+    where: core.document.congress
+  - name: session
+    status: typed
+    where: core.document.metadata.session
+  - name: chamber
+    status: typed
+    where: core.document.metadata.chamber
+  - name: congCommittee
+    status: typed
+    where: core.document.metadata.committees (authority_id, name, short_name, subcommittees)
+  - name: congMember
+    status: typed
+    where: core.document.metadata.roster_members (bioguide_id, role, party, state); only entries with a BioGuide id
+  - name: witness
+    status: typed
+    where: core.document.metadata.witnesses_raw (verbatim strings, never resolved to people)
+  - name: preferredCitation
+    status: typed
+    where: core.document.metadata.serial
+  - name: location/url
+    status: typed
+    where: core.document.canonical_url, metadata.html_url, metadata.pdf_url
+  - name: hearing text rendition
+    status: whole_record_only
+    reason: kept verbatim in the retained bundle member <package>/<package>.htm (checksum in core.document.checksum_sha256); not yet chunked or typed
+  - name: classification / ILS id / other MODS elements
+    status: whole_record_only
+    reason: kept verbatim in the retained bundle member <package>/mods.xml; not typed in core

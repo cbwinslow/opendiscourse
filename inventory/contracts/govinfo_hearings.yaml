@@ -1,0 +1,31 @@
+version: 1
+description: >-
+  Bounded, zero-auth GovInfo committee hearings (CHRG) contract. Listing comes from
+  the public per-year sitemap; each package contributes its MODS record (about 45 KB)
+  and GPO text rendition (typically 50-400 KB). Pilot slices are capped at 200
+  hearings (~60 MB worst case). Licence: U.S. Government work, public domain.
+contracts:
+  - id: govhearings
+    provider: govinfo_hearings
+    dataset: govinfo.hearings
+    kind: govinfo_hearings
+    target: core.document
+    cadence: continuous
+    enabled: true
+    approval: approved
+    selection:
+      collection: CHRG
+      years: [2024]
+      max_hearings_per_run: 200
+      scope: hearing_metadata_roster_bioguide_ids_witness_strings_and_text_rendition
+    storage:
+      stage_multiplier: 0.0
+      database_multiplier: 1.0
+      reserve_gib: 1
+    notes: >-
+      Roster members join to core.person only through BioGuide ids supplied by
+      GovInfo (core.person_identifier namespace='bioguide'). Witness strings and
+      witness organisations are not resolved; a witness organisation may later join
+      by EIN/UEI only. Requests are paced (0.5 s) with retry on 429/5xx. Whole-year
+      or multi-year backfills (about 900 hearings/year, ~150 MB/year) need operator
+      approval first.

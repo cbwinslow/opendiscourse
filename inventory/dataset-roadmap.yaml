@@ -740,14 +740,14 @@ datasets:
     stage: 12
     native: [hearing, committee, witness_person, organization, bill]
     rule: context_only
-    gate: person_join
-    status: planned
-    verified: false
-    connector: new (GovInfo bulkdata Committee Hearings XML; zero-auth HTTPS)
+    gate: slice_proven
+    status: partial
+    verified: true
+    connector: ingestion/govinfo_hearings.py (GovInfo sitemap + MODS + text rendition, zero-auth; bounded pilot)
     notes: >-
-      Committee hearings, witness lists, prepared statements, and exhibits from
-      GovInfo bulk XML. Committee links resolve through core.committee
-      identifiers; witness organizations may resolve by official EIN/UEI only
-      and witness people remain gated by person_join with no name matching.
-      Hearing text is chunked into core.document_chunk for search and evidence
-      links.
+      Committee hearings: title, held date, congress, chamber, committee authority
+      ids, roster BioGuide ids (listed on the record, not proof of attendance), raw
+      witness strings, and the GPO text rendition. Roster joins to core.person by
+      BioGuide only; witnesses stay strings and witness organisations may resolve
+      by official EIN/UEI only. Earlier "bulkdata/CHRG" route does not exist (404);
+      sitemap + metadata + content URLs are used. Hearing text is not yet chunked.

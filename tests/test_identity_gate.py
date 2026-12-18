@@ -17,12 +17,14 @@ from opendiscourse_research.identitygate import (
 
 
 def _inventory(**gate: object) -> dict:
-    """Real inventory with the FEC gate overridden."""
+    """Real inventory with the FEC gate overridden (other optional ready gates are left out)."""
     inventory = copy.deepcopy(load_inventory())
     for provider in inventory["providers"]:
         for dataset in provider["datasets"]:
             if dataset["id"] == "fec.campaign_finance":
                 dataset["person_join"] = {**dataset["person_join"], **gate}
+            elif dataset["id"] == "govinfo.hearings":
+                dataset.pop("person_join", None)
     return inventory
 
 

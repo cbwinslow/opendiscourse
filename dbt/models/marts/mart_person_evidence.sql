@@ -1,7 +1,8 @@
 -- Unified per-person evidence timeline (Phase 8A). One row per evidence item
 -- keyed by core.person.person_id, which is itself resolved only through official
 -- identifiers (BioGuide, FEC). Domains: vote, bill_sponsorship, committee_seat,
--- campaign_finance. House Clerk financial disclosures are deliberately absent:
+-- campaign_finance, hearing_roster (listed on a hearing record, not
+-- proof of attendance). House Clerk financial disclosures are deliberately absent:
 -- they carry no BioGuide bridge, so they cannot be attached to a person without
 -- name matching. canonical_url is null where the source supplies none; the row
 -- then keeps source_artifact_id and source_record_id instead of an invented URL.
@@ -71,3 +72,20 @@ select
     f.reliability_tier,
     f.metric_version
 from {{ ref('mart_member_campaign_finance') }} f
+
+union all
+
+select
+    h.person_id,
+    'hearing_roster'::text,
+    h.package_id,
+    h.published_at,
+    h.hearing_title,
+    h.roster_role,
+    null::numeric,
+    h.canonical_url,
+    h.source_artifact_id,
+    h.reliability_tier,
+    h.metric_version
+from {{ ref('mart_hearing_roster') }} h
+where h.person_id is not null

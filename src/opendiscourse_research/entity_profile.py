@@ -15,7 +15,7 @@ ORG_NAMESPACES = frozenset({"ein", "uei", "senate_lda_registrant", "senate_lda_c
 COVERAGE_NOTES = (
     "court cases (courtlistener.cases) not yet loaded",
     "floor speeches (govinfo.congressional_record) not yet loaded",
-    "hearing witnesses (govinfo.hearings) not yet loaded",
+    "hearings (govinfo.hearings) loaded only as a bounded pilot; witnesses are unresolved strings",
 )
 PERSON_NOTES = (
     "House financial disclosures are not attached to people: no BioGuide bridge exists",
