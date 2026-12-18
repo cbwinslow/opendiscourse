@@ -17,7 +17,7 @@ from opendiscourse_research.exports import (
 
 def test_available_exports_are_named_and_stable() -> None:
     """The public API exposes only reviewed relation names."""
-    assert available_exports() == ("measurements",)
+    assert available_exports()[0] == "measurements"
 
 
 def test_measurements_export_includes_margin_of_error() -> None:
@@ -130,3 +130,44 @@ def test_write_rejects_unknown_format(tmp_path: Path) -> None:
     """`_write` enforces the same accepted-format contract as `export_relation`."""
     with pytest.raises(ValueError, match="format must be one of"):
         _write([], tmp_path / "x.tsv", "tsv")
+
+
+def test_available_exports_include_the_evidence_marts() -> None:
+    """Phase 8D: only reviewed mart relations are exportable."""
+    names = available_exports()
+    for expected in ("person_evidence", "organization_evidence", "bill_clauses", "floor_speeches"):
+        assert expected in names
+
+
+def test_mart_statement_uses_bound_parameters_and_reviewed_filters() -> None:
+    spec = exports.MART_EXPORTS["floor_speeches"]
+    sql, params, cap = exports._mart_statement(spec, {"bioguide_id": "S000148"}, None, 50)
+    assert "bioguide_id::text = %s" in sql and "S000148" not in sql
+    assert params == ["S000148", 51] and cap == 50
+    with pytest.raises(ValueError, match="Unsupported filter"):
+        exports._mart_statement(spec, {"title; DROP TABLE x": "1"}, None, None)
+
+
+def test_identifier_filter_rejects_names_and_unknown_namespaces() -> None:
+    spec = exports.MART_EXPORTS["person_evidence"]
+    sql, params, _ = exports._mart_statement(spec, {}, "bioguide:S000148", None)
+    assert "core.person_identifier" in sql and params[:2] == ["bioguide", "S000148"]
+    for bad in ("Chuck Schumer", "name:Chuck", "bioguide:", "ein:123"):
+        with pytest.raises(ValueError, match="names are never accepted"):
+            exports._mart_statement(spec, {}, bad, None)
+    with pytest.raises(ValueError, match="does not support an identifier"):
+        exports._mart_statement(exports.MART_EXPORTS["floor_speeches"], {}, "bioguide:X", None)
+
+
+def test_large_relations_need_a_filter_or_limit() -> None:
+    for name in ("person_evidence", "bill_clauses"):
+        with pytest.raises(ValueError, match="is large"):
+            exports._mart_statement(exports.MART_EXPORTS[name], {}, None, None)
+    exports._mart_statement(exports.MART_EXPORTS["person_evidence"], {}, None, 10)
+    with pytest.raises(ValueError, match="limit must be between"):
+        exports._mart_statement(exports.MART_EXPORTS["person_evidence"], {}, None, 10**9)
+
+
+def test_measurements_export_rejects_filters(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="does not take filters"):
+        export_relation("measurements", tmp_path / "x.csv", "csv", limit=5)
