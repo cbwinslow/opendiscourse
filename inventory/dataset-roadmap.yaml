@@ -80,8 +80,8 @@ datasets:
     direct: true
     rule: direct
     gate: v1_spine
-    status: planned
-    verified: false
+    status: loaded
+    verified: true
     connector: extend tiger_bulk (LAYER_DIRS has state/county/cbsa/zcta only)
     notes: One boundary vintage per Congress; record vintage and Congress.
   - id: census.tiger.sldu
@@ -92,8 +92,8 @@ datasets:
     direct: true
     rule: direct
     gate: v1_spine
-    status: planned
-    verified: false
+    status: loaded
+    verified: true
     connector: extend tiger_bulk
   - id: census.tiger.sldl
     existing: census.tiger
@@ -103,8 +103,8 @@ datasets:
     direct: true
     rule: direct
     gate: v1_spine
-    status: planned
-    verified: false
+    status: loaded
+    verified: true
     connector: extend tiger_bulk
   - id: census.tiger.puma
     existing: census.tiger
@@ -181,8 +181,8 @@ datasets:
     native: [congressional_district, sldu, sldl, county, tract, zcta, place, school_district, aiannh]
     rule: relationship
     gate: v1_spine
-    status: planned
-    verified: false
+    status: loaded
+    verified: true
     connector: new; feeds core.geography_crosswalk
     notes: >-
       Authoritative same-vintage/comparability relationships. Do not treat overlap

@@ -82,3 +82,33 @@ def test_real_inventory_loads() -> None:
     rows = build_board()
     assert len(rows) >= 60
     assert all(row.next_step for row in rows)
+
+
+def test_universe_never_drops_a_registered_or_roadmap_dataset() -> None:
+    from opendiscourse_research.dataset_board import build_universe
+
+    ids = {row["id"] for row in build_universe()}
+    roadmap = {r["id"] for r in yaml.safe_load((Path(__file__).resolve().parents[1] / "inventory/dataset-roadmap.yaml").read_text())["datasets"]}
+    sources = yaml.safe_load((Path(__file__).resolve().parents[1] / "inventory/sources.yaml").read_text())
+    registered = {d["id"] for p in sources["providers"] for d in p.get("datasets", []) or []}
+    assert roadmap <= ids
+    assert registered <= ids
+
+
+def test_candidates_are_unverified_and_never_loaded() -> None:
+    from opendiscourse_research.dataset_board import build_universe
+
+    candidates = [row for row in build_universe() if row["layer"] == "candidate"]
+    assert candidates
+    assert all(row["verify"] for row in candidates)
+    assert {row["id"] for row in build_universe() if row["layer"] == "excluded"} >= {"markets.prices"}
+
+
+def test_universe_picks_up_a_new_candidate(tmp_path: Path) -> None:
+    from opendiscourse_research.dataset_board import build_universe
+
+    root = _tree(tmp_path)
+    (root / "inventory" / "candidate-datasets.yaml").write_text(
+        yaml.safe_dump({"candidates": [{"id": "x.new", "domain": "x", "verify": ["licence"]}]})
+    )
+    assert "x.new" in {row["id"] for row in build_universe(root)}
