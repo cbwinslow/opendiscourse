@@ -128,3 +128,25 @@ def precision_band(cv: float | None, registry: dict[str, Any]) -> str:
     if cv <= bands["high_max_cv"]:
         return "high"
     return "medium" if cv <= bands["medium_max_cv"] else "low"
+
+
+BEGIN_MARK = "-- BEGIN GENERATED COMPONENTS"
+END_MARK = "-- END GENERATED COMPONENTS"
+
+
+def render_components_sql(registry: dict[str, Any]) -> str:
+    """The ``values`` rows of the dbt metric model, generated from the registry."""
+    rows = []
+    for metric in registry["metrics"]:
+        for role, key in (("num", "numerator"), ("den", "denominator")):
+            for field in metric.get(key) or []:
+                rows.append(
+                    f"        ('{metric['id']}', '{metric['kind']}', '{metric['unit']}', '{role}', '{field}', '{metric['table']}')"
+                )
+    return ",\n".join(rows)
+
+
+def generated_block(model_sql: str) -> str:
+    """The text currently between the generation markers of a model file."""
+    start = model_sql.index(BEGIN_MARK) + len(BEGIN_MARK)
+    return model_sql[start : model_sql.index(END_MARK)].strip("\n")
