@@ -1,5 +1,10 @@
 # Project state and handoff
 
+**Telemetry and run reporting added (2026-12-18).**
+- New `telemetry.py` (JSON-lines log, secret redaction, HTTP timing), table `ingest.run_event` (migration `c5a1e7d93b48`), `IngestionRun` emits run_started/finished/failed, `research-db run-report`. See `docs/telemetry.md`.
+- First report showed one run stuck in `running` since 2026-12-17 (`openstates.dump`, run 3984e2ab) and one failure ("could not determine data type of parameter $2", `openstates.dump`, 2026-12-18 01:11). Neither is fixed here.
+- Migration-head pins in three test files updated to `c5a1e7d93b48`.
+
 **Bill-clause full-text index added (2026-12-18).**
 - Migration `b3e8d1f46a27`: GIN index `core.document_chunk_text_fts_idx` on `to_tsvector('english', text)` (201 MB, built live in ~8 min; schema only). A "rural broadband" search over 943k chunks now takes ~3 ms via the index. Queries must use the same `to_tsvector('english', text)` expression.
 - `render_baseline_ddl.py --check` clean; `just check-fast` 866 passed; DB test `test_fulltext_index_exists` passes.

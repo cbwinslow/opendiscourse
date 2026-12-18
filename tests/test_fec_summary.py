@@ -5,7 +5,7 @@ from __future__ import annotations
 import io
 from collections.abc import Iterator
 from pathlib import Path
-from zipfile import ZipFile
+from zipfile import ZipFile, ZipInfo
 
 import pytest
 from db_cluster import cloned_database
@@ -25,7 +25,9 @@ from opendiscourse_research.ingestion.fec_summary import (
 def _make_zip(member: str, content: str) -> bytes:
     buf = io.BytesIO()
     with ZipFile(buf, "w") as zf:
-        zf.writestr(member, content)
+        # Fixed timestamp: writestr(name) stamps the clock, so two builds a second apart
+        # would differ in bytes and the idempotency check would see a new artifact.
+        zf.writestr(ZipInfo(member, date_time=(1980, 1, 1, 0, 0, 0)), content)
     return buf.getvalue()
 
 
