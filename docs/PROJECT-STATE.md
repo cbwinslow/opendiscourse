@@ -1,5 +1,10 @@
 # Project state and handoff
 
+**Bill-text backfill done (2026-12-18).**
+- `research-db chunk-bills` over every loaded Congress: 133,280 documents chunked this run (the rest were already done by the pilot), 923,213 chunks written, 0 failures. Totals now 943,322 chunks over 137,544 bill documents. Local files only, nothing downloaded; no retained files touched.
+- `mart_bill_clauses` rebuilt; 6/6 dbt tests pass. A GIN full-text index migration is still deferred.
+- **Loop memory:** 8A-8D done, 8B backfill done; 8C-3 blocked on operator CourtListener token.
+
 **Phase 8D (read-only export surface) done (2026-12-18); v8 loop complete except the CourtListener token gate.**
 - `research-db export` now covers six allowlisted mart relations (`person_evidence`, `organization_evidence`, `bill_clauses`, `hearing_roster`, `floor_speeches`, `record_bill_references`) with reviewed `--where column=value` filters, `--id namespace:value` (official identifiers only; names rejected) and `--limit` (default 100,000, max 1,000,000). Large relations need a filter or limit; a result bigger than the limit raises instead of truncating; outputs are never overwritten. Bound parameters only, no SQL accepted.
 - Added `docs/citizen-checkout.md` (download -> inventory -> ingest -> mart -> export on a clean machine).
