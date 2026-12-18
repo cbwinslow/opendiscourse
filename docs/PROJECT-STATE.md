@@ -1,5 +1,12 @@
 # Project state and handoff
 
+**Portability fixes and index/schema audit (2026-12-18, branch `chore/portability-and-index-audit`).**
+- No source file hardcodes `/mnt/storage/...` any more: legacy-cache readers (`audit.py`, `legvalidate.billstatus_root()`, `fec_bulk.legacy_root()`) use the optional `LEGACY_LAKE_ROOT` setting (`config.legacy_lake_path`); unset means "nothing found" or a clear error, never a default path. A test fails if `/mnt/storage` reappears in `src/`.
+- `rate_gate.py` no longer fails to import on Windows (`fcntl` on POSIX, `msvcrt` on Windows; the Windows branch is untested here).
+- New read-only `research-db schema-audit [--json] [--limit N]` (`schema_audit.py`, SQL in `repositories/schema_audit.py`, catalog statistics only, no table scans). First live run, headline findings (all unreviewed, nothing changed): 98 foreign keys without a covering index (most are provenance columns `source_artifact_id`/`source_payload_id`; ones worth a look: `fact.acs_bulk_estimate.geography_id` 281M rows, `fact.business_pattern.geography_id`, `core.bill.legislative_session_id`, `core.roll_call.legislative_session_id`, `core.person_identifier.person_id`, `core.bill_document.document_id`); 7 unused indexes >= 8 MB, led by `fact.acs_bulk_estimate_lookup_idx` (23.6 GB) and `fact.business_pattern_lookup_idx` (2.0 GB); 0 duplicate indexes. Statistics-reset date is unknown, so "unused" is unproven; do not drop anything without a representative query run.
+- **Open:** CI still runs on Linux only (no Windows/macOS job); `scripts/ci/*.sh`, `bootstrap_upstream.sh` are bash only; decide on index migrations separately (schema-change skill, adoption-safe).
+- Decision recorded: stay on PostgreSQL (ADR 0001); DuckDB/Parquet is an optional export format, not a replacement.
+
 **Operator direction and dataset universe (2026-12-18).**
 - Operator goal: ingest everything we responsibly can into one normalized research database that anyone can stand up and fill themselves (download -> inventory -> ingest from original endpoints into their own `DATA_ROOT`), plus research tools others build reports on. Operator picked the district chain first (Story 10.3 onward); this lifts the "Epic 10 paused" note for the chain only. Contracts, capacity previews and approval before any multi-GB download still apply.
 - `research-db datasets` (board) and `research-db datasets --universe` (everything known: 65 roadmap rows, 30 registered-only datasets, 22 documented candidates in `inventory/candidate-datasets.yaml`, 4 policy exclusions). A test fails if a roadmap or `sources.yaml` dataset is missing from the universe, so nothing is forgotten. Candidates list what is still unverified; they authorize nothing.
@@ -1118,9 +1125,11 @@ is registered in `ingest.artifact` stays until a Connector re-downloads and repl
 Discarded work: the lake registry, legacy roots and prune tooling (closed PR #42) were built
 to organise that server's data; they are parked locally and will not ship.
 
-**Known debt** (modules on `main` that read fixed local paths; replace with Connectors, do
-not extend): `audit.py` `ROOTS`, `ingestion/fec_bulk.py` `LEGACY_ROOT`. The BILLSTATUS debt is
-now replaceable (Story 9.5): `legvalidate.BILLSTATUS_ROOT` and its users (`legarchive`,
+**Known debt** (modules that read an optional local legacy cache; replace with Connectors, do
+not extend). The fixed `/mnt/...` paths are gone (2026-12-18): `audit.py` `ROOTS`,
+`ingestion/fec_bulk.py` and `legvalidate.billstatus_root()` now resolve under the optional
+`LEGACY_LAKE_ROOT` setting and find nothing when it is unset. The BILLSTATUS debt is
+now replaceable (Story 9.5): `legvalidate.billstatus_root` and its users (`legarchive`,
 `govbackfill`, `legload`, `legreconcile`, `govplan`) and their CLI commands (`validate billstatus`,
 `plan billstatus`, `backfill-billstatus`, `reconcile billstatus`, `load-billstatus`) are
 superseded by `research-db sync-billstatus` and can be removed next. Two things still import

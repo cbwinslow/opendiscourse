@@ -20,6 +20,7 @@ from psycopg.types.json import Jsonb
 from sqlalchemy import Integer, cast, select
 
 from ..capacity import RemoteObject, storage_preview
+from ..config import legacy_lake_path
 from ..db import connect, session
 from ..repositories.artifacts import current_artifact_table
 from .bulk import ArtifactSpec, register_local
@@ -138,9 +139,14 @@ INNER_MEMBER = {
     "oppexp": "oppexp.txt",
 }
 
-# Legacy local cache: 50 official FEC bulk archives (~19.7 GiB), already
-# downloaded, unregistered (see inventory/progress.yaml id `fecbulk`).
-LEGACY_ROOT = Path("/mnt/storage/data-lake/government/fec_bulk_data")
+# Optional operator shortcut: a local cache of official FEC bulk archives.
+# Lives under LEGACY_LAKE_ROOT (see config); with none set, nothing is found.
+LEGACY_PARTS = ("government", "fec_bulk_data")
+
+
+def legacy_root() -> Path:
+    """Return the optional local FEC archive folder, or a path that does not exist."""
+    return legacy_lake_path(*LEGACY_PARTS) or Path("__no_legacy_lake_configured__")
 
 _CYCLE_FILE = re.compile(r"^([a-z0-9]+?)(\d{2})\.zip$")
 
@@ -156,10 +162,11 @@ def parse_row(family: str, fields: list[str]) -> dict[str, str]:
     return dict(zip(schema, fields, strict=False))
 
 
-def discover_family(family: str, root: Path = LEGACY_ROOT) -> list[dict[str, Any]]:
+def discover_family(family: str, root: Path | None = None) -> list[dict[str, Any]]:
     """List local cycle archives for one family, without opening or parsing them."""
     if family not in FIELDS:
         raise ValueError(f"Unknown FEC bulk family: {family!r}")
+    root = legacy_root() if root is None else root
     found = []
     for path in sorted(root.glob(f"{family}[0-9][0-9].zip")):
         match = _CYCLE_FILE.match(path.name)
@@ -179,7 +186,7 @@ def discover_family(family: str, root: Path = LEGACY_ROOT) -> list[dict[str, Any
     return found
 
 
-def preview_family(family: str, root: Path = LEGACY_ROOT) -> dict[str, Any]:
+def preview_family(family: str, root: Path | None = None) -> dict[str, Any]:
     """Run the standard capacity gate against this family's local archives.
 
     No download happens (the files are already on disk); this measures the
@@ -187,11 +194,20 @@ def preview_family(family: str, root: Path = LEGACY_ROOT) -> dict[str, Any]:
     """
     entries = discover_family(family, root)
     objects = [RemoteObject(entry["url"], entry["bytes"], "local") for entry in entries]
+    if not objects and root is None:
+        # No legacy cache: measure what is registered instead of approving nothing.
+        for artifact in _registered_artifacts(family):
+            path = Path(artifact["local_path"])
+            size = path.stat().st_size if path.is_file() else None
+            objects.append(RemoteObject(str(path), size, "registered"))
+    if not objects:
+        # Fail closed: an empty measurement is unknown size, never "approved".
+        objects = [RemoteObject(f"fec:{family}:nothing-found-to-measure", None, "none")]
     return storage_preview(objects, stage_multiplier=1.0, database_multiplier=1.5)
 
 
 def register_family(
-    family: str, root: Path = LEGACY_ROOT, update: Callable[[str], None] | None = None
+    family: str, root: Path | None = None, update: Callable[[str], None] | None = None
 ) -> list[str]:
     """Checksum and register every local cycle archive for one family."""
     registered = []

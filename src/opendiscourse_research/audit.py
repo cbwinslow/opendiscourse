@@ -12,41 +12,42 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
-from .config import settings
+from .config import legacy_lake_path, settings
 
+# Paths are relative to the optional LEGACY_LAKE_ROOT; with none set nothing is read.
 ROOTS: dict[str, tuple[str, str, str]] = {
     "congcache": (
-        "/mnt/storage/data-lake/government/epstein/raw-files/congress",
+        "government/epstein/raw-files/congress",
         "congress.legislation",
         "legacy_cache_unverified",
     ),
     "conghist": (
-        "/mnt/storage/data-lake/government/epstein/raw-files/congress_historical",
+        "government/epstein/raw-files/congress_historical",
         "congress.legislation",
         "legacy_cache_unverified",
     ),
     "govcache": (
-        "/mnt/storage/data-lake/government/epstein/raw-files/govinfo",
+        "government/epstein/raw-files/govinfo",
         "govinfo.bulk",
         "legacy_cache_unverified",
     ),
     "govbulk": (
-        "/mnt/storage/data-lake/government/epstein/raw-files/govinfo_bulk",
+        "government/epstein/raw-files/govinfo_bulk",
         "govinfo.bulk",
         "legacy_cache_unverified",
     ),
     "congdata": (
-        "/mnt/storage/data-lake/government/congress/congress-data",
+        "government/congress/congress-data",
         "congress.legislation",
         "legacy_cache_unverified",
     ),
     "congled": (
-        "/mnt/storage/data-lake/government/ledgers/congress",
+        "government/ledgers/congress",
         "congress.legislation",
         "legacy_ledger_unverified",
     ),
     "govled": (
-        "/mnt/storage/data-lake/government/ledgers/govinfo",
+        "government/ledgers/govinfo",
         "govinfo.bulk",
         "legacy_ledger_unverified",
     ),
@@ -124,15 +125,16 @@ def audit_leg(
     roots: list[dict[str, Any]] = []
     all_files: list[tuple[str, Path, str, str]] = []
     for root_id, (raw_path, dataset_id, provenance) in ROOTS.items():
-        root = Path(raw_path)
-        files = _files(root) if root.is_dir() else []
+        located = legacy_lake_path(*raw_path.split("/"))
+        root = located if located is not None else Path(raw_path)
+        files = _files(root) if located is not None and root.is_dir() else []
         roots.append(
             {
                 "id": root_id,
                 "path": str(root),
                 "dataset_id": dataset_id,
                 "provenance": provenance,
-                "exists": root.is_dir(),
+                "exists": located is not None and root.is_dir(),
                 "files": len(files),
             }
         )

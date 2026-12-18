@@ -1189,6 +1189,19 @@ def run_report_command(
     typer.echo(json.dumps(payload, indent=2, default=str) if as_json else text_out)
 
 
+@app.command("schema-audit")
+def schema_audit_command(
+    limit: int = typer.Option(25, "--limit", min=1, max=500, help="Rows per finding group."),
+    as_json: bool = typer.Option(False, "--json", help="Machine-readable output."),
+) -> None:
+    """Read-only audit of indexes, keys and column types (catalog statistics only)."""
+    from .schema_audit import build_report, render_text
+
+    with connect() as conn:
+        payload = build_report(conn, limit=limit)
+    typer.echo(json.dumps(payload, indent=2, default=str) if as_json else render_text(payload))
+
+
 @app.command("entity-profile")
 def entity_profile_command(
     person: str | None = typer.Option(None, "--person", help="Person as bioguide:ID or fec:ID."),

@@ -15,11 +15,16 @@ from xml.etree import ElementTree
 
 import httpx
 
-from .config import settings
+from .config import require_legacy_lake_path, settings
 
-BILLSTATUS_ROOT = Path(
-    "/mnt/storage/data-lake/government/epstein/raw-files/govinfo_bulk/billstatus"
-)
+BILLSTATUS_PARTS = ("government", "epstein", "raw-files", "govinfo_bulk", "billstatus")
+
+
+def billstatus_root() -> Path:
+    """Return the optional legacy BILLSTATUS cache folder (needs LEGACY_LAKE_ROOT)."""
+    return require_legacy_lake_path(*BILLSTATUS_PARTS)
+
+
 LISTING = re.compile(
     r"BILLSTATUS_(\d+)_(hconres|hjres|hr|hres|s|sconres|sjres|sres)_listing\.json$"
 )
@@ -124,7 +129,7 @@ def validate_billstatus(
         raise ValueError("sample must be positive")
     listings = sorted(
         path
-        for path in BILLSTATUS_ROOT.rglob("*_listing.json")
+        for path in billstatus_root().rglob("*_listing.json")
         if LISTING.search(path.name)
     )
     groups: list[dict[str, Any]] = []
