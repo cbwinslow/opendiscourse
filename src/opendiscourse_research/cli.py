@@ -123,6 +123,7 @@ from .ingestion.tiger_bulk import preview_tiger_bulk_plan, write_tiger_bulk_plan
 from .ingestion.tiger_load import load_tiger, stage_tiger
 from .ingestion.tiger_validate import validate_tiger_plan
 from .ingestion.treasury import ingest_yield_curve
+from .ingestion.usaspending import UsaspendingConnector
 from .ingestion.votes import VOTE_CONNECTORS
 from .ingestion.voteview import VoteviewConnector
 from .legload import load_billstatus
@@ -1099,6 +1100,25 @@ def load_irs_990_command(
         run_connector(connector)
     except (OSError, RuntimeError, ValueError) as exc:
         typer.secho(f"load-irs-990 failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
+
+
+@app.command("load-usaspending")
+def load_usaspending_command(
+    fiscal_year: int = typer.Option(
+        2025, "--fiscal-year", min=2008, max=2100, help="U.S. federal fiscal year."
+    ),
+    limit: int = typer.Option(
+        200, "--limit", min=1, max=500, help="Maximum awards to fetch in this run."
+    ),
+) -> None:
+    """Load bounded USAspending federal contracts/grants into DATA_ROOT, core.organization (by UEI), and core.document."""
+    connector = UsaspendingConnector(fiscal_year=fiscal_year, limit=limit)
+    try:
+        run_connector(connector)
+    except (OSError, RuntimeError, ValueError) as exc:
+        typer.secho(f"load-usaspending failed: {exc}", err=True, fg=typer.colors.RED)
         raise typer.Exit(1) from None
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
 

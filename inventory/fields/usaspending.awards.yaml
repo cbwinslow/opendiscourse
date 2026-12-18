@@ -1,0 +1,47 @@
+dataset: usaspending.awards
+audited_on: '2026-12-18'
+origin: >-
+  https://api.usaspending.gov/api/v2/search/spending_by_award/ (zero-auth public
+  federal spending API) plus /api/v2/awards/{generated_internal_id}/ detail for
+  place-of-performance Congressional district, streamed over HTTPS into DATA_ROOT.
+capture:
+  whole_record: core.document.metadata
+  notes: >-
+    Each bounded fiscal-year bundle (raw search rows and raw award detail JSON)
+    is retained verbatim in DATA_ROOT with SHA-256 checksum in ingest.artifact.
+    Recipients resolve strictly by official 12-character UEI into
+    core.organization + core.organization_identifier (namespace='uei'), and
+    every award is stored losslessly in core.document.metadata
+    (document_type='usaspending_award'). Recipient people are never name-matched
+    to core.person.
+fields:
+  - name: generated_internal_id
+    status: typed
+    where: core.document.source_key and mart.mart_federal_awards_by_district
+  - name: Award ID
+    status: typed
+    where: core.document.metadata (award_id) and mart.mart_federal_awards_by_district
+  - name: Recipient Name
+    status: typed
+    where: core.document.metadata (recipient_name) and core.organization.name
+  - name: Recipient UEI
+    status: typed
+    where: core.organization_identifier (namespace='uei') and mart.mart_federal_awards_by_district
+  - name: Award Amount
+    status: typed
+    where: core.document.metadata (award_amount) and mart.mart_federal_awards_by_district
+  - name: Awarding Agency, Awarding Sub Agency
+    status: typed
+    where: core.document.metadata and mart.mart_federal_awards_by_district
+  - name: Start Date, End Date, Description
+    status: typed
+    where: core.document.metadata and mart.mart_federal_awards_by_district
+  - name: Place of Performance State/City/Zip5/Country
+    status: typed
+    where: core.document.metadata and mart.mart_federal_awards_by_district
+  - name: Place of Performance Congressional District
+    status: typed
+    where: core.document.metadata (place_of_performance_congressional_code, congressional_district_geoid) and mart.mart_federal_awards_by_district
+  - name: raw search row and award detail JSON
+    status: whole_record_only
+    reason: preserved verbatim in core.document.metadata (raw_search, raw_detail and the retained bundle artifact).
