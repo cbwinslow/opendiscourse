@@ -46,13 +46,22 @@ name-matching, and full portability for any citizen checkout:
        `research-db load-usaspending --fiscal-year 2025 --limit 200`) retaining raw JSON in
        `DATA_ROOT` and persisting awards into `core.document` (`document_type='usaspending_award'`)
        + `mart.mart_federal_awards_by_district` joining directly to Congressional districts.
-  4. Phase 7D — Centralized Entity & Bill-Detail Architecture Review (Document + Validation):
-     - Write a concise, concrete architecture note (`docs/research/2026-12-18-entity-graph-and-bill-clauses.md`)
-       documenting: (a) how `core.person` + `core.person_identifier` and `core.organization` +
-       `core.organization_identifier` act as the centralized entity registry across all datasets;
-       (b) how GovInfo BILLS XML full text + sections/clauses can be parsed into `core.document_chunk`
-       for clause-level search and safe entity extraction (linking bills -> agencies, statutes,
-       industries, and EIN/BioGuide entities without guessing names).
+  4. Phase 7D — Centralized Entity Graph, Bill Clauses & Investigative Research Portal Blueprint:
+     - Register **CourtListener / RECAP (`courtlistener.cases` — federal & state court dockets/opinions)**
+       and **GovInfo Congressional Record / Committee Hearings (`govinfo.congressional_record`,
+       `govinfo.hearings`)** on `inventory/dataset-roadmap.yaml` so every planned entity-profile
+       domain (bills, votes, amendments, memberships, NGO affiliations, donations, STOCK Act trades,
+       lobbying, federal grants, court cases, floor speeches, and hearing witnesses) is tracked.
+     - Write a concrete, reusable architecture blueprint
+       (`docs/research/2026-12-18-entity-graph-and-bill-clauses.md`) specifying:
+       (a) how `core.person` + `core.person_identifier` and `core.organization` +
+       `core.organization_identifier` power a unified entity-linked research website (query any
+       person or organization and return bills, votes, amendments, memberships, NGO ties,
+       donations, disclosures, lobbying, grants, and court cases with direct primary-source links);
+       (b) how GovInfo BILLS XML full text parses into `core.document_chunk` for clause-level
+       search and deterministic/exploratory entity tagging;
+       (c) how the decoupled pipeline (`download -> inventory -> ingest -> dbt mart -> read-only
+       API/export`) stays 100% portable and reusable for any citizen checkout.
 
 ALREADY COMPLETED & LIVE ON PORT 5434 (PRs #158-#186 — do NOT redo):
 - Federal Congress 106-119 normalized, linked, classified (`vote_kind` v1), social handle history
