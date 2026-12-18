@@ -13,7 +13,8 @@ from opendiscourse_research.db import connect
 from opendiscourse_research.ingestion import acs_packed as packed
 from opendiscourse_research.repositories.legislation import register_artifact
 
-HEADER = "GEO_ID|B99001_E001|B99001_E002|B99001_M001|B99001_M002"
+HEADER = "GEO_ID|B99001_E001|B99001_M001|B99001_E002|B99001_M002"
+BLOCK_HEADER = "GEO_ID|B99001_E001|B99001_E002|B99001_M001|B99001_M002"
 
 
 def test_sentinels_and_symbols_become_null() -> None:
@@ -26,31 +27,40 @@ def test_sentinels_and_symbols_become_null() -> None:
     assert packed.clean_value("1234.5") == 1234.5
 
 
-def test_header_pairs_estimates_with_margins() -> None:
-    est, moe = packed.parse_header(HEADER)
-    assert est == ["B99001_E001", "B99001_E002"]
-    assert moe == ["B99001_M001", "B99001_M002"]
+def test_header_pairs_interleaved_columns_by_position() -> None:
+    assert packed.parse_header(HEADER) == [("B99001_E001", 1, 2), ("B99001_E002", 3, 4)]
+
+
+def test_header_pairs_block_layout_by_position() -> None:
+    assert packed.parse_header(BLOCK_HEADER) == [("B99001_E001", 1, 3), ("B99001_E002", 2, 4)]
 
 
 @pytest.mark.parametrize(
     "header",
-    ["GEO_ID|B99001_E001", "GEO_ID|B99001_E001|B99001_M002", "NAME|B99001_E001|B99001_M001", "GEO_ID|B99001_E001|B99001_M001|X_Z001"],
+    ["GEO_ID|B99001_E001", "GEO_ID|B99001_E001|B99001_M002", "NAME|B99001_E001|B99001_M001",
+     "GEO_ID|B99001_E001|B99001_M001|X_Z001", "GEO_ID|B99001_E001|B99001_E001|B99001_M001"],
 )
 def test_bad_headers_are_rejected(header: str) -> None:
     with pytest.raises(packed.PackError):
         packed.parse_header(header)
 
 
+def test_pack_line_follows_header_positions_not_assumed_blocks() -> None:
+    columns = [(c[1], c[2]) for c in packed.parse_header(HEADER)]
+    geoid, est, moe = packed.pack_line("5001900US0101|10|1|20|2\n", columns)
+    assert (geoid, est, moe) == ("0101", [10.0, 20.0], [1.0, 2.0])
+
+
 def test_pack_line_reorders_to_catalog_and_nulls_suppressed() -> None:
-    geoid, est, moe = packed.pack_line("5001900US0101|10|-555555555|2|3\n", 2, [1, 0])
-    assert geoid == "0101"
-    assert est == [None, 10.0]
-    assert moe == [3.0, 2.0]
+    layout = packed.parse_header(HEADER)
+    columns = packed._catalog_columns(layout, ["B99001_E002", "B99001_E001"])
+    geoid, est, moe = packed.pack_line("5001900US0101|10|-222222222|-555555555|3\n", columns)
+    assert geoid == "0101" and est == [None, 10.0] and moe == [3.0, None]
 
 
 def test_pack_line_wrong_width_is_rejected() -> None:
     with pytest.raises(packed.PackError):
-        packed.pack_line("5001900US0101|1|2|3\n", 2, [0, 1])
+        packed.pack_line("5001900US0101|1|2|3\n", [(1, 2), (3, 4)])
 
 
 def test_field_order_hash_depends_on_order() -> None:
@@ -112,7 +122,7 @@ def _clean(database: None) -> Iterator[None]:
 
 @pytest.mark.db
 def test_loads_districts_only_with_provenance_and_is_idempotent(tmp_path: Path) -> None:
-    _seed(tmp_path, ["5001900US9901|10|20|1|2\n", "0400000US01|99|99|9|9\n"])
+    _seed(tmp_path, ["5001900US9901|10|1|20|2\n", "0400000US01|99|9|99|9\n"])
     first = packed.load_acs_packed(tables=[TABLE])
     assert (first["parsed"], first["inserted"], first["failed"]) == (1, 1, {})
     again = packed.load_acs_packed(tables=[TABLE])
@@ -134,7 +144,7 @@ def test_loads_districts_only_with_provenance_and_is_idempotent(tmp_path: Path) 
 
 @pytest.mark.db
 def test_district_without_boundary_fails_the_table(tmp_path: Path) -> None:
-    _seed(tmp_path, ["5001900US9901|10|20|1|2\n", "5001900US9902|1|2|3|4\n"])
+    _seed(tmp_path, ["5001900US9901|10|1|20|2\n", "5001900US9902|1|3|2|4\n"])
     result = packed.load_acs_packed(tables=[TABLE])
     assert TABLE in result["failed"] and result["inserted"] == 0
     with connect() as conn:
@@ -143,14 +153,14 @@ def test_district_without_boundary_fails_the_table(tmp_path: Path) -> None:
 
 @pytest.mark.db
 def test_wrong_boundary_vintage_is_not_used(tmp_path: Path) -> None:
-    _seed(tmp_path, ["5001900US9901|10|20|1|2\n"], vintage=2023)
+    _seed(tmp_path, ["5001900US9901|10|1|20|2\n"], vintage=2023)
     with pytest.raises(packed.PackError):
         packed.load_acs_packed(tables=[TABLE])
 
 
 @pytest.mark.db
 def test_suppressed_cells_are_null_not_numbers(tmp_path: Path) -> None:
-    _seed(tmp_path, ["5001900US9901|-555555555|20|-222222222|2\n"])
+    _seed(tmp_path, ["5001900US9901|-555555555|-222222222|20|2\n"])
     packed.load_acs_packed(tables=[TABLE])
     with connect() as conn:
         row = conn.execute("SELECT estimates, margins_of_error FROM fact.acs_table_row WHERE table_id=%s", (TABLE,)).fetchone()
