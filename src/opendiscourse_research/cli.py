@@ -106,6 +106,7 @@ from .ingestion.executives import ExecutivesConnector
 from .ingestion.fec_bulk import preview_family, register_family, stage_family
 from .ingestion.fec_summary import FecSummaryConnector
 from .ingestion.fred import ingest_manifest, ingest_series
+from .ingestion.govinfo_hearings import GovInfoHearingsConnector
 from .ingestion.house_fd import HouseFdConnector
 from .ingestion.irs_990 import Irs990Connector
 from .ingestion.legislators import LegislatorsConnector
@@ -1149,6 +1150,23 @@ def entity_profile_command(
     typer.echo(json.dumps(profile, indent=2, sort_keys=True, default=str))
     if profile["status"] == "unresolved":
         raise typer.Exit(1)
+
+
+@app.command("load-govinfo-hearings")
+def load_govinfo_hearings_command(
+    year: int = typer.Option(2024, "--year", min=1990, max=2100, help="Hearing publication year."),
+    limit: int = typer.Option(
+        25, "--limit", min=1, max=200, help="Maximum hearings to fetch in this bounded run."
+    ),
+) -> None:
+    """Load bounded GovInfo committee hearings (MODS + text) into DATA_ROOT and core.document."""
+    connector = GovInfoHearingsConnector(year=year, limit=limit)
+    try:
+        run_connector(connector)
+    except (OSError, RuntimeError, ValueError) as exc:
+        typer.secho(f"load-govinfo-hearings failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
 
 
 @app.command("load-usaspending")

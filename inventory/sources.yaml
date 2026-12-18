@@ -498,6 +498,35 @@ providers:
           resolved into core.organization + core.organization_identifier.
           Lobbyist names are preserved verbatim in core.document.metadata and
           never name-matched to core.person.
+  - id: govinfo_hearings
+    name: U.S. Government Publishing Office (GovInfo committee hearings, CHRG)
+    auth: none
+    datasets:
+      - id: govinfo.hearings
+        title: Congressional committee hearings (MODS metadata and GPO text rendition)
+        access: Public unauthenticated GovInfo sitemap, metadata, and content URLs (https://www.govinfo.gov/sitemap/CHRG_{year}_sitemap.xml, /metadata/pkg/{id}/mods.xml, /content/pkg/{id}/html/{id}.htm)
+        client: httpx
+        grain: package_id (CHRG-<congress><chamber>hrg<jacket>)
+        identifiers: [package_id, committee_authority_id, bioguide_id]
+        cadence: continuous
+        priority: 2
+        person_join:
+          state: ready
+          key: bioguide
+          via: bioguide
+          contract: govhearings
+          notes: >-
+            GovInfo MODS lists each hearing's committee roster by official BioGuide
+            id (congMember@bioGuideId); rows join to core.person strictly through
+            core.person_identifier (namespace='bioguide'). A roster entry means the
+            member is listed on the hearing record, not that they attended. Witnesses
+            are free-text strings and are never matched to people.
+        notes: >-
+          Hearing title, held date, congress, chamber, committee authority ids,
+          roster BioGuide ids, raw witness strings, and the GPO text rendition are
+          retained verbatim in a checksummed bundle in DATA_ROOT. The bulkdata/CHRG
+          path named in earlier planning does not exist (HTTP 404, probed 2026-12-18);
+          the sitemap + metadata + content URLs are the zero-auth route.
   - id: irs_990
     name: Internal Revenue Service (TEOS Form 990 Bulk Index)
     auth: none

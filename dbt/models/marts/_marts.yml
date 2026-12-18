@@ -301,7 +301,7 @@ models:
           - not_null
           - accepted_values:
               arguments:
-                values: [vote, bill_sponsorship, committee_seat, campaign_finance]
+                values: [vote, bill_sponsorship, committee_seat, campaign_finance, hearing_roster]
       - name: source_record_id
         tests: [not_null]
       - name: reliability_tier
@@ -343,5 +343,24 @@ models:
         tests: [not_null]
       - name: source_artifact_id
         tests: [not_null]
+      - name: metric_version
+        tests: [not_null]
+
+  - name: mart_hearing_roster
+    description: >
+      One row per hearing and GovInfo-listed roster member, joined to core.person
+      only by official BioGuide id; unresolved ids kept with a null person_id.
+    columns:
+      - name: document_id
+        tests: [not_null]
+      - name: package_id
+        tests: [not_null]
+      - name: bioguide_id
+        tests: [not_null]
+      - name: person_join_status
+        tests:
+          - accepted_values:
+              arguments:
+                values: [resolved_by_bioguide, unresolved_bioguide_id]
       - name: metric_version
         tests: [not_null]
