@@ -498,3 +498,19 @@ providers:
           resolved into core.organization + core.organization_identifier.
           Lobbyist names are preserved verbatim in core.document.metadata and
           never name-matched to core.person.
+  - id: irs_990
+    name: Internal Revenue Service (TEOS Form 990 Bulk Index)
+    auth: none
+    datasets:
+      - id: irs.form_990_nonprofits
+        title: IRS Form 990 / 990EZ / 990PF nonprofit (NGO) e-file index and XML batch registry
+        access: Public unauthenticated IRS TEOS CSV index (https://apps.irs.gov/pub/epostcard/990/xml/{year}/index_{year}.csv)
+        client: httpx
+        grain: object_id (e-filed nonprofit tax return)
+        identifiers: [ein, object_id, dln]
+        cadence: monthly
+        priority: 1
+        notes: >-
+          Nonprofits/NGOs resolve strictly by official 9-digit EIN into
+          core.organization + core.organization_identifier (namespace='ein').
+          Never name-matches NGO officers or directors to core.person.

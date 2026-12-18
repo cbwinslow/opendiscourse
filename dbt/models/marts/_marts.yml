@@ -251,3 +251,19 @@ models:
         tests: [not_null]
       - name: metric_version
         tests: [not_null]
+
+  - name: mart_nonprofit_organizations
+    description: >
+      Canonical EIN-keyed nonprofit / NGO registry built from IRS Form 990
+      e-file indexes in core.organization and core.document.
+    columns:
+      - name: organization_id
+        tests: [not_null, unique]
+      - name: ein
+        tests: [not_null, unique]
+      - name: organization_name
+        tests: [not_null]
+      - name: reliability_tier
+        tests: [not_null]
+      - name: metric_version
+        tests: [not_null]

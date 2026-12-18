@@ -105,6 +105,7 @@ from .ingestion.fec_bulk import preview_family, register_family, stage_family
 from .ingestion.fec_summary import FecSummaryConnector
 from .ingestion.fred import ingest_manifest, ingest_series
 from .ingestion.house_fd import HouseFdConnector
+from .ingestion.irs_990 import Irs990Connector
 from .ingestion.legislators import LegislatorsConnector
 from .ingestion.local_nyc_council import NycCouncilConnector
 from .ingestion.openstates import download_monthly_dump, resolve_published_month
@@ -1081,6 +1082,23 @@ def load_fec_summary_command(
         run_connector(connector)
     except (OSError, RuntimeError, ValueError) as exc:
         typer.secho(f"load-fec-summary failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
+
+
+@app.command("load-irs-990")
+def load_irs_990_command(
+    year: int = typer.Option(2025, "--year", min=2015, max=2100, help="IRS TEOS index year."),
+    limit: int = typer.Option(
+        500, "--limit", min=1, max=5000, help="Maximum 990 index rows to stream in this run."
+    ),
+) -> None:
+    """Stream IRS Form 990 nonprofit index rows into DATA_ROOT, core.organization (by EIN), and core.document."""
+    connector = Irs990Connector(year=year, limit=limit)
+    try:
+        run_connector(connector)
+    except (OSError, RuntimeError, ValueError) as exc:
+        typer.secho(f"load-irs-990 failed: {exc}", err=True, fg=typer.colors.RED)
         raise typer.Exit(1) from None
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
 
