@@ -169,3 +169,10 @@ def test_limit_bounds_are_enforced() -> None:
         GovInfoHearingsConnector(limit=0, client=_FakeClient())
     with pytest.raises(ValueError):
         GovInfoHearingsConnector(limit=10_000, client=_FakeClient())
+
+
+def test_full_year_lifts_the_pilot_cap_and_keys_the_bundle_separately() -> None:
+    full = GovInfoHearingsConnector(year=2024, full_year=True, client=_FakeClient())
+    pilot = GovInfoHearingsConnector(year=2024, limit=25, client=_FakeClient())
+    assert full.limit > 200 and full._key.endswith("-full")
+    assert full._path != pilot._path and pilot._key.endswith("limit-25")

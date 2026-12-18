@@ -400,3 +400,26 @@ models:
                 values: [matched_by_identifier, bill_not_in_warehouse]
       - name: metric_version
         tests: [not_null]
+
+  - name: mart_court_cases
+    description: >
+      One row per CourtListener opinion cluster. Context-only: judges and panels are
+      raw strings, citations are as printed, nothing is joined to people or bills.
+    columns:
+      - name: document_id
+        tests: [not_null, unique]
+      - name: cluster_id
+        tests: [not_null, unique]
+      - name: court_id
+        tests: [not_null]
+      - name: case_name
+        tests: [not_null]
+      - name: source_artifact_id
+        tests: [not_null]
+      - name: join_status
+        tests:
+          - accepted_values:
+              arguments:
+                values: [context_only]
+      - name: metric_version
+        tests: [not_null]

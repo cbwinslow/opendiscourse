@@ -99,6 +99,7 @@ from .ingestion.census_crosswalk import (
 from .ingestion.committee_membership import CommitteeMembershipConnector
 from .ingestion.congress import ingest_bill
 from .ingestion.connector import run_connector
+from .ingestion.courtlistener import CourtListenerConnector
 from .ingestion.dhc_bulk import preview_dhc_bulk_plan, write_dhc_bulk_plan
 from .ingestion.dhc_load import load_dhc, stage_dhc
 from .ingestion.division_boundary import link_division_boundaries
@@ -1208,15 +1209,34 @@ def load_govinfo_record_command(
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
 
 
+@app.command("load-courtlistener")
+def load_courtlistener_command(
+    court: str = typer.Option("scotus", "--court", help="CourtListener court id, e.g. scotus."),
+    year: int = typer.Option(2024, "--year", min=1700, max=2100, help="Filing year."),
+    limit: int = typer.Option(100, "--limit", min=1, max=500, help="Maximum opinion clusters."),
+) -> None:
+    """Load published CourtListener opinion clusters (needs COURTLISTENER_API_KEY) as context-only documents."""
+    try:
+        connector = CourtListenerConnector(court=court, year=year, limit=limit)
+        run_connector(connector)
+    except (OSError, RuntimeError, ValueError) as exc:
+        typer.secho(f"load-courtlistener failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
+
+
 @app.command("load-govinfo-hearings")
 def load_govinfo_hearings_command(
     year: int = typer.Option(2024, "--year", min=1990, max=2100, help="Hearing publication year."),
     limit: int = typer.Option(
         25, "--limit", min=1, max=200, help="Maximum hearings to fetch in this bounded run."
     ),
+    full_year: bool = typer.Option(
+        False, "--full-year", help="Load every hearing the sitemap lists for the year (~150 MB)."
+    ),
 ) -> None:
-    """Load bounded GovInfo committee hearings (MODS + text) into DATA_ROOT and core.document."""
-    connector = GovInfoHearingsConnector(year=year, limit=limit)
+    """Load GovInfo committee hearings (MODS + text) into DATA_ROOT and core.document."""
+    connector = GovInfoHearingsConnector(year=year, limit=limit, full_year=full_year)
     try:
         run_connector(connector)
     except (OSError, RuntimeError, ValueError) as exc:

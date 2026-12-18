@@ -1,0 +1,58 @@
+dataset: courtlistener.cases
+audited_on: '2026-12-18'
+origin: >-
+  https://www.courtlistener.com/api/rest/v4/search/?type=o (opinion clusters), HTTPS,
+  token authentication from COURTLISTENER_API_KEY, downloaded into DATA_ROOT.
+capture:
+  whole_record: ingest.artifact JSON (verbatim search results for the run)
+  notes: >-
+    Every search result is retained verbatim in a canonical JSON file in DATA_ROOT with
+    SHA-256 in ingest.artifact. Typed fields live in core.document
+    (document_type='courtlistener_opinion_cluster') and its metadata; the retained JSON
+    stays authoritative for anything not typed here.
+fields:
+  - name: cluster_id
+    status: typed
+    where: core.document.source_key ('cluster:<id>') and metadata.cluster_id
+  - name: caseName
+    status: typed
+    where: core.document.title and metadata.case_name
+  - name: dateFiled
+    status: typed
+    where: core.document.published_at and metadata.date_filed
+  - name: absolute_url
+    status: typed
+    where: core.document.canonical_url
+  - name: docket_id
+    status: typed
+    where: core.document.metadata.docket_id
+  - name: court_id
+    status: typed
+    where: core.document.metadata.court_id
+  - name: docketNumber
+    status: typed
+    where: core.document.metadata.docket_number
+  - name: citation
+    status: typed
+    where: core.document.metadata.citations (as printed, unresolved)
+  - name: status
+    status: typed
+    where: core.document.metadata.status
+  - name: opinions
+    status: typed
+    where: core.document.metadata.opinions (id, type, download_url, snippet)
+  - name: judge
+    status: typed
+    where: core.document.metadata.judge_raw (string, never matched to a person)
+  - name: panel_names
+    status: typed
+    where: core.document.metadata.panel_names_raw (strings, never matched)
+  - name: attorney
+    status: whole_record_only
+    reason: Free-text party and counsel names are not stored as typed fields; they stay in the retained JSON.
+  - name: sibling_ids
+    status: whole_record_only
+    reason: Related opinion ids are context only; retained in the JSON.
+  - name: meta
+    status: not_stored
+    reason: Search-engine timestamps and relevance scores describe the index, not the case.

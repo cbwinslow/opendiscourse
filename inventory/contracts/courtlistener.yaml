@@ -1,0 +1,33 @@
+version: 1
+description: >-
+  Bounded CourtListener opinion-cluster contract. Source: Free Law Project REST API v4
+  search endpoint (type=o), authenticated with a free account token held in the
+  COURTLISTENER_API_KEY environment variable (never committed). Authenticated accounts
+  may make 5,000 queries per hour; a search page holds 20 clusters and about 12 KiB of
+  JSON per cluster. Licence: court opinions are public domain; attribute the Free Law
+  Project. Context-only source: no person or organization joins.
+contracts:
+  - id: courtlistenercases
+    provider: courtlistener
+    dataset: courtlistener.cases
+    kind: courtlistener_cases
+    target: core.document
+    cadence: continuous
+    enabled: true
+    approval: approved
+    selection:
+      document_type: courtlistener_opinion_cluster
+      courts: [scotus]
+      years: [2024]
+      max_clusters_per_run: 500
+      scope: published_opinion_cluster_metadata_citations_as_printed_and_snippets
+    storage:
+      stage_multiplier: 0.0
+      database_multiplier: 1.0
+      reserve_gib: 1
+    notes: >-
+      Judges, panel members and parties are display strings kept verbatim; they are
+      never matched to core.person or core.organization. Additional courts or years
+      need only a new --court/--year run within the 500-cluster cap; a bulk-data or
+      multi-court backfill needs operator approval first. Requests are paced (1 s)
+      with retry on 429/5xx and Retry-After.

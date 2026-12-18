@@ -527,6 +527,27 @@ providers:
           retained verbatim in a checksummed bundle in DATA_ROOT. The bulkdata/CHRG
           path named in earlier planning does not exist (HTTP 404, probed 2026-12-18);
           the sitemap + metadata + content URLs are the zero-auth route.
+  - id: courtlistener
+    name: Free Law Project (CourtListener)
+    base_url: https://www.courtlistener.com/api/rest/v4
+    auth: api_key
+    datasets:
+      - id: courtlistener.cases
+        title: Court opinion clusters (published opinions, search API)
+        access: CourtListener REST API v4 /search/ (type=o), free account token in COURTLISTENER_API_KEY; 5,000 queries/hour
+        client: httpx
+        grain: opinion cluster (cluster_id)
+        identifiers: [cluster_id, docket_id, opinion_id, court_id]
+        cadence: continuous
+        priority: 2
+        notes: >-
+          Context-only; no person-keyed rows are written. Judges, panel members and parties
+          are display strings kept verbatim and never matched to core.person or
+          core.organization; a join needs an official-identifier bridge and its own contract.
+          Opinion cluster metadata, citations as printed, and snippets are
+          retained verbatim as JSON in DATA_ROOT with SHA-256. Citations are not resolved
+          to statutes or bills. Licence: CourtListener opinion text is public domain; the
+          Free Law Project asks for attribution and a descriptive user agent.
   - id: govinfo_record
     name: U.S. Government Publishing Office (GovInfo Congressional Record, CREC)
     auth: none
