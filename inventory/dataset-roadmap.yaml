@@ -676,3 +676,32 @@ datasets:
     rule: spatial_interpolation
     gate: slice_proven
     status: planned
+
+  # ---- Next-wave accountability: NGOs / Nonprofits & Federal Lobbying (registered 2026-12-18) ----
+  - id: irs.form_990_nonprofits
+    priority: P1
+    stage: 9
+    native: [organization_ein, state, zip]
+    rule: direct
+    gate: slice_proven
+    status: planned
+    verified: false
+    connector: new (IRS 990 XML bulk / ProPublica Nonprofit Explorer API)
+    notes: >-
+      Official IRS Form 990 501(c)(3)/501(c)(4) filings keyed strictly by EIN
+      (Employer Identification Number) for NGO grant tracing (Schedule I),
+      lobbying expenditures (Schedule C), revenue/expenses, and officers/directors.
+      Bridges to usaspending.awards by EIN; never name-match officers to core.person.
+  - id: senate.lda_lobbying
+    priority: P1
+    stage: 10
+    native: [filing_uuid, registrant_id, client_id, bill_reference]
+    rule: direct
+    gate: slice_proven
+    status: planned
+    verified: false
+    connector: new (official lda.senate.gov REST API, free key / public filings)
+    notes: >-
+      Federal Lobbying Disclosure Act (LDA) quarterly filings, contributions
+      (LD-203), lobbying expenses, and specific bill numbers lobbied. Links to
+      core.bill by canonical bill identifier; never name-match lobbyists to core.person.
