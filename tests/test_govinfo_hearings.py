@@ -128,7 +128,7 @@ def _clean() -> None:
         conn.commit()
 
 
-@pytest.fixture(autouse=True)
+@pytest.fixture
 def _fresh(database: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(settings, "data_root", str(tmp_path / "lake" / "raw"))
     _clean()
@@ -137,6 +137,7 @@ def _fresh(database: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> I
 
 
 @pytest.mark.db
+@pytest.mark.usefixtures("_fresh")
 def test_connector_loads_hearings_idempotently_with_provenance() -> None:
     first = GovInfoHearingsConnector(year=2024, limit=2, client=_FakeClient())
     run_connector(first)

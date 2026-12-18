@@ -50,8 +50,8 @@ fields:
     status: typed
     where: core.document.canonical_url, metadata.html_url, metadata.pdf_url
   - name: hearing text rendition
-    status: retained
-    where: ingest.artifact bundle member <package>/<package>.htm (checksum in core.document.checksum_sha256)
+    status: whole_record_only
+    reason: kept verbatim in the retained bundle member <package>/<package>.htm (checksum in core.document.checksum_sha256); not yet chunked or typed
   - name: classification / ILS id / other MODS elements
-    status: retained
-    where: ingest.artifact bundle member <package>/mods.xml
+    status: whole_record_only
+    reason: kept verbatim in the retained bundle member <package>/mods.xml; not typed in core
