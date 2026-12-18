@@ -1,0 +1,36 @@
+dataset: irs.form_990_nonprofits
+audited_on: '2026-12-18'
+origin: >-
+  https://apps.irs.gov/pub/epostcard/990/xml/{year}/index_{year}.csv (official
+  IRS Tax Exempt Organization Search public-domain CSV index, zero
+  authentication required), streamed over HTTPS into DATA_ROOT.
+capture:
+  whole_record: core.document.metadata
+  notes: >-
+    Every fetched CSV slice is retained verbatim in DATA_ROOT with SHA-256
+    checksum in ingest.artifact. Nonprofits resolve strictly by official 9-digit
+    EIN into core.organization + core.organization_identifier (namespace='ein'),
+    and every return row is stored losslessly in core.document.metadata
+    (document_type='irs_form_990'). Officers are never name-matched to core.person.
+fields:
+  - name: EIN
+    status: typed
+    where: core.organization_identifier (namespace='ein') and mart.mart_nonprofit_organizations
+  - name: TAXPAYER_NAME
+    status: typed
+    where: core.organization.name and core.document.title
+  - name: OBJECT_ID
+    status: typed
+    where: core.document.source_key
+  - name: RETURN_TYPE
+    status: typed
+    where: core.document.metadata and mart.mart_nonprofit_organizations
+  - name: TAX_PERIOD
+    status: typed
+    where: core.document.metadata and mart.mart_nonprofit_organizations
+  - name: XML_BATCH_ID
+    status: typed
+    where: core.document.canonical_url and core.document.metadata
+  - name: RETURN_ID, FILING_TYPE, SUB_DATE, DLN
+    status: whole_record_only
+    reason: preserved verbatim in core.document.metadata.raw

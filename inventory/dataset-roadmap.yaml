@@ -684,9 +684,9 @@ datasets:
     native: [organization_ein, state, zip]
     rule: direct
     gate: slice_proven
-    status: planned
-    verified: false
-    connector: new (IRS 990 XML bulk / ProPublica Nonprofit Explorer API)
+    status: partial
+    verified: true
+    connector: ingestion/irs_990.py (IRS TEOS CSV index; EIN-keyed pilot loaded)
     notes: >-
       Official IRS Form 990 501(c)(3)/501(c)(4) filings keyed strictly by EIN
       (Employer Identification Number) for NGO grant tracing (Schedule I),
@@ -698,9 +698,9 @@ datasets:
     native: [filing_uuid, registrant_id, client_id, bill_reference]
     rule: direct
     gate: slice_proven
-    status: planned
-    verified: false
-    connector: new (official lda.senate.gov REST API, free key / public filings)
+    status: partial
+    verified: true
+    connector: ingestion/senate_lda.py (official lda.gov public REST API; pilot loaded)
     notes: >-
       Federal Lobbying Disclosure Act (LDA) quarterly filings, contributions
       (LD-203), lobbying expenses, and specific bill numbers lobbied. Links to
