@@ -235,3 +235,19 @@ models:
         tests: [not_null]
       - name: metric_version
         tests: [not_null]
+
+  - name: mart_lobbying_filings
+    description: >
+      Timeline-only view of U.S. Senate LDA federal lobbying filings linked to
+      canonical registrant and client organizations by official LDA numeric IDs.
+    columns:
+      - name: document_id
+        tests: [not_null, unique]
+      - name: filing_uuid
+        tests: [not_null, unique]
+      - name: filing_year
+        tests: [not_null]
+      - name: reliability_tier
+        tests: [not_null]
+      - name: metric_version
+        tests: [not_null]

@@ -1,0 +1,42 @@
+dataset: senate.lda_lobbying
+audited_on: '2026-12-18'
+origin: >-
+  https://lda.gov/api/v1/filings/ (official U.S. Senate Office of Public Records
+  Lobbying Disclosure Act public REST API, zero authentication required),
+  downloaded over HTTPS into DATA_ROOT.
+capture:
+  whole_record: core.document.metadata
+  notes: >-
+    Every fetched JSON page bundle is retained verbatim in DATA_ROOT with SHA-256
+    checksum in ingest.artifact, and each filing's complete JSON object is stored
+    in core.document.metadata.raw (document_type='senate_lda_filing'). Registrant
+    and client organizations resolve strictly by official LDA numeric IDs into
+    core.organization_identifier; lobbyist names are never name-matched to core.person.
+fields:
+  - name: filing_uuid
+    status: typed
+    where: core.document.source_key
+  - name: filing_year
+    status: typed
+    where: core.document.metadata and mart.mart_lobbying_filings
+  - name: filing_period
+    status: typed
+    where: core.document.metadata and mart.mart_lobbying_filings
+  - name: dt_posted
+    status: typed
+    where: core.document.published_at
+  - name: filing_document_url
+    status: typed
+    where: core.document.canonical_url
+  - name: registrant (id, house_registrant_id, name, address, state, country)
+    status: typed
+    where: core.organization + core.organization_identifier (namespace='senate_lda_registrant')
+  - name: client (id, name, general_description, state, country)
+    status: typed
+    where: core.organization + core.organization_identifier (namespace='senate_lda_client')
+  - name: income, expenses, expenses_method
+    status: typed
+    where: core.document.metadata and mart.mart_lobbying_filings
+  - name: lobbying_activities, affiliated_organizations, foreign_entities, conviction_disclosures
+    status: whole_record_only
+    reason: preserved verbatim in core.document.metadata.raw and issue summaries in mart.mart_lobbying_filings
