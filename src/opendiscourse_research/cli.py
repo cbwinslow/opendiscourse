@@ -1143,6 +1143,29 @@ def chunk_bills_command(
         raise typer.Exit(2)
 
 
+@app.command("run-report")
+def run_report_command(
+    days: int = typer.Option(7, "--days", min=1, max=365, help="Look-back window."),
+    stale_hours: int = typer.Option(6, "--stale-hours", min=1, help="Flag runs 'running' longer than this."),
+    run_id: str | None = typer.Option(None, "--run-id", help="Show the event timeline for one run."),
+    as_json: bool = typer.Option(False, "--json", help="Machine-readable output."),
+) -> None:
+    """Report ingestion health: per-dataset results, failures, stale runs and HTTP problems."""
+    from .run_report import build_report, render_text, run_timeline
+
+    with connect() as conn:
+        if run_id:
+            events = run_timeline(conn, run_id)
+            payload = {"run_id": run_id, "events": events}
+            text_out = "\n".join(
+                f"{e['at']:%H:%M:%S} {e['level']:7} {e['event']}  {e['message']}" for e in events
+            )
+        else:
+            payload = build_report(conn, days=days, stale_hours=stale_hours)
+            text_out = render_text(payload)
+    typer.echo(json.dumps(payload, indent=2, default=str) if as_json else text_out)
+
+
 @app.command("entity-profile")
 def entity_profile_command(
     person: str | None = typer.Option(None, "--person", help="Person as bioguide:ID or fec:ID."),

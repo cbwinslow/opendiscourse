@@ -8,6 +8,7 @@ from sqlalchemy import (
     Column,
     DateTime,
     ForeignKey,
+    Identity,
     Index,
     Integer,
     Table,
@@ -253,3 +254,30 @@ def resume_cursor_table():
 def identity_exception_table():
     """Return Alembic-adopted unresolved identity exceptions."""
     return ingest_identity_exception
+
+
+ingest_run_event = Table(
+    "run_event",
+    SQLModel.metadata,
+    Column("event_id", BigInteger, Identity(always=False), primary_key=True),
+    Column(
+        "run_id",
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("ingest.run.run_id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
+    Column("level", Text, nullable=False),
+    Column("event", Text, nullable=False),
+    Column("message", Text, nullable=False, server_default=text("''")),
+    Column("fields", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    CheckConstraint("level IN ('debug', 'info', 'warning', 'error')", name="run_event_level_check"),
+    Index("run_event_run_idx", "run_id", "event_id"),
+    Index("run_event_at_idx", "at"),
+    schema="ingest",
+)
+
+
+def run_event_table():
+    """Return the per-run telemetry event table."""
+    return ingest_run_event

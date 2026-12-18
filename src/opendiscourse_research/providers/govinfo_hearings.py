@@ -12,6 +12,8 @@ from xml.etree import ElementTree
 
 import httpx
 
+from ..telemetry import instrument
+
 SITEMAP_URL = "https://www.govinfo.gov/sitemap/CHRG_{year}_sitemap.xml"
 MODS_URL = "https://www.govinfo.gov/metadata/pkg/{package}/mods.xml"
 HTML_URL = "https://www.govinfo.gov/content/pkg/{package}/html/{package}.htm"
@@ -34,11 +36,11 @@ class GovInfoHearingsClient:
         retries: int = 3,
     ) -> None:
         self._owns_client = client is None
-        self._client = client or httpx.Client(
+        self._client = client or instrument(httpx.Client(
             timeout=timeout,
             headers={"User-Agent": DEFAULT_USER_AGENT},
             follow_redirects=True,
-        )
+        ))
         self._pace = pace_seconds
         self._retries = retries
 

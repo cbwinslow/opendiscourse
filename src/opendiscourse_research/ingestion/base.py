@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import time
+import traceback
 from contextlib import AbstractContextManager
 from functools import lru_cache
 from hashlib import sha256
@@ -15,6 +17,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from ..db import session
 from ..models.ingest import raw_payload_table, run_table, run_target_table
+from ..telemetry import bind_run, emit, instrument, redact, redact_fields, unbind_run
 
 _REPO = Path(__file__).resolve().parents[3]
 
@@ -48,6 +51,8 @@ class IngestionRun(AbstractContextManager):
         self.run_id = None
         self.record_count = 0
         self.status_override: str | None = None
+        self._started = 0.0
+        self._bound: object | None = None
 
     def mark_partial(self) -> None:
         """Record that this run completed against intentionally incomplete coverage."""
@@ -67,6 +72,16 @@ class IngestionRun(AbstractContextManager):
                 )
                 .returning(table.c.run_id)
             ).scalar_one()
+        self._started = time.monotonic()
+        self._bound = bind_run(str(self.run_id))
+        emit(
+            "run_started",
+            message=f"{self.dataset_id} ({self.mode})",
+            dataset_id=self.dataset_id,
+            mode=self.mode,
+            parameters=redact_fields(self.parameters),
+            code_version=code_version(),
+        )
         return self
 
     def record_target(
@@ -160,6 +175,29 @@ class IngestionRun(AbstractContextManager):
 
     def __exit__(self, exc_type, exc, tb) -> None:
         status = "failed" if exc else self.status_override or "succeeded"
+        seconds = round(time.monotonic() - self._started, 3)
+        message = redact(str(exc)) if exc else None
+        if exc:
+            emit(
+                "run_failed",
+                level="error",
+                message=f"{exc_type.__name__}: {message}",
+                dataset_id=self.dataset_id,
+                seconds=seconds,
+                traceback=redact("".join(traceback.format_exception(exc_type, exc, tb)))[-4000:],
+            )
+        else:
+            emit(
+                "run_finished",
+                message=f"{self.dataset_id} {status}",
+                dataset_id=self.dataset_id,
+                status=status,
+                seconds=seconds,
+                record_count=self.record_count,
+            )
+        if self._bound is not None:
+            unbind_run(self._bound)
+            self._bound = None
         table = run_table()
         with session() as active_session:
             active_session.execute(
@@ -169,16 +207,18 @@ class IngestionRun(AbstractContextManager):
                     status=status,
                     finished_at=func.now(),
                     record_count=self.record_count,
-                    error_message=str(exc) if exc else None,
+                    error_message=message,
                 )
             )
 
 
 def client() -> httpx.Client:
-    return httpx.Client(
-        timeout=45,
-        follow_redirects=True,
-        headers={"User-Agent": "opendiscourse-research/0.1"},
+    return instrument(
+        httpx.Client(
+            timeout=45,
+            follow_redirects=True,
+            headers={"User-Agent": "opendiscourse-research/0.1"},
+        )
     )
 
 
