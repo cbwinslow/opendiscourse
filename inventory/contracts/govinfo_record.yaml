@@ -1,0 +1,30 @@
+version: 1
+description: >-
+  Bounded, zero-auth GovInfo Congressional Record (CREC) contract. Listing comes from
+  the public per-year sitemap; each daily issue is one package zip (about 10 MB; a
+  full year is about 1.9 GB). Pilot slices are capped at 5 issues (~50 MB). Licence:
+  U.S. Government work, public domain.
+contracts:
+  - id: govrecord
+    provider: govinfo_record
+    dataset: govinfo.congressional_record
+    kind: govinfo_record
+    target: core.document
+    cadence: daily_when_in_session
+    enabled: true
+    approval: approved
+    selection:
+      collection: CREC
+      years: [2024]
+      max_issues_per_run: 5
+      scope: issue_zip_retained_granule_metadata_speaker_bioguide_ids_bill_references
+    storage:
+      stage_multiplier: 0.0
+      database_multiplier: 0.5
+      reserve_gib: 2
+    notes: >-
+      Speakers join to core.person only through BioGuide ids supplied by GovInfo
+      (core.person_identifier namespace='bioguide'). Requests are paced (1 s) with
+      retry on 429/5xx. A whole-year backfill (~1.9 GB of retained zips) or any
+      multi-year load needs operator approval first. Full text stays in the retained
+      zip; it is not yet chunked.

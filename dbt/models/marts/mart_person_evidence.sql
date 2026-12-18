@@ -2,7 +2,8 @@
 -- keyed by core.person.person_id, which is itself resolved only through official
 -- identifiers (BioGuide, FEC). Domains: vote, bill_sponsorship, committee_seat,
 -- campaign_finance, hearing_roster (listed on a hearing record, not
--- proof of attendance). House Clerk financial disclosures are deliberately absent:
+-- proof of attendance), floor_speech (Congressional Record granule naming the
+-- member as speaker by BioGuide id). House Clerk financial disclosures are deliberately absent:
 -- they carry no BioGuide bridge, so they cannot be attached to a person without
 -- name matching. canonical_url is null where the source supplies none; the row
 -- then keeps source_artifact_id and source_record_id instead of an invented URL.
@@ -89,3 +90,20 @@ select
     h.metric_version
 from {{ ref('mart_hearing_roster') }} h
 where h.person_id is not null
+
+union all
+
+select
+    f.person_id,
+    'floor_speech'::text,
+    f.granule_id,
+    f.published_at,
+    f.title,
+    f.speaker_role,
+    null::numeric,
+    f.canonical_url,
+    f.source_artifact_id,
+    f.reliability_tier,
+    f.metric_version
+from {{ ref('mart_floor_speeches') }} f
+where f.person_id is not null

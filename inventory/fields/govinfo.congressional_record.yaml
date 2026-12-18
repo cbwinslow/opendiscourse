@@ -1,0 +1,47 @@
+dataset: govinfo.congressional_record
+audited_on: '2026-12-18'
+origin: >-
+  https://www.govinfo.gov/sitemap/CREC_{year}_sitemap.xml (issue list) and
+  https://www.govinfo.gov/content/pkg/CREC-{date}.zip (issue package with per-granule
+  HTML/PDF, mods.xml, dip.xml, premis.xml), zero authentication, downloaded over HTTPS
+  into DATA_ROOT.
+capture:
+  whole_record: ingest.artifact (the issue zip, byte for byte)
+  notes: >-
+    The entire issue zip is retained verbatim with SHA-256 in ingest.artifact.
+    Typed granule fields live in core.document (document_type='govinfo_crec_granule')
+    and its metadata; the zip stays authoritative for everything not typed here.
+fields:
+  - name: granule accessId
+    status: typed
+    where: core.document.source_key
+  - name: titleInfo/title
+    status: typed
+    where: core.document.title
+  - name: granuleDate
+    status: typed
+    where: core.document.published_at and metadata.granule_date
+  - name: granuleClass / subGranuleClass
+    status: typed
+    where: core.document.metadata.granule_class and sub_class
+  - name: chamber
+    status: typed
+    where: core.document.metadata.chamber
+  - name: preferred citation and page start/end
+    status: typed
+    where: core.document.metadata.citation, page_start, page_end
+  - name: congMember (SPEAKING)
+    status: typed
+    where: core.document.metadata.speakers (bioguide_id, role, party, state); only entries with a BioGuide id
+  - name: bill (congress, type, number, context)
+    status: typed
+    where: core.document.metadata.bill_references
+  - name: location/url
+    status: typed
+    where: core.document.canonical_url, metadata.html_url, metadata.pdf_url
+  - name: granule HTML text
+    status: whole_record_only
+    reason: kept verbatim in the retained issue zip (member path in core.document.source_member, checksum in core.document.checksum_sha256); not yet chunked
+  - name: dip.xml, premis.xml, speaker affiliation text and other MODS elements
+    status: whole_record_only
+    reason: kept verbatim in the retained issue zip; not typed in core

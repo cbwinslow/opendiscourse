@@ -723,18 +723,18 @@ datasets:
   - id: govinfo.congressional_record
     priority: P2
     stage: 12
-    native: [floor_speech, member, bill, organization]
-    rule: member_attributed
-    gate: person_join
-    status: planned
-    verified: false
-    connector: new (GovInfo bulkdata Congressional Record XML; zero-auth HTTPS)
+    native: [floor_speech, bill, member, date, page]
+    rule: context_only
+    gate: slice_proven
+    status: partial
+    verified: true
+    connector: ingestion/govinfo_record.py (GovInfo sitemap + daily issue zips, zero-auth; bounded pilot)
     notes: >-
-      Congressional Record floor speeches and debates from GovInfo bulk XML.
-      Chamber speakers link to core.person strictly by BioGuide identifiers,
-      never by display-name matching; speech text is chunked into
-      core.document_chunk for clause-level search and links to the bills
-      discussed by canonical bill identifier.
+      Congressional Record granules (floor proceedings, extensions of remarks, Daily
+      Digest) with speakers by official BioGuide id and bill references as printed by
+      GPO. The issue zip is retained byte for byte; text is not yet chunked. The
+      earlier bulkdata/CREC route does not exist (404). GDELT/news is a different,
+      lower-trust source and is not used here.
   - id: govinfo.hearings
     priority: P2
     stage: 12
