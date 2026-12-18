@@ -118,7 +118,11 @@ def parse_mods(mods: bytes, html: bytes | None) -> HearingRecord:
     urls = {
         _clean(u.get("displayLabel")): _clean(u.text) for u in root.iterfind(".//m:url", MODS_NS)
     }
-    year = lambda tag: int(v) if (v := ext(tag)) and v.isdigit() else None
+
+    def year(tag: str) -> int | None:
+        value = ext(tag)
+        return int(value) if value and value.isdigit() else None
+
     return HearingRecord(
         package_id=package_id,
         title=title,
