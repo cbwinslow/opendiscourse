@@ -286,3 +286,46 @@ models:
         tests: [not_null]
       - name: metric_version
         tests: [not_null]
+
+  - name: mart_person_evidence
+    description: >
+      Unified per-person evidence timeline (votes, bill sponsorships, committee
+      seats, campaign finance) keyed by identifier-resolved person_id with
+      source artifact links. No name matching; disclosures excluded until a
+      BioGuide bridge exists.
+    columns:
+      - name: person_id
+        tests: [not_null]
+      - name: domain
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [vote, bill_sponsorship, committee_seat, campaign_finance]
+      - name: source_record_id
+        tests: [not_null]
+      - name: reliability_tier
+        tests: [not_null]
+      - name: metric_version
+        tests: [not_null]
+
+  - name: mart_organization_evidence
+    description: >
+      Unified per-organization evidence timeline (lobbying as registrant or
+      client, IRS 990 filings, federal awards) keyed by identifier-resolved
+      organization_id with primary-source links.
+    columns:
+      - name: organization_id
+        tests: [not_null]
+      - name: domain
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [lobbying_registrant, lobbying_client, nonprofit_filing, federal_award]
+      - name: source_record_id
+        tests: [not_null]
+      - name: reliability_tier
+        tests: [not_null]
+      - name: metric_version
+        tests: [not_null]
