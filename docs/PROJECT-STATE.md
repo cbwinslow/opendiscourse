@@ -7,7 +7,6 @@
 - **Open:** CI still runs on Linux only (no Windows/macOS job); `scripts/ci/*.sh`, `bootstrap_upstream.sh` are bash only; decide on index migrations separately (schema-change skill, adoption-safe).
 - Decision recorded: stay on PostgreSQL (ADR 0001); DuckDB/Parquet is an optional export format, not a replacement.
 
-||||||| cb91e30
 
 **Story 10.6 done: `mart.congressional_district_period` proven; gate `slice_proven` is open (2026-12-18).**
 - Three dbt marts: `mart_district_metric_value` (district x metric, 5,328 rows = 444 x 12; value, Census-rule margin of error, status ok/missing/zero_denominator, source artifact ids), `mart_congressional_district_period` (division x 119th boundary x 2020-2024 ACS window, 441 rows: 437 complete, 4 none = territory delegate districts, which the ACS district tables do not cover; metrics as JSON, coverage status, source artifacts, caveat), `mart_district_members` (membership -> post -> division -> 119th boundary, BioGuide id, term dates; 452 rows over all 441 districts, extra rows are mid-term changes). 16/16 dbt tests pass.
