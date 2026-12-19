@@ -50,6 +50,45 @@ jobs:
       - name: Fast tests
         run: uv run pytest -m "not db and not slow and not live and not e2e" -n auto --dist worksteal
 
+  portable-db:
+    # Database tests against a locally installed PostgreSQL 17 + PostGIS (no Docker on these runners).
+    name: portable-db (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    continue-on-error: true  # experimental until the first clean run on each OS
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    env:
+      OPENDISCOURSE_DATA_ROOT: ${{ github.workspace }}/.test-data/raw
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: '3.12'
+          enable-cache: true
+      - name: Install PostgreSQL 17 and PostGIS (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install postgresql@17 postgis
+          brew services start postgresql@17
+          for i in $(seq 1 30); do /opt/homebrew/opt/postgresql@17/bin/pg_isready && break; sleep 2; done
+          echo "OPENDISCOURSE_TEST_DATABASE_URL=postgresql://$(whoami)@localhost:5432/postgres" >> "$GITHUB_ENV"
+      - name: Install PostgreSQL 17 and PostGIS (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install postgresql17 --params '/Password:postgres' -y --no-progress
+          $pg = "C:\Program Files\PostgreSQL\17"
+          Invoke-WebRequest "https://download.osgeo.org/postgis/windows/pg17/postgis-bundle-pg17-3.5.2x64.zip" -OutFile postgis.zip
+          Expand-Archive postgis.zip -DestinationPath postgis
+          Copy-Item -Recurse -Force (Get-ChildItem postgis -Directory | Select-Object -First 1).FullName\* $pg
+          "OPENDISCOURSE_TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - name: Install test dependencies
+        run: uv sync --locked --extra ingest --extra spatial
+      - name: Database tests
+        run: uv run --extra ingest --extra spatial pytest -m "db or integration" -v --tb=short -rfE
+
   test:
     runs-on: ubuntu-latest
     services:
