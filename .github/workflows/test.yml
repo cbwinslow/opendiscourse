@@ -50,6 +50,59 @@ jobs:
       - name: Fast tests
         run: uv run pytest -m "not db and not slow and not live and not e2e" -n auto --dist worksteal
 
+  portable-db:
+    # Database tests against a locally installed PostgreSQL 17 + PostGIS (no Docker on these runners).
+    name: portable-db (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    env:
+      OPENDISCOURSE_DATA_ROOT: ${{ github.workspace }}/.test-data/raw
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: '3.12'
+          enable-cache: true
+      - name: Install PostgreSQL 17 and PostGIS (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          # Postgres.app bundles PostgreSQL 17 with a matching PostGIS (Homebrew's PostGIS targets another version).
+          brew install --cask postgres-unofficial
+          B=/Applications/Postgres.app/Contents/Versions/17/bin
+          "$B/initdb" -D "$RUNNER_TEMP/pgdata" -U postgres --auth=trust -E UTF8
+          "$B/pg_ctl" -D "$RUNNER_TEMP/pgdata" -o "-p 5432" -l "$RUNNER_TEMP/pg.log" -w start
+          echo "OPENDISCOURSE_TEST_DATABASE_URL=postgresql://postgres@localhost:5432/postgres" >> "$GITHUB_ENV"
+      - name: Install PostgreSQL 17 and PostGIS (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $pw = [guid]::NewGuid().ToString('N')  # throwaway; local connections are trusted below
+          choco install postgresql17 --params "/Password:$pw" -y --no-progress
+          $pg = "C:\Program Files\PostgreSQL\17"
+          Invoke-WebRequest "https://download.osgeo.org/postgis/windows/pg17/postgis-bundle-pg17-3.7.0x64.zip" -OutFile postgis.zip
+          Expand-Archive postgis.zip -DestinationPath postgis
+          $src = (Get-ChildItem postgis -Directory | Select-Object -First 1).FullName
+          Stop-Service postgresql-x64-17
+          # Skip files PostgreSQL already ships (robocopy exit codes below 8 mean success).
+          robocopy $src $pg /E /XC /XN /XO /NFL /NDL /NJH /NJS
+          if ($LASTEXITCODE -ge 8) { exit $LASTEXITCODE }
+          $global:LASTEXITCODE = 0  # robocopy's 1 means 'files copied', not failure
+          # Throwaway CI server: trust local connections so the test URL needs no password.
+          $svc = (Get-CimInstance Win32_Service -Filter "Name='postgresql-x64-17'").PathName
+          $data = [regex]::Match($svc, '-D\s+"?([^"]+?)"?(\s|$)').Groups[1].Value
+          Write-Host "data dir: $data"
+          $hba = Get-Item (Join-Path $data "pg_hba.conf")
+          (Get-Content $hba) -replace 'scram-sha-256|md5', 'trust' | Set-Content $hba
+          Start-Service postgresql-x64-17
+          "OPENDISCOURSE_TEST_DATABASE_URL=postgresql://postgres@localhost:5432/postgres" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - name: Install test dependencies
+        run: uv sync --locked --extra ingest --extra spatial
+      - name: Database tests
+        run: uv run --extra ingest --extra spatial pytest -m "db or integration"
+
   test:
     runs-on: ubuntu-latest
     services:
