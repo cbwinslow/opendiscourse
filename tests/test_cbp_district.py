@@ -6,9 +6,10 @@ import hashlib
 from collections.abc import Iterator
 from pathlib import Path
 
-import openpyxl
 import pytest
 from db_cluster import cloned_database
+
+openpyxl = pytest.importorskip("openpyxl", reason="needs the ingest extra (CBP workbook parsing)")
 
 from opendiscourse_research.catalog import sync_inventory
 from opendiscourse_research.db import connect
