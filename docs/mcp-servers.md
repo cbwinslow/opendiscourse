@@ -5,7 +5,7 @@ checks, and troubleshooting. They never replace the checked-in Connector
 commands that download, retain, checksum, and ingest the warehouse data.
 
 Both Codex (`.codex/config.toml`) and Claude Code (`.mcp.json`) launch the
-audited clones under `vendor/mcp/` through `scripts/mcp_run.sh`. The files
+audited clones under `vendor/mcp/` through `research-db mcp-run`. The files
 contain environment-variable names, never secrets. Set the required key in the
 shell or secret manager before starting either client; a missing key means that
 server will not start.
@@ -20,7 +20,7 @@ server will not start.
 
 1. Obtain the four source API keys and store them in the operator's secret
    manager or shell profile, never a tracked file.
-2. Clone the pinned sources: `scripts/bootstrap_upstream.sh`. That also
+2. Clone the pinned sources: `uv run research-db bootstrap-upstream`. That also
    refreshes the Congress ingest checkouts. The MCP SHAs are listed above;
    changing a SHA requires a re-audit and a matching docs change.
 3. One-time per clone:
