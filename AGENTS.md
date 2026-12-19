@@ -64,7 +64,7 @@ Start from `_bmad-output/specs/spec-opendiscourse/SPEC.md` and
 - SQL only: `src/opendiscourse_research/repositories/`
 - Runtime SQL: `sql/query/`; bootstrap schema: `sql/NNN_*.sql`; catalog from
   Alembic baseline `d207df35ca10` onward
-- Upstream clones: `vendor/` (gitignored); refresh `scripts/bootstrap_upstream.sh`
+- Upstream clones: `vendor/` (gitignored); refresh `uv run research-db bootstrap-upstream`
 - Planning index: `_bmad-output/README.md`
 - **Current state, decisions, and next steps: `docs/PROJECT-STATE.md`. Read it
   first when resuming; update it when a decision or story status changes.**

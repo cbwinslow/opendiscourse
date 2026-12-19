@@ -53,3 +53,11 @@ Rules that always hold:
   Witnesses and speakers stay as printed; people join only by official BioGuide id.
 - Big downloads (full-year Congressional Record is ~1.9 GB, full bill-text backfill ~1.3 GB of
   derived rows) need your explicit go-ahead; pilots are capped at about 50 MB.
+
+## Windows and macOS
+
+The checkout, ingest and export commands are plain Python (`uv run research-db ...`) and are tested on
+Linux, Windows and macOS in CI (fast lane). Upstream helpers: `uv run research-db bootstrap-upstream` (needs `git`).
+Linux-only, optional server operations: `scripts/ops/` (backup, restore drill, PostgreSQL tuning, systemd timers).
+You need a PostgreSQL 17 + PostGIS server reachable by `DATABASE_URL`; database tests are not run on Windows/macOS in CI.
+

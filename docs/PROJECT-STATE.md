@@ -1,5 +1,10 @@
 # Project state and handoff
 
+**Portable upstream bootstrap and MCP launcher (2026-12-19).**
+- New `research-db bootstrap-upstream` and `research-db mcp-run <name>` (`upstream.py`) replace the bash logic of `scripts/bootstrap_upstream.sh` and `scripts/mcp_run.sh` (now thin wrappers); `.mcp.json` calls `uv run research-db mcp-run` instead of `bash -lc`. Pinned MCP SHAs unchanged; a test checks they appear in `docs/mcp-servers.md`. Live run cloned all five checkouts in ~10 s.
+- `scripts/ops/*` (backup, restore drill, Postgres tuning, systemd units) stay Linux-only by design; documented in `docs/citizen-checkout.md`.
+- **Open:** `.mcp.json` change takes effect when a client restarts its MCP servers; DB tests off Linux; clean-machine Windows run of the checkout guide.
+
 **Windows and macOS fast lane in CI (2026-12-19, PR #214).**
 - New required CI job `portable` runs `ruff` and the fast tests on `windows-latest` and `macos-latest` without bash; both pass. It found and fixed real Windows bugs: `ingestion/bulk.py` imported `fcntl` (new shared `file_lock.py` now serves it and `rate_gate.py`), and `artifact_storage` linked/deleted staging files while still open (WinError 32; handles are now closed first). Tests that need Docker/PostgreSQL tools, bash or GNU `stat` (`test_backup_mirror`, `test_restore_drill`, pg_restore lookup) skip off Linux; `tests/conftest.py` sets `PGCONNECT_TIMEOUT=3` so a missing database fails fast.
 - Index review (9B, no change): `fact.acs_bulk_estimate_lookup_idx` (24 GB) and `fact.business_pattern_lookup_idx` (2 GB) show zero scans only because nothing reads those tables yet (district marts read `cbp_district_estimate` and packed tables); `EXPLAIN` shows they are the only access path by area, so they stay. Revisit if the old tables are retired.

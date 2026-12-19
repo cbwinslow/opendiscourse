@@ -1245,6 +1245,33 @@ def run_report_command(
     typer.echo(json.dumps(payload, indent=2, default=str) if as_json else text_out)
 
 
+@app.command("bootstrap-upstream")
+def bootstrap_upstream_command() -> None:
+    """Clone or update the wrapped upstream tools and pinned MCP helpers under vendor/ (any OS)."""
+    from .upstream import bootstrap_upstream
+
+    try:
+        with render_spinner("Cloning upstream tools") as note:
+            outcome = bootstrap_upstream(report=note)
+    except RuntimeError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(1) from exc
+    typer.echo(json.dumps(outcome, indent=2, sort_keys=True))
+
+
+@app.command("mcp-run")
+def mcp_run_command(name: str = typer.Argument(..., help="congress, fec or openstates")) -> None:
+    """Start one project MCP server from its pinned vendor clone (stdio; used by .mcp.json)."""
+    from .upstream import run_mcp
+
+    try:
+        code = run_mcp(name)
+    except (RuntimeError, ValueError) as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(1) from exc
+    raise typer.Exit(code)
+
+
 @app.command("schema-audit")
 def schema_audit_command(
     limit: int = typer.Option(25, "--limit", min=1, max=500, help="Rows per finding group."),
