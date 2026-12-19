@@ -1,3 +1,57 @@
+# Goal-Seek Prompt (v9): reusable build-research-review-docs loop
+
+This is the standing loop. Phase lists change; the loop contract below does not. v8 (Phases 8A-8D) is
+complete except the CourtListener token gate; v9 phases are listed at the bottom.
+
+Run with Claude Code: `/loop Read docs/GOAL-SEEK-PROMPT.md and execute the next unfinished phase (see "Loop contract").`
+(no interval = self-paced). Antigravity output is unverified: re-run gates and get independent review.
+
+## Loop contract (every iteration, in order)
+
+1. **Orient.** Read this file, AGENTS.md, `docs/PROJECT-STATE.md` (the loop's memory). Check `git branch --show-current`,
+   `git status`, `git worktree list`, open PRs and `list_sessions`; if another session edits the same folder or files,
+   work in `git worktree add -b <branch> ../od-wt-<name> origin/main` and never touch its files.
+2. **Research.** Before writing code: search for a maintained project (`reuse.md`), read the relevant ADR, skill
+   (`.agents/skills/opendiscourse-*`) and contract in `inventory/`; probe the real endpoint or database read-only;
+   check library docs (context7) rather than memory. Record unverified facts as unverified.
+3. **Build test-first.** Failure, idempotency, resume and provenance cases included. Portable paths only; no `/mnt`,
+   no drive letters, no bash-only logic in Python, no `fcntl`/POSIX-only imports without a fallback.
+4. **Verify.** `just check-fast`; affected DB tests without `-n`; `dbt test` on changed marts;
+   `uv run python scripts/render_baseline_ddl.py --check` after any schema change; `research-db schema-audit` after index or table changes.
+5. **Review.** Run an independent review of your own diff (`code-review`, `pr-gatekeeper`, or `silent-failure-hunter`
+   for error handling); fix real findings, record skipped ones with reasons.
+6. **Docs sweep.** Update everything the change touches: PROJECT-STATE entry, `inventory/dataset-roadmap.yaml`,
+   `.env.example`, `docs/citizen-checkout.md`, README, skill files, `stories.yaml`; grep the old names so nothing
+   stale remains.
+7. **Record.** Before merging, write what was done, what is open and the next phase into PROJECT-STATE and commit it
+   on the PR branch, so a clean checkout of `main` carries the handoff.
+8. **Ship and loop.** Small commits, PR, squash-merge on green CI (standing instruction), leave the main checkout on
+   `main`; remove your worktree and branch when merged; delete only scratch files you created, never retained
+   artifacts. Stop and ask the operator before any multi-GB download, new key or paid tier, non-adoption-safe migration, or name-matching join.
+   When no phase remains output `<!-- GOAL_COMPLETE -->` and schedule nothing.
+
+Tools to use: `research-db run-report`, `schema-audit`, `datasets --universe`, `entity-profile`; the postgres, context7,
+codebase-memory and serena MCP servers; subagents (`postgres-pro`, `database-optimizer`, `code-reviewer`).
+
+Operator replies: plain answer first, terms explained, options with a recommendation, what happens next.
+
+## Phases v9
+
+Operator direction in PROJECT-STATE (district chain first) takes precedence over this order; otherwise first
+unfinished wins.
+
+- 9A Portability: done 2026-12-18 (legacy paths, `rate_gate`). Open: CI jobs on Windows and macOS, PowerShell or Python
+  equivalents of `scripts/ci/*.sh` and `bootstrap_upstream.sh`, citizen-checkout dry run on a clean machine.
+- 9B Index and schema audit: tool done. Open: review the 98 un-indexed foreign keys and 7 unused indexes with
+  `EXPLAIN` on real queries; propose adoption-safe index migrations (operator approves multi-GB index builds).
+- 9C Docs and contracts tightening after PROJECT-STATE settles (it is very long; split history into an archive file).
+- 9D Optional Parquet/DuckDB export beside `research-db export` (analytics extra already exists).
+- 9E District chain: Stories 10.4-10.6 are merged; continue from the loop memory in `docs/PROJECT-STATE.md`.
+
+---
+
+## v8 reference (kept for history)
+
 # Goal-Seek Prompt (v8): Entity Evidence Marts, Bill-Clause Chunks, Court/Hearing/Record Connectors
 
 Run the next autonomous build-test-review loop with either:

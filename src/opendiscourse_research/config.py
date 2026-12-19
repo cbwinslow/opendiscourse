@@ -24,6 +24,10 @@ class Settings(BaseSettings):
     # Raw artifacts belong on the large workspace partition, not alongside the
     # application checkout or Docker's default root-disk volume.
     data_root: str = "./data-lake/opendiscourse/raw"
+    # Optional operator-only shortcut: a pre-existing local copy of government
+    # downloads. Never required; unset means every source is fetched from its
+    # official endpoint into DATA_ROOT. Env var: LEGACY_LAKE_ROOT.
+    legacy_lake_root: str | None = None
 
     @field_validator("data_root", mode="after")
     @classmethod
@@ -43,3 +47,22 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+
+def legacy_lake_path(*parts: str) -> Path | None:
+    """Return a path under the optional legacy lake, or None when none is configured."""
+    root = (settings.legacy_lake_root or "").strip()
+    if not root:
+        return None
+    return Path(root).expanduser().joinpath(*parts)
+
+
+def require_legacy_lake_path(*parts: str) -> Path:
+    """Like :func:`legacy_lake_path` but raise an actionable error when unset."""
+    path = legacy_lake_path(*parts)
+    if path is None:
+        raise FileNotFoundError(
+            "This command reads an optional local legacy cache. Set LEGACY_LAKE_ROOT "
+            "to its folder, or fetch the data from the official source instead."
+        )
+    return path

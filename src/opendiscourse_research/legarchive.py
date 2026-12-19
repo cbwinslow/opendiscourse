@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import settings
-from .legvalidate import BILLSTATUS_ROOT, LISTING
+from .legvalidate import LISTING, billstatus_root
 
 
 def billstatus_groups(
@@ -26,6 +26,12 @@ def billstatus_groups(
             "Run `research-db validate billstatus --official --all` before loading"
         )
     payload = json.loads(report.read_text())
+    if payload.get("legacy_root") != str(billstatus_root()):
+        raise ValueError(
+            "The validation report was made for a different BILLSTATUS cache "
+            f"({payload.get('legacy_root')!r}); run `research-db validate billstatus "
+            "--official --all` again for the current LEGACY_LAKE_ROOT"
+        )
     comparisons = {
         item["bill_type"]: item
         for item in payload.get("official_comparison", [])
@@ -46,7 +52,7 @@ def billstatus_groups(
         )
     groups: list[dict[str, Any]] = []
     for listing in sorted(
-        BILLSTATUS_ROOT.rglob(f"BILLSTATUS_{congress}_*_listing.json")
+        billstatus_root().rglob(f"BILLSTATUS_{congress}_*_listing.json")
     ):
         match = LISTING.search(listing.name)
         if match is None or match.group(2) not in comparisons:

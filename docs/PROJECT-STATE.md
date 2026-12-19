@@ -1,5 +1,13 @@
 # Project state and handoff
 
+**Portability fixes and index/schema audit (2026-12-18, branch `chore/portability-and-index-audit`).**
+- No source file hardcodes `/mnt/storage/...` any more: legacy-cache readers (`audit.py`, `legvalidate.billstatus_root()`, `fec_bulk.legacy_root()`) use the optional `LEGACY_LAKE_ROOT` setting (`config.legacy_lake_path`); unset means "nothing found" or a clear error, never a default path. A test fails if `/mnt/storage` reappears in `src/`.
+- `rate_gate.py` no longer fails to import on Windows (`fcntl` on POSIX, `msvcrt` on Windows; the Windows branch is untested here).
+- New read-only `research-db schema-audit [--json] [--limit N]` (`schema_audit.py`, SQL in `repositories/schema_audit.py`, catalog statistics only, no table scans). First live run, headline findings (all unreviewed, nothing changed): 98 foreign keys without a covering index (most are provenance columns `source_artifact_id`/`source_payload_id`; ones worth a look: `fact.acs_bulk_estimate.geography_id` 281M rows, `fact.business_pattern.geography_id`, `core.bill.legislative_session_id`, `core.roll_call.legislative_session_id`, `core.person_identifier.person_id`, `core.bill_document.document_id`); 7 unused indexes >= 8 MB, led by `fact.acs_bulk_estimate_lookup_idx` (23.6 GB) and `fact.business_pattern_lookup_idx` (2.0 GB); 0 duplicate indexes. Statistics-reset date is unknown, so "unused" is unproven; do not drop anything without a representative query run.
+- **Open:** CI still runs on Linux only (no Windows/macOS job); `scripts/ci/*.sh`, `bootstrap_upstream.sh` are bash only; decide on index migrations separately (schema-change skill, adoption-safe).
+- Decision recorded: stay on PostgreSQL (ADR 0001); DuckDB/Parquet is an optional export format, not a replacement.
+
+
 **Story 10.9 done: IRS SOI congressional-district tax statistics, tax year 2023 (2026-12-19).**
 - Verified at the publisher: IRS lists district data for tax years 2017-2023; 2023 has a CSV (about 7.8 MB, 4,801 rows x 167 columns) and a documentation guide. **The guide states districts are based on the 118th Congress, not the 119th.** So rows are keyed by state and district code with `congress=118` and are deliberately NOT linked to our 119th-Congress district geographies or marts: a join would misassign people in states that redistricted. Linking needs a 118th boundary vintage (TIGER CD118) first; that is not loaded.
 - `research-db load-irs-soi-districts` (Connector `ingestion/irs_soi.py`) retains the CSV and guide, refuses a guide that names another Congress, and loads every published numeric cell long-form into new `fact.irs_soi_district_value` (migration `a7e2c9d4f163`): 782,563 rows = 4,801 rows x 163 variables (119 MB); rerun inserts 0. Reconciled: 436 districts (435 voting plus the District of Columbia), 44 state totals, 1 national total. District code `00` is the state total when a state has other districts, and the single at-large district otherwise.
@@ -1164,9 +1172,11 @@ is registered in `ingest.artifact` stays until a Connector re-downloads and repl
 Discarded work: the lake registry, legacy roots and prune tooling (closed PR #42) were built
 to organise that server's data; they are parked locally and will not ship.
 
-**Known debt** (modules on `main` that read fixed local paths; replace with Connectors, do
-not extend): `audit.py` `ROOTS`, `ingestion/fec_bulk.py` `LEGACY_ROOT`. The BILLSTATUS debt is
-now replaceable (Story 9.5): `legvalidate.BILLSTATUS_ROOT` and its users (`legarchive`,
+**Known debt** (modules that read an optional local legacy cache; replace with Connectors, do
+not extend). The fixed `/mnt/...` paths are gone (2026-12-18): `audit.py` `ROOTS`,
+`ingestion/fec_bulk.py` and `legvalidate.billstatus_root()` now resolve under the optional
+`LEGACY_LAKE_ROOT` setting and find nothing when it is unset. The BILLSTATUS debt is
+now replaceable (Story 9.5): `legvalidate.billstatus_root` and its users (`legarchive`,
 `govbackfill`, `legload`, `legreconcile`, `govplan`) and their CLI commands (`validate billstatus`,
 `plan billstatus`, `backfill-billstatus`, `reconcile billstatus`, `load-billstatus`) are
 superseded by `research-db sync-billstatus` and can be removed next. Two things still import
