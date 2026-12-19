@@ -12,7 +12,7 @@ import time
 from collections.abc import Callable, Sequence
 from typing import Any
 
-from ..coverage import FIRST_CONGRESS, LAST_CONGRESS
+from ..coverage import FIRST_CONGRESS, FIRST_VOTES_CONGRESS, LAST_CONGRESS
 from ..providers.clerk import PACE_SECONDS, ClerkHouseVotes
 from ..providers.remote_roll import RemoteRoll
 from ..repositories.votes import (
@@ -37,6 +37,7 @@ LOCK_KEY = f"{SOURCE_ID}:sync"
 
 __all__ = [
     "FIRST_CONGRESS",
+    "FIRST_VOTES_CONGRESS",
     "LAST_CONGRESS",
     "LOCK_KEY",
     "SOURCE_ID",
@@ -94,7 +95,7 @@ class HouseVotesConnector(RollCallVotesConnector):
         return {"linked_to_bills_at_end": self._bills_linked}
 
     def _bounds(self) -> tuple[int, int]:
-        return FIRST_CONGRESS, LAST_CONGRESS
+        return FIRST_VOTES_CONGRESS, LAST_CONGRESS
 
     def _list_numbers(self, congress: int, year: int) -> list[int]:
         return self._remote.roll_numbers(year)  # type: ignore[no-any-return]

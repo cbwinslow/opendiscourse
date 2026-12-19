@@ -926,7 +926,7 @@ def sync_voteview_command() -> None:
 def sync_votes_command(
     chamber: str = typer.Option("house", help=f"Chamber to sync: {', '.join(VOTE_CONNECTORS)}."),
     congress: list[int] = typer.Option(
-        None, help="Congress to sync (repeatable); default is every Congress from the 108th."
+        None, help="Congress to sync (repeatable); default is every Congress from the 101st (Senate 1989, House 1990)."
     ),
     download_only: bool = typer.Option(
         False, help="Download and register the files without loading roll calls."

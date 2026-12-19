@@ -1,5 +1,7 @@
 # Project state and handoff
 
+**Official votes widened to the 101st Congress (2026-12-19).** `FIRST_VOTES_CONGRESS = 101` (Senate menus verified from 1989, House Clerk XML verified from 1990; House 1989 files do not exist, reported as not published). Trial: Senate 107th loaded 633 roll calls, 63,300 member votes, 0 unresolved LIS ids, 5 with an empty normalized result (reported, loaded as published). Background run: Senate 101-106 then House 101-107 (`research-db sync-votes`). Congressional Record backfill and Congress.gov 93rd-105th bill crawl also still running; check `research-db run-report`.
+
 **Command center (2026-12-19, PR #219).**
 - Every `research-db` command now records start, finish, duration, exit code, redacted arguments (secrets and URL credentials/query strings removed) and a failure trace tail to the telemetry log; `research-db command-report` shows totals, failures, slow and unfinished runs. Entry point is `command_tracker.main`; no migration, no database needed. Documented in `docs/telemetry.md`.
 - **Open:** a database-backed copy of command events for cross-machine history, a dashboard/alerting layer, and direct `python -m` module runs are not covered.
