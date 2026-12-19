@@ -165,7 +165,7 @@ stories:
 
   - id: "10.8"
     title: Add County Business Patterns congressional-district facts
-    status: ready
+    status: done
     depends_on: ["10.6"]
     gate: slice_proven
     completion:

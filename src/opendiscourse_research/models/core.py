@@ -1952,6 +1952,55 @@ def cvap_estimate_table():
     return fact_cvap_estimate
 
 
+fact_cbp_district_estimate = Table(
+    "cbp_district_estimate",
+    SQLModel.metadata,
+    Column("reference_year", SmallInteger, primary_key=True),
+    Column("congress", SmallInteger, nullable=False),
+    Column(
+        "geography_id",
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("core.geography.geography_id"),
+        primary_key=True,
+    ),
+    Column(
+        "boundary_id",
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("core.geography_boundary.boundary_id"),
+    ),
+    Column("naics_code", Text, primary_key=True),
+    Column("naics_vintage", SmallInteger, nullable=False),
+    Column("naics_description", Text, nullable=False),
+    Column("establishments", Integer, nullable=False),
+    Column("employment", Integer, nullable=False),
+    Column("employment_noise_flag", Text, nullable=False),
+    Column("q1_payroll_thousands", BigInteger, nullable=False),
+    Column("q1_payroll_noise_flag", Text, nullable=False),
+    Column("annual_payroll_thousands", BigInteger, nullable=False),
+    Column("annual_payroll_noise_flag", Text, nullable=False),
+    Column(
+        "source_artifact_id",
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("ingest.artifact.artifact_id"),
+        nullable=False,
+    ),
+    Column("source_ordinal", BigInteger, nullable=False),
+    Column("loaded_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
+    CheckConstraint(
+        "employment_noise_flag IN ('G','H','J') AND q1_payroll_noise_flag IN ('G','H','J') "
+        "AND annual_payroll_noise_flag IN ('G','H','J')",
+        name="cbp_district_noise_check",
+    ),
+    Index("cbp_district_boundary_idx", "boundary_id"),
+    schema="fact",
+)
+
+
+def cbp_district_estimate_table():
+    """Return the CBP congressional-district estimate fact table."""
+    return fact_cbp_district_estimate
+
+
 def acs_table_row_table():
     """Return the packed ACS table-row fact table (ADR-0006)."""
     return fact_acs_table_row

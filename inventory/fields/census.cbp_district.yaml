@@ -1,0 +1,21 @@
+dataset: census.cbp_district
+audited_on: '2026-12-18'
+origin: >-
+  https://www2.census.gov/programs-surveys/cbp/datasets/2023/cbp23cd.xlsx (HTTPS, no authentication),
+  downloaded into DATA_ROOT.
+capture:
+  whole_record: ingest.artifact workbook (the complete published file, checksummed in DATA_ROOT)
+  notes: Footnotes and the data-flag legend sit below the table in the workbook and stay in the retained file.
+fields:
+  - {name: State FIPS, status: typed, where: core.geography.geoid (state prefix) via fact.cbp_district_estimate.geography_id}
+  - {name: State, status: whole_record_only, reason: display name; FIPS is the key}
+  - {name: 119th Congressional District, status: typed, where: core.geography.geoid via fact.cbp_district_estimate.geography_id; congress column}
+  - {name: 2017 NAICS Code, status: typed, where: fact.cbp_district_estimate.naics_code and naics_vintage}
+  - {name: NAICS Description, status: typed, where: fact.cbp_district_estimate.naics_description}
+  - {name: Number of Establishments, status: typed, where: fact.cbp_district_estimate.establishments}
+  - {name: Employment, status: typed, where: fact.cbp_district_estimate.employment}
+  - {name: Employment Noise Flag, status: typed, where: fact.cbp_district_estimate.employment_noise_flag}
+  - {name: 1st Quarter Payroll ($1,000), status: typed, where: fact.cbp_district_estimate.q1_payroll_thousands}
+  - {name: 1st Quarter Payroll Noise Flag, status: typed, where: fact.cbp_district_estimate.q1_payroll_noise_flag}
+  - {name: Annual Payroll ($1,000), status: typed, where: fact.cbp_district_estimate.annual_payroll_thousands}
+  - {name: Annual Payroll Noise Flag, status: typed, where: fact.cbp_district_estimate.annual_payroll_noise_flag}
