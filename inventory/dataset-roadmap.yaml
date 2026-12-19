@@ -431,7 +431,7 @@ datasets:
     status: partial
     verified: true
     connector: ingestion/usaspending.py (official api.usaspending.gov REST API; bounded pilot loaded)
-    notes: Filters exist for original and current CD; store which one a row used. Search rows carry place-of-performance state; award detail supplies congressional_code mapped to core.geography district geoid.
+    notes: Filters exist for original and current CD; store which one a row used. Search rows carry place-of-performance state; award detail supplies congressional_code mapped to core.geography district geoid. District totals (Story 10.11, usaspending.award_districts) come directly from the spending_by_geography endpoint; original-vs-current district semantics unverified.
   - id: gao.cpf_cds
     priority: P1
     stage: 10
