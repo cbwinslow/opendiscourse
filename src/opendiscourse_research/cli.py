@@ -1340,6 +1340,23 @@ def load_govinfo_record_command(
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
 
 
+@app.command("backfill-govinfo-record")
+def backfill_govinfo_record_command(
+    from_year: int = typer.Option(1994, "--from-year", min=1994, max=2100, help="First year (GovInfo has 1994 onward)."),
+    to_year: int = typer.Option(2026, "--to-year", min=1994, max=2100, help="Last year."),
+    batch: int = typer.Option(6, "--batch", min=1, max=20, help="Issues fetched per batch (about 30 MB each in memory)."),
+) -> None:
+    """Load every Congressional Record daily issue (debates) for a year range; resumable, text kept, PDFs not."""
+    from .ingestion.govinfo_record import backfill
+
+    try:
+        result = backfill(from_year, to_year, batch=batch)
+    except (OSError, RuntimeError, ValueError) as exc:
+        typer.secho(f"backfill-govinfo-record failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(result, indent=2, sort_keys=True, default=str))
+
+
 @app.command("load-award-districts")
 def load_award_districts_command(
     fiscal_year: int = typer.Option(2025, "--fiscal-year", min=2021, max=2025, help="Federal fiscal year (2021-2025 approved)."),

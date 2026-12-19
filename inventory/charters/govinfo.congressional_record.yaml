@@ -1,0 +1,16 @@
+source_id: govinfo.congressional_record
+status: loading
+coverage:
+  vintages: ["1994 through current year, one package per session day (GovInfo sitemap per year)"]
+  publisher_limits: "GovInfo digital Congressional Record starts 1994 (sitemap CREC_1994 exists; earlier bound volumes are page scans, not in this source). Verified 2026-12-19: 1995 and 2024 sitemaps return 200."
+grain: granule (a speech, section, extension of remarks, Daily Digest part); text split into ~350-word chunks
+keys: {person: "BioGuide id from MODS congMember (no name matching)", organisation: "", geography: "", time: "granule_date, issue date, congress", legislation: "congress+type+number from MODS bill elements"}
+entities: [granule, speaker, bill reference, chunk]
+size_estimate_gb: "about 30 MB per issue as published, 99% PDFs. Text-only retention keeps htm/xml/mods (about 0.3 MB per issue); 32 years is a few GB"
+licence_terms: "U.S. government work; GovInfo terms. Unverified wording, cite the publisher."
+storage_tier: hot
+ingest: {connector: govinfo_record.GovInfoRecordConnector (slim=True, with_text=True), endpoint: "https://www.govinfo.gov/content/pkg/CREC-YYYY-MM-DD.zip, sitemap https://www.govinfo.gov/sitemap/CREC_YYYY_sitemap.xml", resume: "issues whose artifact is loaded are skipped", retry: "client retries 429/5xx, 1 s pace"}
+refresh: {cadence: daily when Congress is in session, freshness_check: "new issue ids in the current-year sitemap"}
+verification: ["issue count equals sitemap count per year", "granules per issue equal MODS relatedItems with an access id"]
+reporting_uses: ["debate timelines per bill and member", "full-text search of floor statements", "speaker to vote comparison"]
+risks: ["PDFs not kept: publisher original is identified by sha256 and size in artifact metadata, re-fetchable", "granule-level speakers only, not per-paragraph attribution"]

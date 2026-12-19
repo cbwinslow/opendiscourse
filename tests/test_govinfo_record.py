@@ -118,6 +118,11 @@ def database() -> Iterator[None]:
 
 def _clean() -> None:
     with connect() as conn:
+        conn.execute(
+            "DELETE FROM core.document_chunk WHERE document_id IN "
+            "(SELECT document_id FROM core.document WHERE document_type = %s)",
+            (DOCUMENT_TYPE,),
+        )
         conn.execute("DELETE FROM core.document WHERE document_type = %s", (DOCUMENT_TYPE,))
         conn.execute(
             "DELETE FROM ingest.run_target WHERE run_id IN (SELECT run_id FROM ingest.run "
@@ -162,3 +167,59 @@ def test_limit_bounds_are_enforced() -> None:
         GovInfoRecordConnector(limit=0, client=_FakeClient())
     with pytest.raises(ValueError):
         GovInfoRecordConnector(limit=50, client=_FakeClient())
+
+
+def _zip_with_pdf() -> bytes:
+    buf = io.BytesIO(make_zip())
+    with zipfile.ZipFile(buf, "a") as z:
+        z.writestr(f"{ISSUE}/pdf/{ISSUE}-pt1-PgE1-2.pdf", b"%PDF" + b"x" * 5000)
+    return buf.getvalue()
+
+
+def test_html_to_text_strips_tags_and_nul_bytes() -> None:
+    from opendiscourse_research.ingestion.govinfo_record import html_to_text
+
+    assert html_to_text(b"<html><pre>A &amp; B\x00 line  \n second</pre></html>") == "A & B line\n second"
+
+
+def test_slim_zip_drops_only_pdfs() -> None:
+    from opendiscourse_research.ingestion.govinfo_record import slim_zip
+
+    full = _zip_with_pdf()
+    slim = slim_zip(full)
+    names = zipfile.ZipFile(io.BytesIO(slim)).namelist()
+    assert not any(n.endswith(".pdf") for n in names) and f"{ISSUE}/mods.xml" in names
+    assert len(slim) < len(full)
+    assert parse_issue(ISSUE, slim, with_text=True)[0].text == "Ms. NORTON. Mr. Speaker, I rise today."
+
+
+class _PdfClient(_FakeClient):
+    def fetch_issue(self, issue: str) -> bytes:
+        return _zip_with_pdf()
+
+
+@pytest.mark.db
+@pytest.mark.usefixtures("_fresh")
+def test_slim_text_backfill_keeps_text_chunks_and_records_original_checksum() -> None:
+    import hashlib
+
+    original = hashlib.sha256(_zip_with_pdf()).hexdigest()
+    kwargs = {"year": 2024, "limit": 1, "client": _PdfClient(), "issues": [ISSUE], "slim": True, "with_text": True, "max_issues": 6}
+    first = GovInfoRecordConnector(**kwargs)
+    run_connector(first)
+    assert first.result["chunks_written"] == 1
+    second = GovInfoRecordConnector(**kwargs)
+    run_connector(second)
+    assert second.result["documents_inserted"] == 0
+    with connect() as conn:
+        n = conn.execute(
+            "SELECT count(*) AS n FROM core.document_chunk c JOIN core.document d USING (document_id) "
+            "WHERE d.document_type = %s AND d.source_key = %s",
+            (DOCUMENT_TYPE, f"{ISSUE}-pt1-PgE1-2"),
+        ).fetchone()["n"]
+        art = conn.execute(
+            "SELECT local_path, metadata FROM ingest.artifact WHERE dataset_id = 'govinfo.congressional_record' LIMIT 1"
+        ).fetchone()
+    assert n == 1  # rerun replaced chunks, did not duplicate
+    assert art["metadata"]["retention"] == "text_only_no_pdf" and art["metadata"]["original_sha256"] == original
+    assert not any(x.endswith(".pdf") for x in zipfile.ZipFile(art["local_path"]).namelist())
