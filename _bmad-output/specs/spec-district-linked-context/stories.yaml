@@ -151,7 +151,7 @@ stories:
 
   - id: "10.7"
     title: Add CVAP on the exact 2024/119th geography
-    status: ready
+    status: done
     depends_on: ["10.6"]
     gate: slice_proven
     completion:
@@ -165,7 +165,7 @@ stories:
 
   - id: "10.8"
     title: Add County Business Patterns congressional-district facts
-    status: ready
+    status: done
     depends_on: ["10.6"]
     gate: slice_proven
     completion:
@@ -179,7 +179,7 @@ stories:
 
   - id: "10.9"
     title: Add IRS SOI congressional-district tax statistics
-    status: ready
+    status: done
     depends_on: ["10.6"]
     gate: slice_proven
     completion:

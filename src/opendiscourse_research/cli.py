@@ -1300,6 +1300,54 @@ def load_govinfo_record_command(
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
 
 
+@app.command("load-irs-soi-districts")
+def load_irs_soi_districts_command(
+    year: int = typer.Option(2023, "--year", help="IRS SOI tax year; 2023 only (118th Congress districts)."),
+) -> None:
+    """Download the IRS SOI congressional-district CSV (~8 MB) and guide, and load every published cell."""
+    from .ingestion.irs_soi import IrsSoiConnector
+
+    try:
+        connector = IrsSoiConnector(tax_year=year)
+        run_connector(connector)
+    except (OSError, RuntimeError, ValueError) as exc:
+        typer.secho(f"load-irs-soi-districts failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
+
+
+@app.command("load-cbp-districts")
+def load_cbp_districts_command(
+    year: int = typer.Option(2023, "--year", help="CBP reference year; 2023 only (119th Congress districts)."),
+) -> None:
+    """Download the Census County Business Patterns congressional-district workbook (<1 MB) and load it."""
+    from .ingestion.cbp_district import CbpDistrictConnector
+
+    try:
+        connector = CbpDistrictConnector(reference_year=year)
+        run_connector(connector)
+    except (OSError, RuntimeError, ValueError) as exc:
+        typer.secho(f"load-cbp-districts failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
+
+
+@app.command("load-cvap")
+def load_cvap_command(
+    release: int = typer.Option(2024, "--release", help="CVAP release (ACS window end year); 2024 only."),
+) -> None:
+    """Download the official Census CVAP zip (~59 MB) and load congressional and state-legislative district rows."""
+    from .ingestion.cvap import CvapConnector
+
+    try:
+        connector = CvapConnector(release=release)
+        run_connector(connector)
+    except (OSError, RuntimeError, ValueError) as exc:
+        typer.secho(f"load-cvap failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
+
+
 @app.command("load-courtlistener")
 def load_courtlistener_command(
     court: str = typer.Option("scotus", "--court", help="CourtListener court id, e.g. scotus."),

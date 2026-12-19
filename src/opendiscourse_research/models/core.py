@@ -1904,6 +1904,134 @@ fact_acs_table_row = Table(
 )
 
 
+fact_cvap_estimate = Table(
+    "cvap_estimate",
+    SQLModel.metadata,
+    Column("release_year", SmallInteger, primary_key=True),
+    Column("period_start", Date, nullable=False),
+    Column("period_end", Date, nullable=False),
+    Column(
+        "geography_id",
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("core.geography.geography_id"),
+        primary_key=True,
+    ),
+    Column(
+        "boundary_id",
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("core.geography_boundary.boundary_id"),
+    ),
+    Column("line_number", SmallInteger, primary_key=True),
+    Column("line_title", Text, nullable=False),
+    Column("total_estimate", Float(precision=53)),
+    Column("total_moe", Float(precision=53)),
+    Column("voting_age_estimate", Float(precision=53)),
+    Column("voting_age_moe", Float(precision=53)),
+    Column("citizen_estimate", Float(precision=53)),
+    Column("citizen_moe", Float(precision=53)),
+    Column("cvap_estimate", Float(precision=53)),
+    Column("cvap_moe", Float(precision=53)),
+    Column(
+        "source_artifact_id",
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("ingest.artifact.artifact_id"),
+        nullable=False,
+    ),
+    Column("source_member", Text, nullable=False),
+    Column("source_ordinal", BigInteger, nullable=False),
+    Column("loaded_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
+    CheckConstraint("line_number BETWEEN 1 AND 13", name="cvap_estimate_line_check"),
+    CheckConstraint("period_start < period_end", name="cvap_estimate_period_check"),
+    Index("cvap_estimate_boundary_idx", "boundary_id"),
+    schema="fact",
+)
+
+
+def cvap_estimate_table():
+    """Return the CVAP estimate fact table."""
+    return fact_cvap_estimate
+
+
+fact_cbp_district_estimate = Table(
+    "cbp_district_estimate",
+    SQLModel.metadata,
+    Column("reference_year", SmallInteger, primary_key=True),
+    Column("congress", SmallInteger, nullable=False),
+    Column(
+        "geography_id",
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("core.geography.geography_id"),
+        primary_key=True,
+    ),
+    Column(
+        "boundary_id",
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("core.geography_boundary.boundary_id"),
+    ),
+    Column("naics_code", Text, primary_key=True),
+    Column("naics_vintage", SmallInteger, nullable=False),
+    Column("naics_description", Text, nullable=False),
+    Column("establishments", Integer, nullable=False),
+    Column("employment", Integer, nullable=False),
+    Column("employment_noise_flag", Text, nullable=False),
+    Column("q1_payroll_thousands", BigInteger, nullable=False),
+    Column("q1_payroll_noise_flag", Text, nullable=False),
+    Column("annual_payroll_thousands", BigInteger, nullable=False),
+    Column("annual_payroll_noise_flag", Text, nullable=False),
+    Column(
+        "source_artifact_id",
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("ingest.artifact.artifact_id"),
+        nullable=False,
+    ),
+    Column("source_ordinal", BigInteger, nullable=False),
+    Column("loaded_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
+    CheckConstraint(
+        "employment_noise_flag IN ('G','H','J') AND q1_payroll_noise_flag IN ('G','H','J') "
+        "AND annual_payroll_noise_flag IN ('G','H','J')",
+        name="cbp_district_noise_check",
+    ),
+    Index("cbp_district_boundary_idx", "boundary_id"),
+    schema="fact",
+)
+
+
+def cbp_district_estimate_table():
+    """Return the CBP congressional-district estimate fact table."""
+    return fact_cbp_district_estimate
+
+
+fact_irs_soi_district_value = Table(
+    "irs_soi_district_value",
+    SQLModel.metadata,
+    Column("tax_year", SmallInteger, primary_key=True),
+    Column("congress", SmallInteger, nullable=False),
+    Column("state_fips", Text, primary_key=True),
+    Column("district_code", Text, primary_key=True),
+    Column("row_kind", Text, nullable=False),
+    Column("agi_stub", SmallInteger, primary_key=True),
+    Column("variable", Text, primary_key=True),
+    Column("value", Float(precision=53), nullable=False),
+    Column(
+        "source_artifact_id",
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("ingest.artifact.artifact_id"),
+        nullable=False,
+    ),
+    Column("source_ordinal", BigInteger, nullable=False),
+    Column("loaded_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
+    CheckConstraint("row_kind IN ('national', 'state_total', 'district')", name="irs_soi_row_kind_check"),
+    CheckConstraint("agi_stub BETWEEN 0 AND 10", name="irs_soi_agi_stub_check"),
+    Index("irs_soi_district_kind_idx", "tax_year", "row_kind", "state_fips"),
+    schema="fact",
+)
+
+
+def irs_soi_district_value_table():
+    """Return the IRS SOI congressional-district value fact table."""
+    return fact_irs_soi_district_value
+
+
 def acs_table_row_table():
     """Return the packed ACS table-row fact table (ADR-0006)."""
     return fact_acs_table_row
