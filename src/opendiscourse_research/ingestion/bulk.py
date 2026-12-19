@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import fcntl
 import json
 import time
 from collections.abc import Callable
@@ -18,6 +17,7 @@ import yaml
 
 from ..artifact_storage import file_checksum, retain_artifact_bytes, validate_retained
 from ..config import settings
+from ..file_lock import lock_exclusive
 from ..repositories.legislation import get_artifact, register_artifact
 from .base import client
 
@@ -94,7 +94,7 @@ def download(
     target = artifact_path(spec)
     # Keep the lock inode stable: unlinking it would allow two independent locks.
     with target.with_suffix(target.suffix + ".lock").open("a+b") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        lock_exclusive(lock)
         return _download_locked(spec, overwrite=overwrite, chunk_size=chunk_size)
 
 

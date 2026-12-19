@@ -109,7 +109,12 @@ def _seed(tmp_path: Path, rows: list[str], header: str = HEADER, vintage: int = 
 
 
 @pytest.fixture(autouse=True)
-def _clean(database: None) -> Iterator[None]:
+def _clean(request: pytest.FixtureRequest) -> Iterator[None]:
+    """Clean database rows after db tests only; the pure parsing tests need no database."""
+    if request.node.get_closest_marker("db") is None:
+        yield
+        return
+    request.getfixturevalue("database")
     yield
     with connect() as conn:
         conn.execute("DELETE FROM fact.acs_table_row WHERE table_id = %s", (TABLE,))
