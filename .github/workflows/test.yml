@@ -85,7 +85,11 @@ jobs:
           Invoke-WebRequest "https://download.osgeo.org/postgis/windows/pg17/postgis-bundle-pg17-3.7.0x64.zip" -OutFile postgis.zip
           Expand-Archive postgis.zip -DestinationPath postgis
           $src = (Get-ChildItem postgis -Directory | Select-Object -First 1).FullName
-          Copy-Item -Recurse -Force "$src\*" $pg
+          Stop-Service postgresql-x64-17
+          # Skip files PostgreSQL already ships (robocopy exit codes below 8 mean success).
+          robocopy $src $pg /E /XC /XN /XO /NFL /NDL /NJH /NJS
+          if ($LASTEXITCODE -ge 8) { exit $LASTEXITCODE }
+          Start-Service postgresql-x64-17
           "OPENDISCOURSE_TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
       - name: Install test dependencies
         run: uv sync --locked --extra ingest --extra spatial
