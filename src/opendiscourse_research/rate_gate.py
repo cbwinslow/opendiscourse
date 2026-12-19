@@ -22,34 +22,7 @@ from collections.abc import Callable, Mapping
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 
-try:  # POSIX
-    import fcntl
-except ImportError:  # Windows
-    fcntl = None  # type: ignore[assignment]
-    import msvcrt
-
-def _lock_file(handle) -> None:
-    """Take an exclusive, blocking lock on an open file (POSIX flock or Windows msvcrt)."""
-    if fcntl is not None:
-        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
-        return
-    handle.seek(0)
-    while True:
-        try:
-            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
-            return
-        except OSError:
-            time.sleep(0.05)
-
-
-def _unlock_file(handle) -> None:
-    """Release the lock taken by :func:`_lock_file`."""
-    if fcntl is not None:
-        fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
-        return
-    handle.seek(0)
-    msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
-
+from .file_lock import lock_exclusive, unlock
 
 Clock = Callable[[], float]
 Sleeper = Callable[[float], None]
@@ -322,7 +295,7 @@ class SharedRateGate:
                 try:
                     gate._lock_path.parent.mkdir(parents=True, exist_ok=True)
                     self._handle = gate._lock_path.open("a+")
-                    _lock_file(self._handle)
+                    lock_exclusive(self._handle)
                 except Exception:
                     if self._handle is not None:
                         self._handle.close()
@@ -330,7 +303,7 @@ class SharedRateGate:
                     raise
 
             def __exit__(self, *exc: object) -> None:
-                _unlock_file(self._handle)
+                unlock(self._handle)
                 self._handle.close()
                 gate._thread.release()
 

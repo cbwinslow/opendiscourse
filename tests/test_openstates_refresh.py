@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import shutil
+import sys
 import unittest
 from hashlib import sha256
 from pathlib import Path
@@ -267,6 +269,7 @@ class TestOpenStatesRefreshPlan(unittest.TestCase):
         self.assertEqual(payload["bytes"], len(b"immutable source"))
         self.assertEqual(payload["checksum_sha256"], sha256(b"immutable source").hexdigest())
 
+    @unittest.skipUnless(shutil.which("pg_restore") or sys.platform == "linux", "PostgreSQL client tools not installed")
     def test_snapshot_tool_prefers_the_newest_local_pg_restore(self) -> None:
         self.assertIn("pg_restore", pg_restore_executable())
 

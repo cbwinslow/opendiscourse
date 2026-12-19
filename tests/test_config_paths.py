@@ -15,10 +15,13 @@ def test_relative_data_root_is_anchored_to_the_project_not_the_cwd(tmp_path, mon
     )
 
 
-def test_absolute_and_home_relative_paths_are_kept(monkeypatch):
-    assert Settings(data_root="/somewhere/raw", _env_file=None).data_root == "/somewhere/raw"
-    monkeypatch.setenv("HOME", "/home/someone")
-    assert Settings(data_root="~/lake", _env_file=None).data_root == "/home/someone/lake"
+def test_absolute_and_home_relative_paths_are_kept(monkeypatch, tmp_path):
+    absolute = str(tmp_path / "raw")
+    assert Settings(data_root=absolute, _env_file=None).data_root == absolute
+    home = tmp_path / "someone"
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))  # Windows reads this instead of HOME
+    assert Settings(data_root="~/lake", _env_file=None).data_root == str(home / "lake")
 
 
 @pytest.mark.parametrize("blank", ["", "   "])

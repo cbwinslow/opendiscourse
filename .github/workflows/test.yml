@@ -29,6 +29,27 @@ jobs:
       - name: Fast checks
         run: bash scripts/ci/check_fast.sh
 
+  portable:
+    # Windows and macOS run the same fast lane without bash, so anyone can run the project.
+    name: portable (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: '3.12'
+          enable-cache: true
+      - name: Install locked dev dependencies
+        run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check src
+      - name: Fast tests
+        run: uv run pytest -m "not db and not slow and not live and not e2e" -n auto --dist worksteal
+
   test:
     runs-on: ubuntu-latest
     services:

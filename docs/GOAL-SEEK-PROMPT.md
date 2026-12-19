@@ -40,10 +40,10 @@ Operator replies: plain answer first, terms explained, options with a recommenda
 Operator direction in PROJECT-STATE (district chain first) takes precedence over this order; otherwise first
 unfinished wins.
 
-- 9A Portability: done 2026-12-18 (legacy paths, `rate_gate`). Open: CI jobs on Windows and macOS, PowerShell or Python
-  equivalents of `scripts/ci/*.sh` and `bootstrap_upstream.sh`, citizen-checkout dry run on a clean machine.
-- 9B Index and schema audit: tool done. Open: review the 98 un-indexed foreign keys and 7 unused indexes with
-  `EXPLAIN` on real queries; propose adoption-safe index migrations (operator approves multi-GB index builds).
+- 9A Portability: done 2026-12-18 (legacy paths, `rate_gate`). CI fast lane on Windows and macOS done (PR #214). Open: PowerShell or Python
+  equivalents of `bootstrap_upstream.sh` and the ops scripts, DB tests off Linux, citizen-checkout dry run on a clean machine.
+- 9B Index and schema audit: tool done; the two big unused ACS/CBP indexes reviewed and kept (2026-12-19). Open: the
+  un-indexed foreign keys (most are provenance columns) if a real query needs one; adoption-safe migrations only.
 - 9C Docs and contracts tightening after PROJECT-STATE settles (it is very long; split history into an archive file).
 - 9D Optional Parquet/DuckDB export beside `research-db export` (analytics extra already exists).
 - 9E District chain: Stories 10.4-10.6 are merged; continue from the loop memory in `docs/PROJECT-STATE.md`.

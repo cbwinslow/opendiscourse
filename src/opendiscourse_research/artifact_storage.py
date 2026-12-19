@@ -91,6 +91,8 @@ def retain_artifact_bytes(
             return retained
     _require_space(retained.parent, path.stat().st_size)
     # Copy first: linking a mutable source would let later source edits alter evidence.
+    # The staging file is closed before it is linked or removed (Windows cannot do either
+    # to an open file).
     with NamedTemporaryFile(
         dir=retained.parent, prefix=".retain-", delete=False
     ) as output:
@@ -103,16 +105,21 @@ def retain_artifact_bytes(
                     output.write(chunk)
             output.flush()
             os.fsync(output.fileno())
-            if digest.hexdigest() != checksum_sha256:
-                raise ValueError(f"artifact checksum changed during retention: {path}")
-            os.chmod(temporary, 0o644)
-            try:
-                os.link(temporary, retained)
-            except FileExistsError:
-                pass
-            validate_retained(str(retained), checksum_sha256)
-        finally:
+        except BaseException:
+            output.close()
             temporary.unlink(missing_ok=True)
+            raise
+    try:
+        if digest.hexdigest() != checksum_sha256:
+            raise ValueError(f"artifact checksum changed during retention: {path}")
+        os.chmod(temporary, 0o644)
+        try:
+            os.link(temporary, retained)
+        except FileExistsError:
+            pass
+        validate_retained(str(retained), checksum_sha256)
+    finally:
+        temporary.unlink(missing_ok=True)
     return retained
 
 
@@ -134,9 +141,15 @@ def retain_downloaded_bytes(content: bytes, checksum_sha256: str, destination: P
             output.write(content)
             output.flush()
             os.fsync(output.fileno())
-            os.chmod(staging, 0o644)
-            return retain_artifact_bytes(
-                staging, checksum_sha256, destination=destination, move=True
-            )
-        finally:
+        except BaseException:
+            output.close()
             staging.unlink(missing_ok=True)
+            raise
+    # Closed above: Windows cannot link or delete an open file.
+    try:
+        os.chmod(staging, 0o644)
+        return retain_artifact_bytes(
+            staging, checksum_sha256, destination=destination, move=True
+        )
+    finally:
+        staging.unlink(missing_ok=True)

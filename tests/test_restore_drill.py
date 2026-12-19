@@ -5,9 +5,14 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
+
+pytestmark = pytest.mark.skipif(
+    sys.platform != "linux", reason="the restore drill is a Linux ops script (bash, PostgreSQL tools)"
+)
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "ops" / "restore_drill.sh"
 
