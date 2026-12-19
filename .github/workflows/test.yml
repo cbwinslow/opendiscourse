@@ -79,7 +79,8 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          choco install postgresql17 --params '/Password:postgres' -y --no-progress
+          $pw = [guid]::NewGuid().ToString('N')  # throwaway; local connections are trusted below
+          choco install postgresql17 --params "/Password:$pw" -y --no-progress
           $pg = "C:\Program Files\PostgreSQL\17"
           Invoke-WebRequest "https://download.osgeo.org/postgis/windows/pg17/postgis-bundle-pg17-3.7.0x64.zip" -OutFile postgis.zip
           Expand-Archive postgis.zip -DestinationPath postgis
@@ -96,7 +97,7 @@ jobs:
           $hba = Get-Item (Join-Path $data "pg_hba.conf")
           (Get-Content $hba) -replace 'scram-sha-256|md5', 'trust' | Set-Content $hba
           Start-Service postgresql-x64-17
-          "OPENDISCOURSE_TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "OPENDISCOURSE_TEST_DATABASE_URL=postgresql://postgres@localhost:5432/postgres" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
       - name: Install test dependencies
         run: uv sync --locked --extra ingest --extra spatial
       - name: Database tests
