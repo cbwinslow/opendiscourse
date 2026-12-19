@@ -1300,6 +1300,23 @@ def load_govinfo_record_command(
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
 
 
+@app.command("load-lodes")
+def load_lodes_command(
+    state: str = typer.Option("al", "--state", help="Two-letter state code; one state per run (Alabama trial is ~17 MB)."),
+    year: int = typer.Option(2022, "--year", help="LODES year; 2022 only."),
+) -> None:
+    """Download one state's LEHD LODES files and load jobs by 119th-Congress district."""
+    from .ingestion.lodes import LodesConnector
+
+    try:
+        connector = LodesConnector(state=state, year=year)
+        run_connector(connector)
+    except (OSError, RuntimeError, ValueError) as exc:
+        typer.secho(f"load-lodes failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
+
+
 @app.command("load-irs-soi-districts")
 def load_irs_soi_districts_command(
     year: int = typer.Option(2023, "--year", help="IRS SOI tax year; 2023 only (118th Congress districts)."),

@@ -353,12 +353,12 @@ datasets:
     native: [block]
     rule: atomic_aggregate
     gate: slice_proven
-    status: planned
-    verified: false
-    connector: new
+    status: partial
+    verified: true
+    connector: ingestion/lodes.py (one-state trial, Alabama 2022; other states need a size-approved run)
     notes: >-
       Workplace, residence, origin-destination files at block. Gives jobs in a
-      district, workers living in it, commuter flows. Version 8 uses 2020 blocks.
+      district, workers living in it, commuter flows. Version 8 uses 2020 blocks. Verified 2026-12-18: the LEHD crosswalk carries stcd119 (119th-Congress district) per 2020 block, so district aggregates join the 2024 boundaries directly. Licence not stated in the technical document read; unconfirmed.
   - id: census.qwi
     priority: P1
     stage: 8

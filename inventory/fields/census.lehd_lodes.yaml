@@ -1,0 +1,16 @@
+dataset: census.lehd_lodes
+audited_on: '2026-12-19'
+origin: >-
+  https://lehd.ces.census.gov/data/lodes/LODES8/{state}/ (HTTPS, no authentication), downloaded into DATA_ROOT.
+capture:
+  whole_record: ingest.artifact (all four gzip files per state, checksummed in DATA_ROOT)
+  notes: Block-level rows stay in the retained files; the warehouse holds district aggregates.
+fields:
+  - {name: tabblk2020, status: whole_record_only, reason: block id; used only to assign the district}
+  - {name: stcd119, status: typed, where: core.geography.geoid via fact.lodes_district_measure.geography_id}
+  - {name: w_geocode, status: typed, where: workplace side of fact.lodes_district_measure and work district of fact.lodes_district_flow}
+  - {name: h_geocode, status: typed, where: residence side of fact.lodes_district_measure and home district of fact.lodes_district_flow}
+  - {name: C000 and the other WAC/RAC count columns (CA, CE, CNS, CR, CT, CD, CS, CFA, CFS), status: typed, where: fact.lodes_district_measure.jobs (measure = column name)}
+  - {name: S000 and the other OD count columns (SA, SE, SI), status: typed, where: fact.lodes_district_flow.jobs (measure = column name)}
+  - {name: other xwalk columns (county, tract, place, ZCTA, state legislative districts, etc.), status: whole_record_only, reason: available in the retained crosswalk; not typed in this story}
+  - {name: createdate, status: whole_record_only, reason: file build date}
