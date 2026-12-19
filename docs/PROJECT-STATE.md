@@ -1,5 +1,7 @@
 # Project state and handoff
 
+**Operating mode changed: coverage-first (2026-12-19, operator).** Audit, mindset, 8-wave plan, link model, storage tiers and command-center design are in `docs/MASTER-PLAN.md`; decision in ADR 0007; rules in `AGENTS.md` "Operating mode" (standing approval for official-government downloads up to 100 GB per source with a 300 GB free-space floor; licensed/non-government sources still ask). Audit findings: bills/votes only 108th-119th (Voteview all), boundaries 2024 only, ACS 2021-2024 only, FEC staged not promoted, LODES one state. **Next:** Wave 0 (command center, charters, cold-tier base, bootstrap profiles, three defect fixes) then Wave 1 geography spine. Unverified items are labelled in the plan and are confirmed at each wave's capacity preview.
+
 **Database tests on macOS and Windows in CI (2026-12-19, PR #217).**
 - New CI job `portable-db` runs `pytest -m "db or integration"` (490 tests) against a locally installed PostgreSQL 17 + PostGIS: macOS via the Postgres.app cask (Homebrew's PostGIS is built for a different PostgreSQL version), Windows via the Chocolatey `postgresql17` package plus the pinned OSGeo `postgis-bundle-pg17-3.7.0x64.zip`, with local trust auth on that throwaway runner. Both pass. Needs no Docker.
 - Third-party downloads can break this job (Chocolatey, OSGeo, Postgres.app); if it flakes, pin or mirror them rather than ignoring it.

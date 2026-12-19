@@ -49,6 +49,29 @@ Start from `_bmad-output/specs/spec-opendiscourse/SPEC.md` and
 - Never commit secrets or `.env`. Capacity gate fails closed on unknown size.
 - `dlt` writes `stage` only, never `core`/`fact`.
 
+## Operating mode (operator, 2026-12-19): coverage-first, plan then build
+
+Supersedes the story-by-story habit. Plan: `docs/MASTER-PLAN.md`; decision: `docs/adr/0007-coverage-first-and-storage-tiers.md`.
+
+- **Plan the whole target first.** Before code for a source, write its charter (`inventory/charters/_template.yaml`):
+  every vintage/congress/cycle the publisher offers, grain, link keys, storage tier, ingest, refresh, licence, size,
+  verification. Work in waves (Master Plan section 6), not single tables. Do not ship a thin slice and call the source done.
+- **Maximum history.** Load all years, all congresses, all entities a source offers. Anything missing must be named in the
+  charter as a publisher limit (or `unverified`). Facts always carry vintage/period; marts are parameterised views, never the store.
+- **Standing download approval (replaces "ask before any multi-GB download").** No question needed for an official
+  government publisher's bulk file or API when all hold: capacity preview recorded, size per source at most 100 GB,
+  at least 300 GB free on the data volume after load, licence terms read and noted, resumable download, evidence retained.
+  Ask the operator for: non-government or licensed sources (DIME, LegiScan, OpenSecrets, commercial), data-use agreements,
+  paid tiers or new keys, anything over 100 GB per source, or anything that would breach the free-space floor.
+  Name-matching, secrets, market prices, news product, opaque scores remain forbidden.
+- **Tiered storage.** Hot Postgres, warm stage plus files, cold Parquet/DuckDB for very large append-only bulk. Never delete
+  retained evidence to save space.
+- **Weigh decisions.** Any hard-to-undo design choice gets written options with pros, cons and downstream effects (ADR).
+- **Everything flows through the command center** (Master Plan section 7): commands, spans, errors, durations, anomalies.
+- **A stranger can rebuild it.** Each source ships its connector, charter, tests and a `bootstrap` profile entry with a size preview.
+- **Use the tools.** Use the project skills and review skills (`code-review`, `pr-gatekeeper`, `silent-failure-hunter`) and search
+  GitHub/publisher docs for maintained code before writing acquisition code; record the decision in `reuse.md`.
+
 ## Where things are
 
 - Product contract: `_bmad-output/specs/spec-opendiscourse/SPEC.md`

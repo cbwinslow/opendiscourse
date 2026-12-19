@@ -27,7 +27,7 @@ Run with Claude Code: `/loop Read docs/GOAL-SEEK-PROMPT.md and execute the next 
    on the PR branch, so a clean checkout of `main` carries the handoff.
 8. **Ship and loop.** Small commits, PR, squash-merge on green CI (standing instruction), leave the main checkout on
    `main`; remove your worktree and branch when merged; delete only scratch files you created, never retained
-   artifacts. Stop and ask the operator before any multi-GB download, new key or paid tier, non-adoption-safe migration, or name-matching join.
+   artifacts. Stop and ask the operator only as `AGENTS.md` "Operating mode" says (licensed or non-government sources, data-use agreements, over 100 GB, below the free-space floor, new key or paid tier, non-adoption-safe migration); never for a name-matching join (forbidden).
    When no phase remains output `<!-- GOAL_COMPLETE -->` and schedule nothing.
 
 Tools to use: `research-db run-report`, `schema-audit`, `datasets --universe`, `entity-profile`; the postgres, context7,
@@ -35,7 +35,12 @@ codebase-memory and serena MCP servers; subagents (`postgres-pro`, `database-opt
 
 Operator replies: plain answer first, terms explained, options with a recommendation, what happens next.
 
-## Phases v9
+## Phases v10 (supersede v9 order; read `docs/MASTER-PLAN.md`)
+
+Execute waves, not stories: Wave 0 foundations (command center, charters, cold tier, bootstrap profiles), then Waves 1-8 in
+the Master Plan. Each loop iteration finishes a whole wave step (all sources in it), not one table.
+
+## Phases v9 (kept)
 
 Operator direction in PROJECT-STATE (district chain first) takes precedence over this order; otherwise first
 unfinished wins.
