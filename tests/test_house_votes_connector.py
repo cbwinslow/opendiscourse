@@ -116,7 +116,7 @@ def _clean(
     catalog_database: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[None]:
     monkeypatch.setattr(settings, "data_root", str(tmp_path / "lake" / "raw"))
-    monkeypatch.setattr(house_votes, "FIRST_CONGRESS", CONGRESS)
+    monkeypatch.setattr(house_votes, "FIRST_VOTES_CONGRESS", CONGRESS)
     monkeypatch.setattr(house_votes, "LAST_CONGRESS", CONGRESS)
     _remove_rows()
     _add_people(PEOPLE)
@@ -422,7 +422,7 @@ def test_house_votes_connector_satisfies_the_connector_protocol() -> None:
 
 
 def test_it_refuses_a_congress_outside_the_supported_range(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(house_votes, "FIRST_CONGRESS", 108)
+    monkeypatch.setattr(house_votes, "FIRST_VOTES_CONGRESS", 108)
     monkeypatch.setattr(house_votes, "LAST_CONGRESS", 119)
     with pytest.raises(ValueError, match="108-119"):
         HouseVotesConnector([500])
