@@ -1,5 +1,9 @@
 # Project state and handoff
 
+**Ledger and data defects closed (2026-12-19, operator approved).**
+- ACS 2024 tables B17009 and B25005: the retained files were 247-byte "Request Rejected" pages. Fresh downloads from the Census Bureau registered as artifact version 2 (46,281,955 and 11,432,673 bytes, equal to the published sizes); version 1 and its file stay as evidence. `pack-acs-districts --release-year 2024 --table B17009 --table B25005` then packed 880 rows (444 districts, 206,032 cells), 0 failed.
+- Stuck run `openstates.dump` (started 2026-12-17, no live process) closed with `expire-stale-runs --dataset openstates.dump`; nothing deleted. Still open from the Wave 0 list: `markets` source registration; 16 `skipped` housing artifacts.
+
 **Official votes widened to the 101st Congress (2026-12-19).** `FIRST_VOTES_CONGRESS = 101` (Senate menus verified from 1989, House Clerk XML verified from 1990; House 1989 files do not exist, reported as not published). Trial: Senate 107th loaded 633 roll calls, 63,300 member votes, 0 unresolved LIS ids, 5 with an empty normalized result (reported, loaded as published). Background run: Senate 101-106 then House 101-107 (`research-db sync-votes`). Congressional Record backfill and Congress.gov 93rd-105th bill crawl also still running; check `research-db run-report`.
 
 **Command center (2026-12-19, PR #219).**
