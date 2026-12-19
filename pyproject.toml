@@ -38,7 +38,7 @@ ops = [
 ]
 
 [project.scripts]
-research-db = "opendiscourse_research.cli:app"
+research-db = "opendiscourse_research.command_tracker:main"
 
 [dependency-groups]
 dev = [

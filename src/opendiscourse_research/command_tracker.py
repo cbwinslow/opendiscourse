@@ -1,0 +1,206 @@
+"""Command center: every ``research-db`` invocation is recorded and can be reviewed.
+
+``main`` is the console entry point. It wraps the Typer app, writes one
+``command_started`` and one ``command_finished`` event (duration, exit code, redacted
+arguments, failure traceback tail) to the telemetry log, and never changes what the
+command does or returns. ``command-report`` reads those events back to show slow,
+failing and unfinished commands. The log is local JSON lines (``telemetry.log_file``),
+so it needs no database and works on every platform.
+"""
+
+from __future__ import annotations
+
+import json
+import platform
+import sys
+import time
+import traceback
+import uuid
+from collections import defaultdict
+from collections.abc import Iterable, Sequence
+from contextlib import suppress
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from .telemetry import SLOW_SECONDS, emit, log_file, redact
+
+COMMAND_EVENTS = ("command_started", "command_finished")
+_TRACE_TAIL = 1500
+_current_id: str | None = None
+
+
+def command_name(argv: Sequence[str]) -> str:
+    """Leading words that are not options, e.g. ``ingest govinfo`` (at most two)."""
+    words: list[str] = []
+    for arg in argv:
+        if arg.startswith("-"):
+            break
+        words.append(arg)
+        if len(words) == 2:
+            break
+    return " ".join(words) or "(none)"
+
+
+def safe_argv(argv: Sequence[str]) -> list[str]:
+    """Arguments with secrets masked (``--api-key abc`` and ``--api-key=abc``)."""
+    out: list[str] = []
+    mask_next = False
+    for arg in argv:
+        if mask_next:
+            out.append("***")
+            mask_next = False
+            continue
+        lowered = arg.lower()
+        sensitive = any(word in lowered for word in ("key", "token", "secret", "password"))
+        if arg.startswith("--") and sensitive and "=" in arg:
+            out.append(arg.split("=", 1)[0] + "=***")
+        elif arg.startswith("--") and sensitive:
+            out.append(arg)
+            mask_next = True
+        else:
+            out.append(redact(arg))
+    return out
+
+
+def _exit_code(exc: SystemExit) -> int:
+    code = exc.code
+    if code is None:
+        return 0
+    return code if isinstance(code, int) else 1
+
+
+def run_tracked(call: Any, argv: Sequence[str]) -> int:
+    """Run ``call()`` while recording start, finish, duration and failures.
+
+    Returns the exit code. Exceptions from ``call`` propagate after being recorded.
+    """
+    global _current_id
+    command_id = _current_id = uuid.uuid4().hex[:12]
+    name = command_name(argv)
+    base = {
+        "command_id": command_id,
+        "command": name,
+        "argv": safe_argv(argv),
+        "python": platform.python_version(),
+        "os": platform.system(),
+    }
+    emit("command_started", message=name, **base)
+    started = time.monotonic()
+    exit_code = 0
+    error: str | None = None
+    try:
+        call()
+    except SystemExit as exc:
+        exit_code = _exit_code(exc)
+        raise
+    except BaseException:
+        exit_code = 1
+        error = redact("".join(traceback.format_exc()))[-_TRACE_TAIL:]
+        raise
+    finally:
+        seconds = round(time.monotonic() - started, 3)
+        fields: dict[str, Any] = {
+            "command_id": command_id,
+            "command": name,
+            "exit_code": exit_code,
+            "seconds": seconds,
+        }
+        if error:
+            fields["error"] = error
+        emit(
+            "command_finished",
+            level="error" if exit_code else ("warning" if seconds >= SLOW_SECONDS * 6 else "info"),
+            message=f"{name} exit={exit_code} {seconds}s",
+            **fields,
+        )
+    return exit_code
+
+
+def main() -> None:
+    """Console entry point for ``research-db``."""
+    from .cli import app
+
+    exit_code = 0
+    try:
+        run_tracked(app, sys.argv[1:])
+    except SystemExit as exc:
+        exit_code = _exit_code(exc)
+    sys.exit(exit_code)
+
+
+def read_events(since: datetime | None = None) -> Iterable[dict[str, Any]]:
+    """Command events from the log, oldest first; unreadable lines are skipped."""
+    path = log_file()
+    if not path.exists():
+        return
+    with path.open(encoding="utf-8", errors="replace") as handle:
+        for line in handle:
+            with suppress(ValueError):
+                record = json.loads(line)
+                if record.get("event") not in COMMAND_EVENTS:
+                    continue
+                if since and datetime.fromisoformat(record["at"]) < since:
+                    continue
+                yield record
+
+
+def build_report(*, days: int = 7, slow_seconds: float = 60.0, limit: int = 15) -> dict[str, Any]:
+    """Per-command totals, slowest and failed runs, and starts with no finish."""
+    since = datetime.now(UTC) - timedelta(days=days)
+    started: dict[str, dict[str, Any]] = {}
+    finished: dict[str, dict[str, Any]] = {}
+    for record in read_events(since):
+        cid = record["fields"].get("command_id")
+        if not cid:
+            continue
+        (started if record["event"] == "command_started" else finished)[cid] = record
+    per: dict[str, dict[str, Any]] = defaultdict(lambda: {"runs": 0, "failed": 0, "seconds": 0.0, "max": 0.0})
+    runs: list[dict[str, Any]] = []
+    for cid, record in finished.items():
+        f = record["fields"]
+        row = per[f["command"]]
+        row["runs"] += 1
+        row["failed"] += 1 if f.get("exit_code") else 0
+        row["seconds"] += f.get("seconds", 0.0)
+        row["max"] = max(row["max"], f.get("seconds", 0.0))
+        runs.append({"at": record["at"], "command_id": cid, **f})
+    unfinished = [
+        {"at": r["at"], "command_id": cid, "command": r["fields"]["command"]}
+        for cid, r in started.items()
+        if cid not in finished and cid != _current_id
+    ]
+    summary = [
+        {"command": name, "runs": v["runs"], "failed": v["failed"],
+         "avg_seconds": round(v["seconds"] / v["runs"], 2), "max_seconds": round(v["max"], 2)}
+        for name, v in sorted(per.items(), key=lambda item: -item[1]["runs"])
+    ]
+    return {
+        "window_days": days,
+        "commands": summary,
+        "failed": sorted((r for r in runs if r.get("exit_code")), key=lambda r: r["at"], reverse=True)[:limit],
+        "slow": sorted((r for r in runs if r["seconds"] >= slow_seconds), key=lambda r: -r["seconds"])[:limit],
+        "unfinished": unfinished[-limit:],
+        "log_file": str(log_file()),
+    }
+
+
+def render_text(report: dict[str, Any]) -> str:
+    """Human-readable command report."""
+    lines = [f"Commands, last {report['window_days']} days  (log: {report['log_file']})", ""]
+    if not report["commands"]:
+        return "\n".join([*lines, "No commands recorded yet."])
+    lines.append(f"{'command':34} {'runs':>5} {'fail':>5} {'avg s':>8} {'max s':>8}")
+    lines += [
+        f"{c['command'][:34]:34} {c['runs']:>5} {c['failed']:>5} {c['avg_seconds']:>8} {c['max_seconds']:>8}"
+        for c in report["commands"]
+    ]
+    if report["failed"]:
+        lines += ["", "Failed:"]
+        lines += [f"  {r['at'][:19]}  {r['command']}  exit {r['exit_code']}  {r['command_id']}" for r in report["failed"]]
+    if report["slow"]:
+        lines += ["", "Slow:"]
+        lines += [f"  {r['at'][:19]}  {r['command']}  {r['seconds']}s  {r['command_id']}" for r in report["slow"]]
+    if report["unfinished"]:
+        lines += ["", "Started but not finished (still running, or killed/crashed):"]
+        lines += [f"  {r['at'][:19]}  {r['command']}  {r['command_id']}" for r in report["unfinished"]]
+    return "\n".join(lines)
