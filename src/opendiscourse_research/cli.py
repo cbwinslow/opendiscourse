@@ -1222,6 +1222,19 @@ def district_metrics_command(
     typer.echo(json.dumps({"district": district, "period": registry["period"], "metrics": out}, indent=2, default=str))
 
 
+@app.command("command-report")
+def command_report_command(
+    days: int = typer.Option(7, help="Look back this many days."),
+    slow_seconds: float = typer.Option(60.0, help="Flag commands slower than this."),
+    as_json: bool = typer.Option(False, "--json", help="Machine-readable output."),
+) -> None:
+    """Show recorded research-db commands: totals, failures, slow and unfinished runs."""
+    from . import command_tracker
+
+    report = command_tracker.build_report(days=days, slow_seconds=slow_seconds)
+    typer.echo(json.dumps(report, indent=2, default=str) if as_json else command_tracker.render_text(report))
+
+
 @app.command("run-report")
 def run_report_command(
     days: int = typer.Option(7, "--days", min=1, max=365, help="Look-back window."),

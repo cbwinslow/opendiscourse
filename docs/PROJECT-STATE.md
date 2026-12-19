@@ -1,5 +1,9 @@
 # Project state and handoff
 
+**Command center (2026-12-19, PR #219).**
+- Every `research-db` command now records start, finish, duration, exit code, redacted arguments (secrets and URL credentials/query strings removed) and a failure trace tail to the telemetry log; `research-db command-report` shows totals, failures, slow and unfinished runs. Entry point is `command_tracker.main`; no migration, no database needed. Documented in `docs/telemetry.md`.
+- **Open:** a database-backed copy of command events for cross-machine history, a dashboard/alerting layer, and direct `python -m` module runs are not covered.
+
 **Operating mode changed: coverage-first (2026-12-19, operator).** Audit, mindset, 8-wave plan, link model, storage tiers and command-center design are in `docs/MASTER-PLAN.md`; decision in ADR 0007; rules in `AGENTS.md` "Operating mode" (standing approval for official-government downloads up to 100 GB per source with a 300 GB free-space floor; licensed/non-government sources still ask). Audit findings: bills/votes only 108th-119th (Voteview all), boundaries 2024 only, ACS 2021-2024 only, FEC staged not promoted, LODES one state. **Next:** Wave 0 (command center, charters, cold-tier base, bootstrap profiles, three defect fixes) then Wave 1 geography spine. Unverified items are labelled in the plan and are confirmed at each wave's capacity preview.
 
 **Database tests on macOS and Windows in CI (2026-12-19, PR #217).**
