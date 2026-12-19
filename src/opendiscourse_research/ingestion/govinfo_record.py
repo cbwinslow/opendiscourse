@@ -13,6 +13,7 @@ matched. Bill references carry congress, type and number as printed by GPO.
 from __future__ import annotations
 
 import hashlib
+import html
 import io
 import re
 import zipfile
@@ -31,6 +32,7 @@ from ..db import connect
 from ..providers.govinfo_record import GovInfoRecordClient
 from ..repositories.legislation import register_artifact
 from .base import IngestionRun
+from .bill_chunks import _split_text, estimate_tokens
 from .connector import ConnectorContext
 
 SOURCE_ID = "govinfo.congressional_record"
@@ -64,13 +66,33 @@ class Granule:
     html_member: str | None
     html_sha256: str | None
     html_bytes: int
+    text: str = ""
 
 
 def _t(text: str | None) -> str:
     return _WS.sub(" ", text or "").strip()
 
 
-def parse_issue(issue: str, content: bytes) -> list[Granule]:
+_TAGS = re.compile(r"<[^>]+>")
+
+
+def html_to_text(raw: bytes) -> str:
+    """Plain text of a GovInfo granule page (a ``<pre>`` block); keeps line breaks and page markers."""
+    text = html.unescape(_TAGS.sub("", raw.decode("utf-8", errors="replace"))).replace("\x00", "")
+    return "\n".join(line.rstrip() for line in text.splitlines()).strip()
+
+
+def slim_zip(content: bytes) -> bytes:
+    """Rebuild an issue zip without the PDF renditions (about 99% of its bytes); text and metadata stay."""
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(content)) as src, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as dst:
+        for info in src.infolist():
+            if not info.filename.lower().endswith(".pdf"):
+                dst.writestr(info, src.read(info), zipfile.ZIP_DEFLATED)
+    return out.getvalue()
+
+
+def parse_issue(issue: str, content: bytes, *, with_text: bool = False) -> list[Granule]:
     """Parse one issue zip into granules; raises ValueError if it is not a CREC issue."""
     try:
         bundle = zipfile.ZipFile(io.BytesIO(content))
@@ -115,7 +137,7 @@ def parse_issue(issue: str, content: bytes) -> list[Granule]:
             if b.get("type") and b.get("number")
         )
         member = html_members.get(access_id)
-        html = bundle.read(member) if member else None
+        html_raw = bundle.read(member) if member else None
         congress = next(
             (int(m.get("congress")) for m in item.iter(f"{NS}congMember") if m.get("congress")),
             None,
@@ -139,8 +161,9 @@ def parse_issue(issue: str, content: bytes) -> list[Granule]:
                 bills=bills,
                 congress=congress,
                 html_member=member,
-                html_sha256=hashlib.sha256(html).hexdigest() if html else None,
-                html_bytes=len(html) if html else 0,
+                html_sha256=hashlib.sha256(html_raw).hexdigest() if html_raw else None,
+                html_bytes=len(html_raw) if html_raw else 0,
+                text=html_to_text(html_raw) if (with_text and html_raw) else "",
             )
         )
     return out
@@ -158,13 +181,21 @@ class GovInfoRecordConnector:
         limit: int = 1,
         client: GovInfoRecordClient | None = None,
         retain_dir: Path | None = None,
+        issues: list[str] | None = None,
+        slim: bool = False,
+        with_text: bool = False,
+        max_issues: int = MAX_PILOT_ISSUES,
     ) -> None:
         if year < 1994 or year > 2100:
             raise ValueError(f"Congressional Record year out of range: {year}")
-        if limit < 1 or limit > MAX_PILOT_ISSUES:
-            raise ValueError(f"limit must be between 1 and {MAX_PILOT_ISSUES}, got {limit}")
+        if limit < 1 or limit > max_issues:
+            raise ValueError(f"limit must be between 1 and {max_issues}, got {limit}")
         self.year = year
         self.limit = limit
+        self._explicit = issues
+        self.slim, self.with_text = slim, with_text
+        self._retained: dict[str, bytes] = {}
+        self._original: dict[str, tuple[str, int]] = {}
         self._client = client or GovInfoRecordClient()
         self._owns_client = client is None
         self.retain_dir = retain_dir or (
@@ -181,12 +212,18 @@ class GovInfoRecordConnector:
     def _path(self, issue: str) -> Path:
         return self.retain_dir / str(self.year) / f"{issue}.zip"
 
+    def _artifact_meta(self, issue: str) -> dict[str, Any]:
+        meta: dict[str, Any] = {"issue": issue, "year": self.year}
+        if self.slim:  # PDFs omitted; the publisher's original bytes are identified, not kept
+            meta.update(retention="text_only_no_pdf", original_sha256=self._original[issue][0], original_bytes=self._original[issue][1])
+        return meta
+
     def discover(self, ctx: ConnectorContext) -> ConnectorContext:
         ctx.artifact_urls = (self._client.sitemap_url(self.year),)
         return ctx
 
     def select(self, ctx: ConnectorContext) -> ConnectorContext:
-        self._issues = self._client.list_issues(self.year)[: self.limit]
+        self._issues = list(self._explicit) if self._explicit else self._client.list_issues(self.year)[: self.limit]
         if not self._issues:
             raise ValueError(f"GovInfo sitemap lists no Congressional Record issues for {self.year}")
         ctx.selected_ids = tuple(self._issues)
@@ -215,7 +252,10 @@ class GovInfoRecordConnector:
         try:
             for issue in self._issues:
                 self._content[issue] = self._client.fetch_issue(issue)
-                self._checksums[issue] = hashlib.sha256(self._content[issue]).hexdigest()
+                original = hashlib.sha256(self._content[issue]).hexdigest()
+                self._original[issue] = (original, len(self._content[issue]))
+                self._retained[issue] = slim_zip(self._content[issue]) if self.slim else self._content[issue]
+                self._checksums[issue] = hashlib.sha256(self._retained[issue]).hexdigest()
         finally:
             if self._owns_client:
                 self._client.close()
@@ -227,7 +267,7 @@ class GovInfoRecordConnector:
             dest = retained_path(self._path(issue), self._checksums[issue])
             dest.parent.mkdir(parents=True, exist_ok=True)
             if not dest.exists():
-                dest.write_bytes(self._content[issue])
+                dest.write_bytes(self._retained[issue])
             reg = register_artifact(
                 SOURCE_ID,
                 self._client.issue_url(issue),
@@ -235,9 +275,9 @@ class GovInfoRecordConnector:
                 f"govinfo-crec/{issue}",
                 status="downloaded",
                 checksum_sha256=self._checksums[issue],
-                bytes_downloaded=len(self._content[issue]),
+                bytes_downloaded=len(self._retained[issue]),
                 content_type="application/zip",
-                metadata={"issue": issue, "year": self.year},
+                metadata=self._artifact_meta(issue),
             )
             self._artifact_ids[issue] = (
                 str(reg["artifact_id"]) if isinstance(reg, dict) else str(reg)
@@ -246,7 +286,9 @@ class GovInfoRecordConnector:
 
     def stage(self, ctx: ConnectorContext) -> ConnectorContext:
         for issue in self._issues:
-            self._granules.extend(parse_issue(issue, self._content[issue]))
+            self._granules.extend(parse_issue(issue, self._content[issue], with_text=self.with_text))
+            if self.slim:  # keep memory flat across a batch: the issue bytes are no longer needed
+                self._content[issue] = b""
         return ctx
 
     def normalize(self, ctx: ConnectorContext) -> ConnectorContext:
@@ -265,7 +307,7 @@ class GovInfoRecordConnector:
             SOURCE_ID, mode="backfill", parameters={"year": self.year, "limit": self.limit}
         )
         self._run.__enter__()
-        inserted = updated = 0
+        inserted = updated = chunks_written = 0
         with connect() as conn:
             with conn.cursor() as cur:
                 for g in self._granules:
@@ -286,7 +328,7 @@ class GovInfoRecordConnector:
                         "checksum_sha256 = EXCLUDED.checksum_sha256, "
                         "artifact_id = EXCLUDED.artifact_id, congress = EXCLUDED.congress, "
                         "source_member = EXCLUDED.source_member, metadata = EXCLUDED.metadata "
-                        "RETURNING (xmax = 0) AS inserted",
+                        "RETURNING (xmax = 0) AS inserted, document_id",
                         (
                             DOCUMENT_TYPE,
                             g.access_id,
@@ -321,6 +363,8 @@ class GovInfoRecordConnector:
                         inserted += 1
                     else:
                         updated += 1
+                    if g.text:
+                        chunks_written += self._write_chunks(cur, row["document_id"], g.text)
                 for issue in self._issues:
                     register_artifact(
                         SOURCE_ID,
@@ -329,9 +373,9 @@ class GovInfoRecordConnector:
                         f"govinfo-crec/{issue}",
                         status="loaded",
                         checksum_sha256=self._checksums[issue],
-                        bytes_downloaded=len(self._content[issue]),
+                        bytes_downloaded=len(self._retained[issue]),
                         content_type="application/zip",
-                        metadata={"issue": issue, "year": self.year},
+                        metadata=self._artifact_meta(issue),
                         conn=conn,
                     )
             conn.commit()
@@ -343,6 +387,7 @@ class GovInfoRecordConnector:
             "bill_references": sum(len(g.bills) for g in self._granules),
             "documents_inserted": inserted,
             "documents_updated": updated,
+            "chunks_written": chunks_written,
             "artifact_ids": dict(self._artifact_ids),
         }
         self._run.record_count = len(self._granules)
@@ -350,6 +395,20 @@ class GovInfoRecordConnector:
             "core.document", f"govinfo-crec:{self.year}", inserted=inserted, updated=updated
         )
         return ctx
+
+    @staticmethod
+    def _write_chunks(cur: Any, document_id: Any, text: str) -> int:
+        """Replace one granule's derived chunks (about 350 words, 40 overlap); the text is the retained HTML."""
+        cur.execute("DELETE FROM core.document_chunk WHERE document_id = %s", (document_id,))
+        rows = []
+        for ordinal, (piece, start, end) in enumerate(_split_text(text, 350, 40)):
+            rows.append((document_id, ordinal, piece, estimate_tokens(piece), hashlib.sha256(piece.encode()).hexdigest(), Jsonb({"char_start": start, "char_end": end})))
+        cur.executemany(
+            "INSERT INTO core.document_chunk (document_id, ordinal, text, token_count, checksum_sha256, metadata) "
+            "VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING",
+            rows,
+        )
+        return len(rows)
 
     def checkpoint(self, ctx: ConnectorContext) -> ConnectorContext:
         if self._run is None:
@@ -361,3 +420,49 @@ class GovInfoRecordConnector:
             self._run.__exit__(None, None, None)
         self._run = None
         return ctx
+
+
+def backfill(
+    from_year: int,
+    to_year: int,
+    *,
+    batch: int = 6,
+    client: GovInfoRecordClient | None = None,
+    retain_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Load every Congressional Record issue for ``from_year``..``to_year``; resumable, text-only retention.
+
+    Issues already loaded (artifact status ``loaded``) are skipped, so a rerun picks up where it stopped.
+    PDFs are not kept (the publisher's checksum and size are recorded); text and metadata are.
+    """
+    from ..repositories.artifacts import get_current_artifact
+    from .connector import run_connector
+
+    shared = client or GovInfoRecordClient()
+    totals = {"issues_loaded": 0, "issues_skipped": 0, "granules": 0, "chunks": 0, "years": {}}
+    try:
+        for year in range(from_year, to_year + 1):
+            todo = []
+            for issue in shared.list_issues(year):
+                art = get_current_artifact(f"govinfo-crec/{issue}", dataset_id=SOURCE_ID)
+                if art and art.get("status") == "loaded":
+                    totals["issues_skipped"] += 1
+                else:
+                    todo.append(issue)
+            done = 0
+            for i in range(0, len(todo), batch):
+                part = todo[i : i + batch]
+                connector = GovInfoRecordConnector(
+                    year=year, limit=len(part), client=shared, retain_dir=retain_dir,
+                    issues=part, slim=True, with_text=True, max_issues=max(batch, len(part)),
+                )
+                run_connector(connector)
+                done += len(part)
+                totals["granules"] += connector.result["granules_parsed"]
+                totals["chunks"] += connector.result["chunks_written"]
+            totals["issues_loaded"] += done
+            totals["years"][year] = done
+    finally:
+        if client is None:
+            shared.close()
+    return totals

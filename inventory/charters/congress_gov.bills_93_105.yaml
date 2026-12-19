@@ -1,0 +1,16 @@
+source_id: congress.congress_gov_bills
+status: loading
+coverage:
+  vintages: ["93rd (1973) through 107th Congress via the Congress.gov API; 108th+ come from GovInfo BILLSTATUS"]
+  publisher_limits: "Verified 2026-12-19: API bill counts 93rd = 26,222, 100th = 11,278, 107th = 10,791. Full bill text from the 101st (1989) per an archived coverage page (unverified today). House roll-call votes endpoint returns nothing for the 100th and 107th; official votes before the 108th need another source (Voteview holds all)."
+grain: bill (with actions, cosponsors, subjects, summaries, related bills, text versions where served)
+keys: {person: "BioGuide", legislation: "congress+type+number"}
+entities: [bill, action, sponsor, subject, summary]
+size_estimate_gb: "small (JSON); the limit is the API rate"
+licence_terms: "Library of Congress API terms; key held by name in COURTLISTENER-style env setting congress_api_key"
+storage_tier: hot
+ingest: {connector: congress_bills.CongressBillsConnector, endpoint: "https://api.congress.gov/v3/bill/{congress}", resume: "bills already loaded are skipped", retry: "paced; recovery command for failed parts"}
+refresh: {cadence: none (closed congresses)}
+verification: ["loaded bill count per congress against the API pagination count"]
+reporting_uses: ["historical bill analysis, sponsorship networks"]
+risks: ["observed pace about 10 bills per minute (about 5,000 API calls per hour limit), so 93rd-105th (about 150,000 bills) takes about 9 days; an official bulk source would be faster but none was verified (GovTrack bulk blocked over HTTP and rsync timed out; BICAM not confirmed)"]

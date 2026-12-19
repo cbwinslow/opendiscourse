@@ -71,7 +71,7 @@ The existing `contracts/`, `fields/` and `dataset-roadmap.yaml` stay; the charte
 
 - **Hot (Postgres `core`/`fact`):** typed, indexed, researcher contract. Everything under about 100 M rows or queried by joins.
 - **Warm (Postgres `stage` + retained files in `DATA_ROOT`):** provenance copy, rebuildable.
-- **Cold (Parquet in `DATA_ROOT/parquet`, queried with DuckDB, registered in the catalog):** very large append-only
+- **Cold tier (NOT adopted; operator chose one database, see ADR 0007 amendment; only if a measured need appears):** very large append-only
   bulk (ACS packed series for old years, FEC individual contributions, LODES, CBP detail, CourtListener text). A
   view or foreign table exposes it next to hot data. Decision and alternatives: ADR 0007.
 - **Budget:** keep at least 300 GB free on the data volume; preview must show free space after load. At today's usage

@@ -1,6 +1,6 @@
 # ADR 0007: Coverage-first loading and storage tiers
 
-Status: accepted (operator direction 2026-12-19). Supersedes the story-by-story slicing habit; keeps ADR 0001/0002.
+Status: accepted (operator direction 2026-12-19). **Amended 2026-12-19: one database. PostgreSQL only; the cold Parquet/DuckDB tier (decision 3) is NOT adopted and stays a measured-need option.** Supersedes the story-by-story slicing habit; keeps ADR 0001/0002.
 
 ## Decision
 1. Plan every source for its full publisher history before coding (`inventory/charters/`, `docs/MASTER-PLAN.md`).
@@ -18,3 +18,12 @@ Chosen B. Revisit if cross-engine joins prove slow; first remedy is materialisin
 
 ## Consequences
 New `parquet` Connector base and catalog registration (Wave 0); capacity preview reports free space after load; evidence files are never deleted to save space.
+
+## Amendment: one database (operator, 2026-12-19)
+The operator wants a single database and uses DataGrip. Decision: PostgreSQL only. Compression levers, cheapest first:
+1. `ALTER TABLE ... SET (toast_tuple_target)` and `default_toast_compression = lz4` (PostgreSQL 17 here defaults to `pglz`; lz4 is faster and usually smaller for large text such as debate and bill text). Applies to new values.
+2. Keep wide numeric series packed (already done for ACS), and drop unused indexes (`research-db schema-audit`).
+3. Partition very large facts by year so old partitions can be compressed, moved to another disk, or detached.
+4. Volume-level compression (btrfs `compress=zstd` or ZFS `lz4`/`zstd`) on a separate volume for the PostgreSQL data directory or tablespace; the host is ext4 today, so this is a storage change, not a database change.
+5. Columnar extensions (Citus columnar, pg_duckdb) are not installed here; evaluate only if 1-4 fail.
+ClickHouse and DuckDB are not adopted: they lack PostGIS, row-level constraints and the existing provenance/Connector tables, and a second engine doubles operations. DataGrip supports DuckDB through a JDBC driver (believed, unverified), but SQL dialect differences apply (DuckDB is not PostgreSQL-compatible in full).
