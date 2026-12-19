@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
@@ -27,6 +28,9 @@ _DB_FILES = {
 # first database test's setup. It took 109 s on the operator's disks, past the 60 s
 # per-test limit in pyproject.toml, so database tests get their own limit.
 DB_TIMEOUT_SECONDS = 300
+
+# Tests without a database must fail to connect quickly (a Windows localhost can hang for minutes).
+os.environ.setdefault("PGCONNECT_TIMEOUT", "3")
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
