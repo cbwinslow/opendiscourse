@@ -70,19 +70,12 @@ jobs:
       - name: Install PostgreSQL 17 and PostGIS (macOS)
         if: runner.os == 'macOS'
         run: |
-          brew install postgresql@17 postgis
-          GP=$(brew --prefix postgis)
-          echo "postgis files:"; find "$GP" -name 'postgis*.control' -o -name 'postgis-3*' | head -20
-          # Homebrew's postgis may target another PostgreSQL; link its extension files into 17.
-          for dir in "$GP"/share/postgresql@*/extension "$GP"/share/postgresql/extension; do
-            [ -d "$dir" ] && for f in "$dir"/*; do ln -sf "$f" /opt/homebrew/share/postgresql@17/extension/; done
-          done
-          for dir in "$GP"/lib/postgresql@*  "$GP"/lib/postgresql; do
-            [ -d "$dir" ] && for f in "$dir"/*; do ln -sf "$f" /opt/homebrew/lib/postgresql@17/; done
-          done
-          brew services start postgresql@17
-          for i in $(seq 1 30); do /opt/homebrew/opt/postgresql@17/bin/pg_isready && break; sleep 2; done
-          echo "OPENDISCOURSE_TEST_DATABASE_URL=postgresql://$(whoami)@localhost:5432/postgres" >> "$GITHUB_ENV"
+          # Postgres.app bundles PostgreSQL 17 with a matching PostGIS (Homebrew's PostGIS targets another version).
+          brew install --cask postgres-unofficial
+          B=/Applications/Postgres.app/Contents/Versions/17/bin
+          "$B/initdb" -D "$RUNNER_TEMP/pgdata" -U postgres --auth=trust -E UTF8
+          "$B/pg_ctl" -D "$RUNNER_TEMP/pgdata" -o "-p 5432" -l "$RUNNER_TEMP/pg.log" -w start
+          echo "OPENDISCOURSE_TEST_DATABASE_URL=postgresql://postgres@localhost:5432/postgres" >> "$GITHUB_ENV"
       - name: Install PostgreSQL 17 and PostGIS (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -91,7 +84,8 @@ jobs:
           $pg = "C:\Program Files\PostgreSQL\17"
           Invoke-WebRequest "https://download.osgeo.org/postgis/windows/pg17/postgis-bundle-pg17-3.7.0x64.zip" -OutFile postgis.zip
           Expand-Archive postgis.zip -DestinationPath postgis
-          Copy-Item -Recurse -Force (Get-ChildItem postgis -Directory | Select-Object -First 1).FullName\* $pg
+          $src = (Get-ChildItem postgis -Directory | Select-Object -First 1).FullName
+          Copy-Item -Recurse -Force "$src\*" $pg
           "OPENDISCOURSE_TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
       - name: Install test dependencies
         run: uv sync --locked --extra ingest --extra spatial
