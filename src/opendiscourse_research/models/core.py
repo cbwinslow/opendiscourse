@@ -2001,6 +2001,37 @@ def cbp_district_estimate_table():
     return fact_cbp_district_estimate
 
 
+fact_irs_soi_district_value = Table(
+    "irs_soi_district_value",
+    SQLModel.metadata,
+    Column("tax_year", SmallInteger, primary_key=True),
+    Column("congress", SmallInteger, nullable=False),
+    Column("state_fips", Text, primary_key=True),
+    Column("district_code", Text, primary_key=True),
+    Column("row_kind", Text, nullable=False),
+    Column("agi_stub", SmallInteger, primary_key=True),
+    Column("variable", Text, primary_key=True),
+    Column("value", Float(precision=53), nullable=False),
+    Column(
+        "source_artifact_id",
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("ingest.artifact.artifact_id"),
+        nullable=False,
+    ),
+    Column("source_ordinal", BigInteger, nullable=False),
+    Column("loaded_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
+    CheckConstraint("row_kind IN ('national', 'state_total', 'district')", name="irs_soi_row_kind_check"),
+    CheckConstraint("agi_stub BETWEEN 0 AND 10", name="irs_soi_agi_stub_check"),
+    Index("irs_soi_district_kind_idx", "tax_year", "row_kind", "state_fips"),
+    schema="fact",
+)
+
+
+def irs_soi_district_value_table():
+    """Return the IRS SOI congressional-district value fact table."""
+    return fact_irs_soi_district_value
+
+
 def acs_table_row_table():
     """Return the packed ACS table-row fact table (ADR-0006)."""
     return fact_acs_table_row
