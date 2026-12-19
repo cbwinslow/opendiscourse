@@ -1,0 +1,32 @@
+version: 1
+description: >-
+  USAspending.gov district award totals for federal fiscal years 2021 to 2025 through the public
+  spending_by_geography endpoint (https://api.usaspending.gov/api/v2/search/spending_by_geography/,
+  district layer, award level), one call per award group (contracts, grants, direct payments, loans,
+  other) and scope. Each call returns about 442 district rows (a few hundred KB); a full year is about
+  1 MB. Licence: federal government data published by the U.S. Treasury; cite the publisher.
+contracts:
+  - id: usaspendingawarddistricts
+    provider: treasury
+    dataset: usaspending.award_districts
+    kind: usaspending_award_districts
+    target: fact.award_district_total
+    cadence: daily
+    enabled: true
+    approval: approved
+    selection:
+      fiscal_years: [2021, 2022, 2023, 2024, 2025]
+      groups: [contracts, grants, direct_payments, loans, other]
+      scopes: [place_of_performance, recipient_location]
+      scope_note: district_totals_only_no_award_level_rows
+    storage:
+      stage_multiplier: 0.0
+      database_multiplier: 1.0
+      reserve_gib: 1
+    notes: >-
+      Districts come directly from the publisher, not a crosswalk (district_basis = publisher_direct).
+      UNVERIFIED: the API contract does not say whether a district is the one on the original award or
+      the current district. UNVERIFIED: the exact definition of total_outlays at award level. Both are
+      recorded as the publisher reports them. Obligations and outlays are never summed. Each row is a
+      dated snapshot because the data changes daily. Aggregates only: no recipient is identified. The
+      existing 200-award pilot (usaspending.awards) is separate and unchanged.
