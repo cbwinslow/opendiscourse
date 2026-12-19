@@ -1,0 +1,17 @@
+# Dataset charter: written BEFORE code. Copy to <source_id>.yaml. Planning layer above contracts/ and fields/.
+source_id: ""            # e.g. fec.bulk
+status: planned          # planned | researched | approved | loading | complete | publisher_limited
+coverage:
+  vintages: []           # EVERY vintage/congress/cycle/year the publisher offers
+  publisher_limits: ""   # the stated reason anything is missing; "unverified" if not confirmed
+grain: ""
+keys: {person: "", organisation: "", geography: "", time: "", legislation: ""}
+entities: []
+size_estimate_gb: null   # confirm at capacity preview
+licence_terms: ""        # quote the usage rule; "unverified" if not read
+storage_tier: hot        # hot | warm | cold (ADR 0007)
+ingest: {connector: "", endpoint: "", resume: "", retry: ""}
+refresh: {cadence: "", freshness_check: ""}
+verification: []         # publisher totals to reconcile
+reporting_uses: []
+risks: []
