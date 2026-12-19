@@ -607,3 +607,14 @@ providers:
           Nonprofits/NGOs resolve strictly by official 9-digit EIN into
           core.organization + core.organization_identifier (namespace='ein').
           Never name-matches NGO officers or directors to core.person.
+      - id: irs.soi_congressional
+        title: IRS Statistics of Income congressional-district tax statistics
+        access: Public unauthenticated IRS CSV and documentation guide (https://www.irs.gov/pub/irs-soi/{yy}incd.csv)
+        client: httpx
+        grain: tax year x state x district code x AGI bracket x variable
+        identifiers: [state FIPS, district code, tax year]
+        cadence: annual
+        priority: 1
+        notes: >-
+          Districts are tabulated on the Congress named in the year's guide (118th for
+          tax year 2023), so rows are not linked to 119th-Congress districts.

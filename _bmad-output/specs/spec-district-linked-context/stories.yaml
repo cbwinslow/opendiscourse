@@ -179,7 +179,7 @@ stories:
 
   - id: "10.9"
     title: Add IRS SOI congressional-district tax statistics
-    status: ready
+    status: done
     depends_on: ["10.6"]
     gate: slice_proven
     completion:
