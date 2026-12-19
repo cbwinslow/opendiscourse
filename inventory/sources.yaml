@@ -116,6 +116,14 @@ providers:
         identifiers: [state FIPS, district, NAICS, reference year]
         cadence: annual
         priority: 1
+      - id: census.lehd_lodes
+        title: LEHD Origin-Destination Employment Statistics (LODES) jobs by workplace, residence and commute
+        access: bulk per-state gzip CSV files from the LEHD server
+        client: httpx
+        grain: census block (aggregated to congressional district) x measure x year
+        identifiers: [block GEOID, district, year]
+        cadence: annual
+        priority: 2
       - id: census.business_patterns
         title: County Business Patterns and Nonemployer Statistics
         access: REST API and bulk files

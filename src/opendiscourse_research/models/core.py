@@ -2032,6 +2032,70 @@ def irs_soi_district_value_table():
     return fact_irs_soi_district_value
 
 
+fact_lodes_district_measure = Table(
+    "lodes_district_measure",
+    SQLModel.metadata,
+    Column("lodes_year", SmallInteger, primary_key=True),
+    Column(
+        "geography_id",
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("core.geography.geography_id"),
+        primary_key=True,
+    ),
+    Column(
+        "boundary_id",
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("core.geography_boundary.boundary_id"),
+    ),
+    Column("side", Text, primary_key=True),
+    Column("measure", Text, primary_key=True),
+    Column("jobs", BigInteger, nullable=False),
+    Column("blocks", Integer, nullable=False),
+    Column(
+        "source_artifact_id",
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("ingest.artifact.artifact_id"),
+        nullable=False,
+    ),
+    Column("loaded_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
+    CheckConstraint("side IN ('workplace', 'residence')", name="lodes_measure_side_check"),
+    schema="fact",
+)
+
+fact_lodes_district_flow = Table(
+    "lodes_district_flow",
+    SQLModel.metadata,
+    Column("lodes_year", SmallInteger, primary_key=True),
+    Column(
+        "home_geography_id",
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("core.geography.geography_id"),
+        primary_key=True,
+    ),
+    Column(
+        "work_geography_id",
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("core.geography.geography_id"),
+        primary_key=True,
+    ),
+    Column("measure", Text, primary_key=True),
+    Column("jobs", BigInteger, nullable=False),
+    Column(
+        "source_artifact_id",
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("ingest.artifact.artifact_id"),
+        nullable=False,
+    ),
+    Column("loaded_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
+    schema="fact",
+)
+
+
+def lodes_district_tables():
+    """Return the LODES district measure and flow fact tables."""
+    return fact_lodes_district_measure, fact_lodes_district_flow
+
+
 def acs_table_row_table():
     """Return the packed ACS table-row fact table (ADR-0006)."""
     return fact_acs_table_row

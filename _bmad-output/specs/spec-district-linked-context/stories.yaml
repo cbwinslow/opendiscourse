@@ -193,7 +193,7 @@ stories:
 
   - id: "10.10"
     title: Add LODES block employment and commuting context
-    status: ready
+    status: partial  # Alabama 2022 trial loaded; other states need approval
     depends_on: ["10.6"]
     gate: slice_proven
     completion:
