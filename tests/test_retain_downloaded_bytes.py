@@ -4,13 +4,17 @@ from __future__ import annotations
 
 import os
 import stat
+import sys
 from hashlib import sha256
 from pathlib import Path
 
 import pytest
 
 from opendiscourse_research import artifact_storage
-from opendiscourse_research.artifact_storage import retain_downloaded_bytes, retained_path
+from opendiscourse_research.artifact_storage import (
+    retain_downloaded_bytes,
+    retained_path,
+)
 
 BODY = b"publisher bytes"
 DIGEST = sha256(BODY).hexdigest()
@@ -25,7 +29,8 @@ def test_bytes_are_kept_readable_and_no_staging_file_remains(tmp_path: Path) -> 
 
     assert kept == _destination(tmp_path)
     assert kept.read_bytes() == BODY
-    assert stat.S_IMODE(kept.stat().st_mode) == 0o644
+    if sys.platform != "win32":  # Windows has no POSIX permission bits
+        assert stat.S_IMODE(kept.stat().st_mode) == 0o644
     assert [path.name for path in kept.parent.iterdir()] == [kept.name]
 
 

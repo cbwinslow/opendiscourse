@@ -33,7 +33,6 @@ jobs:
     # Windows and macOS run the same fast lane without bash, so anyone can run the project.
     name: portable (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    continue-on-error: true  # report-only until the first clean run; then make it required
     strategy:
       fail-fast: false
       matrix:
@@ -49,7 +48,7 @@ jobs:
       - name: Lint
         run: uv run ruff check src
       - name: Fast tests
-        run: uv run pytest -m "not db and not slow and not live and not e2e" -n auto --dist worksteal -v --tb=short -rfE
+        run: uv run pytest -m "not db and not slow and not live and not e2e" -n auto --dist worksteal
 
   test:
     runs-on: ubuntu-latest
