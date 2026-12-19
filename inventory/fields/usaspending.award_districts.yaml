@@ -1,0 +1,15 @@
+dataset: usaspending.award_districts
+audited_on: '2026-12-19'
+origin: >-
+  https://api.usaspending.gov/api/v2/search/spending_by_geography/ (HTTPS POST, no authentication), response
+  bodies retained in DATA_ROOT.
+capture:
+  whole_record: ingest.artifact JSON (each raw response, checksummed in DATA_ROOT)
+  notes: Every field the endpoint returns is typed or listed; population and per_capita come from the publisher and stay in the retained JSON.
+fields:
+  - {name: shape_code, status: typed, where: core.geography.geoid via fact.award_district_total.geography_id}
+  - {name: display_name, status: whole_record_only, reason: label; the code is the key}
+  - {name: aggregated_amount, status: typed, where: fact.award_district_total.obligated_amount}
+  - {name: total_outlays, status: typed, where: fact.award_district_total.outlay_amount}
+  - {name: population, status: whole_record_only, reason: publisher-supplied population; we use our own ACS figures}
+  - {name: per_capita, status: whole_record_only, reason: derived by the publisher from its population figure}

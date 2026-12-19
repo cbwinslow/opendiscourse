@@ -225,6 +225,17 @@ providers:
         identifiers: [award_id, transaction_id, recipient_uei]
         cadence: daily
         priority: 2
+      - id: usaspending.award_districts
+        title: USAspending award totals by congressional district
+        access: REST API (spending_by_geography, district layer, award level)
+        client: httpx
+        grain: fiscal year x award group x snapshot date x district x scope
+        identifiers: [district code, fiscal year, award group]
+        cadence: daily
+        priority: 1
+        notes: >-
+          Publisher-direct district totals; obligations and outlays are separate columns.
+          Whether the district is the original or current one is not stated by the API contract.
   - id: fbi
     name: FBI Crime Data Explorer
     auth: api_key_or_bulk

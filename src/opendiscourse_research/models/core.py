@@ -2096,6 +2096,49 @@ def lodes_district_tables():
     return fact_lodes_district_measure, fact_lodes_district_flow
 
 
+fact_award_district_total = Table(
+    "award_district_total",
+    SQLModel.metadata,
+    Column("fiscal_year", SmallInteger, primary_key=True),
+    Column("award_group", Text, primary_key=True),
+    Column("snapshot_date", Date, primary_key=True),
+    Column(
+        "geography_id",
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("core.geography.geography_id"),
+        primary_key=True,
+    ),
+    Column(
+        "boundary_id",
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("core.geography_boundary.boundary_id"),
+    ),
+    Column("scope", Text, primary_key=True),
+    Column("spending_level", Text, nullable=False),
+    Column("obligated_amount", Numeric(20, 2), nullable=False),
+    Column("outlay_amount", Numeric(20, 2)),
+    Column("district_basis", Text, nullable=False),
+    Column(
+        "source_artifact_id",
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("ingest.artifact.artifact_id"),
+        nullable=False,
+    ),
+    Column("loaded_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
+    CheckConstraint(
+        "scope IN ('place_of_performance', 'recipient_location')", name="award_district_scope_check"
+    ),
+    CheckConstraint("district_basis = 'publisher_direct'", name="award_district_basis_check"),
+    Index("award_district_boundary_idx", "boundary_id"),
+    schema="fact",
+)
+
+
+def award_district_total_table():
+    """Return the award district total fact table."""
+    return fact_award_district_total
+
+
 def acs_table_row_table():
     """Return the packed ACS table-row fact table (ADR-0006)."""
     return fact_acs_table_row

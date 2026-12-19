@@ -1327,6 +1327,24 @@ def load_govinfo_record_command(
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
 
 
+@app.command("load-award-districts")
+def load_award_districts_command(
+    fiscal_year: int = typer.Option(2025, "--fiscal-year", min=2021, max=2025, help="Federal fiscal year (2021-2025 approved)."),
+    both_scopes: bool = typer.Option(False, "--both-scopes", help="Also load totals by recipient location, not only place of performance."),
+) -> None:
+    """Load USAspending award totals by congressional district (small API calls, about 1 MB per year)."""
+    from .ingestion.award_district import AwardDistrictConnector
+
+    scopes = ("place_of_performance", "recipient_location") if both_scopes else ("place_of_performance",)
+    try:
+        connector = AwardDistrictConnector(fiscal_year=fiscal_year, scopes=scopes)
+        run_connector(connector)
+    except (OSError, RuntimeError, ValueError) as exc:
+        typer.secho(f"load-award-districts failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
+
+
 @app.command("load-lodes")
 def load_lodes_command(
     state: str = typer.Option("al", "--state", help="Two-letter state code; one state per run (Alabama trial is ~17 MB)."),
