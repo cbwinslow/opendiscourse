@@ -49,7 +49,7 @@ jobs:
       - name: Lint
         run: uv run ruff check src
       - name: Fast tests
-        run: uv run pytest -m "not db and not slow and not live and not e2e" -n auto --dist worksteal
+        run: uv run pytest -m "not db and not slow and not live and not e2e" -n auto --dist worksteal -v --tb=short -rfE
 
   test:
     runs-on: ubuntu-latest
