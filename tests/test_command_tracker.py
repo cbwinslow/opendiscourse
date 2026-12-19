@@ -85,3 +85,14 @@ def test_cli_command_report_runs(tmp_path):
     result = CliRunner().invoke(app, ["command-report", "--json"])
     assert result.exit_code == 0
     assert json.loads(result.output)["commands"][0]["command"] == "run-report"
+
+
+def test_url_credentials_query_and_fragment_are_removed():
+    out = ct.safe_argv(["storage-preview", "--url", "https://user:pw@example.invalid/data?signature=v#frag"])
+    assert out[-1] == "https://example.invalid/data"
+
+
+def test_unfinished_is_shown_even_when_nothing_finished():
+    ct.emit("command_started", message="x", command_id="abc", command="x", argv=[])
+    text = ct.render_text(ct.build_report(days=1))
+    assert "No commands recorded yet" not in text and "abc" in text

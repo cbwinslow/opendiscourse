@@ -41,6 +41,15 @@ def command_name(argv: Sequence[str]) -> str:
     return " ".join(words) or "(none)"
 
 
+def _strip_url_secrets(arg: str) -> str:
+    """Drop user:password@, query string and fragment from any URL in ``arg``."""
+    prefix, _, rest = arg.partition("://")
+    host_part = rest.split("?", 1)[0].split("#", 1)[0]
+    if "@" in host_part.split("/", 1)[0]:
+        host_part = host_part.split("@", 1)[1]
+    return f"{prefix}://{host_part}"
+
+
 def safe_argv(argv: Sequence[str]) -> list[str]:
     """Arguments with secrets masked (``--api-key abc`` and ``--api-key=abc``)."""
     out: list[str] = []
@@ -57,6 +66,8 @@ def safe_argv(argv: Sequence[str]) -> list[str]:
         elif arg.startswith("--") and sensitive:
             out.append(arg)
             mask_next = True
+        elif "://" in arg:
+            out.append(redact(_strip_url_secrets(arg)))
         else:
             out.append(redact(arg))
     return out
@@ -187,9 +198,10 @@ def build_report(*, days: int = 7, slow_seconds: float = 60.0, limit: int = 15) 
 def render_text(report: dict[str, Any]) -> str:
     """Human-readable command report."""
     lines = [f"Commands, last {report['window_days']} days  (log: {report['log_file']})", ""]
-    if not report["commands"]:
+    if not report["commands"] and not report["unfinished"]:
         return "\n".join([*lines, "No commands recorded yet."])
-    lines.append(f"{'command':34} {'runs':>5} {'fail':>5} {'avg s':>8} {'max s':>8}")
+    if report["commands"]:
+        lines.append(f"{'command':34} {'runs':>5} {'fail':>5} {'avg s':>8} {'max s':>8}")
     lines += [
         f"{c['command'][:34]:34} {c['runs']:>5} {c['failed']:>5} {c['avg_seconds']:>8} {c['max_seconds']:>8}"
         for c in report["commands"]
