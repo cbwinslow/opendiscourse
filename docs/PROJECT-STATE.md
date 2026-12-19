@@ -1,5 +1,10 @@
 # Project state and handoff
 
+**Database tests on macOS and Windows in CI (2026-12-19, PR #217).**
+- New CI job `portable-db` runs `pytest -m "db or integration"` (490 tests) against a locally installed PostgreSQL 17 + PostGIS: macOS via the Postgres.app cask (Homebrew's PostGIS is built for a different PostgreSQL version), Windows via the Chocolatey `postgresql17` package plus the pinned OSGeo `postgis-bundle-pg17-3.7.0x64.zip`, with local trust auth on that throwaway runner. Both pass. Needs no Docker.
+- Third-party downloads can break this job (Chocolatey, OSGeo, Postgres.app); if it flakes, pin or mirror them rather than ignoring it.
+- **Open:** a clean-machine run of `docs/citizen-checkout.md` on Windows/macOS; `scripts/ops/*` stay Linux-only.
+
 **Story 10.11 done: USAspending award totals by congressional district, FY2021-2025 (2026-12-19).**
 - Source verified live: the public `spending_by_geography` endpoint (district layer, award level) returns publisher-aggregated obligations (`aggregated_amount`) and outlays (`total_outlays`) per district in one call (about 442 rows, a few hundred KB; about 1 MB per fiscal year). District codes are 4-digit and match our 119th-era geographies exactly, so `district_basis = publisher_direct` (no crosswalk). The 200-award pilot (`usaspending.awards`) is unchanged; the optional `usaspending-orm` adapter was not needed because the direct endpoint covers district totals.
 - `research-db load-award-districts --fiscal-year Y [--both-scopes]` (Connector `ingestion/award_district.py`, source `usaspending.award_districts`) retains each raw response and loads 5 award groups (contracts, grants, direct payments, loans, other) for place of performance into new `fact.award_district_total` (migration `c9a5e3b7d146`): about 2,200 rows per year, 11,000+ rows for FY2021-2025. Obligations and outlays are separate columns, never summed. Rows are dated snapshots.

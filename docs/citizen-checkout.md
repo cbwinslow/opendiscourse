@@ -59,5 +59,5 @@ Rules that always hold:
 The checkout, ingest and export commands are plain Python (`uv run research-db ...`) and are tested on
 Linux, Windows and macOS in CI (fast lane). Upstream helpers: `uv run research-db bootstrap-upstream` (needs `git`).
 Linux-only, optional server operations: `scripts/ops/` (backup, restore drill, PostgreSQL tuning, systemd timers).
-You need a PostgreSQL 17 + PostGIS server reachable by `DATABASE_URL`; database tests are not run on Windows/macOS in CI.
+You need a PostgreSQL 17 + PostGIS server reachable by `DATABASE_URL`; CI also runs the database tests on Windows and macOS against a local PostgreSQL 17 + PostGIS (see `.github/workflows/test.yml`, job `portable-db`, for the exact install steps).
 

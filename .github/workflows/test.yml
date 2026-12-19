@@ -54,7 +54,6 @@ jobs:
     # Database tests against a locally installed PostgreSQL 17 + PostGIS (no Docker on these runners).
     name: portable-db (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    continue-on-error: true  # experimental until the first clean run on each OS
     strategy:
       fail-fast: false
       matrix:
@@ -101,7 +100,7 @@ jobs:
       - name: Install test dependencies
         run: uv sync --locked --extra ingest --extra spatial
       - name: Database tests
-        run: uv run --extra ingest --extra spatial pytest -m "db or integration" -v --tb=short -rfE
+        run: uv run --extra ingest --extra spatial pytest -m "db or integration"
 
   test:
     runs-on: ubuntu-latest
