@@ -122,4 +122,3 @@ def run_mcp(name: str, root: Path | None = None) -> int:
     if executable is None:
         raise RuntimeError(f"{argv[0]} is not installed or not on PATH")
     return subprocess.run([executable, *argv[1:]], cwd=cwd, check=False).returncode
-
