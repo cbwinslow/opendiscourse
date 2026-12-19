@@ -32,6 +32,7 @@ from .repositories.artifacts import current_artifact_table, get_current_artifact
 from .repositories.coverage import loaded_counts
 
 FIRST_CONGRESS = 108
+FIRST_VOTES_CONGRESS = 101  # official Clerk/Senate roll-call XML: Senate menus from 1989, House files from 1990
 LAST_CONGRESS = 119
 FIRST_BILLS_CONGRESS = 113
 BILL_TYPES = ("hconres", "hjres", "hr", "hres", "s", "sconres", "sjres", "sres")

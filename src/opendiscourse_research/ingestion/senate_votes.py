@@ -17,7 +17,7 @@ from collections.abc import Callable, Sequence
 from datetime import date
 from typing import Any
 
-from ..coverage import FIRST_CONGRESS, LAST_CONGRESS
+from ..coverage import FIRST_CONGRESS, FIRST_VOTES_CONGRESS, LAST_CONGRESS
 from ..providers.remote_roll import RemoteRoll
 from ..providers.senate import PACE_SECONDS, SenateRemoteRoll, SenateVotes
 from ..repositories.votes import (
@@ -41,6 +41,7 @@ SOURCE_ID = "congress.senate_votes"
 
 __all__ = [
     "FIRST_CONGRESS",
+    "FIRST_VOTES_CONGRESS",
     "LAST_CONGRESS",
     "SOURCE_ID",
     "SenateVotesConnector",
@@ -107,7 +108,7 @@ class SenateVotesConnector(RollCallVotesConnector):
         self._bills_linked = 0
 
     def _bounds(self) -> tuple[int, int]:
-        return FIRST_CONGRESS, LAST_CONGRESS
+        return FIRST_VOTES_CONGRESS, LAST_CONGRESS
 
     def _list_numbers(self, congress: int, year: int) -> list[int]:
         return self._remote.roll_numbers(congress, session_of(congress, year), year)  # type: ignore[no-any-return]
