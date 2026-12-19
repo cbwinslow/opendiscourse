@@ -90,6 +90,9 @@ jobs:
           robocopy $src $pg /E /XC /XN /XO /NFL /NDL /NJH /NJS
           if ($LASTEXITCODE -ge 8) { exit $LASTEXITCODE }
           $global:LASTEXITCODE = 0  # robocopy's 1 means 'files copied', not failure
+          # Throwaway CI server: trust local connections so the test URL needs no password.
+          $hba = Get-ChildItem "$pg\data\pg_hba.conf"
+          (Get-Content $hba) -replace 'scram-sha-256|md5', 'trust' | Set-Content $hba
           Start-Service postgresql-x64-17
           "OPENDISCOURSE_TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
       - name: Install test dependencies
