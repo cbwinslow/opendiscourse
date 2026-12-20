@@ -11,16 +11,18 @@ it changes facts or deletes evidence.
 
 from __future__ import annotations
 
+import ctypes
 import html
+import os
 import statistics
 from collections import defaultdict
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from psycopg import Connection
 
-from .command_tracker import build_report as command_report
+from .command_tracker import current_command_id, read_events
 
 # Maximum days since a dataset's last success before it counts as stale, by catalog
 # refresh_cadence text. Cadences not listed here are reported as "not assessed" so an
@@ -250,6 +252,106 @@ def dataset_freshness(datasets: list[dict[str, Any]], now: datetime) -> list[dic
     return out
 
 
+def _windows_process_alive(pid: int) -> bool | None:
+    """Windows liveness via OpenProcess/GetExitCodeProcess.
+
+    ``os.kill(pid, 0)`` must never be used here: on Windows any signal other than
+    Ctrl-C/Ctrl-Break terminates the target, so probing would kill the process.
+    """
+    kernel32 = ctypes.windll.kernel32
+    process_query_limited_information = 0x1000
+    still_active = 259
+    error_access_denied = 5
+    handle = kernel32.OpenProcess(process_query_limited_information, False, pid)
+    if not handle:
+        return kernel32.GetLastError() == error_access_denied
+    try:
+        code = ctypes.c_ulong()
+        if not kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
+            return None
+        return code.value == still_active
+    finally:
+        kernel32.CloseHandle(handle)
+
+
+def process_alive(pid: int) -> bool | None:
+    """Whether a process with this pid exists; ``None`` when the platform cannot say."""
+    if not isinstance(pid, int) or pid <= 0:
+        return None
+    if os.name == "nt":
+        try:
+            return _windows_process_alive(pid)
+        except (OSError, AttributeError, ctypes.ArgumentError):
+            return None
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return None
+
+
+def classify_unfinished(
+    events: list[dict[str, Any]],
+    *,
+    alive: Any = process_alive,
+    current_id: str | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+    """Split started-without-finish commands into crashed, still running and liveness-unknown.
+
+    A ``command_started`` without ``command_finished`` is only called crashed when the
+    recorded pid no longer exists. A live pid means the command is still running (long
+    loads run for days). Start events from before pids were recorded are listed as
+    liveness-unknown, never as anomalies. ``mcp-run`` servers run until stopped, so they
+    are skipped.
+    """
+    started: dict[str, dict[str, Any]] = {}
+    finished: set[str] = set()
+    for record in events:
+        fields = record.get("fields", {})
+        cid = fields.get("command_id")
+        if not cid or cid == current_id:
+            continue
+        if record.get("event") == "command_started":
+            started[cid] = record
+        elif record.get("event") == "command_finished":
+            finished.add(cid)
+    crashed: list[dict[str, Any]] = []
+    running: list[dict[str, Any]] = []
+    unverified: list[dict[str, Any]] = []
+    for cid, record in started.items():
+        if cid in finished:
+            continue
+        fields = record.get("fields", {})
+        command = fields.get("command", "")
+        if command.startswith("mcp-run"):
+            continue
+        entry = {"command_id": cid, "command": command, "at": record.get("at")}
+        pid = fields.get("pid")
+        if not isinstance(pid, int):
+            unverified.append(entry)
+            continue
+        state = alive(pid)
+        if state is False:
+            crashed.append(
+                {
+                    **entry,
+                    "kind": "crashed_command",
+                    "pid": pid,
+                    "detail": f"{command} started {str(record.get('at'))[:19]} and its process "
+                    f"(pid {pid}) is gone with no finish recorded ({cid})",
+                }
+            )
+        elif state is True:
+            running.append(entry)
+        else:
+            unverified.append(entry)
+    return crashed, running, unverified
+
+
 def build_anomalies(conn: Connection, *, days: int = 30, now: datetime | None = None) -> dict[str, Any]:
     """Collect every anomaly kind from the command, run and log ledgers."""
     now = now or datetime.now(UTC)
@@ -259,7 +361,8 @@ def build_anomalies(conn: Connection, *, days: int = 30, now: datetime | None = 
     datasets = conn.execute(_DATASETS, window).fetchall()
     stuck = conn.execute(_STUCK, window).fetchall()
     stale, unassessed = stale_datasets(datasets, now)
-    unfinished = command_report(days=days, limit=20)["unfinished"]
+    events = list(read_events(now - timedelta(days=days)))
+    crashed, running, unverified = classify_unfinished(events, current_id=current_command_id())
     anomalies: list[dict[str, Any]] = []
     anomalies += failure_streaks(commands)
     anomalies += slow_runs(commands)
@@ -276,21 +379,15 @@ def build_anomalies(conn: Connection, *, days: int = 30, now: datetime | None = 
         }
         for row in stuck
     ]
-    anomalies += [
-        {
-            "kind": "unfinished",
-            "name": row["command"],
-            "command_id": row["command_id"],
-            "at": row["at"],
-            "detail": f"{row['command']} started {row['at'][:19]} and never finished ({row['command_id']})",
-        }
-        for row in unfinished
-    ]
+    for item in crashed:
+        anomalies.append({"kind": "crashed_command", "name": item["command"], **item})
     return {
         "window_days": days,
         "generated_at": now.isoformat(),
         "anomalies": anomalies,
         "unassessed_cadence": unassessed,
+        "running_commands": running,
+        "unfinished_unverified": unverified,
     }
 
 
@@ -306,6 +403,13 @@ def render_anomalies_text(report: dict[str, Any]) -> str:
         lines.append(f"  [{item['kind']}] {item['detail']}")
     if counts:
         lines.append("  Totals: " + ", ".join(f"{k}={v}" for k, v in sorted(counts.items())))
+    if report.get("running_commands"):
+        lines.append(f"  {len(report['running_commands'])} commands are still running.")
+    if report.get("unfinished_unverified"):
+        lines.append(
+            f"  {len(report['unfinished_unverified'])} commands started without a finish event "
+            "and have no recorded process id (liveness unknown)."
+        )
     if report["unassessed_cadence"]:
         lines.append(
             f"  {len(report['unassessed_cadence'])} loaded datasets have a cadence wording "
@@ -339,7 +443,7 @@ def render_status_html(status: dict[str, Any]) -> str:
     commands = status["commands"]
     datasets = status["datasets"]
     stale = [d for d in datasets if d["state"] == "stale"]
-    slow_fail = sum(1 for a in anomalies if a["kind"] in {"repeated_failure", "stuck_run", "unfinished"})
+    slow_fail = sum(1 for a in anomalies if a["kind"] in {"repeated_failure", "stuck_run", "crashed_command"})
 
     def table(headers: list[str], rows: list[list[Any]], empty: str) -> str:
         if not rows:
@@ -358,11 +462,15 @@ def render_status_html(status: dict[str, Any]) -> str:
     dataset_rows = [
         [d["dataset_id"], d["refresh_cadence"], d["last_success"], d["age_days"], d["state"]] for d in datasets
     ]
+    running_rows = [
+        [c["command"], c["at"], c["command_id"]] for c in status.get("running_commands", [])
+    ]
     tiles = [
         ("Anomalies", len(anomalies)),
         ("Failing or stuck", slow_fail),
         ("Stale datasets", len(stale)),
         ("Commands shown", len(commands)),
+        ("Still running", len(status.get("running_commands", []))),
     ]
     tile_html = "".join(
         f'<div class="tile"><div class="num">{_esc(n)}</div><div class="lbl">{_esc(lbl)}</div></div>'
@@ -396,6 +504,9 @@ def render_status_html(status: dict[str, Any]) -> str:
 <div class="tiles">{tile_html}</div>
 <h2>Anomalies</h2>
 {table(["kind", "subject", "detail", "id"], anomaly_rows, "No anomalies found.")}
+<h2>Running commands</h2>
+{table(["command", "started", "command id"], running_rows, "No command is currently running.")}
+<p class="muted">{_esc(len(status.get("unfinished_unverified", [])))} started commands have no finish event and no recorded process id (liveness unknown).</p>
 <h2>Recent commands</h2>
 {table(["started", "command", "seconds", "exit", "command id"], command_rows, "No commands recorded in this window.")}
 <h2>Dataset freshness</h2>

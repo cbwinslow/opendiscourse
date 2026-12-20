@@ -12,7 +12,7 @@ Adding an event from new code: `from opendiscourse_research.telemetry import emi
 
 ## Command center (every `research-db` command)
 
-`research-db` now starts through `command_tracker.main`, so **every** command, not only ingestion runs, writes `command_started` and `command_finished` events to the same JSON-lines log: command name, redacted arguments, duration, exit code, Python/OS, and a redacted traceback tail on failure. It changes nothing about what a command does or returns, and a logging problem never stops a command.
+`research-db` now starts through `command_tracker.main`, so **every** command, not only ingestion runs, writes `command_started` and `command_finished` events to the same JSON-lines log: command name, redacted arguments, duration, exit code, Python/OS, process id, and a redacted traceback tail on failure. It changes nothing about what a command does or returns, and a logging problem never stops a command.
 
 - `research-db command-report [--days N] [--slow-seconds S] [--json]` shows runs, failures, average and maximum time per command, slow runs, and commands that started but never finished (still running, or killed/crashed).
 - Needs no database, so it works before `init-db` and on Windows, macOS and Linux.
@@ -37,8 +37,11 @@ At the end of every command, one row goes to `ingest.command_run` and its timed 
   `rows_inserted` when parsed is not reported, over 2x the median of 3+ prior runs; only high counts are flagged
   because smaller runs are normal for idempotent reruns and incremental updates), `stale` (last success older than
   the catalog `refresh_cadence` allowance: daily 3 d, business_daily 7 d, weekly 10 d, monthly 45 d, quarterly 120 d,
-  annual/yearly 400 d, decennial 3700 d), `stuck_run` (`running` over 24 h) and `unfinished` (log shows a start and
-  no finish). Cadence wordings not in that list are reported as `unassessed_cadence`, never treated as fresh.
+  annual/yearly 400 d, decennial 3700 d), `stuck_run` (`running` over 24 h) and `crashed_command` (a start event
+  with no finish whose recorded process id no longer exists). Commands still running (live pid) are listed as
+  running, not flagged; starts from before pids were recorded are listed as liveness-unknown; `mcp-run` servers run
+  until stopped and are skipped. Cadence wordings not in that list are reported as `unassessed_cadence`, never
+  treated as fresh.
 - `research-db runs status [--out command-status.html] [--force]`: one static HTML file (inline CSS, no scripts,
   all values escaped) with the anomaly list, recent commands and per-dataset freshness. Refuses to overwrite unless
   `--force`.

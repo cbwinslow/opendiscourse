@@ -11,6 +11,7 @@ so it needs no database and works on every platform.
 from __future__ import annotations
 
 import json
+import os
 import platform
 import sys
 import time
@@ -81,6 +82,11 @@ def _exit_code(exc: SystemExit) -> int:
     return code if isinstance(code, int) else 1
 
 
+def current_command_id() -> str | None:
+    """The id of the command this process is running, or ``None`` outside ``research-db``."""
+    return _current_id
+
+
 def run_tracked(call: Any, argv: Sequence[str]) -> int:
     """Run ``call()`` while recording start, finish, duration and failures.
 
@@ -95,6 +101,7 @@ def run_tracked(call: Any, argv: Sequence[str]) -> int:
         "argv": safe_argv(argv),
         "python": platform.python_version(),
         "os": platform.system(),
+        "pid": os.getpid(),
     }
     emit("command_started", message=name, **base)
     spans.reset()

@@ -1,5 +1,18 @@
 # Project state and handoff
 
+**Command-center fixes after the live run (2026-12-20).**
+- `runs anomalies` called every started-without-finish command "unfinished", so three live loads and two `mcp-run`
+  servers showed up as anomalies. Now a start is only `crashed_command` when its recorded process id no longer
+  exists; live pids are listed as running, starts from before pids were recorded are listed as liveness-unknown,
+  and `mcp-run` servers (which run until stopped) are skipped. `command_started` now records the process id.
+- **Test leak fixed:** `test_command_tracker.py` let the span flush write test commands (`run-report`, `bad`,
+  `load`, `a`, `b`) into whichever database was configured - locally the live command ledger. The tests now stub
+  the flush, and the 12 rows those two local test runs created were removed from the live ledger (no retained
+  evidence or facts touched). CLI output for `runs prune` now prints the rows that invocation actually deleted.
+- Review fixes from the first PR: row-count baseline uses succeeded runs only; freshness and stale use the same
+  unrounded age; the status file is created exclusively unless `--force`; the prune deletes and counts exactly
+  what this call removed.
+
 **Work in flight (two sessions, 2026-12-20).** Do not edit the same files.
 - **Data-loading session:** `sync-congress-bills` 93rd-105th, `sync-votes` House 101st-107th, and
   `load-govinfo-hearings --full-year` 1991-2026 are running against the live database. Its next steps are

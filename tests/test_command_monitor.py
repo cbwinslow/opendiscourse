@@ -159,6 +159,40 @@ class TestPure:
         monitor.write_status_html(status, out, force=True)
         assert out.read_text(encoding="utf-8").startswith("<!DOCTYPE html>")
 
+    def test_classify_unfinished_uses_pid_liveness_and_skips_mcp_servers(self) -> None:
+        events = [
+            {"at": "2026-12-20T00:00:00+00:00", "event": "command_started",
+             "fields": {"command_id": "dead", "command": "sync-x", "pid": 111}},
+            {"at": "2026-12-20T00:00:00+00:00", "event": "command_started",
+             "fields": {"command_id": "live", "command": "sync-y", "pid": 222}},
+            {"at": "2026-12-20T00:00:00+00:00", "event": "command_started",
+             "fields": {"command_id": "old", "command": "sync-z"}},
+            {"at": "2026-12-20T00:00:00+00:00", "event": "command_started",
+             "fields": {"command_id": "srv", "command": "mcp-run congress", "pid": 333}},
+            {"at": "2026-12-20T00:00:00+00:00", "event": "command_started",
+             "fields": {"command_id": "done", "command": "sync-w", "pid": 444}},
+            {"at": "2026-12-20T00:01:00+00:00", "event": "command_finished",
+             "fields": {"command_id": "done", "command": "sync-w", "exit_code": 0}},
+            {"at": "2026-12-20T00:00:00+00:00", "event": "command_started",
+             "fields": {"command_id": "self", "command": "runs anomalies", "pid": 9}},
+            {"at": "2026-12-20T00:00:00+00:00", "event": "command_started",
+             "fields": {"command_id": "arch", "command": "sync-a", "pid": 555}},
+        ]
+        crashed, running, unverified = monitor.classify_unfinished(
+            events, alive=lambda pid: {111: False, 222: True, 555: None}.get(pid), current_id="self"
+        )
+        assert [c["command_id"] for c in crashed] == ["dead"]
+        assert crashed[0]["kind"] == "crashed_command" and "pid 111" in crashed[0]["detail"]
+        assert [c["command_id"] for c in running] == ["live"]
+        assert sorted(c["command_id"] for c in unverified) == ["arch", "old"]
+
+    def test_process_alive_for_own_pid_and_invalid_pid(self) -> None:
+        import os
+
+        assert monitor.process_alive(os.getpid()) is True
+        assert monitor.process_alive(-1) is None and monitor.process_alive(0) is None
+        assert monitor.process_alive(2_000_000_000) is False
+
     def test_anomalies_text_lists_counts(self) -> None:
         report = {
             "window_days": 30,
@@ -168,10 +202,13 @@ class TestPure:
                 {"kind": "slow", "detail": "y took long"},
             ],
             "unassessed_cadence": [{"dataset_id": "d"}],
+            "running_commands": [{"command": "sync-live"}],
+            "unfinished_unverified": [{"command": "old"}],
         }
         text = monitor.render_anomalies_text(report)
         assert "Anomalies, last 30 days" in text and "[slow] x took long" in text and "slow=2" in text
-        assert "not assess" in text
+        assert "not assess" in text and "1 commands are still running" in text
+        assert "liveness unknown" in text
 
     def test_prune_rejects_short_retention(self) -> None:
         with pytest.raises(ValueError):
