@@ -100,7 +100,7 @@ def errors(
 @runs_app.command("slowest")
 def slowest(
     days: int = typer.Option(7),
-    kind: str | None = typer.Option(None, help="Step kind: run or http."),
+    kind: str | None = typer.Option(None, help="Step kind: run, http or sql."),
     limit: int = typer.Option(15, min=1),
     as_json: bool = typer.Option(False, "--json"),
 ) -> None:

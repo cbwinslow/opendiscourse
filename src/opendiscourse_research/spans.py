@@ -41,6 +41,7 @@ _dropped = 0
 _lock = Lock()
 _next_seq = 0
 _parent: ContextVar[int | None] = ContextVar("od_span_parent", default=None)
+_paused: ContextVar[bool] = ContextVar("od_spans_paused", default=False)
 
 
 def reset() -> None:
@@ -99,9 +100,17 @@ def span(kind: str, name: str, **fields: Any):
         )
 
 
-def record(kind: str, name: str, seconds: float, *, status: str = "ok", **fields: Any) -> None:
+def record(
+    kind: str,
+    name: str,
+    seconds: float,
+    *,
+    status: str = "ok",
+    started_at: datetime | None = None,
+    **fields: Any,
+) -> None:
     """Add an already-measured step (for example an HTTP call timed by a hook)."""
-    started = datetime.now(UTC)
+    started = started_at or datetime.now(UTC)
     _add(
         Span(
             seq=_new_seq(),
@@ -115,6 +124,21 @@ def record(kind: str, name: str, seconds: float, *, status: str = "ok", **fields
             fields=redact_fields(fields),
         )
     )
+
+
+@contextmanager
+def pause():
+    """Stop tracing new steps while diagnostic writes themselves run."""
+    token = _paused.set(True)
+    try:
+        yield
+    finally:
+        _paused.reset(token)
+
+
+def is_paused() -> bool:
+    """Whether tracing is paused in the current context."""
+    return _paused.get()
 
 
 def collected() -> list[Span]:
@@ -135,7 +159,7 @@ def flush(command: dict[str, Any]) -> bool:
     from .db import connect
 
     items = collected()
-    with suppress(Exception):  # diagnostics must never break or slow a command's exit
+    with pause(), suppress(Exception):  # diagnostics must never break or slow a command's exit
         with connect() as conn:
             conn.execute(
                 """

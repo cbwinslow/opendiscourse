@@ -20,13 +20,13 @@ Adding an event from new code: `from opendiscourse_research.telemetry import emi
 
 ### Command history in the database (`research-db runs`)
 
-At the end of every command, one row goes to `ingest.command_run` and its timed steps (spans) to `ingest.span`: each connector run (`kind=run`, with its `run_id`) and each HTTP call (`kind=http`, URL host only), nested under the step that started them. Spans are kept in memory (at most 5,000 per command) and written once, so recording is cheap and a database problem never breaks or delays a command (the JSON log still has the command events).
+At the end of every command, one row goes to `ingest.command_run` and its timed steps (spans) to `ingest.span`: each connector run (`kind=run`, with its `run_id`), each HTTP call (`kind=http`, URL host only) and each SQL batch (`kind=sql`: every `executemany` and `COPY`, plus a single statement that affects at least 1,000 rows, from raw psycopg connections and SQLAlchemy sessions). Nested under the step that started them; a SQL span stores the operation, table, input row count and affected row count, never bound values. Spans are kept in memory (at most 5,000 per command) and written once, so recording is cheap and a database problem never breaks or delays a command (the JSON log still has the command events).
 
 - `research-db runs list [--days N] [--command NAME]`: recent commands.
 - `research-db runs errors`: commands that exited with an error, with the failure text.
 - `research-db runs slowest [--kind run|http]`: the slowest steps.
 - `research-db runs show <command_id> [--json]`: one command as an indented call tree.
-- Add a step from new code: `from opendiscourse_research.spans import span` then `with span("sql", "promote votes"): ...`.
+- Add a custom step from new code: `from opendiscourse_research.spans import span` then `with span("step", "promote votes"): ...`. SQL batches are recorded automatically at the database boundary (`sql_trace.py`); the diagnostic flush pauses tracing so it never records itself.
 - Needs the database (`init-db` first); `command-report` keeps working without one.
 
 ### Anomalies, status page and retention (`monitor.py`)
