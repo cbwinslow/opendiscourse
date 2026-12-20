@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import re
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from hashlib import sha256
 from html.parser import HTMLParser
@@ -89,15 +91,47 @@ def directory_entries(index_url: str, html: str) -> list[DirectoryEntry]:
     return entries
 
 
+PAUSE_SECONDS = 0.5
+BUSY = frozenset({408, 429, 500, 502, 503, 504})
+
+
+def _polite(method: str, url: str, *, tries: int = 7, sleep: Callable[[float], None] = time.sleep) -> httpx.Response:
+    """One request at a gentle pace; when the server says it is busy, wait as long as it asks and try again."""
+    for attempt in range(1, tries + 1):
+        sleep(PAUSE_SECONDS)
+        with client() as http:
+            response = http.request(method, url)
+        if response.status_code not in BUSY or attempt == tries:
+            response.raise_for_status()
+            return response
+        asked = response.headers.get("retry-after", "")
+        sleep(min(float(asked) if asked.isdigit() else 5.0 * 2 ** (attempt - 1), 300.0))
+    raise AssertionError("unreachable")
+
+
 def list_directory(index_url: str) -> list[DirectoryEntry]:
     """Read one official folder page; an unexpected page is an error, never an empty folder."""
-    with client() as http:
-        response = http.get(index_url)
-        response.raise_for_status()
+    response = _polite("GET", index_url)
     entries = directory_entries(index_url, response.text)
     if not entries:
         raise ValueError(f"no files listed at {index_url}")
     return entries
+
+
+def list_folders(index_url: str) -> list[str]:
+    """Addresses of the folders inside an official folder, for sets published one folder per state."""
+    response = _polite("GET", index_url)
+    found = [urljoin(index_url, n) for n in re.findall(r'href="([^"?/:]+/)"', response.text)]
+    if not found:
+        raise ValueError(f"no folders listed at {index_url}")
+    return found
+
+
+def remote_entry(url: str) -> DirectoryEntry:
+    """One named file with the size its server reports."""
+    response = _polite("HEAD", url)
+    size = response.headers.get("content-length")
+    return DirectoryEntry(url.rsplit("/", 1)[-1], url, int(size) if size else None)
 
 
 @dataclass(frozen=True)

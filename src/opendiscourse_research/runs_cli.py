@@ -146,11 +146,13 @@ def alert(
 ) -> None:
     """Record new and resolved anomalies in an alert file and the telemetry log."""
     from . import alerts, monitor
+    from .config import settings
 
     with connect() as conn:
         report = monitor.build_anomalies(conn, days=days)
     path = Path(target) if target else alerts.default_alert_file()
-    result = alerts.run_alerts(report, path)
+    result = alerts.run_alerts(report, path, webhook_url=settings.alert_webhook_url)
+    delivery = result["delivery"]
     if as_json:
         typer.echo(json.dumps(result, indent=2, default=str))
     else:
@@ -160,11 +162,22 @@ def alert(
             typer.echo(f"  NEW [{item['kind']}] {item['detail']}")
         for item in result["resolved"]:
             typer.echo(f"  RESOLVED [{item['kind']}] {item['detail']}")
+        if delivery["error"]:
+            where = delivery["url_host"] or "configured webhook"
+            typer.secho(f"Alert webhook delivery to {where} failed: {delivery['error']}", err=True, fg=typer.colors.RED)
+        elif delivery["sent"]:
+            typer.echo(f"Delivered {delivery['sent']} alert change(s) to {delivery['url_host'] or 'webhook'}.")
+        if delivery.get("dropped"):
+            typer.secho(
+                f"Webhook queue capped at {alerts.MAX_PENDING}; dropped {delivery['dropped']} oldest change(s).",
+                err=True,
+                fg=typer.colors.YELLOW,
+            )
         if result.get("warning"):
             typer.secho(result["warning"], err=True, fg=typer.colors.YELLOW)
         if result.get("error"):
             typer.secho(f"Alert file not updated: {result['error']}", err=True, fg=typer.colors.RED)
-    if result.get("error"):
+    if result.get("error") or delivery["error"]:
         raise typer.Exit(1)
 
 

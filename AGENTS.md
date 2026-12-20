@@ -38,7 +38,7 @@ Start from `_bmad-output/specs/spec-opendiscourse/SPEC.md` and
   (coverage, licence, size) and a capacity preview. `inventory/dataset-roadmap.yaml`
   still marks rows `slice_proven`/`epic7`; change a row's gate only in the story that
   opens that source.
-- No market-price data and no news product. Members' STOCK Act trades and other
+- No news product. Members' STOCK Act trades and other
   required disclosures are an allowed source domain. GDELT/news is allowed only as
   evidence that a statement was reported (link plus short quote, lower trust).
   Report cards are derived `mart` outputs over evidence-backed `core`/`fact` rows,
@@ -63,7 +63,7 @@ Supersedes the story-by-story habit. Plan: `docs/MASTER-PLAN.md`; decision: `doc
   at least 300 GB free on the data volume after load, licence terms read and noted, resumable download, evidence retained.
   Ask the operator for: non-government or licensed sources (DIME, LegiScan, OpenSecrets, commercial), data-use agreements,
   paid tiers or new keys, anything over 100 GB per source, or anything that would breach the free-space floor.
-  Name-matching, secrets, market prices, news product, opaque scores remain forbidden.
+  Name-matching, secrets, news product, opaque scores remain forbidden.
 - **One database.** PostgreSQL holds everything (operator, 2026-12-23); no Parquet tier, ClickHouse or DuckDB store. DuckDB may be
   used inside a loader. Do not add new JSON-per-row stage tables for tabular files: use typed columns. Large yearly tables will use
   TimescaleDB compression as designed in `docs/superpowers/specs/2026-12-23-postgres-only-storage-design.md`.
@@ -81,6 +81,7 @@ Supersedes the story-by-story habit. Plan: `docs/MASTER-PLAN.md`; decision: `doc
 
 - Every source covers all states, DC, the territories the publisher includes, every area at every level it publishes, every person, home,
   business or filing in the file, every table, every column and every year. Census data means all of the nation's areas.
+- The list is not exhaustive: it applies to whatever a source counts. Nothing is dropped without a stated reason.
 - A sample or a small state is allowed only to test code. It is never loaded as the dataset, and never called done.
 - Do not narrow a source to save time, space or tokens. If something cannot be loaded, stop and tell the operator what and why.
 - Compare what we hold with the publisher's own list of files, areas and rows before calling a source complete, and add that comparison to

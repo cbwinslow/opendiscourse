@@ -1,0 +1,16 @@
+source_id: census.saipe
+status: loading
+coverage:
+  vintages: ["1997-2024 (1989, 1993 and 1995 also published, in another layout; not fetched yet)"]
+  publisher_limits: "whole nation in every file set; the download refuses a set with a missing part"
+grain: state, county and school district by year
+keys: {person: none, organisation: none, geography: "FIPS codes and school district id", time: year, legislation: none}
+entities: [geography]
+size_estimate_gb: 0.2
+licence_terms: "U.S. government work; terms page not read for this charter (unverified)"
+storage_tier: hot
+ingest: {connector: "census_files.CensusFilesConnector (research-db download-census poverty_and_income)", endpoint: inventory/national_files.yaml, resume: finished files are kept and partial ones continue, retry: waits as long as the server asks}
+refresh: {cadence: yearly, freshness_check: a new year in the publisher folder}
+verification: ["every file in the publisher folder is held", "every state present in every year after loading"]
+reporting_uses: [county and district poverty beside votes, awards and jobs]
+risks: ["files are kept but not loaded into tables yet"]

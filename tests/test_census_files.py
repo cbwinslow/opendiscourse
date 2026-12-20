@@ -51,7 +51,8 @@ def test_every_product_rule_applies_to_each_of_its_years() -> None:
             folders = product.folders_for(year)
             assert folders, (product.name, year)
             assert not any("{" in f["path"] for f in folders)
-            assert any(f["expect"] or f.get("state_pattern") for f in folders)
+            assert any(f["expect"] or f["state_pattern"] or f["files"] for f in folders)
+            assert not any("{year}" in p or "{yy}" in p for f in folders for p in [*f["include"], *f["expect"], f["state_pattern"] or ""])
 
 
 def test_older_and_newer_releases_use_their_own_folders() -> None:
@@ -91,3 +92,43 @@ def test_a_full_disk_stops_before_any_transfer(monkeypatch: pytest.MonkeyPatch) 
 
 def test_run_mode_is_one_the_run_ledger_accepts() -> None:
     assert cf.CensusFilesConnector.run_mode in {"backfill", "incremental", "manual", "plan"}
+
+
+def test_one_folder_per_state_is_read_in_full_and_a_missing_state_is_refused() -> None:
+    product = cf.products()["acs1_areas"]
+    states = sorted({*cf.STATE_POSTAL, "us", "pr"})
+
+    def listing(url: str) -> list[DirectoryEntry]:
+        code = url.rstrip("/").rsplit("/", 1)[-1]
+        names = ["Sequence_Number_and_Table_Number_Lookup.txt"] if len(code) > 2 else [f"all_{code}.zip", f"g20071{code}.txt", f"20071{code}0001000.zip"]
+        return [DirectoryEntry(n, url + n, 1) for n in names]
+
+    files = cf.select_files(product, 2007, listing, lambda url: [f"{url}{s}/" for s in states])
+    assert len(files) == 2 * len(states)
+    with pytest.raises(cf.IncompleteCoverageError, match="states missing: tx"):
+        cf.select_files(product, 2007, listing, lambda url: [f"{url}{s}/" for s in states if s != "tx"])
+
+
+def test_a_busy_server_is_given_the_time_it_asks_for(monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx
+
+    from opendiscourse_research.providers import census
+
+    answers = [httpx.Response(429, headers={"retry-after": "7"}), httpx.Response(503), httpx.Response(200, text="ok")]
+
+    class Client:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return None
+
+        def request(self, method: str, url: str) -> httpx.Response:
+            answer = answers.pop(0)
+            answer.request = httpx.Request(method, url)
+            return answer
+
+    waits: list[float] = []
+    monkeypatch.setattr(census, "client", Client)
+    assert census._polite("GET", BASE, sleep=waits.append).text == "ok"
+    assert [w for w in waits if w != census.PAUSE_SECONDS] == [7.0, 10.0]

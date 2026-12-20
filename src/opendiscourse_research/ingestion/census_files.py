@@ -1,4 +1,4 @@
-"""Download whole national file sets listed in ``inventory/census_files.yaml``.
+"""Download whole national file sets listed in ``inventory/national_files.yaml``.
 
 A product is every file of one publication for one year. The publisher's folder is read first, and the
 download is refused when any part of the country is missing: each ``expect`` pattern must match a file, and a
@@ -20,11 +20,16 @@ import yaml
 from ..capacity import GiB, RemoteObject, storage_preview
 from ..config import PROJECT_ROOT
 from ..files import verify
-from ..providers.census import DirectoryEntry, list_directory
+from ..providers.census import (
+    DirectoryEntry,
+    list_directory,
+    list_folders,
+    remote_entry,
+)
 from .bulk import ArtifactSpec, download_retrying
 from .connector import BaseConnector, ConnectorContext
 
-PRODUCTS_FILE = PROJECT_ROOT / "inventory" / "census_files.yaml"
+PRODUCTS_FILE = PROJECT_ROOT / "inventory" / "national_files.yaml"
 FREE_SPACE_FLOOR = 300 * GiB
 STATE_FIPS = frozenset(f"{n:02d}" for n in range(1, 57) if n not in (3, 7, 14, 43, 52))
 STATE_POSTAL = frozenset({
@@ -49,11 +54,16 @@ class Product:
     folders: tuple[dict[str, Any], ...]
     host: str = "https://www2.census.gov/"
 
+    @staticmethod
+    def _fill(pattern: Any, year: int) -> Any:
+        """Put the year into a pattern without touching regular-expression counts such as ``{2}``."""
+        return pattern and pattern.replace("{year}", str(year)).replace("{yy}", f"{year % 100:02d}")
+
     def folders_for(self, year: int) -> list[dict[str, Any]]:
         """Folder rules that apply to ``year``, with the year filled in."""
         chosen = [f for f in self.folders if f.get("from", 0) <= year <= f.get("to", 9999)]
         fill = {"year": year, "yy": f"{year % 100:02d}"}
-        return [{**f, **{k: [p.format(**fill) for p in f.get(k, [])] for k in ("include", "expect")}, "path": f["path"].format(**fill)} for f in chosen]
+        return [{**f, **{k: [self._fill(p, year) for p in f.get(k, [])] for k in ("include", "expect")}, "path": f.get("path", "").format(**fill), "state_pattern": self._fill(f.get("state_pattern"), year), "files": [u.format(**fill) for u in f.get("files", [])]} for f in chosen]
 
 
 def _years(value: Any) -> tuple[int, ...]:
@@ -84,14 +94,29 @@ def require_whole_country(names: list[str], folder: dict[str, Any], label: str) 
             raise IncompleteCoverageError(f"{label}: {len(absent)} states missing: {', '.join(absent)}")
 
 
-def select_files(product: Product, year: int, listing: Callable[[str], list[DirectoryEntry]] = list_directory) -> list[DirectoryEntry]:
+def _entries_in(folder: dict[str, Any], host: str, listing: Callable[[str], list[DirectoryEntry]], folders: Callable[[str], list[str]]) -> list[DirectoryEntry]:
+    """Everything one folder rule points at: named files, a folder, or one folder per state."""
+    if folder["files"]:
+        return [remote_entry(host + name) for name in folder["files"]]
+    if not folder.get("each_subfolder"):
+        return listing(host + folder["path"])
+    places = folders(host + folder["path"])
+    return [entry for place in places for entry in listing(place)]
+
+
+def select_files(
+    product: Product, year: int, listing: Callable[[str], list[DirectoryEntry]] = list_directory,
+    folders_in: Callable[[str], list[str]] = list_folders,
+) -> list[DirectoryEntry]:
     """All files of ``product`` for ``year``, after the whole-country test."""
     chosen: dict[str, DirectoryEntry] = {}
     folders = product.folders_for(year)
     if year not in product.years or not folders:
         raise ValueError(f"{product.name} has no {year} release; published: {product.years[0]}-{product.years[-1]}")
     for folder in folders:
-        found = [e for e in listing(product.host + folder["path"]) if any(re.fullmatch(p, unquote(e.name)) for p in folder["include"])]
+        found = _entries_in(folder, product.host, listing, folders_in)
+        if folder["include"]:
+            found = [e for e in found if any(re.fullmatch(p, unquote(e.name)) for p in folder["include"])]
         require_whole_country([unquote(e.name) for e in found], folder, f"{product.name} {year}")
         chosen.update({e.url: e for e in found})
     return sorted(chosen.values(), key=lambda e: e.url)

@@ -54,8 +54,10 @@ new accounts or keys; non-government or licensed sources; moving Docker (about 8
 - `main` holds everything through #278, including all of Gemini's work: #277 (bill citations as a table, faster explorer), #279 (state
   legislator, governor and state bill pages) and #280 (individual donations, Parquet).
 - `feat/pums-typed` (survey selection fix, seven missing years, `files.py`) goes in by its own PR.
-- **Folders:** `~/workspace/opendiscourse` stays on `main`, because the scheduled jobs run from it. Edit in one work folder,
-  `~/workspace/od-wt-govinfo-fix`, on a branch, merge by PR, then `git merge --ff-only origin/main` in the main folder.
+- **Folders:** work in `~/workspace/opendiscourse` on a branch, merge by PR, then go back to `main` before stopping, because the scheduled jobs run from it.
+  Remaining worktrees only carry running loads; remove each when its load ends: `od-wt-loads` (lobbying, bill text), `od-wt-cbp` (`od-bills-retry`),
+  `od-wt-pac-fix` (Census downloads), `od-wt-govinfo-fix` (its `.venv` runs `od-pums-profile`).
+- Unit `od-extra-files` downloads the extra datasets (`meta/extra-files.sh`); each still needs a loader, checks and a dataset guide.
 - Merge with `meta/merge-pr.sh NUMBER COMMIT` (as a user service). #281 merged while its macOS job was cancelled for lack of a machine; the
   script now refuses anything but five passed test jobs. Check that the `Test` run on `main` at `cea82a0` passed.
 - Award totals for 2007-2011 and 2021: unit `od-award-totals` writes `meta/award-totals.txt`; compare with USAspending (contracts plus IDVs) and
@@ -96,7 +98,6 @@ A new migration on the live database must also be copied, untracked, into `od-wt
 - **Read `docs/superpowers/specs/2026-12-23-census-overhaul-design.md` first.** Approved 2026-12-23 with one condition: the
   whole country and every record, never a part or a sample (hard rule in `AGENTS.md`). It widens this item to all Census data: every area level and table, the housing survey (downloaded, never loaded) and the 2000/2010 censuses.
 - Unit `od-census-areas` downloads every ACS area release 2009-2024 (script `meta/census-areas.sh`). After it: load all of 2022 first.
-- 1-year area tables for 2005-2008 are published in one folder per state (`summary_file/2005/data/Alabama/` and so on): extend `census_files.py` to read them.
 - Proof that state files repeat the national file: unit `od-pums-dup`, results in `meta/pums/dup-results.txt`.
 - Already downloaded: national and Puerto Rico files for 2000-2024 except 2020, and the dictionaries. Helpers saved in
   `~/workspace/data-lake/opendiscourse/meta/pums/` (`prof.py`, `typed.py`, `hdr.py`, `dict/`). Profiles are JSON, `{year}_{p|h}.json` in `meta/pums/prof/`:

@@ -1,0 +1,10 @@
+dataset: census.sahie
+audited_on: '2026-12-23'
+origin: https://www2.census.gov/programs-surveys/sahie/datasets/time-series/
+capture:
+  whole_record: null
+  notes: Whole national files are kept unchanged with checksums. Nothing is in a table yet.
+fields:
+- name: every column of the yearly files
+  status: not_stored
+  reason: The loader is not written yet. It must load every published column; list each one here then.

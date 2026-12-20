@@ -6,7 +6,9 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
+import httpx
 import pytest
+import respx
 
 from opendiscourse_research import alerts
 
@@ -110,3 +112,98 @@ def test_detail_is_redacted_in_the_alert_file(tmp_path: Path) -> None:
 
 def test_default_alert_file_sits_beside_the_log(tmp_path: Path) -> None:
     assert alerts.default_alert_file() == tmp_path / "logs" / "alerts.jsonl"
+
+
+WEBHOOK = "https://hooks.example.test/secret-path-token"
+
+
+@respx.mock
+def test_webhook_delivers_changed_records_and_reports_host_only(tmp_path: Path) -> None:
+    route = respx.post(WEBHOOK).mock(return_value=httpx.Response(204))
+    path = tmp_path / "alerts.jsonl"
+    result = alerts.run_alerts(_report(_stale("a")), path, now=NOW, webhook_url=WEBHOOK)
+    assert route.called
+    body = json.loads(route.calls[0].request.content)
+    assert body["source"] == "opendiscourse" and body["event"] == "command-center-alert"
+    assert body["fired"] == 1 and body["resolved"] == 0
+    assert body["alerts"][0]["key"] == "stale:a" and body["alerts"][0]["action"] == "fired"
+    assert result["delivery"] == {
+        "url_host": "hooks.example.test",
+        "sent": 1,
+        "pending": 0,
+        "status": 204,
+        "error": None,
+    }
+    assert "secret-path-token" not in json.dumps(result, default=str)
+    log = Path(__import__("os").environ["OPENDISCOURSE_LOG_DIR"]) / "opendiscourse.jsonl"
+    assert "secret-path-token" not in log.read_text(encoding="utf-8")
+
+
+@respx.mock
+def test_webhook_not_called_when_nothing_changed(tmp_path: Path) -> None:
+    route = respx.post(WEBHOOK).mock(return_value=httpx.Response(200))
+    path = tmp_path / "alerts.jsonl"
+    alerts.run_alerts(_report(_stale("a")), path, now=NOW, webhook_url=WEBHOOK)
+    second = alerts.run_alerts(_report(_stale("a")), path, now=NOW, webhook_url=WEBHOOK)
+    assert route.call_count == 1
+    assert second["delivery"]["sent"] == 0 and second["delivery"]["error"] is None
+
+
+@respx.mock
+def test_resolved_change_is_delivered(tmp_path: Path) -> None:
+    route = respx.post(WEBHOOK).mock(return_value=httpx.Response(200))
+    path = tmp_path / "alerts.jsonl"
+    alerts.run_alerts(_report(_stale("a")), path, now=NOW, webhook_url=WEBHOOK)
+    alerts.run_alerts(_report(), path, now=NOW, webhook_url=WEBHOOK)
+    body = json.loads(route.calls[1].request.content)
+    assert body["fired"] == 0 and body["resolved"] == 1
+    assert body["alerts"][0]["action"] == "resolved" and body["alerts"][0]["key"] == "stale:a"
+
+
+@respx.mock
+def test_failed_webhook_is_queued_and_retried_next_run(tmp_path: Path) -> None:
+    route = respx.post(WEBHOOK).mock(side_effect=[httpx.Response(500), httpx.Response(200)])
+    path = tmp_path / "alerts.jsonl"
+    first = alerts.run_alerts(_report(_stale("a")), path, now=NOW, webhook_url=WEBHOOK)
+    assert first["error"] is None
+    assert first["delivery"]["error"] == "webhook returned HTTP 500"
+    assert first["delivery"]["status"] == 500
+    assert first["delivery"]["sent"] == 0 and first["delivery"]["pending"] == 1
+    state = json.loads(alerts.state_file(path).read_text(encoding="utf-8"))
+    assert state["active"]["stale:a"] and state["pending"][0]["key"] == "stale:a"
+
+    second = alerts.run_alerts(_report(_stale("a")), path, now=NOW, webhook_url=WEBHOOK)
+    assert second["new"] == [] and second["resolved"] == []
+    assert second["delivery"]["error"] is None and second["delivery"]["sent"] == 1
+    assert second["delivery"]["pending"] == 0
+    body = json.loads(route.calls[1].request.content)
+    assert body["alerts"][0]["key"] == "stale:a" and body["alerts"][0]["action"] == "fired"
+    state = json.loads(alerts.state_file(path).read_text(encoding="utf-8"))
+    assert state["pending"] == []
+
+    third = alerts.run_alerts(_report(_stale("a")), path, now=NOW, webhook_url=WEBHOOK)
+    assert route.call_count == 2 and third["delivery"]["sent"] == 0
+
+
+@respx.mock
+def test_webhook_transport_error_is_reported_without_the_url(tmp_path: Path) -> None:
+    respx.post(WEBHOOK).mock(side_effect=httpx.ConnectError("secret-path-token refused"))
+    path = tmp_path / "alerts.jsonl"
+    result = alerts.run_alerts(_report(_stale("a")), path, now=NOW, webhook_url=WEBHOOK)
+    assert result["delivery"]["error"] == "webhook request failed (ConnectError)"
+    assert result["delivery"]["pending"] == 1
+    assert "secret-path-token" not in json.dumps(result, default=str)
+
+
+@respx.mock
+def test_failed_webhook_queue_is_capped(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(alerts, "MAX_PENDING", 1)
+    route = respx.post(WEBHOOK).mock(return_value=httpx.Response(503))
+    path = tmp_path / "alerts.jsonl"
+    result = alerts.run_alerts(
+        _report(_stale("a"), _stale("b")), path, now=NOW, webhook_url=WEBHOOK
+    )
+    assert route.call_count == 1
+    assert result["delivery"]["pending"] == 1 and result["delivery"]["dropped"] == 1
+    state = json.loads(alerts.state_file(path).read_text(encoding="utf-8"))
+    assert [item["key"] for item in state["pending"]] == ["stale:b"]

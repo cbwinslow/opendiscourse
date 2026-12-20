@@ -52,8 +52,12 @@ At the end of every command, one row goes to `ingest.command_run` and its timed 
   active in `<file>.state.json` (default `logs/alerts.jsonl` beside the telemetry log) and appends one JSON line per
   change (`action` `fired` or `resolved`, with kind, name, detail, first_seen) to the alert file and an `alert`
   event to the telemetry log. Checks are serialized by a file lock and state is replaced atomically, so overlapping
-  runs cannot double-alert; a file failure is reported and exits nonzero. Only the file/log sink exists so far;
-  email or webhook delivery can be added alongside it.
+  runs cannot double-alert; a file failure is reported and exits nonzero.
+  With `ALERT_WEBHOOK_URL` set (in `.env` or the environment), each changed batch is also POSTed as JSON
+  (`source`, `event`, `fired`, `resolved`, `alerts`); the URL is never logged, only its host. Delivery is
+  at-least-once: a failed batch stays in `<file>.state.json` and is retried on the next check, and `runs alert`
+  exits nonzero while delivery is failing (the local file/state are still updated). The queue is capped at 500
+  changes and the request times out after 10 seconds.
 - `research-db runs status [--out command-status.html] [--force]`: one static HTML file (inline CSS, no scripts,
   all values escaped) with the anomaly list, recent commands and per-dataset freshness. Refuses to overwrite unless
   `--force`.
