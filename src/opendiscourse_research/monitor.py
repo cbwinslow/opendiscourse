@@ -11,6 +11,7 @@ it changes facts or deletes evidence.
 
 from __future__ import annotations
 
+import ctypes
 import html
 import os
 import statistics
@@ -251,10 +252,37 @@ def dataset_freshness(datasets: list[dict[str, Any]], now: datetime) -> list[dic
     return out
 
 
+def _windows_process_alive(pid: int) -> bool | None:
+    """Windows liveness via OpenProcess/GetExitCodeProcess.
+
+    ``os.kill(pid, 0)`` must never be used here: on Windows any signal other than
+    Ctrl-C/Ctrl-Break terminates the target, so probing would kill the process.
+    """
+    kernel32 = ctypes.windll.kernel32
+    process_query_limited_information = 0x1000
+    still_active = 259
+    error_access_denied = 5
+    handle = kernel32.OpenProcess(process_query_limited_information, False, pid)
+    if not handle:
+        return kernel32.GetLastError() == error_access_denied
+    try:
+        code = ctypes.c_ulong()
+        if not kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
+            return None
+        return code.value == still_active
+    finally:
+        kernel32.CloseHandle(handle)
+
+
 def process_alive(pid: int) -> bool | None:
     """Whether a process with this pid exists; ``None`` when the platform cannot say."""
     if not isinstance(pid, int) or pid <= 0:
         return None
+    if os.name == "nt":
+        try:
+            return _windows_process_alive(pid)
+        except (OSError, AttributeError, ctypes.ArgumentError):
+            return None
     try:
         os.kill(pid, 0)
         return True
