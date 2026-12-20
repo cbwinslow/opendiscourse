@@ -1359,6 +1359,24 @@ def backfill_govinfo_record_command(
     typer.echo(json.dumps(result, indent=2, sort_keys=True, default=str))
 
 
+@app.command("backfill-govinfo-collection")
+def backfill_govinfo_collection_command(
+    collection: str = typer.Option(..., "--collection", help="GovInfo collection: CRPT (committee reports), PLAW (public laws) or CDOC (congressional documents)."),
+    from_year: int = typer.Option(1995, "--from-year", min=1862, max=2100, help="First year (clamped to the publisher's first year)."),
+    to_year: int = typer.Option(2026, "--to-year", min=1862, max=2100, help="Last year."),
+    batch: int = typer.Option(100, "--batch", min=1, max=400, help="Packages fetched per batch."),
+) -> None:
+    """Load every package of a GovInfo collection (MODS + text) for a year range; resumable."""
+    from .ingestion.govinfo_collection import backfill
+
+    try:
+        result = backfill(collection.upper(), from_year, to_year, batch=batch)
+    except (OSError, RuntimeError, ValueError) as exc:
+        typer.secho(f"backfill-govinfo-collection failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(result, indent=2, sort_keys=True, default=str))
+
+
 @app.command("load-historical-districts")
 def load_historical_districts_command(
     from_congress: int = typer.Option(1, "--from-congress", min=1, max=118, help="First Congress."),

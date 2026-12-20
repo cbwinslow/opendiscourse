@@ -1,5 +1,16 @@
 # Project state and handoff
 
+**Wave 2 started: committee reports, public laws, congressional documents (2026-12-20).**
+- New Connector `govinfo.collection` (`backfill-govinfo-collection --collection CRPT|PLAW|CDOC`): GovInfo sitemap + MODS +
+  text rendition into `core.document` (`govinfo_crpt`, `govinfo_plaw`, `govinfo_cdoc`) and `core.document_chunk`. Bills link
+  only by the congress/type/number in MODS `<bill>`; BioGuide ids only for members. Resumable (packages already loaded are skipped).
+  Charter `inventory/charters/govinfo.collection.yaml`. Publisher limits verified: CRPT and PLAW sitemaps start 1995, CDOC 1862.
+- **Publisher trap found:** GovInfo serves a missing rendition as an HTTP 200 error page (PLAW `/xml/` path returned an
+  identical 44 KB error page for every law). The client now drops responses with the not-found marker, PLAW text comes from
+  `/html/`. The 175 PLAW 2024 rows first loaded with the error page were wiped (derived rows) and reloaded: text 1.3 KB to 3 MB, 4,051 chunks.
+- Also merged: GovInfo providers retry dropped connections (#230); CREC accepts granules dated after their package (#231).
+- Running: full PLAW, CRPT, CDOC loads (log `/tmp/gicoll.log`), old bills 93rd-105th, House votes 1990-2002, hearings 1991-2026, debates 1994-2026.
+
 **Command-center freshness coverage and alert hook (2026-12-20).**
 - The stale-dataset check now assesses every cadence wording used in the inventory and contracts except
   `backfill` / `historical_backfill`, which have no refresh expectation and stay unassessed on purpose. A test
@@ -23,6 +34,7 @@
   --force`, then `runs prune --keep-days 90`; facts and retained evidence are untouched. Non-Linux installs call
   the same three commands from cron or the Task Scheduler. Documented in `docs/telemetry.md`.
 
+||||||| parent of 1a92d69 (Wave 2: GovInfo committee reports, public laws and congressional documents)
 **Command-center fixes after the live run (2026-12-20).**
 - `runs anomalies` called every started-without-finish command "unfinished", so three live loads and two `mcp-run`
   servers showed up as anomalies. Now a start is only `crashed_command` when its recorded process id no longer

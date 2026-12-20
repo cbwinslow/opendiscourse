@@ -1,0 +1,182 @@
+"""Tests for the GovInfo package-collection Connector (CRPT, PLAW, CDOC)."""
+
+from __future__ import annotations
+
+import zipfile
+from collections.abc import Iterator
+from io import BytesIO
+from pathlib import Path
+
+import httpx
+import pytest
+from db_cluster import cloned_database
+
+from opendiscourse_research.catalog import sync_inventory
+from opendiscourse_research.config import settings
+from opendiscourse_research.db import connect
+from opendiscourse_research.ingestion.connector import run_connector
+from opendiscourse_research.ingestion.govinfo_collection import (
+    GovInfoCollectionConnector,
+    backfill,
+    build_bundle,
+    parse_mods,
+)
+from opendiscourse_research.providers.govinfo_collection import GovInfoCollectionClient
+
+PLAW_MODS = b"""<?xml version="1.0"?>
+<mods xmlns="http://www.loc.gov/mods/v3" version="3.3">
+  <titleInfo><title>A bill to rename a post office.</title></titleInfo>
+  <originInfo><dateIssued encoding="w3cdtf">2024-10-01</dateIssued></originInfo>
+  <location><url displayLabel="Content Detail">https://www.govinfo.gov/app/details/PLAW-998publ1</url></location>
+  <recordInfo><recordIdentifier source="DGPO">PLAW-998publ1</recordIdentifier></recordInfo>
+  <extension>
+    <congress>998</congress><session>2</session><docClass>PUBLIC</docClass><number>1</number>
+    <associatedBills>S. 3639, 998th Congress</associatedBills>
+    <bill congress="998" context="side note" number="3639" priority="primary" type="S"></bill>
+    <bill congress="998" context="legislative history" number="3639" priority="primary" type="S"></bill>
+    <bill congress="998" context="side note" number="3639" priority="primary" type="S"></bill>
+    <legislativeHistory>LEGISLATIVE HISTORY--S. 3639:&amp;lt;br/&amp;gt;Sept. 5, passed Senate.&amp;lt;br/&amp;gt;</legislativeHistory>
+    <statuteAtLarge volume="138"><pages pages="3"></pages></statuteAtLarge>
+    <congMember bioGuideId="B000825" role="SPONSOR" party="R" state="CO"/>
+    <congMember role="SPONSOR"/>
+  </extension>
+</mods>"""
+TEXT = b"<html><body><pre>Public Law 998-1. Be it enacted by the Senate and House of Representatives.</pre></body></html>"
+
+
+def test_parse_mods_extracts_law_number_bills_history_and_statute_cite() -> None:
+    rec = parse_mods(PLAW_MODS, TEXT, "PLAW")
+    assert (rec.package_id, rec.congress, rec.session, rec.doc_class, rec.number) == ("PLAW-998publ1", 998, 2, "PUBLIC", "1")
+    assert rec.date_issued == "2024-10-01"
+    # duplicate bill rows collapse; context is kept so side-note and history stay distinguishable
+    assert [(b["type"], b["number"], b["context"]) for b in rec.bills] == [("S", "3639", "side note"), ("S", "3639", "legislative history")]
+    assert rec.associated_bills == ("S. 3639, 998th Congress",)
+    assert rec.legislative_history and "<br" not in rec.legislative_history and "passed Senate" in rec.legislative_history
+    assert (rec.statute_volume, rec.statute_pages) == ("138", "3")
+    assert [m["bioguide_id"] for m in rec.members] == ["B000825"]
+    assert rec.text_bytes == len(TEXT) and rec.text_sha256
+
+
+def test_parse_rejects_wrong_collection_and_malformed_mods() -> None:
+    with pytest.raises(ValueError):
+        parse_mods(PLAW_MODS, None, "CRPT")
+    with pytest.raises(ValueError):
+        parse_mods(b"<mods", None, "PLAW")
+    assert parse_mods(PLAW_MODS, None, "PLAW").text_bytes == 0
+
+
+def test_bundle_is_deterministic_and_skips_missing_text() -> None:
+    items = {"PLAW-998publ1": (PLAW_MODS, TEXT), "PLAW-998publ2": (PLAW_MODS, None)}
+    assert build_bundle(items, "{package}.htm") == build_bundle(dict(reversed(list(items.items()))), "{package}.htm")
+    with zipfile.ZipFile(BytesIO(build_bundle(items, "{package}.htm"))) as z:
+        assert sorted(z.namelist()) == ["PLAW-998publ1/PLAW-998publ1.htm", "PLAW-998publ1/mods.xml", "PLAW-998publ2/mods.xml"]
+
+
+def test_client_drops_govinfo_200_error_pages_and_rejects_bad_ids() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "metadata" in request.url.path:
+            return httpx.Response(200, content=PLAW_MODS)
+        return httpx.Response(200, content=b"<html>Error occurred. The page you requested cannot be found.</html>")
+
+    client = GovInfoCollectionClient("PLAW", client=httpx.Client(transport=httpx.MockTransport(handler)), pace_seconds=0)
+    mods, text = client.fetch_package("PLAW-998publ1")
+    assert mods == PLAW_MODS and text is None
+    with pytest.raises(ValueError):
+        client.fetch_package("CRPT-998hrpt1")
+    with pytest.raises(ValueError):
+        GovInfoCollectionClient("NOPE")
+
+
+def test_connector_rejects_years_before_the_publisher_starts() -> None:
+    with pytest.raises(ValueError):
+        GovInfoCollectionConnector(collection="PLAW", year=1990)
+    with pytest.raises(ValueError):
+        GovInfoCollectionConnector(collection="PLAW", year=2024, limit=0)
+
+
+class _FakeClient:
+    def __init__(self) -> None:
+        self.fetched: list[str] = []
+
+    def sitemap_url(self, year: int) -> str:
+        return f"https://example.invalid/PLAW_{year}_sitemap.xml"
+
+    def estimate_bytes(self, n: int) -> int:
+        return n * 1024
+
+    def list_packages(self, year: int) -> list[str]:
+        return ["PLAW-998publ1", "PLAW-998publ2"]
+
+    def fetch_package(self, package: str) -> tuple[bytes, bytes | None]:
+        self.fetched.append(package)
+        return PLAW_MODS.replace(b"PLAW-998publ1", package.encode()), (TEXT if package.endswith("1") else None)
+
+    def close(self) -> None:
+        pass
+
+
+def _clean() -> None:
+    with connect() as conn:
+        conn.execute(
+            "DELETE FROM core.document_chunk WHERE document_id IN (SELECT document_id FROM core.document "
+            "WHERE document_type = 'govinfo_plaw' AND source_key LIKE 'PLAW-998%')"
+        )
+        conn.execute("DELETE FROM core.document WHERE document_type = 'govinfo_plaw' AND source_key LIKE 'PLAW-998%'")
+        conn.execute("DELETE FROM ingest.run_target WHERE run_id IN (SELECT run_id FROM ingest.run WHERE dataset_id = 'govinfo.collection')")
+        conn.execute("DELETE FROM ingest.run WHERE dataset_id = 'govinfo.collection'")
+        conn.execute("DELETE FROM ingest.artifact WHERE dataset_id = 'govinfo.collection'")
+        conn.commit()
+
+
+@pytest.fixture(scope="module")
+def database() -> Iterator[None]:
+    with cloned_database():
+        sync_inventory()
+        try:
+            yield
+        finally:
+            _clean()
+
+
+@pytest.fixture
+def _fresh(database: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    monkeypatch.setattr(settings, "data_root", str(tmp_path / "lake" / "raw"))
+    _clean()
+    yield
+    _clean()
+
+
+@pytest.mark.db
+@pytest.mark.usefixtures("_fresh")
+def test_backfill_loads_documents_chunks_and_resumes_without_refetching(tmp_path: Path) -> None:
+    fake = _FakeClient()
+    totals = backfill("PLAW", 2024, 2024, batch=10, client=fake, retain_dir=tmp_path / "keep")  # type: ignore[arg-type]
+    assert totals["packages_loaded"] == 2 and totals["chunks"] >= 1
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT source_key, congress, metadata FROM core.document "
+            "WHERE document_type = 'govinfo_plaw' AND source_key LIKE 'PLAW-998%' ORDER BY source_key"
+        ).fetchall()
+        assert [r["source_key"] for r in rows] == ["PLAW-998publ1", "PLAW-998publ2"]
+        assert rows[0]["congress"] == 998 and rows[0]["metadata"]["bills"][0]["number"] == "3639"
+        assert rows[1]["metadata"]["text_available"] is False
+        art = conn.execute("SELECT status FROM ingest.artifact WHERE dataset_id = 'govinfo.collection'").fetchall()
+        assert art and all(a["status"] == "loaded" for a in art)
+    assert list((tmp_path / "keep").glob("*.zip"))  # evidence retained
+    again = backfill("PLAW", 2024, 2024, batch=10, client=_FakeClient(), retain_dir=tmp_path / "keep")  # type: ignore[arg-type]
+    assert again["packages_loaded"] == 0 and again["packages_skipped"] == 2
+
+
+@pytest.mark.db
+@pytest.mark.usefixtures("_fresh")
+def test_single_connector_run_is_idempotent(tmp_path: Path) -> None:
+    for _ in range(2):
+        connector = GovInfoCollectionConnector(collection="PLAW", year=2024, client=_FakeClient(), retain_dir=tmp_path / "keep")  # type: ignore[arg-type]
+        run_connector(connector)
+    with connect() as conn:
+        n = conn.execute("SELECT count(*) AS n FROM core.document WHERE document_type = 'govinfo_plaw' AND source_key LIKE 'PLAW-998%'").fetchone()["n"]
+        chunks = conn.execute(
+            "SELECT count(*) AS n FROM core.document_chunk c JOIN core.document d USING (document_id) "
+            "WHERE d.document_type = 'govinfo_plaw' AND d.source_key LIKE 'PLAW-998%'"
+        ).fetchone()["n"]
+    assert n == 2 and chunks == connector.result["chunks_written"]
