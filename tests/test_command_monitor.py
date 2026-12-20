@@ -87,6 +87,12 @@ class TestPure:
         failed = monitor.row_band_anomalies(rows + [_target("d", NOW, 4500, status="failed")])
         assert failed == []
 
+    def test_row_band_ignores_failed_priors_in_the_baseline(self) -> None:
+        ok = [_target("d", NOW - timedelta(days=i + 1), 100) for i in range(3)]
+        failed = [_target("d", NOW - timedelta(days=i + 4), 0, status="failed") for i in range(4)]
+        flags = monitor.row_band_anomalies(ok + failed + [_target("d", NOW, 1000)])
+        assert len(flags) == 1 and flags[0]["rows"] == 1000
+
     def test_row_band_uses_inserted_when_no_parsed_counts(self) -> None:
         def ins(at: datetime, n: int) -> dict:
             row = _target("d", at, n)
@@ -106,6 +112,18 @@ class TestPure:
         stale, unassessed = monitor.stale_datasets(datasets, NOW)
         assert [s["name"] for s in stale] == ["weekly_old"]
         assert [u["dataset_id"] for u in unassessed] == ["odd"]
+
+    def test_freshness_and_stale_agree_on_the_unrounded_age(self) -> None:
+        just_over = NOW - timedelta(days=3, hours=1)
+        exactly = NOW - timedelta(days=3)
+        datasets = [
+            {"dataset_id": "over", "refresh_cadence": "daily", "last_success": just_over},
+            {"dataset_id": "exact", "refresh_cadence": "daily", "last_success": exactly},
+        ]
+        stale, _ = monitor.stale_datasets(datasets, NOW)
+        assert [s["name"] for s in stale] == ["over"]
+        states = {d["dataset_id"]: d["state"] for d in monitor.dataset_freshness(datasets, NOW)}
+        assert states == {"over": "stale", "exact": "fresh"}
 
     def test_status_html_escapes_values_and_shows_tables(self) -> None:
         status = {

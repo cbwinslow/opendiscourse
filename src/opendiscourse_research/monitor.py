@@ -158,8 +158,9 @@ def row_band_anomalies(targets: list[dict[str, Any]]) -> list[dict[str, Any]]:
         latest = ordered[-1]
         if latest["status"] != "succeeded":
             continue
-        column = "rows_parsed" if any((r["rows_parsed"] or 0) > 0 for r in ordered) else "rows_inserted"
-        prior = [float(r[column] or 0) for r in ordered[:-1]][-20:]
+        succeeded = [r for r in ordered if r["status"] == "succeeded"]
+        column = "rows_parsed" if any((r["rows_parsed"] or 0) > 0 for r in succeeded) else "rows_inserted"
+        prior = [float(r[column] or 0) for r in succeeded[:-1]][-20:]
         if len(prior) < ROW_MIN_PRIOR:
             continue
         baseline = statistics.median(prior)
@@ -228,12 +229,12 @@ def dataset_freshness(datasets: list[dict[str, Any]], now: datetime) -> list[dic
     for row in datasets:
         last = row["last_success"]
         max_days = parse_cadence(row.get("refresh_cadence"))
-        age = round((now - last).total_seconds() / 86400, 1) if last else None
+        raw_age = (now - last).total_seconds() / 86400 if last else None
         if last is None:
             state = "never loaded"
         elif max_days is None:
             state = "cadence not assessed"
-        elif age > max_days:
+        elif raw_age > max_days:
             state = "stale"
         else:
             state = "fresh"
@@ -242,7 +243,7 @@ def dataset_freshness(datasets: list[dict[str, Any]], now: datetime) -> list[dic
                 "dataset_id": row["dataset_id"],
                 "refresh_cadence": row.get("refresh_cadence"),
                 "last_success": last.isoformat() if last else None,
-                "age_days": age,
+                "age_days": round(raw_age, 1) if raw_age is not None else None,
                 "state": state,
             }
         )
@@ -409,8 +410,13 @@ def write_status_html(status: dict[str, Any], output: Path, *, force: bool = Fal
     """Write the status page to ``output``; refuses to overwrite unless ``force`` is set."""
     if output.exists() and not force:
         raise FileExistsError(f"Refusing to overwrite existing report: {output}")
+    page = render_status_html(status)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(render_status_html(status), encoding="utf-8")
+    if force:
+        output.write_text(page, encoding="utf-8")
+    else:
+        with output.open("x", encoding="utf-8") as handle:  # exclusive create; races raise
+            handle.write(page)
     return output
 
 
@@ -439,6 +445,19 @@ def prune_commands(conn: Connection, *, keep_days: int = 90, dry_run: bool = Fal
     }
     if dry_run:
         return result
+    # Delete the spans first so the exact count removed by this call is known even if
+    # another prune runs at the same moment (the foreign key would cascade them anyway).
+    removed_spans = conn.execute(
+        """
+        DELETE FROM ingest.span
+        WHERE command_id IN (
+            SELECT command_id FROM ingest.command_run
+            WHERE started_at < now() - make_interval(days => %(days)s)
+        )
+        RETURNING span_id
+        """,
+        {"days": keep_days},
+    ).fetchall()
     deleted = conn.execute(
         """
         DELETE FROM ingest.command_run
@@ -448,5 +467,5 @@ def prune_commands(conn: Connection, *, keep_days: int = 90, dry_run: bool = Fal
         {"days": keep_days},
     ).fetchall()
     result["deleted_commands"] = len(deleted)
-    result["deleted_spans"] = counts["spans"]
+    result["deleted_spans"] = len(removed_spans)
     return result

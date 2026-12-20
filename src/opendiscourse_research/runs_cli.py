@@ -163,8 +163,13 @@ def prune(
     with connect() as conn:
         result = monitor.prune_commands(conn, keep_days=keep_days, dry_run=dry_run)
         conn.commit()
-    action = "Would delete" if dry_run else "Deleted"
-    typer.echo(
-        f"{action} {result['commands']} commands and {result['spans']} spans "
-        f"older than {result['keep_days']} days."
-    )
+    if dry_run:
+        typer.echo(
+            f"Would delete {result['commands']} commands and {result['spans']} spans "
+            f"older than {result['keep_days']} days."
+        )
+    else:
+        typer.echo(
+            f"Deleted {result['deleted_commands']} commands and {result['deleted_spans']} spans "
+            f"older than {result['keep_days']} days."
+        )
