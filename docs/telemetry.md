@@ -28,3 +28,20 @@ At the end of every command, one row goes to `ingest.command_run` and its timed 
 - `research-db runs show <command_id> [--json]`: one command as an indented call tree.
 - Add a step from new code: `from opendiscourse_research.spans import span` then `with span("sql", "promote votes"): ...`.
 - Needs the database (`init-db` first); `command-report` keeps working without one.
+
+### Anomalies, status page and retention (`monitor.py`)
+
+- `research-db runs anomalies [--days 30] [--json]` reads the ledgers and the log and flags, each against its own
+  recent history: `slow` (latest run of a command over 2x the median of 3+ prior successful runs, at least 30 s),
+  `repeated_failure` (2+ consecutive failed runs of one command), `row_band` (latest `rows_parsed`, or
+  `rows_inserted` when parsed is not reported, over 2x the median of 3+ prior runs; only high counts are flagged
+  because smaller runs are normal for idempotent reruns and incremental updates), `stale` (last success older than
+  the catalog `refresh_cadence` allowance: daily 3 d, business_daily 7 d, weekly 10 d, monthly 45 d, quarterly 120 d,
+  annual/yearly 400 d, decennial 3700 d), `stuck_run` (`running` over 24 h) and `unfinished` (log shows a start and
+  no finish). Cadence wordings not in that list are reported as `unassessed_cadence`, never treated as fresh.
+- `research-db runs status [--out command-status.html] [--force]`: one static HTML file (inline CSS, no scripts,
+  all values escaped) with the anomaly list, recent commands and per-dataset freshness. Refuses to overwrite unless
+  `--force`.
+- `research-db runs prune [--keep-days 90] [--dry-run]`: deletes commands older than the retention window;
+  their spans cascade. Minimum 7 days. Facts and retained artifacts are never touched.
+- Anomaly flags are deterministic comparisons; they describe evidence quality and never label a dataset or person.

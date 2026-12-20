@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Any
 
 import typer
@@ -118,3 +119,57 @@ def show(command_id: str, as_json: bool = typer.Option(False, "--json")) -> None
         typer.echo(json.dumps({"command": found[0], "spans": spans}, indent=2, default=str))
     else:
         typer.echo(render_tree(found[0], spans))
+
+
+@runs_app.command("anomalies")
+def anomalies(
+    days: int = typer.Option(30, min=1, help="History window for baselines and stale checks."),
+    as_json: bool = typer.Option(False, "--json"),
+) -> None:
+    """Flag commands, loads and datasets that look wrong against their own history."""
+    from . import monitor
+
+    with connect() as conn:
+        report = monitor.build_anomalies(conn, days=days)
+    typer.echo(json.dumps(report, indent=2, default=str) if as_json else monitor.render_anomalies_text(report))
+
+
+@runs_app.command("status")
+def status(
+    days: int = typer.Option(30, min=1, help="History window for baselines and lists."),
+    out: str = typer.Option("command-status.html", help="Destination HTML file."),
+    force: bool = typer.Option(False, "--force", help="Replace an existing report file."),
+) -> None:
+    """Write a static HTML status page: anomalies, recent commands and dataset freshness."""
+    from . import monitor
+
+    with connect() as conn:
+        report = monitor.build_status(conn, days=days)
+    try:
+        path = monitor.write_status_html(report, Path(out), force=force)
+    except FileExistsError as exc:
+        raise typer.BadParameter(str(exc)) from None
+    typer.echo(f"Wrote {path} ({len(report['anomalies'])} anomalies, {len(report['datasets'])} datasets).")
+
+
+@runs_app.command("prune")
+def prune(
+    keep_days: int = typer.Option(90, min=7, help="Keep command history newer than this many days."),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Show how many rows would be deleted."),
+) -> None:
+    """Delete command history older than a retention window (spans cascade; facts untouched)."""
+    from . import monitor
+
+    with connect() as conn:
+        result = monitor.prune_commands(conn, keep_days=keep_days, dry_run=dry_run)
+        conn.commit()
+    if dry_run:
+        typer.echo(
+            f"Would delete {result['commands']} commands and {result['spans']} spans "
+            f"older than {result['keep_days']} days."
+        )
+    else:
+        typer.echo(
+            f"Deleted {result['deleted_commands']} commands and {result['deleted_spans']} spans "
+            f"older than {result['keep_days']} days."
+        )
