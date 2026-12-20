@@ -1,0 +1,27 @@
+version: 1
+description: >-
+  Digital boundary definitions of every U.S. congressional district, 1st to 119th Congress, from the
+  JeffreyBLewis/congressional-district-boundaries GitHub release `latest-shapefiles` (119 zip files,
+  about 2.8 GB in total). Licence: MIT (repository LICENSE, verified 2026-12-20); the authors ask that work using
+  the shapes be cited (Lewis, DeVine, Pitcher and Martis, 2013) and that they be emailed a description of the project.
+  This is a non-government academic source; it is loaded because it is the only single source covering all Congresses.
+contracts:
+  - id: ucladistrictsnn
+    provider: ucla
+    dataset: ucla.lewis_districts
+    kind: ucla_lewis_districts
+    target: core.geography_boundary
+    cadence: yearly
+    enabled: true
+    approval: approved
+    selection:
+      congresses: "1-118 (119th stays the Census TIGER 2024 set already loaded)"
+    storage:
+      stage_multiplier: 0.0
+      database_multiplier: 1.5
+      reserve_gib: 20
+    notes: >-
+      Boundary vintage is the first calendar year of the Congress (the 118th is 2023); valid_from is the first day of the
+      Congress and valid_to the first day of the next one. The authors state that some irregularities likely remain; source
+      attributes (NOTE, LAW, BESTDEC, ...) are kept whole in the retained shapefile. Geometry is NAD83 in the source and is
+      stored as WGS84 like the other boundaries.

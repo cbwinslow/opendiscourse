@@ -236,6 +236,21 @@ providers:
         notes: >-
           Publisher-direct district totals; obligations and outlays are separate columns.
           Whether the district is the original or current one is not stated by the API contract.
+  - id: ucla
+    name: UCLA / Lewis historical congressional district boundaries
+    auth: none
+    datasets:
+      - id: ucla.lewis_districts
+        title: Congressional district boundaries, 1st to 119th Congress
+        access: GitHub release assets (districtsNNN.zip shapefiles, MIT licence)
+        client: httpx
+        grain: Congress x district boundary polygon
+        identifiers: [state FIPS, district number, congress]
+        cadence: yearly
+        priority: 1
+        notes: >-
+          Academic dataset (Lewis, DeVine, Pitcher, Martis), MIT licensed; recent Congresses are rebuilt from Census TIGER.
+          Cite as in the contract. District keys are state FIPS plus two-digit district number.
   - id: fbi
     name: FBI Crime Data Explorer
     auth: api_key_or_bulk
