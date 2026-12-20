@@ -259,6 +259,46 @@ class TestCensusBulkPlans(unittest.TestCase):
         self.assertEqual(plan["selection"]["layers"], ["cd119", "sldu", "sldl"])
         self.assertEqual({item["kind"] for item in plan["artifacts"]}, {"cd119", "sldu", "sldl"})
 
+    def test_tiger_small_area_plan_names_four_state_partitioned_layers(self) -> None:
+        artifacts = [
+            {
+                "artifact_key": f"tiger-2020-{kind}-01",
+                "kind": kind,
+                "url": f"https://www2.census.gov/geo/tiger/TIGER2020/X/tl_2020_01_{kind}.zip",
+                "filename": f"tl_2020_01_{kind}.zip",
+                "boundary_vintage": 2020,
+                "state_fips": "01",
+            }
+            for kind in ("tract", "block_group", "puma", "place")
+        ]
+        selected = [
+            resource(
+                "census.tiger",
+                "small-areas:2020:tract-bg-puma-place",
+                "Small-area boundary layers",
+            )
+        ]
+        with patch(
+            "opendiscourse_research.ingestion.tiger_bulk.discover_small_area_artifacts",
+            return_value=artifacts,
+        ):
+            plan = build_tiger_bulk_plan("small", selected)
+        self.assertEqual(plan["selection"]["boundary_vintage"], 2020)
+        self.assertEqual(plan["selection"]["valid_from"], "2020-01-01")
+        self.assertEqual(
+            plan["selection"]["layers"], ["tract", "block_group", "puma", "place"]
+        )
+        self.assertEqual(
+            tiger_scope({"canonical_load_scope": {"layers": ["tract", "puma"]}}),
+            {"tract", "puma"},
+        )
+
+    def test_tiger_small_area_discovery_fails_closed_on_partial_index(self) -> None:
+        from opendiscourse_research.ingestion import tiger_bulk
+
+        with self.assertRaises(ValueError):
+            tiger_bulk.discover_small_area_artifacts(1999)
+
     def test_tiger_scope_accepts_only_reviewed_political_layers(self) -> None:
         self.assertEqual(
             tiger_scope(

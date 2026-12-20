@@ -526,4 +526,16 @@ def sync_tiger_bulk_packages() -> int:
             "source_page": "https://www.census.gov/programs-surveys/decennial-census/about/rdo/congressional-districts.119th_Congress.html",
         },
     )
-    return len(TIGER_YEARS) + 1
+    upsert_resource(
+        "census.tiger",
+        "small-areas:2020:tract-bg-puma-place",
+        "Small-area boundary layers",
+        "2020 TIGER/Line — census tracts, block groups, PUMAs and places",
+        "Official state-based 2020 tract, block-group, PUMA20 and place TIGER/Line archives (about 1.3 GB). The planner discovers the exact published ZIP members from Census directory indexes. Tabulation blocks stay separate.",
+        2020,
+        {
+            "package": "small_area_boundaries",
+            "base_url": "https://www2.census.gov/geo/tiger/TIGER2020",
+        },
+    )
+    return len(TIGER_YEARS) + 2
