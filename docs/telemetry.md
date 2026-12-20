@@ -16,4 +16,15 @@ Adding an event from new code: `from opendiscourse_research.telemetry import emi
 
 - `research-db command-report [--days N] [--slow-seconds S] [--json]` shows runs, failures, average and maximum time per command, slow runs, and commands that started but never finished (still running, or killed/crashed).
 - Needs no database, so it works before `init-db` and on Windows, macOS and Linux.
-- Not yet covered: running the `python -m` modules directly, and a database-backed copy of these events for cross-machine history.
+- Not yet covered: running the `python -m` modules directly.
+
+### Command history in the database (`research-db runs`)
+
+At the end of every command, one row goes to `ingest.command_run` and its timed steps (spans) to `ingest.span`: each connector run (`kind=run`, with its `run_id`) and each HTTP call (`kind=http`, URL host only), nested under the step that started them. Spans are kept in memory (at most 5,000 per command) and written once, so recording is cheap and a database problem never breaks or delays a command (the JSON log still has the command events).
+
+- `research-db runs list [--days N] [--command NAME]`: recent commands.
+- `research-db runs errors`: commands that exited with an error, with the failure text.
+- `research-db runs slowest [--kind run|http]`: the slowest steps.
+- `research-db runs show <command_id> [--json]`: one command as an indented call tree.
+- Add a step from new code: `from opendiscourse_research.spans import span` then `with span("sql", "promote votes"): ...`.
+- Needs the database (`init-db` first); `command-report` keeps working without one.

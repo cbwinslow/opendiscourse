@@ -135,6 +135,13 @@ def _after(response: httpx.Response) -> None:
     seconds = time.monotonic() - request.extensions.get("od_started", time.monotonic())
     status = response.status_code
     level = "warning" if status >= 400 or seconds > SLOW_SECONDS else "debug"
+    with suppress(Exception):
+        from . import spans
+
+        spans.record(
+            "http", f"{request.method} {request.url.host}", seconds,
+            status="error" if status >= 400 else "ok", http_status=status,
+        )
     emit(
         "http_call",
         level=level,

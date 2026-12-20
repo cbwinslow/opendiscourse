@@ -17,6 +17,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from ..db import session
 from ..models.ingest import raw_payload_table, run_table, run_target_table
+from ..spans import span
 from ..telemetry import bind_run, emit, instrument, redact, redact_fields, unbind_run
 
 _REPO = Path(__file__).resolve().parents[3]
@@ -74,6 +75,8 @@ class IngestionRun(AbstractContextManager):
             ).scalar_one()
         self._started = time.monotonic()
         self._bound = bind_run(str(self.run_id))
+        self._span = span("run", f"{self.dataset_id} ({self.mode})")
+        self._span.__enter__()
         emit(
             "run_started",
             message=f"{self.dataset_id} ({self.mode})",
@@ -195,6 +198,10 @@ class IngestionRun(AbstractContextManager):
                 seconds=seconds,
                 record_count=self.record_count,
             )
+        span_cm = getattr(self, "_span", None)
+        if span_cm is not None:
+            span_cm.__exit__(exc_type, exc, tb)
+            self._span = None
         if self._bound is not None:
             unbind_run(self._bound)
             self._bound = None

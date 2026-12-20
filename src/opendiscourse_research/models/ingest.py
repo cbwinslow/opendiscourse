@@ -11,6 +11,7 @@ from sqlalchemy import (
     Identity,
     Index,
     Integer,
+    Numeric,
     Table,
     Text,
     UniqueConstraint,
@@ -281,3 +282,47 @@ ingest_run_event = Table(
 def run_event_table():
     """Return the per-run telemetry event table."""
     return ingest_run_event
+
+
+ingest_command_run = Table(
+    "command_run",
+    SQLModel.metadata,
+    Column("command_id", Text, primary_key=True),
+    Column("command", Text, nullable=False),
+    Column("argv", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
+    Column("started_at", DateTime(timezone=True), nullable=False),
+    Column("finished_at", DateTime(timezone=True), nullable=False),
+    Column("seconds", Numeric(12, 3), nullable=False),
+    Column("exit_code", Integer, nullable=False),
+    Column("error", Text),
+    Column("os", Text),
+    Column("python", Text),
+    Index("command_run_started_idx", text("started_at DESC")),
+    Index("command_run_command_idx", "command", text("started_at DESC")),
+    schema="ingest",
+)
+
+ingest_span = Table(
+    "span",
+    SQLModel.metadata,
+    Column("span_id", BigInteger, Identity(always=False), primary_key=True),
+    Column(
+        "command_id",
+        Text,
+        ForeignKey("ingest.command_run.command_id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("seq", Integer, nullable=False),
+    Column("parent_seq", Integer),
+    Column("kind", Text, nullable=False),
+    Column("name", Text, nullable=False),
+    Column("started_at", DateTime(timezone=True), nullable=False),
+    Column("seconds", Numeric(12, 3), nullable=False),
+    Column("status", Text, nullable=False),
+    Column("run_id", PostgreSQLUUID(as_uuid=True)),
+    Column("fields", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    CheckConstraint("status IN ('ok', 'error')", name="span_status_check"),
+    Index("span_command_idx", "command_id", "seq"),
+    Index("span_slow_idx", "kind", text("seconds DESC")),
+    schema="ingest",
+)
