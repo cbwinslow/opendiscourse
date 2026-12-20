@@ -28,4 +28,4 @@ fields:
   - {name: congMember, status: typed, where: core.document.metadata.members (BioGuide ids only)}
   - {name: president, status: typed, where: core.document.metadata.president}
   - {name: text rendition, status: typed, where: core.document_chunk (derived) and the retained bundle}
-  - {name: everything else in MODS, status: whole_record_only, where: ingest.artifact bundle}
+  - {name: everything else in MODS, status: whole_record_only, reason: "kept verbatim in the retained bundle; typed only when a report needs it"}
