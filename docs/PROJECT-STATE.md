@@ -15,8 +15,13 @@
   already-alerted anomalies in `<file>.state.json`, appends a JSON line only when an anomaly fires or resolves, and
   writes an `alert` event to the telemetry log; writes are locked and the state is replaced atomically. A file
   failure is reported and exits nonzero; it never invents a partial alert. Email/webhook delivery is the later step.
-- **Open:** SQL-batch spans inside loaders, scheduling `runs prune` and `runs alert` with the daily refresh timer,
-  and email/webhook alert delivery.
+- **Open:** SQL-batch spans inside loaders, and email/webhook alert delivery.
+
+**Command-center checks scheduled (2026-12-20).**
+- Added Linux systemd user templates `scripts/ops/od-command-monitor.{service,timer}`: daily 06:30 UTC (plus up to
+  10 minutes delay), `Persistent=true`. The service runs `runs alert`, `runs status --out logs/command-status.html
+  --force`, then `runs prune --keep-days 90`; facts and retained evidence are untouched. Non-Linux installs call
+  the same three commands from cron or the Task Scheduler. Documented in `docs/telemetry.md`.
 
 **Command-center fixes after the live run (2026-12-20).**
 - `runs anomalies` called every started-without-finish command "unfinished", so three live loads and two `mcp-run`
