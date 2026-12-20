@@ -1,5 +1,23 @@
 # Project state and handoff
 
+**Command-center freshness coverage and alert hook (2026-12-20).**
+- The stale-dataset check now assesses every cadence wording used in the inventory and contracts except
+  `backfill` / `historical_backfill`, which have no refresh expectation and stay unassessed on purpose. A test
+  fails if a new snippet wording appears without an allowance or an explicit unassessed classification. Live
+  result: 8 stale datasets — `bls.cpi`, `bls.laus` (135 days, monthly allows 45), `congress.legislation` (135 days,
+  `daily_when_in_session` allows 30), `congress.voteview` (85 days, `as_votes_occur` allows 45), `fred.series`
+  (135 days, provider release schedule allows 120), `local.nyc_council` (4 days, daily allows 3),
+  `openstates.legislation` (138 days, `daily_during_sessions` allows 30), `treasury.yield_curve` (122 days,
+  business-daily allows 7). Only 1 loaded dataset is still unassessed (`congress.congress_gov_bills`, `backfill`).
+  `backfill-govinfo-collection` also flagged as a 4-failure streak while the data-loading session was still building
+  it; that is the flag working, not a lasting defect.
+- `research-db runs alert [--days 30] [--file PATH] [--json]` is the file/log alert hook. It keeps the set of
+  already-alerted anomalies in `<file>.state.json`, appends a JSON line only when an anomaly fires or resolves, and
+  writes an `alert` event to the telemetry log; writes are locked and the state is replaced atomically. A file
+  failure is reported and exits nonzero; it never invents a partial alert. Email/webhook delivery is the later step.
+- **Open:** SQL-batch spans inside loaders, scheduling `runs prune` and `runs alert` with the daily refresh timer,
+  and email/webhook alert delivery.
+
 **Command-center fixes after the live run (2026-12-20).**
 - `runs anomalies` called every started-without-finish command "unfinished", so three live loads and two `mcp-run`
   servers showed up as anomalies. Now a start is only `crashed_command` when its recorded process id no longer
@@ -18,15 +36,20 @@ item asked for `markets` not to be registered at all; its two datasets stay list
 `inventory/candidate-datasets.yaml` with the reason (no market-price data), so the board still shows them
 as excluded rather than dropping them.
 
-**Work in flight (two sessions, 2026-12-20).** Do not edit the same files.
-- **Data-loading session:** `sync-congress-bills` 93rd-105th, `sync-votes` House 101st-107th, and
-  `load-govinfo-hearings --full-year` 1991-2026 are running against the live database. Its next steps are
-  verifying those loads, linking votes to bills, then committee reports, public laws, Federal Register and
-  eCFR, then Census geography below districts (tracts, block groups, blocks).
-- **Monitoring and reporting session (this branch `feat/command-monitoring`):** command-center follow-ups
-  only (`monitor.py`, `runs_cli.py`, `tests/test_command_monitor.py`, `docs/telemetry.md`). It applied the
-  pending migration `d3c8b5a1f927` (additive: `ingest.command_run` and `ingest.span`) to the live database on
-  2026-12-20, so `research-db runs ...` now works there; commands that ended before that wrote no ledger row.
+**Work in flight (concurrent sessions, 2026-12-20).** Do not edit the same files.
+- **Data-loading session (main checkout, uncommitted edits):** GovInfo collections (`govinfo.collection` loader,
+  contracts, charters, `cli.py`, `inventory/sources.yaml`) for committee reports and public laws; earlier
+  `sync-congress-bills` 93rd-105th, `sync-votes` House 101st-107th and `load-govinfo-hearings --full-year`
+  1991-2026 processes are still running against the live database. Its next steps include verifying those loads,
+  linking votes to bills, then Federal Register/eCFR and more geography.
+- **Geography session (`feat/tiger-small-areas-2020` worktree `../od-wt-small-areas`):** TIGER tract, block
+  group, block, PUMA and place layers for 2020 (`tiger_bulk.py`, `tiger_load.py`, `providers/census.py`,
+  `tests/test_census_bulk.py`).
+- **Monitoring and reporting session (`feat/monitoring-followups` worktree `../od-wt-followups`):** command-center
+  follow-ups only (`monitor.py`, `alerts.py`, `runs_cli.py`, `tests/test_command_monitor.py`, `tests/test_alerts.py`,
+  `docs/telemetry.md`, `docs/MASTER-PLAN.md`). It applied the pending migration `d3c8b5a1f927` (additive:
+  `ingest.command_run` and `ingest.span`) to the live database on 2026-12-20, so `research-db runs ...` works
+  there; commands that ended before that wrote no ledger row.
 
 **Command-center follow-ups: anomaly flags, status page and retention (2026-12-20).**
 - `research-db runs anomalies [--days 30] [--json]` compares each thing with its own history: a latest command
@@ -43,8 +66,8 @@ as excluded rather than dropping them.
   cascade; facts untouched); minimum 7 days. Live run now: 4 stale datasets by their own catalog cadence
   (`bls.cpi`, `bls.laus` 135 days; `treasury.yield_curve` 122 days; `local.nyc_council` daily, 3.5 days);
   18 loaded datasets have cadence wordings not assessed; no command anomalies yet (the ledger starts today).
-- **Open:** an alert hook (file/log first, email/webhook later), SQL-batch spans inside loaders, and scheduling
-  `runs prune` with the daily refresh timer.
+- **Open:** SQL-batch spans inside loaders, and scheduling `runs prune` and `runs alert` with the daily refresh
+  timer. (The file/log alert hook and the cadence coverage are done in the 2026-12-20 block above.)
 
 **Command history in the database (2026-12-20, migration `d3c8b5a1f927`).**
 - New `ingest.command_run` and `ingest.span` (migration `d3c8b5a1f927`, after `c9a5e3b7d146`); `research-db runs list|errors|slowest|show` reads them. Every command and every connector run and HTTP call is recorded as a nested, timed step, written at command end and best-effort. Documented in `docs/telemetry.md`; Master Plan section 7 is now partly built.

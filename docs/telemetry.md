@@ -36,12 +36,24 @@ At the end of every command, one row goes to `ingest.command_run` and its timed 
   `repeated_failure` (2+ consecutive failed runs of one command), `row_band` (latest `rows_parsed`, or
   `rows_inserted` when parsed is not reported, over 2x the median of 3+ prior runs; only high counts are flagged
   because smaller runs are normal for idempotent reruns and incremental updates), `stale` (last success older than
-  the catalog `refresh_cadence` allowance: daily 3 d, business_daily 7 d, weekly 10 d, monthly 45 d, quarterly 120 d,
-  annual/yearly 400 d, decennial 3700 d), `stuck_run` (`running` over 24 h) and `crashed_command` (a start event
+  the catalog `refresh_cadence` allowance), `stuck_run` (`running` over 24 h) and `crashed_command` (a start event
   with no finish whose recorded process id no longer exists). Commands still running (live pid) are listed as
   running, not flagged; starts from before pids were recorded are listed as liveness-unknown; `mcp-run` servers run
-  until stopped and are skipped. Cadence wordings not in that list are reported as `unassessed_cadence`, never
+  until stopped and are skipped. Cadence wordings not in the mapping are reported as `unassessed_cadence`, never
   treated as fresh.
+  Cadence allowances (days): continuous 7, daily 3, business_daily 7, intraday_or_daily 7, weekly 10,
+  daily_or_collection_release 10, with_billstatus 10, daily_when_in_session / daily_during_sessions /
+  daily_and_filing_schedule / filing_schedule 30, monthly / daily_or_monthly / on_upstream_change / as_votes_occur /
+  provider_defined 45, quarterly / quarterly_or_annual / provider release schedule 120, annual / yearly /
+  annual_with_incremental_updates / per_election / per_cycle 400, decennial / per redistricting cycle 3700.
+  `backfill` and `historical_backfill` have no refresh expectation and stay unassessed on purpose; a test checks
+  every cadence wording in `inventory/sources.yaml` and `inventory/contracts/*.yaml` is explicitly classified.
+- `research-db runs alert [--days 30] [--file PATH] [--json]`: compares the current anomalies with the set already
+  active in `<file>.state.json` (default `logs/alerts.jsonl` beside the telemetry log) and appends one JSON line per
+  change (`action` `fired` or `resolved`, with kind, name, detail, first_seen) to the alert file and an `alert`
+  event to the telemetry log. Checks are serialized by a file lock and state is replaced atomically, so overlapping
+  runs cannot double-alert; a file failure is reported and exits nonzero. Only the file/log sink exists so far;
+  email or webhook delivery can be added alongside it.
 - `research-db runs status [--out command-status.html] [--force]`: one static HTML file (inline CSS, no scripts,
   all values escaped) with the anomaly list, recent commands and per-dataset freshness. Refuses to overwrite unless
   `--force`.

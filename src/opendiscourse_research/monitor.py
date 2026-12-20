@@ -28,16 +28,37 @@ from .command_tracker import current_command_id, read_events
 # refresh_cadence text. Cadences not listed here are reported as "not assessed" so an
 # unknown wording never turns into a false alarm.
 CADENCE_MAX_DAYS: dict[str, int] = {
+    # Scheduled cadences.
+    "continuous": 7,
     "daily": 3,
+    "daily_when_in_session": 30,
+    "daily_during_sessions": 30,
+    "daily_and_filing_schedule": 30,
+    "filing_schedule": 30,
+    "intraday_or_daily": 7,
+    "business_daily": 7,
+    "daily_or_collection_release": 10,
+    "with_billstatus": 10,
     "weekly": 10,
     "monthly": 45,
+    "daily_or_monthly": 45,
+    "on_upstream_change": 45,
+    "as_votes_occur": 45,
+    "provider_defined": 45,
     "quarterly": 120,
     "quarterly_or_annual": 120,
-    "business_daily": 7,
+    "provider release schedule": 120,
     "annual": 400,
     "yearly": 400,
+    "annual_with_incremental_updates": 400,
+    "per_election": 400,
+    "per_cycle": 400,
     "decennial": 3700,
+    "per redistricting cycle": 3700,
 }
+# Wordings with no refresh expectation, deliberately left unassessed. A one-time
+# historical backfill is not late when it has not run again.
+KNOWN_UNASSESSED_CADENCES: frozenset[str] = frozenset({"backfill", "historical_backfill"})
 
 SLOW_FACTOR = 2.0
 SLOW_FLOOR_SECONDS = 30.0

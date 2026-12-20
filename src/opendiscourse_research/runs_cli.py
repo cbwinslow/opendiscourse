@@ -10,7 +10,9 @@ import typer
 
 from .db import connect
 
-runs_app = typer.Typer(help="Command history: list, show, errors, slowest (needs the database).")
+runs_app = typer.Typer(
+    help="Command history: list, show, errors, slowest, anomalies, status, alert, prune (needs the database)."
+)
 
 _COMMANDS = """
 SELECT command_id, command, started_at, seconds, exit_code
@@ -132,6 +134,38 @@ def anomalies(
     with connect() as conn:
         report = monitor.build_anomalies(conn, days=days)
     typer.echo(json.dumps(report, indent=2, default=str) if as_json else monitor.render_anomalies_text(report))
+
+
+@runs_app.command("alert")
+def alert(
+    days: int = typer.Option(30, min=1, help="History window for baselines and stale checks."),
+    target: str | None = typer.Option(
+        None, "--file", help="Alert JSON-lines file (default: logs/alerts.jsonl)."
+    ),
+    as_json: bool = typer.Option(False, "--json"),
+) -> None:
+    """Record new and resolved anomalies in an alert file and the telemetry log."""
+    from . import alerts, monitor
+
+    with connect() as conn:
+        report = monitor.build_anomalies(conn, days=days)
+    path = Path(target) if target else alerts.default_alert_file()
+    result = alerts.run_alerts(report, path)
+    if as_json:
+        typer.echo(json.dumps(result, indent=2, default=str))
+    else:
+        total_new, total_resolved = len(result["new"]), len(result["resolved"])
+        typer.echo(f"{total_new} new, {total_resolved} resolved; alert file {result['file']}.")
+        for item in result["new"]:
+            typer.echo(f"  NEW [{item['kind']}] {item['detail']}")
+        for item in result["resolved"]:
+            typer.echo(f"  RESOLVED [{item['kind']}] {item['detail']}")
+        if result.get("warning"):
+            typer.secho(result["warning"], err=True, fg=typer.colors.YELLOW)
+        if result.get("error"):
+            typer.secho(f"Alert file not updated: {result['error']}", err=True, fg=typer.colors.RED)
+    if result.get("error"):
+        raise typer.Exit(1)
 
 
 @runs_app.command("status")
