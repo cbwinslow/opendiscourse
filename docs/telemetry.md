@@ -59,4 +59,8 @@ At the end of every command, one row goes to `ingest.command_run` and its timed 
   `--force`.
 - `research-db runs prune [--keep-days 90] [--dry-run]`: deletes commands older than the retention window;
   their spans cascade. Minimum 7 days. Facts and retained artifacts are never touched.
+- Scheduling: `scripts/ops/od-command-monitor.{service,timer}` runs daily at 06:30 UTC (plus up to 10 minutes
+  delay): `runs alert`, then `runs status --out logs/command-status.html --force`, then `runs prune --keep-days 90`.
+  Linux systemd user units, like the refresh timer; on other platforms call the same three commands from cron or
+  the Task Scheduler.
 - Anomaly flags are deterministic comparisons; they describe evidence quality and never label a dataset or person.

@@ -1,0 +1,10 @@
+[Unit]
+Description=Run OpenDiscourse command-center checks daily at 06:30 UTC
+
+[Timer]
+OnCalendar=*-*-* 06:30:00 UTC
+Persistent=true
+RandomizedDelaySec=10m
+
+[Install]
+WantedBy=timers.target

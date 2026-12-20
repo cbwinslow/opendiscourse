@@ -1,0 +1,17 @@
+[Unit]
+Description=OpenDiscourse command-center alert check, status page and history prune
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/workspace/opendiscourse
+# Read-only anomaly check that records fired/resolved alerts in logs/alerts.jsonl,
+# then a fresh static status page, then command-history pruning (90 days; spans
+# cascade; facts and retained evidence are never touched). Needs the database;
+# safe to run while loads are in progress.
+ExecStart=/usr/bin/env uv run research-db runs alert
+ExecStart=/usr/bin/env uv run research-db runs status --out logs/command-status.html --force
+ExecStart=/usr/bin/env uv run research-db runs prune --keep-days 90
+StandardOutput=journal
+StandardError=journal
