@@ -162,9 +162,9 @@ from .repositories.votes import (
     link_senate_bills,
     prune_provider_votes,
 )
+from .runs_cli import runs_app
 from .scaffold import ScaffoldError, new_provider
 from .votereconcile import reconcile_openstates_votes
-from .runs_cli import runs_app
 
 app = typer.Typer(help="Research database setup and ingestion commands.")
 ingest_app = typer.Typer(help="Provider ingestion commands.")
