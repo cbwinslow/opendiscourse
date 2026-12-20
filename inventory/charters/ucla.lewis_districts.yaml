@@ -1,0 +1,16 @@
+source_id: ucla.lewis_districts
+status: complete
+coverage:
+  vintages: ["1st (1789) through 118th (2023-2025) Congress; the 119th is the official Census TIGER 2024 set loaded earlier"]
+  publisher_limits: "Repository states some irregularities likely remain; early Congresses (1789-1840s) mark some districts with DISTRICT = -1 (meaning not documented in the README: UNVERIFIED), loaded under key SSn1. 51 state codes only: no territories or delegates before statehood. Verified 2026-12-20: 118 retained files, 38,696 boundaries, all valid polygons."
+grain: Congress x district polygon
+keys: {geography: "geoid = state FIPS + 2-digit district (SSDD); boundary_vintage = first year of the Congress; valid_from/valid_to = Congress dates", time: "congress"}
+entities: [district boundary]
+size_estimate_gb: 2.8
+licence_terms: "MIT (repository LICENSE, verified). Authors ask for citation (Lewis, DeVine, Pitcher, Martis 2013) and an email describing the project: cite in any publication."
+storage_tier: hot
+ingest: {connector: lewis_districts.LewisDistrictsConnector, endpoint: "GitHub release latest-shapefiles districtsNNN.zip", resume: "retained files with matching size are reused", retry: "5 attempts, backoff"}
+refresh: {cadence: yearly, freshness_check: "release asset list and sizes"}
+verification: ["loaded boundaries equal source features (38,696)", "118th-Congress California shapes overlap TIGER 2024 shapes at 0.90 mean intersection over union (generalised coastlines; same plan)"]
+reporting_uses: ["place any fact in the district in force at its date", "historical district maps", "district-to-geography crosswalks per Congress"]
+risks: ["publisher irregularities", "boundary_vintage convention (Congress start year) differs from TIGER publication years", "districts that change within a Congress are not represented"]

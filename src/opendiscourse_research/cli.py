@@ -1359,6 +1359,24 @@ def backfill_govinfo_record_command(
     typer.echo(json.dumps(result, indent=2, sort_keys=True, default=str))
 
 
+@app.command("load-historical-districts")
+def load_historical_districts_command(
+    from_congress: int = typer.Option(1, "--from-congress", min=1, max=118, help="First Congress."),
+    to_congress: int = typer.Option(118, "--to-congress", min=1, max=118, help="Last Congress (the 119th is the Census set)."),
+    download_only: bool = typer.Option(False, "--download-only", help="Retain the files and register them; load nothing."),
+) -> None:
+    """Load congressional district boundaries for each Congress, 1st to 118th (UCLA/Lewis, MIT licence, about 2.8 GB)."""
+    from .ingestion.lewis_districts import LewisDistrictsConnector
+
+    try:
+        connector = LewisDistrictsConnector(congresses=list(range(from_congress, to_congress + 1)), download_only=download_only)
+        run_connector(connector)
+    except (OSError, RuntimeError, ValueError) as exc:
+        typer.secho(f"load-historical-districts failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
+
+
 @app.command("load-award-districts")
 def load_award_districts_command(
     fiscal_year: int = typer.Option(2025, "--fiscal-year", min=2021, max=2025, help="Federal fiscal year (2021-2025 approved)."),

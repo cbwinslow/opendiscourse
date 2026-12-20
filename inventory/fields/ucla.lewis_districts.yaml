@@ -1,0 +1,23 @@
+dataset: ucla.lewis_districts
+audited_on: '2026-12-20'
+origin: https://github.com/JeffreyBLewis/congressional-district-boundaries/releases/tag/latest-shapefiles
+capture:
+  whole_record: ingest.artifact zip per Congress (every shapefile attribute is inside the retained file)
+fields:
+  - {name: STATEFP, status: typed, where: core.geography.state_fips and geoid prefix}
+  - {name: DISTRICT, status: typed, where: core.geography.geoid suffix}
+  - {name: STATENAME, status: typed, where: core.geography.name}
+  - {name: STARTCONG, status: typed, where: core.geography_boundary.valid_from (via Congress dates)}
+  - {name: ENDCONG, status: whole_record_only, reason: the file for a Congress already lists only districts in force then}
+  - {name: geometry, status: typed, where: core.geography_boundary.geom}
+  - {name: ID, status: whole_record_only, reason: publisher composite key; geoid is ours}
+  - {name: DISTRICTSI, status: whole_record_only, reason: free-text size note}
+  - {name: COUNTY, status: whole_record_only, reason: construction note}
+  - {name: PAGE, status: whole_record_only, reason: citation into Martis atlas}
+  - {name: LAW, status: whole_record_only, reason: statute that drew the district}
+  - {name: NOTE, status: whole_record_only, reason: construction note}
+  - {name: BESTDEC, status: whole_record_only, reason: best-source note}
+  - {name: FINALNOTE, status: whole_record_only, reason: construction note}
+  - {name: RNOTE, status: whole_record_only, reason: construction note}
+  - {name: LASTCHANGE, status: whole_record_only, reason: publisher edit date}
+  - {name: FROMCOUNTY, status: whole_record_only, reason: construction note}
