@@ -1,0 +1,31 @@
+dataset: govinfo.collection
+audited_on: '2026-12-20'
+origin: >-
+  https://www.govinfo.gov/sitemap/{CRPT|PLAW|CDOC}_{year}_sitemap.xml (package list),
+  https://www.govinfo.gov/metadata/pkg/{package}/mods.xml (MODS) and the package text rendition
+  (html), zero authentication, over HTTPS into DATA_ROOT.
+capture:
+  whole_record: ingest.artifact bundle (verbatim MODS and text per package)
+  notes: >-
+    Every MODS record and text rendition is retained verbatim in a deterministic zip bundle with SHA-256 in
+    ingest.artifact. Typed fields live in core.document (document_type govinfo_crpt, govinfo_plaw or
+    govinfo_cdoc) and its metadata; the original MODS stays authoritative for anything not typed here.
+fields:
+  - {name: recordIdentifier, status: typed, where: core.document.source_key}
+  - {name: title, status: typed, where: core.document.title}
+  - {name: dateIssued, status: typed, where: core.document.published_at and metadata.date_issued}
+  - {name: congress, status: typed, where: core.document.congress}
+  - {name: session, status: typed, where: core.document.metadata.session}
+  - {name: chamber, status: typed, where: core.document.metadata.chamber}
+  - {name: docClass, status: typed, where: core.document.metadata.doc_class}
+  - {name: number, status: typed, where: core.document.metadata.number}
+  - {name: bill, status: typed, where: core.document.metadata.bills (congress, type, number, context, priority)}
+  - {name: associatedBills, status: typed, where: core.document.metadata.associated_bills}
+  - {name: legislativeHistory, status: typed, where: core.document.metadata.legislative_history}
+  - {name: statuteAtLarge, status: typed, where: core.document.metadata.statute_at_large (volume, pages)}
+  - {name: isConferenceReport, status: typed, where: core.document.metadata.is_conference_report}
+  - {name: congCommittee, status: typed, where: core.document.metadata.committees}
+  - {name: congMember, status: typed, where: core.document.metadata.members (BioGuide ids only)}
+  - {name: president, status: typed, where: core.document.metadata.president}
+  - {name: text rendition, status: typed, where: core.document_chunk (derived) and the retained bundle}
+  - {name: everything else in MODS, status: retained, where: ingest.artifact bundle}

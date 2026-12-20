@@ -1,0 +1,28 @@
+version: 1
+description: >-
+  Zero-auth GovInfo committee reports (CRPT), public laws (PLAW) and congressional documents (CDOC).
+  Listing comes from the public per-year sitemap; each package contributes its MODS record and one text
+  rendition (about 0.1-1 MB). Standing operator approval (AGENTS.md operating mode, 2026-12-19) covers
+  official government bulk sources up to 100 GB; this source is an estimated 10 GB or less.
+  Licence: U.S. Government work, public domain (publisher wording unverified, cite GovInfo).
+contracts:
+  - id: govcollection
+    provider: govinfo_collection
+    dataset: govinfo.collection
+    kind: govinfo_collection
+    target: core.document
+    cadence: continuous
+    enabled: true
+    approval: approved
+    selection:
+      collections: [CRPT, PLAW, CDOC]
+      years: all   # CRPT/PLAW 1995+, CDOC 1862+ as listed by the publisher
+      batch_packages: 100
+      scope: package_metadata_bill_references_committees_and_text_rendition
+    storage:
+      stage_multiplier: 0.0
+      database_multiplier: 1.5
+      reserve_gib: 1
+    notes: >-
+      Resumable: packages already in core.document are skipped. Requests are paced (0.5 s) and retried on
+      429/5xx and dropped connections. Text is chunked into core.document_chunk for search.

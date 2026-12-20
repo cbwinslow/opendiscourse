@@ -556,6 +556,31 @@ providers:
           retained verbatim in a checksummed bundle in DATA_ROOT. The bulkdata/CHRG
           path named in earlier planning does not exist (HTTP 404, probed 2026-12-18);
           the sitemap + metadata + content URLs are the zero-auth route.
+  - id: govinfo_collection
+    name: U.S. Government Publishing Office (GovInfo committee reports, public laws, congressional documents)
+    auth: none
+    datasets:
+      - id: govinfo.collection
+        title: Committee reports (CRPT), public laws (PLAW) and congressional documents (CDOC), MODS metadata and text
+        access: Public unauthenticated GovInfo sitemap, metadata and content URLs (https://www.govinfo.gov/sitemap/{CRPT|PLAW|CDOC}_{year}_sitemap.xml, /metadata/pkg/{id}/mods.xml, /content/pkg/{id}/html/{id}.htm)
+        client: httpx
+        grain: package_id (CRPT-<congress><chamber>rpt<n>, PLAW-<congress>publ<n>, CDOC-<congress>hdoc<n>)
+        identifiers: [package_id, bill_congress_type_number, committee_authority_id, bioguide_id]
+        cadence: continuous
+        priority: 2
+        person_join:
+          state: ready
+          key: bioguide
+          via: bioguide
+          contract: govcollection
+          notes: >-
+            Only BioGuide ids GovInfo writes in MODS (congMember@bioGuideId) are kept; rows join to
+            core.person strictly through core.person_identifier (namespace='bioguide'). No name matching.
+        notes: >-
+          Each package's MODS record and text rendition are retained verbatim in a checksummed bundle in
+          DATA_ROOT. Bills are linked only by the congress/type/number in MODS bill elements. Sitemaps
+          verified 2026-12-20: CRPT and PLAW start 1995, CDOC starts 1862 (text renditions exist only for
+          the digital era). STATUTE (Statutes at Large) and the US Code are separate follow-on sources.
   - id: courtlistener
     name: Free Law Project (CourtListener)
     base_url: https://www.courtlistener.com/api/rest/v4
