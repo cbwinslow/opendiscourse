@@ -252,3 +252,11 @@ def test_get_retries_dropped_connections_then_succeeds_or_fails_loudly() -> None
         pass
     else:  # pragma: no cover
         raise AssertionError("must fail loudly after retries")
+
+
+def test_access_id_shape_allows_late_dated_granules_but_rejects_junk() -> None:
+    from opendiscourse_research.ingestion.govinfo_record import _ACCESS_ID
+
+    assert _ACCESS_ID.match("CREC-1996-01-03-pt2-PgD1534")  # carried in package CREC-1995-12-30
+    assert not _ACCESS_ID.match("BILLS-118hr1ih")
+    assert not _ACCESS_ID.match("")

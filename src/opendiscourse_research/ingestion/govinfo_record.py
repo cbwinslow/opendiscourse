@@ -41,6 +41,7 @@ CAPACITY_RESERVE_BYTES = 2 * GiB
 MAX_PILOT_ISSUES = 5
 NS = "{http://www.loc.gov/mods/v3}"
 _WS = re.compile(r"\s+")
+_ACCESS_ID = re.compile(r"^CREC-\d{4}-\d{2}-\d{2}-")
 
 
 @dataclass(frozen=True)
@@ -298,8 +299,11 @@ class GovInfoRecordConnector:
         if not self._granules:
             raise ValueError("no Congressional Record granules were parsed")
         for g in self._granules:
-            if not g.access_id.startswith(g.issue):
-                raise ValueError(f"granule {g.access_id} does not belong to issue {g.issue}")
+            # Publisher fact (verified 2026-12-20): a package can carry granules dated a few
+            # days later (CREC-1995-12-30 holds CREC-1996-01-03-pt2-* items). The granule's
+            # identity is its own access id, so require only the CREC-YYYY-MM-DD- shape.
+            if not _ACCESS_ID.match(g.access_id):
+                raise ValueError(f"granule {g.access_id} does not look like a CREC id (issue {g.issue})")
         return ctx
 
     def publish(self, ctx: ConnectorContext) -> ConnectorContext:
