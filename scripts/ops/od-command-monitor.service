@@ -10,8 +10,9 @@ WorkingDirectory=%h/workspace/opendiscourse
 # then a fresh static status page, then command-history pruning (90 days; spans
 # cascade; facts and retained evidence are never touched). Needs the database;
 # safe to run while loads are in progress.
-ExecStart=/usr/bin/env uv run research-db runs alert
-ExecStart=/usr/bin/env uv run research-db runs status --out logs/command-status.html --force
-ExecStart=/usr/bin/env uv run research-db runs prune --keep-days 90
+# A user-manager PATH may not include ~/.local/bin, where uv is installed.
+ExecStart=%h/.local/bin/uv run research-db runs alert
+ExecStart=%h/.local/bin/uv run research-db runs status --out logs/command-status.html --force
+ExecStart=%h/.local/bin/uv run research-db runs prune --keep-days 90
 StandardOutput=journal
 StandardError=journal
