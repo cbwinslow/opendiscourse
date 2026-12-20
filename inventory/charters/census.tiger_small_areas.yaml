@@ -1,0 +1,19 @@
+source_id: census.tiger_small_areas
+status: planned
+coverage:
+  vintages: ["2020 TIGER/Line (tract, block group, PUMA20, place, tabulation block); 2010 TIGER/Line (tract, block group, PUMA5, SLDL, SLDU)"]
+  already_held: "Verified 2026-12-20 in ingest.artifact and core.geography_boundary: state, county, CBSA, ZCTA 2016-2025 (national files); congressional districts 119th (TIGER 2024) plus UCLA/Lewis 1st-118th; state legislative upper and lower 2024 only; 24 relationship files (cd119, sldl, sldu to 2020 geographies, vintage 2024 to 2020, weight_type none)."
+  gaps: ["tract, block group, PUMA, place, tabulation block (none retained, none loaded)", "state legislative districts before 2024", "voting districts (VTD): 2010 path not found at tiger/TIGER2010/VTD/2012; 2020 source UNVERIFIED", "county/state/ZCTA before 2016 (2000, 2010 vintages)", "relationship files for congresses other than the 119th (UNVERIFIED whether the Bureau publishes them)", "earliest Census congressional-district TIGER file UNVERIFIED (Lewis covers 1st-118th)"]
+  publisher_limits: "Census Bureau publishes per-state files; 2000-vintage TIGER layout under tiger/TIGER2000 not listed in directory index (UNVERIFIED)."
+grain: geography x vintage polygon (per state file)
+keys: {geography: "GEOID", vintage: "TIGER release year", time: "boundary_vintage"}
+entities: [tract, block_group, puma, place, tabulation_block, state_legislative_district]
+size_estimate_gb: {tiger2020_tract: 0.39, tiger2020_bg: 0.66, tiger2020_puma20: 0.07, tiger2020_place: 0.13, tiger2020_tabblock20: 9.86, tiger2010_tract: 0.72, tiger2010_puma5: 0.06, tiger2010_sldl: 0.13, total_listed: 12.0, basis: "summed from directory indexes at www2.census.gov on 2026-12-20; sldu 2010 and bg 2010 not yet sized"}
+capacity: "Total about 12 GB against the 100 GB per-source cap; volume had 1.2 TB free on 2026-12-20, above the 300 GB floor."
+licence_terms: "UNVERIFIED for this charter: read https://www.census.gov/data/developers/about/terms-of-service.html and the TIGER disclaimer, and record before download. Census data is U.S. government work; confirm wording."
+storage_tier: "hot for tract/block group/PUMA/place/SLD; tabulation block geometry warm (files plus load on demand) pending a size and query-need check"
+ingest: {connector: "extend the existing census.tiger connector (no new dispatcher branch)", resume: "retained files with matching size are reused", evidence: "retain zips under DATA_ROOT/census/tiger; never overwrite"}
+refresh: {cadence: "yearly (TIGER releases each year); decennial layers once per decade"}
+verification: ["row count equals source features per state", "all geometries valid", "tract count 2020 compared with published national total (UNVERIFIED until checked)"]
+reporting_uses: ["district-to-tract/block-group joins for ACS, LEHD, IRS", "state legislative history", "per-vintage crosswalks"]
+risks: ["tract and block-group boundaries change between 2010 and 2020: joins must name the vintage", "tabulation block is about 10 GB of geometry: load only if a query needs it", "overlap rows are not population weights (see geography-vintages.yaml weight_rule)"]
