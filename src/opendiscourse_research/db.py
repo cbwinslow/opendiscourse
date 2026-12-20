@@ -13,12 +13,15 @@ from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine, make_url
 from sqlmodel import Session
 
+from . import sql_trace
 from .config import settings
 from .feedback import progress
 
 ROOT = Path(__file__).resolve().parents[2]
 def connect() -> psycopg.Connection:
-    return psycopg.connect(settings.database_url, row_factory=dict_row)
+    return psycopg.connect(
+        settings.database_url, row_factory=dict_row, cursor_factory=sql_trace.TracedCursor
+    )
 
 
 def _sqlalchemy_url(database_url: str) -> str:
@@ -32,7 +35,9 @@ def _sqlalchemy_url(database_url: str) -> str:
 @lru_cache
 def _engine(database_url: str) -> Engine:
     """Create one pooled engine for a resolved database URL."""
-    return create_engine(database_url, pool_pre_ping=True)
+    created = create_engine(database_url, pool_pre_ping=True)
+    sql_trace.instrument_engine(created)
+    return created
 
 
 def engine() -> Engine:

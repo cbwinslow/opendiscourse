@@ -11,6 +11,16 @@
 - Also merged: GovInfo providers retry dropped connections (#230); CREC accepts granules dated after their package (#231).
 - Running: full PLAW, CRPT, CDOC loads (log `/tmp/gicoll.log`), old bills 93rd-105th, House votes 1990-2002, hearings 1991-2026, debates 1994-2026.
 
+**SQL-batch spans recorded automatically (2026-12-20).**
+- Bulk SQL writes now appear in the command tree as `kind=sql` spans: every `executemany` and `COPY`, and any
+  single statement affecting at least 1,000 rows. Captured at the database boundary for both raw psycopg
+  connections (`db.connect`) and SQLAlchemy sessions from the shared engine; the span stores operation, table,
+  input rows and affected rows, never bound values. `spans.flush` pauses tracing so diagnostic writes never record
+  themselves, and a tracing error never changes a query. Not retroactive: commands run before this merge have no
+  SQL spans.
+- Tests: `tests/test_sql_trace.py` (parser unit cases plus cloned-database tests for executemany, COPY, large
+  execute, error status, SQLAlchemy sessions and the flush pause).
+
 **Command-center freshness coverage and alert hook (2026-12-20).**
 - The stale-dataset check now assesses every cadence wording used in the inventory and contracts except
   `backfill` / `historical_backfill`, which have no refresh expectation and stay unassessed on purpose. A test
@@ -26,7 +36,7 @@
   already-alerted anomalies in `<file>.state.json`, appends a JSON line only when an anomaly fires or resolves, and
   writes an `alert` event to the telemetry log; writes are locked and the state is replaced atomically. A file
   failure is reported and exits nonzero; it never invents a partial alert. Email/webhook delivery is the later step.
-- **Open:** SQL-batch spans inside loaders, and email/webhook alert delivery.
+- **Open:** email/webhook alert delivery.
 
 **Command-center checks scheduled (2026-12-20).**
 - Added Linux systemd user templates `scripts/ops/od-command-monitor.{service,timer}`: daily 06:30 UTC (plus up to
@@ -34,7 +44,6 @@
   --force`, then `runs prune --keep-days 90`; facts and retained evidence are untouched. Non-Linux installs call
   the same three commands from cron or the Task Scheduler. Documented in `docs/telemetry.md`.
 
-||||||| parent of 1a92d69 (Wave 2: GovInfo committee reports, public laws and congressional documents)
 **Command-center fixes after the live run (2026-12-20).**
 - `runs anomalies` called every started-without-finish command "unfinished", so three live loads and two `mcp-run`
   servers showed up as anomalies. Now a start is only `crashed_command` when its recorded process id no longer
@@ -62,9 +71,11 @@ as excluded rather than dropping them.
 - **Geography session (`feat/tiger-small-areas-2020` worktree `../od-wt-small-areas`):** TIGER tract, block
   group, block, PUMA and place layers for 2020 (`tiger_bulk.py`, `tiger_load.py`, `providers/census.py`,
   `tests/test_census_bulk.py`).
-- **Monitoring and reporting session (`feat/monitoring-followups` worktree `../od-wt-followups`):** command-center
-  follow-ups only (`monitor.py`, `alerts.py`, `runs_cli.py`, `tests/test_command_monitor.py`, `tests/test_alerts.py`,
-  `docs/telemetry.md`, `docs/MASTER-PLAN.md`). It applied the pending migration `d3c8b5a1f927` (additive:
+- **Monitoring and reporting session (`feat/sql-batch-spans` worktree `../od-wt-sqlspans`):** SQL-batch spans at
+  the database boundary (`sql_trace.py`, `spans.py`, `db.py`, `tests/test_sql_trace.py`, `docs/telemetry.md`).
+  Earlier command-center PRs merged: monitor/anomalies/status/prune, pid-based unfinished classification, removed
+  the forbidden `markets` provider, cadence coverage + file/log alert hook, and the
+  `od-command-monitor.{service,timer}` templates. Applied migration `d3c8b5a1f927` (additive:
   `ingest.command_run` and `ingest.span`) to the live database on 2026-12-20, so `research-db runs ...` works
   there; commands that ended before that wrote no ledger row.
 
@@ -83,8 +94,8 @@ as excluded rather than dropping them.
   cascade; facts untouched); minimum 7 days. Live run now: 4 stale datasets by their own catalog cadence
   (`bls.cpi`, `bls.laus` 135 days; `treasury.yield_curve` 122 days; `local.nyc_council` daily, 3.5 days);
   18 loaded datasets have cadence wordings not assessed; no command anomalies yet (the ledger starts today).
-- **Open:** SQL-batch spans inside loaders, and scheduling `runs prune` and `runs alert` with the daily refresh
-  timer. (The file/log alert hook and the cadence coverage are done in the 2026-12-20 block above.)
+- **Open:** scheduling `runs prune` and `runs alert` with the daily refresh timer. (The file/log alert hook, cadence
+  coverage and SQL-batch spans are done in the 2026-12-20 blocks above.)
 
 **Command history in the database (2026-12-20, migration `d3c8b5a1f927`).**
 - New `ingest.command_run` and `ingest.span` (migration `d3c8b5a1f927`, after `c9a5e3b7d146`); `research-db runs list|errors|slowest|show` reads them. Every command and every connector run and HTTP call is recorded as a nested, timed step, written at command end and best-effort. Documented in `docs/telemetry.md`; Master Plan section 7 is now partly built.
