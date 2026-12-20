@@ -1,5 +1,33 @@
 # Project state and handoff
 
+**Work in flight (two sessions, 2026-12-20).** Do not edit the same files.
+- **Data-loading session:** `sync-congress-bills` 93rd-105th, `sync-votes` House 101st-107th, and
+  `load-govinfo-hearings --full-year` 1991-2026 are running against the live database. Its next steps are
+  verifying those loads, linking votes to bills, then committee reports, public laws, Federal Register and
+  eCFR, then Census geography below districts (tracts, block groups, blocks).
+- **Monitoring and reporting session (this branch `feat/command-monitoring`):** command-center follow-ups
+  only (`monitor.py`, `runs_cli.py`, `tests/test_command_monitor.py`, `docs/telemetry.md`). It applied the
+  pending migration `d3c8b5a1f927` (additive: `ingest.command_run` and `ingest.span`) to the live database on
+  2026-12-20, so `research-db runs ...` now works there; commands that ended before that wrote no ledger row.
+
+**Command-center follow-ups: anomaly flags, status page and retention (2026-12-20).**
+- `research-db runs anomalies [--days 30] [--json]` compares each thing with its own history: a latest command
+  much slower than its recent median (3+ prior successes, at least 30 s and over 2x), a command whose recent
+  runs all failed (2+ in a row), a load whose latest `rows_parsed` (or `rows_inserted` when parsed is not
+  reported) is over 2x its usual count, a dataset past the cadence its catalog row states, a run left `running`
+  over 24 h, and a logged command that started and never finished. Lower-than-usual row counts are deliberately
+  not flagged: idempotent reruns, incremental updates and re-packing a few tables legitimately write less.
+  Cadence wordings the check does not understand are listed as "not assessed" (never silently passed).
+- `research-db runs status [--out command-status.html] [--force]` writes one self-contained static HTML page
+  (inline CSS, no scripts or external assets, every value escaped) with anomalies, recent commands and
+  dataset freshness. Existing files are not overwritten without `--force`.
+- `research-db runs prune [--keep-days 90] [--dry-run]` deletes command history older than the window (spans
+  cascade; facts untouched); minimum 7 days. Live run now: 4 stale datasets by their own catalog cadence
+  (`bls.cpi`, `bls.laus` 135 days; `treasury.yield_curve` 122 days; `local.nyc_council` daily, 3.5 days);
+  18 loaded datasets have cadence wordings not assessed; no command anomalies yet (the ledger starts today).
+- **Open:** an alert hook (file/log first, email/webhook later), SQL-batch spans inside loaders, and scheduling
+  `runs prune` with the daily refresh timer.
+
 **Command history in the database (2026-12-20, migration `d3c8b5a1f927`).**
 - New `ingest.command_run` and `ingest.span` (migration `d3c8b5a1f927`, after `c9a5e3b7d146`); `research-db runs list|errors|slowest|show` reads them. Every command and every connector run and HTTP call is recorded as a nested, timed step, written at command end and best-effort. Documented in `docs/telemetry.md`; Master Plan section 7 is now partly built.
 - **Open:** anomaly flags (rolling baseline, row-count band, stale source vs cadence), the static HTML status report, an alert hook, SQL-batch spans in loaders, and a retention/pruning rule for `ingest.span`.

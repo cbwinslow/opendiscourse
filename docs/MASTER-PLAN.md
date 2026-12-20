@@ -138,6 +138,9 @@ Surfaces: `research-db runs list|show|tail|errors|slowest|anomalies` and a stati
 duration over a rolling baseline, row count outside the usual band, repeated failure, stale source versus its
 refresh cadence. Alert hook (file/log first, email/webhook later). Reuses the telemetry schema; adds a `ingest.run_span` table.
 
+**Status (2026-12-20):** built — `ingest.command_run`/`ingest.span` with `runs list|errors|slowest|show|anomalies|status|prune`.
+Still open: the alert hook, SQL-batch spans inside loaders, and scheduling `runs prune`.
+
 ## 8. Reporting and research tools (after the data, but designed now)
 
 Parameterised marts by period and geography vintage; saved report templates (district profile, member profile,
