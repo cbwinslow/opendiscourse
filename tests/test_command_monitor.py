@@ -46,8 +46,33 @@ class TestPure:
         assert monitor.parse_cadence("  Annual ") == 400
         assert monitor.parse_cadence("business_daily") == 7
         assert monitor.parse_cadence("decennial") == 3700
-        assert monitor.parse_cadence("per redistricting cycle") is None
+        assert monitor.parse_cadence("per redistricting cycle") == 3700
+        assert monitor.parse_cadence("daily_when_in_session") == 30
+        assert monitor.parse_cadence("backfill") is None
+        assert monitor.parse_cadence("not a real cadence") is None
         assert monitor.parse_cadence(None) is None
+
+    def test_every_inventory_cadence_is_assessed_or_explicitly_unassessed(self) -> None:
+        import yaml
+
+        sources = yaml.safe_load(
+            (Path(__file__).resolve().parents[1] / "inventory/sources.yaml").read_text(encoding="utf-8")
+        )
+        cadences = {
+            str(dataset["cadence"]).strip().lower()
+            for provider in sources["providers"]
+            for dataset in provider.get("datasets", []) or []
+            if dataset.get("cadence")
+        }
+        contracts_dir = Path(__file__).resolve().parents[1] / "inventory/contracts"
+        for path in contracts_dir.glob("*.yaml"):
+            data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+            for contract in data.get("contracts", []) or []:
+                if contract.get("cadence"):
+                    cadences.add(str(contract["cadence"]).strip().lower())
+        unassessed = {c for c in cadences if monitor.parse_cadence(c) is None}
+        # A new wording must be given an allowance or listed in KNOWN_UNASSESSED_CADENCES.
+        assert unassessed <= monitor.KNOWN_UNASSESSED_CADENCES, unassessed - monitor.KNOWN_UNASSESSED_CADENCES
 
     def test_slow_run_flagged_against_its_own_median(self) -> None:
         base = [10.0, 11.0, 9.0, 10.0]
@@ -106,7 +131,7 @@ class TestPure:
         datasets = [
             {"dataset_id": "weekly_old", "refresh_cadence": "weekly", "last_success": NOW - timedelta(days=30)},
             {"dataset_id": "weekly_ok", "refresh_cadence": "weekly", "last_success": NOW - timedelta(days=2)},
-            {"dataset_id": "odd", "refresh_cadence": "per redistricting cycle", "last_success": NOW - timedelta(days=99)},
+            {"dataset_id": "odd", "refresh_cadence": "backfill", "last_success": NOW - timedelta(days=99)},
             {"dataset_id": "never", "refresh_cadence": "weekly", "last_success": None},
         ]
         stale, unassessed = monitor.stale_datasets(datasets, NOW)
