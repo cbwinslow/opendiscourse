@@ -317,7 +317,7 @@ def build_status(conn: Connection, *, days: int = 30, limit: int = 20) -> dict[s
     """Everything the static status page shows: anomalies, recent commands, dataset freshness."""
     now = datetime.now(UTC)
     anomalies = build_anomalies(conn, days=days, now=now)
-    datasets = conn.execute(_DATASETS, {"days": days}).fetchall()
+    datasets = conn.execute(_DATASETS).fetchall()
     return {
         **anomalies,
         "commands": conn.execute(_RECENT_COMMANDS, {"days": days, "limit": limit}).fetchall(),
