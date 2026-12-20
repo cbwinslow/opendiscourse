@@ -34,6 +34,9 @@ _LIST_PAGE = re.compile(r'href="(ROLL_\d+\.asp)"', re.IGNORECASE)
 _ROLL_LINK = re.compile(r"year=(\d{4})&(?:amp;)?rollnumber=(\d+)", re.IGNORECASE)
 
 
+FIRST_HOUSE_YEAR = 1990
+
+
 class ClerkError(RollFileError):
     """A Clerk lookup failed or returned something unusable."""
 
@@ -82,6 +85,8 @@ class ClerkHouseVotes:
         An empty listing fails closed for a past year (a degraded page must not read as "no votes");
         the current or a future year may simply have no roll calls yet, and returns ``[]``.
         """
+        if year < FIRST_HOUSE_YEAR:
+            return []  # publisher limit: no Clerk index exists before 1990 (verified 2026-12-19: 1989 is a 404)
         index_url = HOUSE_INDEX.format(year=year)
         try:
             page_text = self._client.request("GET", index_url).text
