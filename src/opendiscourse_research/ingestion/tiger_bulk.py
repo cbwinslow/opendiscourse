@@ -54,6 +54,23 @@ def _zcta_layer(year: int) -> str:
     return f"ZCTA520/tl_{year}_us_zcta520.zip"
 
 
+# 2020 state-partitioned small-area layers: (Census directory, layer name used in
+# stage/core, file suffix). Member counts were read from the frozen official
+# TIGER2020 directory indexes on 2026-12-20 (50 states, DC and territories).
+_SMALL_AREA_PACKAGES: dict[int, dict[str, int | str]] = {
+    2020: {"valid_from": "2020-01-01"}
+}
+_SMALL_AREA_DIRECTORIES = (
+    ("TRACT", "tract", "tract"),
+    ("BG", "block_group", "bg"),
+    ("PUMA20", "puma", "puma20"),
+    ("PLACE", "place", "place"),
+)
+_SMALL_AREA_EXPECTED_MEMBER_COUNTS = {
+    2020: {"tract": 56, "block_group": 56, "puma": 53, "place": 56},
+}
+
+
 _MISSING_LAYERS: dict[int, frozenset[str]] = {2022: frozenset({"cbsa"})}
 
 
@@ -87,6 +104,15 @@ def _selection(resource: dict[str, Any]) -> tuple[int, str] | None:
     if len(parts) == 3 and parts[0] == "political" and parts[2] == "cd119-sld2024":
         try:
             return int(parts[1]), "political_district_boundaries"
+        except ValueError:
+            return None
+    if (
+        len(parts) == 3
+        and parts[0] == "small-areas"
+        and parts[2] == "tract-bg-puma-place"
+    ):
+        try:
+            return int(parts[1]), "small_area_boundaries"
         except ValueError:
             return None
     return None
@@ -169,6 +195,55 @@ def discover_political_tiger_artifacts(year: int) -> list[dict[str, Any]]:
     return artifacts
 
 
+def discover_small_area_artifacts(year: int) -> list[dict[str, Any]]:
+    """Enumerate the per-state tract, block group, PUMA and place ZIPs for one vintage.
+
+    Discovery reads the Census directory indexes; a member count that differs
+    from the reviewed publisher count fails closed instead of loading a partial
+    layer.
+    """
+    if year not in _SMALL_AREA_PACKAGES:
+        raise ValueError(f"No reviewed TIGER small-area package is defined for {year}")
+    base = f"https://www2.census.gov/geo/tiger/TIGER{year}"
+    artifacts: list[dict[str, Any]] = []
+    with client() as http:
+        for directory, kind, suffix in _SMALL_AREA_DIRECTORIES:
+            index_url = f"{base}/{directory}/"
+            response = http.get(index_url)
+            response.raise_for_status()
+            pattern = re.compile(
+                rf"^tl_{year}_(?P<state>[0-9]{{2}})_{re.escape(suffix)}[.]zip$"
+            )
+            matches = []
+            for url in census_directory_links(index_url, response.text):
+                filename = url.rsplit("/", 1)[-1]
+                match = pattern.fullmatch(filename)
+                if match:
+                    matches.append((url, filename, match.group("state")))
+            expected = _SMALL_AREA_EXPECTED_MEMBER_COUNTS[year][kind]
+            if len(matches) != expected:
+                raise ValueError(
+                    f"Census {year} {kind} manifest at {index_url} returned "
+                    f"{len(matches)} ZIP members; expected reviewed publisher "
+                    f"count {expected}"
+                )
+            for url, filename, state_fips in sorted(matches):
+                artifacts.append(
+                    {
+                        "artifact_key": f"tiger-{year}-{kind}-{state_fips}",
+                        "kind": kind,
+                        "url": url,
+                        "filename": filename,
+                        "boundary_vintage": year,
+                        "state_fips": state_fips,
+                    }
+                )
+    natural_keys = {(item["kind"], item["state_fips"]) for item in artifacts}
+    if len(natural_keys) != len(artifacts):
+        raise ValueError("Census small-area TIGER discovery produced duplicate members")
+    return artifacts
+
+
 def build_tiger_bulk_plan(
     basket_name: str, resources: list[dict[str, Any]]
 ) -> dict[str, Any]:
@@ -192,6 +267,16 @@ def build_tiger_bulk_plan(
             "layers": [item["kind"] for item in artifacts],
         }
         source_pages = [f"https://www2.census.gov/geo/tiger/TIGER{year}/"]
+    elif package == "small_area_boundaries":
+        artifacts = discover_small_area_artifacts(year)
+        selection = {
+            "boundary_vintage": year,
+            "package": package,
+            "layers": [kind for _, kind, _ in _SMALL_AREA_DIRECTORIES],
+            "valid_from": str(_SMALL_AREA_PACKAGES[year]["valid_from"]),
+        }
+        base = f"https://www2.census.gov/geo/tiger/TIGER{year}"
+        source_pages = [f"{base}/{d}/" for d, _, _ in _SMALL_AREA_DIRECTORIES]
     else:
         political = _POLITICAL_PACKAGES[year]
         artifacts = discover_political_tiger_artifacts(year)
