@@ -494,27 +494,6 @@ providers:
             Candidate-to-member joins (elections-as-member) wait for Epic 7 and
             an identifier bridge such as FEC candidate ids. Results themselves
             (contest x unit) carry no person key and are not gated.
-  - id: markets
-    name: Market-data providers
-    auth: provider_specific
-    datasets:
-      - id: markets.prices
-        title: Securities master, prices, corporate actions, and fundamentals
-        access: licensed provider API; convenience adapters for research
-        client: OpenBB adapters; yfinance only as a non-canonical fallback
-        grain: instrument × session/date
-        identifiers: [instrument_id, ticker, exchange, trade_date]
-        cadence: intraday_or_daily
-        priority: 3
-        notes: Ticker is not an identity. Use a licensed provider for production or redistribution.
-      - id: markets.indices
-        title: Major market index levels and constituents
-        access: Licensed index provider or permitted OpenBB source adapter
-        client: OpenBB Platform adapter
-        grain: index × trade date; constituent × effective date
-        identifiers: [index_id, instrument_id, trade_date]
-        cadence: daily
-        priority: 2
   - id: nyc_open_data
     name: NYC Open Data (Socrata)
     auth: none

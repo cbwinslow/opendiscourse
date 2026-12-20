@@ -13,6 +13,11 @@
   unrounded age; the status file is created exclusively unless `--force`; the prune deletes and counts exactly
   what this call removed.
 
+**Forbidden `markets` provider removed from `inventory/sources.yaml` (2026-12-20).** The Wave 0 cleanup
+item asked for `markets` not to be registered at all; its two datasets stay listed as `excluded` in
+`inventory/candidate-datasets.yaml` with the reason (no market-price data), so the board still shows them
+as excluded rather than dropping them.
+
 **Work in flight (two sessions, 2026-12-20).** Do not edit the same files.
 - **Data-loading session:** `sync-congress-bills` 93rd-105th, `sync-votes` House 101st-107th, and
   `load-govinfo-hearings --full-year` 1991-2026 are running against the live database. Its next steps are
