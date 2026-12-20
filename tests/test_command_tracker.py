@@ -12,6 +12,9 @@ from opendiscourse_research import command_tracker as ct
 @pytest.fixture(autouse=True)
 def _log(tmp_path, monkeypatch):
     monkeypatch.setenv("OPENDISCOURSE_LOG_DIR", str(tmp_path))
+    # These tests exercise the log only. The span flush would write test commands into
+    # whatever database happens to be configured (locally: the live command ledger).
+    monkeypatch.setattr(ct.spans, "flush", lambda command: True)
 
 
 def _events(tmp_path):
