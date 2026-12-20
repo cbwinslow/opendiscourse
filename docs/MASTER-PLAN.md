@@ -139,8 +139,9 @@ duration over a rolling baseline, row count outside the usual band, repeated fai
 refresh cadence. Alert hook (file/log first, email/webhook later). Reuses the telemetry schema; adds a `ingest.run_span` table.
 
 **Status (2026-12-20):** built — `ingest.command_run`/`ingest.span` with `runs list|errors|slowest|show|anomalies|status|alert|prune`,
-`od-command-monitor.timer` running alert, status and prune daily, and automatic SQL-batch spans (`executemany`, `COPY`,
-single statements over 1,000 rows). Still open: alert delivery beyond file/log (email/webhook later).
+`od-command-monitor.timer` installed and enabled on the server running alert, status and prune daily, and automatic
+SQL-batch spans (`executemany`, `COPY`, single statements over 1,000 rows). Still open: alert delivery beyond file/log
+(email/webhook later).
 
 ## 8. Reporting and research tools (after the data, but designed now)
 

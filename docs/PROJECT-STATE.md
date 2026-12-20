@@ -1,5 +1,17 @@
 # Project state and handoff
 
+**Command-center timer installed and verified on the server (2026-12-20).**
+- Installed `~/.config/systemd/user/od-command-monitor.{service,timer}` from the repo templates and enabled the
+  timer (daily 06:30 UTC, up to 10 minutes delay; next run 06:37 UTC on 2026-12-20). A manual start of the service
+  succeeded: `runs alert` fired 8 new alerts (the 8 stale datasets listed above) into `logs/alerts.jsonl`,
+  `runs status` wrote `logs/command-status.html` (8 anomalies, 53 datasets), and `runs prune --keep-days 90`
+  deleted 0 commands and 0 spans.
+- Both repo service templates now call `%h/.local/bin/uv` explicitly (the refresh template already needed this
+  on the server): a systemd user manager's `PATH` does not include `~/.local/bin`, so `/usr/bin/env uv` fails.
+- Reinstalling/upgrading the units copies the templates; no secret is stored in the units. The timer runs from
+  the main checkout `%h/workspace/opendiscourse`, so that checkout needs `runs alert` (merged in #234) on its
+  current branch when the timer fires.
+
 **Wave 2 started: committee reports, public laws, congressional documents (2026-12-20).**
 - New Connector `govinfo.collection` (`backfill-govinfo-collection --collection CRPT|PLAW|CDOC`): GovInfo sitemap + MODS +
   text rendition into `core.document` (`govinfo_crpt`, `govinfo_plaw`, `govinfo_cdoc`) and `core.document_chunk`. Bills link
@@ -71,13 +83,12 @@ as excluded rather than dropping them.
 - **Geography session (`feat/tiger-small-areas-2020` worktree `../od-wt-small-areas`):** TIGER tract, block
   group, block, PUMA and place layers for 2020 (`tiger_bulk.py`, `tiger_load.py`, `providers/census.py`,
   `tests/test_census_bulk.py`).
-- **Monitoring and reporting session (`feat/sql-batch-spans` worktree `../od-wt-sqlspans`):** SQL-batch spans at
-  the database boundary (`sql_trace.py`, `spans.py`, `db.py`, `tests/test_sql_trace.py`, `docs/telemetry.md`).
-  Earlier command-center PRs merged: monitor/anomalies/status/prune, pid-based unfinished classification, removed
-  the forbidden `markets` provider, cadence coverage + file/log alert hook, and the
-  `od-command-monitor.{service,timer}` templates. Applied migration `d3c8b5a1f927` (additive:
+- **Monitoring and reporting session:** command-center work only. Merged: monitor/anomalies/status/prune,
+  pid-based unfinished classification, removed the forbidden `markets` provider, cadence coverage + file/log alert
+  hook, the `od-command-monitor.{service,timer}` templates, SQL-batch spans at the database boundary (#237), and
+  the timer install with the `%h/.local/bin/uv` template fix. Applied migration `d3c8b5a1f927` (additive:
   `ingest.command_run` and `ingest.span`) to the live database on 2026-12-20, so `research-db runs ...` works
-  there; commands that ended before that wrote no ledger row.
+  there; commands that ended before that wrote no ledger row. Next: alert delivery beyond file/log (webhook).
 
 **Command-center follow-ups: anomaly flags, status page and retention (2026-12-20).**
 - `research-db runs anomalies [--days 30] [--json]` compares each thing with its own history: a latest command

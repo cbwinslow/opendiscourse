@@ -11,6 +11,7 @@ WorkingDirectory=%h/workspace/opendiscourse
 # Exit code 2 indicates all steps completed with a non-fatal partial warning
 # (e.g. GovInfo bill_text publishing a partial zip); exit code 1 is a failure.
 SuccessExitStatus=2
-ExecStart=/usr/bin/env uv run research-db refresh-congress --congress 119
+# A user-manager PATH may not include ~/.local/bin, where uv is installed.
+ExecStart=%h/.local/bin/uv run research-db refresh-congress --congress 119
 StandardOutput=journal
 StandardError=journal

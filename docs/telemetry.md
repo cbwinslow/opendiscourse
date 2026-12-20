@@ -62,5 +62,7 @@ At the end of every command, one row goes to `ingest.command_run` and its timed 
 - Scheduling: `scripts/ops/od-command-monitor.{service,timer}` runs daily at 06:30 UTC (plus up to 10 minutes
   delay): `runs alert`, then `runs status --out logs/command-status.html --force`, then `runs prune --keep-days 90`.
   Linux systemd user units, like the refresh timer; on other platforms call the same three commands from cron or
-  the Task Scheduler.
+  the Task Scheduler. The units run `%h/.local/bin/uv` explicitly because a systemd user manager's PATH may not
+  include `~/.local/bin`. Installed and enabled on the server on 2026-12-20; its first run fired 8 new alerts
+  (all stale datasets), wrote `logs/command-status.html` and pruned 0 commands.
 - Anomaly flags are deterministic comparisons; they describe evidence quality and never label a dataset or person.
