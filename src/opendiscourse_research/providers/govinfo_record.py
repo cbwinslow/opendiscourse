@@ -59,7 +59,14 @@ class GovInfoRecordClient:
 
     def _get(self, url: str) -> bytes:
         for attempt in range(self._retries + 1):
-            resp = self._client.get(url)
+            try:
+                resp = self._client.get(url)
+            except httpx.TransportError:
+                # dropped/truncated connection or timeout: retry with backoff, then fail loudly
+                if attempt >= self._retries:
+                    raise
+                time.sleep(self._pace * (2**attempt) * 2)
+                continue
             if resp.status_code in RETRY_STATUSES and attempt < self._retries:
                 time.sleep(self._pace * (2**attempt) * 2)
                 continue

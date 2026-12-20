@@ -223,3 +223,32 @@ def test_slim_text_backfill_keeps_text_chunks_and_records_original_checksum() ->
     assert n == 1  # rerun replaced chunks, did not duplicate
     assert art["metadata"]["retention"] == "text_only_no_pdf" and art["metadata"]["original_sha256"] == original
     assert not any(x.endswith(".pdf") for x in zipfile.ZipFile(art["local_path"]).namelist())
+
+
+def test_get_retries_dropped_connections_then_succeeds_or_fails_loudly() -> None:
+    import httpx
+
+    calls = {"n": 0}
+
+    def flaky(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise httpx.RemoteProtocolError("peer closed connection")
+        return httpx.Response(200, content=b"ok")
+
+    from opendiscourse_research.providers.govinfo_record import GovInfoRecordClient
+
+    client = httpx.Client(transport=httpx.MockTransport(flaky))
+    assert GovInfoRecordClient(client=client, pace_seconds=0)._get("https://x/y") == b"ok"
+    assert calls["n"] == 3
+
+    def dead(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("unreachable")
+
+    dead_client = httpx.Client(transport=httpx.MockTransport(dead))
+    try:
+        GovInfoRecordClient(client=dead_client, pace_seconds=0, retries=1)._get("https://x/y")
+    except httpx.ConnectError:
+        pass
+    else:  # pragma: no cover
+        raise AssertionError("must fail loudly after retries")
