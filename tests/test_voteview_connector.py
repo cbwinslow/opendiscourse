@@ -45,7 +45,7 @@ from opendiscourse_research.repositories.voteview import publish_voteview
 ORIGIN = "https://example.test/voteview"
 MODIFIED = "Tue, 22 Sep 2026 06:18:49 GMT"
 LATER = "Wed, 23 Sep 2026 06:18:49 GMT"
-HEAD = "c9a5e3b7d146"
+HEAD = "d3c8b5a1f927"
 CONGRESS = 998
 
 MEMBER_FIELDS = (

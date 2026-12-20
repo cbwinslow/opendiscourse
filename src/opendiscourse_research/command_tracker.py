@@ -22,6 +22,7 @@ from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from . import spans
 from .telemetry import SLOW_SECONDS, emit, log_file, redact
 
 COMMAND_EVENTS = ("command_started", "command_finished")
@@ -96,6 +97,8 @@ def run_tracked(call: Any, argv: Sequence[str]) -> int:
         "os": platform.system(),
     }
     emit("command_started", message=name, **base)
+    spans.reset()
+    started_at = datetime.now(UTC)
     started = time.monotonic()
     exit_code = 0
     error: str | None = None
@@ -123,6 +126,20 @@ def run_tracked(call: Any, argv: Sequence[str]) -> int:
             level="error" if exit_code else ("warning" if seconds >= SLOW_SECONDS * 6 else "info"),
             message=f"{name} exit={exit_code} {seconds}s",
             **fields,
+        )
+        spans.flush(
+            {
+                "command_id": command_id,
+                "command": name,
+                "argv": base["argv"],
+                "started_at": started_at,
+                "finished_at": datetime.now(UTC),
+                "seconds": seconds,
+                "exit_code": exit_code,
+                "error": error,
+                "os": base["os"],
+                "python": base["python"],
+            }
         )
     return exit_code
 

@@ -173,6 +173,9 @@ catalog_app = typer.Typer(
 )
 app.add_typer(ingest_app, name="ingest", hidden=True)
 app.add_typer(bootstrap_app, name="bootstrap", hidden=True)
+from .runs_cli import runs_app
+
+app.add_typer(runs_app, name="runs")
 # Compatibility entry point for earlier scripts. The normal operator surface is
 # intentionally just `browse`, `sync`, and `status`.
 app.add_typer(catalog_app, name="catalog", hidden=True)
