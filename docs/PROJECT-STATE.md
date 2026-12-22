@@ -1,5 +1,22 @@
 # Project state and handoff
 
+**Option 3 & Option 1 multi-year accountability expansion completed (2026-12-22, PRs #248, #251):**
+- **Option 3 (approvals & automation):** Operator approved FEC `pas2` (`inventory/sources.yaml` + `inventory/contracts/fecbulk.yaml`,
+  `enabled: true`, `approval: approved`, cycles 1980–2026). Fixed `scripts/ops/od-refresh-openstates.service` to call
+  `%h/.local/bin/uv`, installed and enabled `~/.config/systemd/user/od-refresh-openstates.timer` (monthly 5th 06:00 UTC,
+  next run 2027-01-05 06:10 UTC).
+- **IRS Form 990 full publisher history (2017–2026):** Verified live via HTTP HEAD that `apps.irs.gov` TEOS CSV indexes
+  begin in 2017 (2015–2016 return HTTP 404; 339.9 MB total for all 10 years). Loaded all 10 years (2017–2026) via COPY;
+  `mart.mart_nonprofit_organizations` now holds **916,393** EIN-keyed nonprofit/NGO organizations and **5,864,872** filings.
+- **USAspending & Senate LDA scaled (PR #251):** Added page pagination (`<=100/page`) to `UsaspendingClient` and polite
+  429/5xx retry to `SenateLdaClient`. Loaded FY 2023–2025 USAspending awards (`mart.mart_federal_awards_by_district`:
+  **1,437** awards, **467** UEI organizations) and 2024–2025 Senate LDA filings (`mart.mart_lobbying_filings`: **2,000**
+  filings, **734** registrants, **1,948** clients).
+- **Unified organization spine rebuilt & tested:** `mart.mart_organization_overview` now unites **922,723** canonical
+  organizations (**916,393** EIN, **3,181** OCD, **1,948** LDA clients, **734** LDA registrants, **467** UEI) with
+  **5,870,305** linked evidence records (35/35 dbt tests passing across all 5 accountability marts). Disk headroom:
+  **1.2 TB free** on `/home/cbwinslow/workspace`, **138 GB free** on `/`.
+
 **Lobbying bill links v2 and a false refresh alarm (2026-12-22).**
 - `mart_lobbying_bill_links` v2: "U.S. 232" no longer matches Senate bill 232; a Congress written next to the citation is
   used; when the text names another Congress elsewhere the citation is kept as `ambiguous_congress` and never linked.
