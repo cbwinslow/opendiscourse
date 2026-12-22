@@ -55,10 +55,10 @@ lobbying_as_client as (
 award_stats as (
     select
         recipient_organization_id as organization_id,
-        count(*) as federal_award_count,
-        coalesce(sum(award_amount), 0) as federal_award_total_amount,
-        count(distinct awarding_agency) as federal_award_agency_count
-    from {{ ref('mart_federal_awards_by_district') }}
+        count(distinct award_key) as federal_award_count,
+        coalesce(sum(obligated_amount), 0) as federal_award_total_amount,
+        count(distinct agency_code) as federal_award_agency_count
+    from {{ source('fact', 'federal_award_year') }}
     where recipient_organization_id is not null
     group by 1
 )

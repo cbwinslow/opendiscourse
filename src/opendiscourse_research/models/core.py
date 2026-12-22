@@ -2134,6 +2134,63 @@ fact_award_district_total = Table(
 )
 
 
+fact_federal_award_agency = Table(
+    "federal_award_agency",
+    SQLModel.metadata,
+    Column("agency_code", Text, primary_key=True),
+    Column("sub_agency_code", Text, primary_key=True),
+    Column("agency_name", Text),
+    Column("sub_agency_name", Text),
+    schema="fact",
+)
+
+fact_federal_award_year = Table(
+    "federal_award_year",
+    SQLModel.metadata,
+    Column("fiscal_year", SmallInteger, primary_key=True),
+    Column("award_key", Text, primary_key=True),
+    Column("award_group", Text, nullable=False),
+    Column("award_type_code", Text),
+    Column("award_id", Text),
+    Column("recipient_uei", Text),
+    Column("recipient_organization_id", PostgreSQLUUID(as_uuid=True), ForeignKey("core.organization.organization_id")),
+    Column("parent_uei", Text),
+    Column("recipient_name", Text),
+    Column("recipient_county_geoid", Text),
+    Column("recipient_district_geoid", Text),
+    Column("place_state_fips", Text),
+    Column("place_county_geoid", Text),
+    Column("place_district_geoid", Text),
+    Column("place_country_code", Text),
+    Column("agency_code", Text),
+    Column("sub_agency_code", Text),
+    Column("program_code", Text),
+    Column("product_code", Text),
+    Column("competition_code", Text),
+    Column("description", Text),
+    Column("obligated_amount", Numeric(20, 2), nullable=False),
+    Column("loan_face_value", Numeric(20, 2)),
+    Column("transaction_count", Integer, nullable=False),
+    Column("first_action_date", Date),
+    Column("last_action_date", Date),
+    Column("source_artifact_id", PostgreSQLUUID(as_uuid=True), ForeignKey("ingest.artifact.artifact_id"), nullable=False),
+    CheckConstraint(
+        "award_group IN ('contracts', 'contract_vehicles', 'grants', 'direct_payments', 'loans', 'other', 'unspecified')",
+        name="federal_award_year_group_check",
+    ),
+    CheckConstraint("transaction_count > 0", name="federal_award_year_transactions_check"),
+    Index("federal_award_year_recipient_idx", "recipient_organization_id"),
+    Index("federal_award_year_place_idx", "place_district_geoid", "fiscal_year"),
+    schema="fact",
+    postgresql_partition_by="LIST (fiscal_year)",
+)
+
+
+def federal_award_tables() -> tuple[Table, Table]:
+    """Return the federal award fact table and its agency names."""
+    return fact_federal_award_year, fact_federal_award_agency
+
+
 def award_district_total_table():
     """Return the award district total fact table."""
     return fact_award_district_total

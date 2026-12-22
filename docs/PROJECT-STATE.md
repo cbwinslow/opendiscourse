@@ -1,5 +1,10 @@
 # Project state and handoff
 
+**Every federal award since fiscal 2007 (2026-12-22).**
+- `load-federal-awards --fiscal-year` reads USAspending's complete yearly files into `fact.federal_award_year`: one row per
+  award and year, recipients linked by UEI only. The publisher's yearly files do not go back before 2007.
+- `mart_federal_awards_by_district` (v2) is now a view over that table; it replaces the 200-award sample in `core.document`.
+
 **Census survey tables for every release since 2009 (2026-12-22).**
 - `load-acs --year` loads the 65 tables in `inventory/acs_core_tables.yaml` for the nation, states, counties and districts
   into `fact.acs_table_row`. Districts use the map of the Congress named in each row. Needs migration `f7a3d1c8e264`.

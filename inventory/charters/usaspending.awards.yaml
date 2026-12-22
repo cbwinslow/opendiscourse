@@ -1,0 +1,31 @@
+source_id: usaspending.awards
+status: loading
+coverage:
+  vintages: ["fiscal years 2007 through 2026, contracts and assistance (complete yearly archive files)"]
+  publisher_limits: The award data archive lists no yearly file before fiscal 2007 (checked 2026-12-22 for 2000-2006).
+grain: one row per award and fiscal year, summed from award transactions
+keys:
+  person: none; payments to individuals are published without a recipient id and are not linked
+  organisation: official UEI to core.organization_identifier (namespace uei); parent UEI kept
+  geography: place of performance and recipient county GEOID and district (publisher's current map)
+  time: fiscal year with first and last action dates
+  legislation: none
+entities: [award_recipient, agency]
+size_estimate_gb: "44.5 of zip files measured 2026-12-22; database size estimated at 30-45"
+licence_terms: Federal government data published by the U.S. Treasury; cite USAspending.gov.
+storage_tier: hot
+ingest:
+  connector: award_archive.AwardArchiveConnector (research-db load-federal-awards)
+  endpoint: https://files.usaspending.gov/award_data_archive/
+  resume: by year and family; a finished file is never downloaded again
+  retry: four tries; the server cannot resume a broken transfer, so a file starts again
+refresh: {cadence: quarterly, freshness_check: a newer updated_date in list_monthly_files}
+verification:
+  - transactions, awards and dollars saved equal the file's own totals before the year is committed
+  - yearly totals compared with the publisher's own search totals
+reporting_uses: [money by company, agency, district and program; companies that both lobby and receive awards]
+risks:
+  - amounts are obligations, not payments; negative amounts are reductions of earlier awards
+  - contract vehicles set terms and usually carry no money
+  - loans carry a face value, not an obligation; do not add the two
+  - summed payments to many people appear as MULTIPLE RECIPIENTS

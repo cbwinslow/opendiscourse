@@ -176,7 +176,9 @@ def get_warehouse_stats(conn: ReadOnlyConnection) -> dict[str, Any]:
                FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
               WHERE n.nspname = 'mart' AND c.relname = 'mart_nonprofit_organizations') AS nonprofit_organizations_count,
             (SELECT count(*) FROM mart.mart_lobbying_filings) AS lobbying_filings_count,
-            (SELECT count(*) FROM mart.mart_federal_awards_by_district) AS federal_awards_count,
+            (SELECT COALESCE(sum(GREATEST(c.reltuples, 0)), 0)::bigint
+               FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid
+              WHERE i.inhparent = to_regclass('fact.federal_award_year')) AS federal_awards_count,
             (SELECT COALESCE(NULLIF(reltuples, -1)::bigint, 0)
                FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
               WHERE n.nspname = 'core' AND c.relname = 'document_chunk') AS bill_clauses_estimate
