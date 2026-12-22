@@ -8,7 +8,7 @@
 --   ambiguous             the text names a different Congress elsewhere; kept but never linked
 -- "U.S. 232" is not Senate bill 232. Unmatched citations are retained with bill_id IS NULL and an
 -- explicit bill_link_status. reliability_tier = 'estimated': citations come from filer free text.
-{{ config(materialized='view') }}
+{{ config(materialized='table', indexes=[{'columns': ['bill_id']}, {'columns': ['document_id']}]) }}
 
 with activity_texts as (
     select

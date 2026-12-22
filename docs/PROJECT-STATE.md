@@ -1,5 +1,10 @@
 # Project state and handoff
 
+**Member report (2026-12-22).** `research-db member-report P000197 [--congress N] [--json] [--output FILE]` puts one member's votes, bills,
+committees, campaign money, outside spending, lobbying on sponsored bills and district figures on one page, by BioGuide id. It reads only.
+It leaves out House disclosures (no member id) and past committees (not loaded), and says so. `mart_lobbying_bill_links` is now a table with an
+index on `bill_id` (79 s as a view), so rebuild it after lobbying loads. `mart_member_pac_transfers` has an index on person and cycle.
+
 **House member votes for 1990-2002, lost votes and older bill links (2026-12-22).**
 - 7,327 House roll calls before 2003 had no member votes: the Clerk published last names only. `load-early-house-votes` takes them
   from Voteview by ICPSR number and compares every roll call with the Clerk's totals.

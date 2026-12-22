@@ -1380,6 +1380,31 @@ def entity_profile_command(
         raise typer.Exit(1)
 
 
+@app.command("member-report")
+def member_report_command(
+    bioguide: str = typer.Argument(..., help="BioGuide id, for example P000197. Names are not accepted."),
+    congress: int | None = typer.Option(None, "--congress", help="Congress for the detailed sections; default is the latest served."),
+    limit: int = typer.Option(15, "--limit", min=1, max=500, help="Rows in each long list."),
+    output: Path | None = typer.Option(None, "--output", help="Write to this file instead of the screen."),
+    as_json: bool = typer.Option(False, "--json", help="JSON instead of Markdown."),
+) -> None:
+    """One member's votes, bills, committees, money, lobbying and district on one page. Reads only."""
+    from .member_report import build_member_report, render_markdown
+
+    try:
+        with connect() as conn:
+            report = build_member_report(conn, bioguide.upper(), congress, limit)
+        text = json.dumps(report, indent=2, default=str) if as_json else render_markdown(report)
+        if output:
+            output.write_text(text, encoding="utf-8")
+            typer.echo(f"wrote {output}")
+        else:
+            typer.echo(text)
+    except (LookupError, OSError, ValueError, psycopg.Error) as exc:
+        typer.secho(f"member-report failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+
+
 @app.command("load-govinfo-record")
 def load_govinfo_record_command(
     year: int = typer.Option(2024, "--year", min=1994, max=2100, help="Congressional Record year."),
