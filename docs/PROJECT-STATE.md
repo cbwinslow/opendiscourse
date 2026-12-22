@@ -24,6 +24,16 @@
   and read-only view `mart.mart_bill_clause_citations` (verified live on 119th Congress H.R. 1: **6,532** citations in
   0.54s — 4,069 dollar amounts, 2,033 U.S.C., 430 Public Law; 7/7 dbt tests).
 
+**2026 public laws loaded; restore drill no longer leaks disk (2026-12-22).**
+- The operator approved keeping itemized FEC `pas2` data loaded and published.
+- `backfill-govinfo-collection --collection PLAW` for 2026 loaded 89 of 90 listed laws and `CDOC` 93 of 95
+  documents; `PLAW-119publ144`, `CDOC-119hdoc212` and `CDOC-119hdoc213` have no metadata record at GovInfo yet and are
+  retried on the next run.
+- `mart_member_pac_transfers` v2 is live (1,760,700 rows, 1,531 members): $5.57B contributions, $2.59B independent
+  support, $6.80B independent opposition; 14/14 dbt tests. The rebuild took 27 minutes on a busy server; cause not examined.
+- `scripts/ops/restore_drill.sh` removed its container but not its anonymous volume, leaving 5-11 GB on the Docker disk per
+  drill (three found, 28.5 GB). It now uses `docker rm -f -v`.
+
 **Correction: `mart_member_pac_transfers` v1 totals were wrong (2026-12-22).**
 - v1 (PR #242, "$15.87B transferred to members") added every FEC `pas2` transaction type together. For linked members,
   2000-2026, that included about $6.8B spent AGAINST them (24A) and $2.6B of outside spending for them (24E); actual
@@ -32,8 +42,6 @@
   uses real dates (v1 compared MMDDYYYY as text; 245,324 rows had first and last dates in the wrong year order), and reads
   only the newest archive per cycle, so an FEC refresh no longer doubles a cycle.
 - Checked read-only on live data: 2004 and 2024 transaction counts equal v1 (202,338 and 568,512).
-- **Open:** `inventory/sources.yaml` still says itemized `pas2` is "disabled pending separate approval" although it is loaded
-  and published; the operator needs to confirm that approval.
 
 **Command-center timer installed and verified on the server (2026-12-20).**
 - Installed `~/.config/systemd/user/od-command-monitor.{service,timer}` from the repo templates and enabled the
