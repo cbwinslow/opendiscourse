@@ -458,7 +458,8 @@ providers:
             Approved via contract fecsummary for portable FEC cn/cm/ccl/webl
             archives joining strictly through core.person_identifier (namespace='fec')
             into BioGuide-identified members. Never join on candidate or committee names.
-            Bulk itemized indiv/pas2 transfers remain disabled pending separate approval.
+            Itemized pas2 rows were approved by the operator on 2026-12-22, by exact
+            cand_id only; itemized indiv rows remain disabled pending separate approval.
       - id: disclosures.financial
         title: Congressional financial disclosures and periodic transaction reports
         access: Official House and Senate disclosure portals, where bulk export is offered

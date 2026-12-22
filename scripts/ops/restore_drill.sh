@@ -26,7 +26,7 @@ command -v docker >/dev/null || { echo "docker is required for the drill" >&2; e
 
 NAME="od-restore-drill-$$"
 LOG="$(mktemp)"
-cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; rm -f "$LOG"; }
+cleanup() { docker rm -f -v "$NAME" >/dev/null 2>&1 || true; rm -f "$LOG"; }
 trap cleanup EXIT
 
 echo "starting $IMAGE ..."

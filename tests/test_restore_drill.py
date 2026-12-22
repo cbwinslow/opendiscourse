@@ -18,6 +18,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "ops" / "restore_dril
 
 # Stand-in for docker: the server is ready at once, pg_restore prints FAKE_RESTORE_LOG, counts match.
 _DOCKER = """#!/bin/sh
+echo "$*" >> "$FAKE_RESTORE_LOG.calls"
 case "$*" in
   logs*) echo 'ready to accept connections'; echo 'ready to accept connections';;
   *pg_restore*) cat "$FAKE_RESTORE_LOG" >&2; exit 1;;
@@ -64,6 +65,15 @@ def test_the_errors_a_throwaway_server_must_produce_still_pass(tmp_path: Path) -
 
     assert done.returncode == 0, done.stdout + done.stderr
     assert "DRILL PASSED" in done.stdout
+
+
+@pytest.mark.parametrize("log", [_MISSING_PGVECTOR, _BROKEN_LINK], ids=["passed", "failed"])
+def test_the_drill_removes_its_database_volume(tmp_path: Path, log: str) -> None:
+    """Without ``-v`` every drill leaves a full copy of the restored database on the Docker disk."""
+    _drill(tmp_path, log)
+
+    calls = (tmp_path / "restore.log.calls").read_text().splitlines()
+    assert calls[-1].startswith("rm -f -v od-restore-drill-")
 
 
 @pytest.mark.parametrize("unexpected", [_BROKEN_LINK, _MISSING_OTHER_ROLE], ids=["broken link", "missing role"])
