@@ -32,7 +32,7 @@ from .browser import (
     sync_acs,
 )
 from .capacity import GiB, remote_size, storage_preview
-from .catalog import sync_inventory, validate_inventory
+from .catalog import seed_federal_organizations, sync_inventory, validate_inventory
 from .censushealth import census_health
 from .congresshealth import congressional_health, recover_stale_congressional_runs
 from .contracts import load_contracts, validate_contracts
@@ -210,7 +210,8 @@ def export(
             relation, output, format_, filters=filters, identifier=identifier, limit=limit
         )
     except (FileExistsError, RuntimeError, ValueError) as exc:
-        raise typer.BadParameter(str(exc)) from None
+        typer.secho(f"Failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
     typer.echo(f"Exported {count} {relation} rows to {output}.")
 
 
@@ -222,6 +223,7 @@ def init_db() -> None:
         raise typer.BadParameter("Invalid inventory: " + "; ".join(errors))
     apply_migrations()
     sync_inventory()
+    seed_federal_organizations()
     typer.echo("Database initialized and source inventory synchronized.")
 
 
@@ -1100,7 +1102,8 @@ def load_legislators_command() -> None:
         try:
             run_connector(connector)
         except (OSError, RuntimeError, ValueError) as exc:
-            raise typer.BadParameter(str(exc)) from None
+            typer.secho(f"Failed: {exc}", err=True, fg=typer.colors.RED)
+            raise typer.Exit(1) from None
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
 
 

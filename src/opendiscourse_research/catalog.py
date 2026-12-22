@@ -6,10 +6,11 @@ import yaml
 from sqlalchemy import func
 from sqlalchemy.dialects.postgresql import insert
 
-from .db import session
+from .db import connect, session
 from .models.catalog import Dataset, Provider
 from .plans import sync_plans, validate_plans
 from .precedence import load_precedence, sync_precedence, validate_precedence
+from .repositories.legislation import upsert_federal_organizations
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -53,6 +54,20 @@ def validate_inventory() -> list[str]:
         + validate_person_joins(inventory)
         + validate_precedence(load_precedence(), ids)
     )
+
+
+def seed_federal_organizations() -> int:
+    """Create Congress, the House, the Senate and the presidency when missing.
+
+    Members, terms and votes attach to these. Their published Open Civic Data ids are used, so an
+    OpenStates load later recognises the same rows. Existing rows are left as they are.
+    """
+    path = ROOT / "inventory" / "federal-organizations.yaml"
+    organizations = yaml.safe_load(path.read_text(encoding="utf-8"))["organizations"]
+    with connect() as conn:
+        count = upsert_federal_organizations(conn, organizations)
+        conn.commit()
+    return count
 
 
 def sync_inventory() -> None:

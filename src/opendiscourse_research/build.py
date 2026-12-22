@@ -46,6 +46,7 @@ class Step:
     hours: float = 0.0
     refresh_days: int | None = None
     derived: bool = False
+    gaps: bool = False
 
 
 @dataclass
@@ -87,7 +88,7 @@ def load_manifest(path: Path = MANIFEST, *, today: date | None = None) -> list[S
             id=raw["id"], title=raw["title"], group=raw["group"], profile=raw["profile"], commands=commands,
             needs=tuple(raw.get("needs", ())), key=raw.get("key"), faster_with=raw.get("faster_with"),
             gb=float(raw.get("gb", 0)), hours=float(raw.get("hours", 0)), refresh_days=raw.get("refresh_days"),
-            derived=bool(raw.get("derived", False)),
+            derived=bool(raw.get("derived", False)), gaps=bool(raw.get("gaps", False)),
         )
         if step.id in seen or step.profile not in PROFILES:
             raise ValueError(f"build step {step.id!r} is repeated or has an unknown profile {step.profile!r}")
@@ -158,6 +159,8 @@ def pending(step: Step, finished: dict[tuple[str, ...], tuple[int, datetime]], *
     due = []
     for position, command in enumerate(step.commands):
         run = finished.get(command)
+        if run is not None and run[0] == 2 and not step.gaps:
+            run = None  # for this command exit code 2 is a usage error, not a load with gaps
         stale = (
             run is not None and position == 0 and step.refresh_days is not None
             and datetime.now(UTC) - run[1] > timedelta(days=step.refresh_days)
@@ -215,11 +218,11 @@ def build(
             report(f"{label} ({index}/{len(todo)}): research-db {shlex.join(command)}")
             started = time.monotonic()
             code = runner(command)
-            if code == 2:
+            if code == 2 and step.gaps:
                 outcome.partial.setdefault(step.id, []).append(shlex.join(command))
             elif code != 0:
                 outcome.failed.setdefault(step.id, []).append(shlex.join(command))
-            word = {0: "done", 2: "loaded, with gaps listed above"}.get(code, f"FAILED (exit {code})")
+            word = "done" if code == 0 else "loaded, with gaps listed above" if code == 2 and step.gaps else f"FAILED (exit {code})"
             report(f"    {word} in {(time.monotonic() - started) / 60:.1f} min")
         if step.id not in outcome.failed:
             outcome.done.append(step.id)

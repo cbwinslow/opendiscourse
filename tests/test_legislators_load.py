@@ -895,7 +895,7 @@ def test_missing_chamber_organizations_fail_before_any_write_with_the_fix_named(
         conn.execute("UPDATE core.organization SET jurisdiction_geoid = 'xx' WHERE organization_type = 'lower'")
         conn.commit()
     try:
-        with pytest.raises(RuntimeError, match="load-openstates-organizations"):
+        with pytest.raises(RuntimeError, match="init-db"):
             _load(tmp_path, monkeypatch, upstream)
     finally:
         with connect() as conn:

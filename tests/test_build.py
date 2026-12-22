@@ -64,13 +64,14 @@ def test_manifest_rejects_a_step_listed_before_its_need(tmp_path: Path) -> None:
 
 
 def test_pending_resumes_refreshes_the_newest_and_recomputes_derived() -> None:
-    step = _step("a", "new", "old", refresh_days=7)
+    step = _step("a", "new", "old", refresh_days=7, gaps=True)
     long_ago = NOW - timedelta(days=30)
     assert build.pending(step, {("old",): (0, long_ago)}) == [("new",)]
     assert build.pending(step, {("new",): (0, long_ago), ("old",): (0, long_ago)}) == [("new",)]
     partial = {("new",): (0, NOW), ("old",): (2, NOW)}
     assert build.pending(step, partial) == []
     assert build.pending(step, partial, retry_partial=True) == [("old",)]
+    assert build.pending(_step("u", "old"), {("old",): (2, NOW)}) == [("old",)]
     derived = _step("d", "link", derived=True, needs=("a",))
     finished = {("link",): (0, long_ago), ("new",): (0, NOW)}
     assert build.pending(derived, finished, inputs_at=build.newest_input(derived, {"a": step}, finished)) == [("link",)]
@@ -87,7 +88,7 @@ def test_a_failure_only_stops_what_depends_on_it(monkeypatch: pytest.MonkeyPatch
 
     outcome = build.build(
         [_step("held", "held"), _step("broken", "bad", "good"), _step("child", "never", needs=("broken",)),
-         _step("keyed", "never", key="FRED_API_KEY"), _step("gaps", "gaps"), _step("after", "after", needs=("gaps",))],
+         _step("keyed", "never", key="FRED_API_KEY"), _step("gaps", "gaps", gaps=True), _step("after", "after", needs=("gaps",))],
         report=lambda line: None, runner=runner,
     )
     assert ran == [("bad",), ("good",), ("gaps",), ("after",)]
