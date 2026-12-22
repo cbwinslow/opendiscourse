@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from typing import Any
 
 import httpx
@@ -44,8 +45,7 @@ class SenateLdaClient:
         first_url = self.build_url(year=year, page=1, page_size=page_size)
         while len(collected) < limit:
             url = self.build_url(year=year, page=page, page_size=page_size)
-            resp = self._client.get(url)
-            resp.raise_for_status()
+            resp = self._get_with_retry(url)
             payload = resp.json()
             results = payload.get("results") or []
             if not results:
@@ -56,6 +56,24 @@ class SenateLdaClient:
             page += 1
         trimmed = collected[:limit]
         return first_url, json.dumps(trimmed, sort_keys=True).encode("utf-8")
+
+    def _get_with_retry(self, url: str, *, max_attempts: int = 5) -> httpx.Response:
+        """GET with polite backoff on HTTP 429/5xx responses."""
+        for attempt in range(max_attempts):
+            resp = self._client.get(url)
+            if resp.status_code in (429, 502, 503, 504) and attempt + 1 < max_attempts:
+                retry_after = resp.headers.get("retry-after")
+                delay = (
+                    min(30.0, float(retry_after))
+                    if retry_after and retry_after.replace(".", "", 1).isdigit()
+                    else min(15.0, 2.0 * (attempt + 1))
+                )
+                time.sleep(delay)
+                continue
+            resp.raise_for_status()
+            return resp
+        resp.raise_for_status()
+        return resp
 
     def close(self) -> None:
         if self._owns_client:
