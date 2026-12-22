@@ -52,9 +52,10 @@ verification:
   - "Re-running any cycle inserts 0 duplicate rows in stage.fec_row"
 reporting_uses:
   - "Longitudinal congressional member fundraising totals (1980-2026) in mart_member_campaign_finance and mart_member_overview"
-  - "PAC-to-candidate transfer timelines and committee totals in mart_member_pac_transfers"
+  - "Committee contributions to members, and independent spending for and against them as separate columns, in mart_member_pac_transfers"
   - "Canonical FEC committee linkage in mart_organization_overview"
 risks:
+  - "pas2 is not only contributions: type 24A is spending AGAINST the candidate and 24E is outside spending for them; never sum across transaction types, and exclude memo_cd='X' rows from totals"
   - "FEC amends filings after publication; newer downloads of the same cycle carry a new SHA-256 and artifact_id, so marts select distinct on (cycle, cand_id) ordered by staged_at desc"
   - "Pre-2000 cycles lack ccl files (HTTP 404); FecSummaryConnector defaults to (cn, cm, webl) for cycle < 2000"
   - "Older FEC cycles occasionally contain non-UTF-8 bytes; parser decodes with errors='replace' and validates field counts"

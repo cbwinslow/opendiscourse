@@ -33,6 +33,10 @@ sources:
       - name: acs_table_row_field
       - name: cvap_estimate
       - name: cbp_district_estimate
+  - name: ingest
+    schema: ingest
+    tables:
+      - name: artifact
   - name: stage
     schema: stage
     tables:
