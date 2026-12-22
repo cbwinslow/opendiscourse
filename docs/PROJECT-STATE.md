@@ -1,5 +1,10 @@
 # Project state and handoff
 
+**Federal court case index (2026-12-22).**
+- `load-court-cases --year` loads GovInfo's USCOURTS listing into `core.document` (`federal_court_case`); view
+  `mart_federal_court_cases`. Appeals, district, bankruptcy and special courts. Supreme Court cases are not in it, and opinion
+  text is not loaded.
+
 **Every federal award since fiscal 2007 (2026-12-22).**
 - `load-federal-awards --fiscal-year` reads USAspending's complete yearly files into `fact.federal_award_year`: one row per
   award and year, recipients linked by UEI only. The publisher's yearly files do not go back before 2007.

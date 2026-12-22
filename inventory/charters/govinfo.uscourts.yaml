@@ -1,0 +1,22 @@
+source_id: govinfo.uscourts
+status: loading
+coverage:
+  vintages: ["2000 through 2026; a handful of cases each year before 2004, dense from 2005"]
+  publisher_limits: Participation is by court and grows over time (47 courts listed for 2004, 163 for 2026). The Supreme Court is not in the collection.
+grain: one row per case
+keys: {person: none, organisation: none, geography: state of district and bankruptcy courts, time: date GovInfo gives the case, legislation: none}
+entities: [court_case]
+size_estimate_gb: "about 2 in the database (estimate; 54,363 cases listed for 2005, 111,317 for 2012, 109,266 for 2025)"
+licence_terms: Works of the federal courts published by GPO. GovInfo terms not re-read for this charter (unverified).
+storage_tier: hot
+ingest:
+  connector: govinfo_courts.CourtCasesConnector (research-db load-court-cases)
+  endpoint: https://api.govinfo.gov/published/{start}/{end}?collection=USCOURTS
+  resume: by year; the retained listing is reused unless --refresh
+  retry: four tries with growing waits
+refresh: {cadence: monthly, freshness_check: case count for the current year}
+verification: [cases read equal the count GovInfo states, within 0.1 percent for a listing that changes while read]
+reporting_uses: [volume of cases by court, kind and year; finding a case by number]
+risks:
+  - absence of a case does not mean there was none; not every opinion is published
+  - titles name private people; never match them to a person record

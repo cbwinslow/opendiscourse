@@ -388,6 +388,16 @@ models:
       - name: metric_version
         tests: [not_null]
 
+  - name: mart_federal_court_cases
+    description: Federal court cases with published opinions, one row per case, from GovInfo's USCOURTS collection.
+    columns:
+      - name: document_id
+        tests: [not_null, unique]
+      - name: court_code
+        tests: [not_null]
+      - name: case_number
+        tests: [not_null]
+
   - name: mart_court_cases
     description: >
       One row per CourtListener opinion cluster. Context-only: judges and panels are
