@@ -13,7 +13,8 @@ def save(conn: psycopg.Connection, congress: int, rows: list[tuple[int, str, str
     """Replace this Congress's Voteview votes in the caller's transaction and compare every roll call with the Clerk's totals.
 
     ``rows`` hold roll number, ICPSR, position and position in words. Only roll calls and members Voteview already
-    links to ours by number are used; rows from the Clerk are never touched.
+    links to ours by number are used; rows from the Clerk are never touched. The file also lists the president's
+    stated positions, which are not votes. A member who changed party has a second ICPSR, so BioGuide decides there.
     """
     with conn.cursor() as cur:
         cur.execute("CREATE TEMP TABLE early_vote (rollnumber int, icpsr text, position text, raw text) ON COMMIT DROP")
@@ -24,11 +25,15 @@ def save(conn: psycopg.Connection, congress: int, rows: list[tuple[int, str, str
         cur.execute(
             """
             CREATE TEMP TABLE early_linked ON COMMIT DROP AS
-            SELECT r.roll_call_id, m.person_id, v.position, v.raw, m.bioname, m.state_abbrev, m.party_code
+            SELECT r.roll_call_id, coalesce(m.person_id, i.person_id) AS person_id, v.position, v.raw, m.bioname, m.state_abbrev, m.party_code
             FROM early_vote v
             JOIN core.voteview_roll_call vr ON vr.congress = %(c)s AND lower(vr.chamber) = 'house' AND vr.rollnumber = v.rollnumber
             JOIN core.roll_call r ON r.roll_call_id = vr.roll_call_id AND r.roll_year < 2003
             LEFT JOIN core.voteview_member m ON m.congress = %(c)s AND lower(m.chamber) = 'house' AND m.icpsr = v.icpsr
+            LEFT JOIN core.person_identifier i ON i.namespace = 'bioguide' AND i.external_id = m.bioguide
+            WHERE NOT EXISTS (
+                SELECT 1 FROM core.voteview_member p
+                WHERE p.congress = %(c)s AND lower(p.chamber) = 'president' AND p.icpsr = v.icpsr)
             """,
             {"c": congress},
         )

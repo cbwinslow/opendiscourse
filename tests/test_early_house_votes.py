@@ -56,6 +56,14 @@ def rolls(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
                 conn.execute(
                     "INSERT INTO core.voteview_member (congress, chamber, icpsr, bioname, state_abbrev, party_code, person_id, record, source_artifact_id, run_id) "
                     "VALUES (106, 'house', %s, %s, 'OH', 100, %s, '{}', %s, %s)", (icpsr, name or "UNKNOWN", person, artifact, run))
+            conn.execute(
+                "INSERT INTO core.voteview_member (congress, chamber, icpsr, bioname, party_code, record, source_artifact_id, run_id) "
+                "VALUES (106, 'president', '99', 'PRESIDENT', 100, '{}', %s, %s)", (artifact, run))
+            conn.execute(
+                "INSERT INTO core.voteview_member (congress, chamber, icpsr, bioname, bioguide, state_abbrev, party_code, record, source_artifact_id, run_id) "
+                "VALUES (106, 'house', '9011', 'SWITCH, Cy', 'S998001', 'LA', 200, '{}', %s, %s)", (artifact, run))
+            switched = conn.execute("INSERT INTO core.person (full_name) VALUES ('Cy') RETURNING person_id").fetchone()["person_id"]
+            conn.execute("INSERT INTO core.person_identifier (person_id, namespace, external_id) VALUES (%s, 'bioguide', 'S998001')", (switched,))
             for number, yes, no in ((1, 1, 1), (2, 2, 0)):
                 roll = conn.execute(
                     "INSERT INTO core.roll_call (jurisdiction, legislative_session, chamber, external_id, roll_number, roll_year, yea_total, nay_total) "
@@ -76,14 +84,14 @@ def test_votes_join_by_number_match_the_totals_and_reload_safely(tmp_path: Path,
         run_connector(connector)
         return connector.result
 
-    good = _file((1, 10, 1), (1, 11, 6), (2, 10, 1), (2, 11, 1), (2, 12, 9))
+    good = _file((1, 10, 1), (1, 11, 6), (2, 10, 1), (2, 11, 1), (2, 12, 9), (1, 99, 1), (1, 9011, 9))
     for _ in range(2):
         result = load(good)
-        assert (result["member_votes"], result["roll_calls"], result["different_totals"]) == (4, 2, 0)
+        assert (result["member_votes"], result["roll_calls"], result["different_totals"]) == (5, 2, 0)
         assert result["votes_without_a_known_member"] == 1
     with connect() as conn:
-        rows = conn.execute("SELECT position, position_raw, name_at_vote, party_at_vote FROM fact.member_vote ORDER BY 1, 3").fetchall()
-    assert len(rows) == 4 and rows[0] == {"position": "no", "position_raw": "Voteview: Nay", "name_at_vote": "TWO, Bea", "party_at_vote": "D"}
+        rows = conn.execute("SELECT position, position_raw, name_at_vote, party_at_vote FROM fact.member_vote ORDER BY position, name_at_vote").fetchall()
+    assert len(rows) == 5 and rows[0] == {"position": "no", "position_raw": "Voteview: Nay", "name_at_vote": "TWO, Bea", "party_at_vote": "D"}
     with pytest.raises(RuntimeError, match="nothing was saved"):
         load(_file((1, 10, 6), (1, 11, 6), (2, 10, 1), (2, 11, 1)))
     with connect() as conn:
