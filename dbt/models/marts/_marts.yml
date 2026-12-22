@@ -421,6 +421,24 @@ models:
       - name: metric_version
         tests: [not_null]
 
+  - name: mart_district_metric_history
+    description: >
+      The curated ACS 5-year metrics per congressional district for every loaded release (2009 on), each on
+      the boundary it was tabulated for. Compare years only within one boundary_vintage.
+    columns:
+      - name: release_year
+        tests: [not_null]
+      - name: geography_id
+        tests: [not_null]
+      - name: metric_id
+        tests: [not_null]
+      - name: status
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [ok, missing, zero_denominator]
+
   - name: mart_district_metric_value
     description: >
       Curated ACS 5-year metrics per congressional district (2024 release, 119th boundary), with

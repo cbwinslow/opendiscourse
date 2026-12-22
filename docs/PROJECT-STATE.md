@@ -1,5 +1,11 @@
 # Project state and handoff
 
+**All ACS 5-year releases live, 2009-2024 (2026-12-22).**
+- 65 tables for the nation, states, counties and congressional districts. State and district populations add up to the nation in all 16 years.
+- `mart_district_metric_history` holds the 12 curated district metrics for every release, each on its own boundary;
+  `mart_district_metric_value` is now its 2024 slice (5,328 values unchanged). Unemployment starts with 2011, education with 2012.
+- No boundary is linked for Puerto Rico before 2024 or for DC before 2016.
+
 **A clean copy rebuilds the core; partial mart rebuilds fixed (2026-12-22).**
 - From an empty database: members, committees, maps, Voteview, rates, award totals, and bills and votes of the 119th Congress
   loaded, and all 37 marts built with 197 of 197 checks. Not tried from empty: the other steps in `inventory/build.yaml`.
