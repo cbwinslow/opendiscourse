@@ -16,6 +16,7 @@ from opendiscourse_research.db import connect
 from opendiscourse_research.ingestion.connector import run_connector
 from opendiscourse_research.ingestion.fec_summary import (
     FecSummaryConnector,
+    default_families_for_cycle,
     inner_member_name,
     parse_fec_summary_row,
     parse_fec_zip_bytes,
@@ -82,9 +83,29 @@ def test_parse_fec_zip_bytes() -> None:
     assert rows[0]["cmte_id"] == "C00811158"
 
 
+def test_parse_fec_zip_bytes_strips_nul_bytes_for_postgres_jsonb() -> None:
+    nul_cm = SAMPLE_CM.replace("ALASKA", "ALASKA\x00")
+    rows = parse_fec_zip_bytes("cm", 1994, _make_zip("cm.txt", nul_cm))
+    assert len(rows) == 1
+    assert "\x00" not in rows[0]["cmte_nm"]
+    assert rows[0]["cmte_nm"] == "MARY PELTOLA FOR ALASKA"
+
+
 def test_connector_refuses_odd_cycle() -> None:
     with pytest.raises(ValueError, match="even year"):
         FecSummaryConnector(cycle=2025)
+
+
+def test_default_families_for_cycle_omits_ccl_before_2000() -> None:
+    assert default_families_for_cycle(1998) == ("cn", "cm", "webl")
+    assert default_families_for_cycle(2000) == ("cn", "cm", "ccl", "webl")
+    assert FecSummaryConnector(cycle=1980, client=_FakeFecClient()).families == ("cn", "cm", "webl")
+    assert FecSummaryConnector(cycle=2000, client=_FakeFecClient()).families == (
+        "cn",
+        "cm",
+        "ccl",
+        "webl",
+    )
 
 
 @pytest.fixture(scope="module")

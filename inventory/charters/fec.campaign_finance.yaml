@@ -1,0 +1,60 @@
+source_id: fec.campaign_finance
+status: loading
+coverage:
+  vintages:
+    - "cn (Candidate Master): 1980-2026 (all 24 two-year election cycles)"
+    - "cm (Committee Master): 1980-2026 (all 24 two-year election cycles)"
+    - "webl (House/Senate Current Campaigns Summary): 1980-2026 (all 24 two-year election cycles)"
+    - "ccl (Candidate-Committee Linkage): 2000-2026 (14 two-year election cycles)"
+    - "pas2 (PAC-to-Candidate & Committee Transfers): 1980-2026 (all 24 two-year election cycles)"
+    - "indiv / oth / oppexp (detailed bulk transactions): 2000-2024 (oppexp from 2004)"
+  publisher_limits: >-
+    Verified live via HTTP HEAD against https://www.fec.gov/files/bulk-downloads/ on 2026-12-22:
+    cn, cm, webl, and pas2 exist for every even cycle 1980-2026; ccl returns HTTP 404 for
+    1980-1998 because FEC first published candidate-committee linkage files in the 2000 cycle.
+    Operating expenditures (oppexp) begin in 2004.
+grain: >-
+  One row per FEC bulk record per (artifact_id, family, cycle, source_ordinal) in stage.fec_row;
+  mart_member_campaign_finance is one row per (person_id, cycle, fec_candidate_id);
+  mart_member_pac_transfers is one row per (person_id, cycle, committee_id, fec_candidate_id).
+keys:
+  person: "Official FEC candidate ID (cand_id) joined strictly via core.person_identifier (namespace='fec'); never name-matched"
+  organisation: "Official FEC committee ID (cmte_id) via core.organization_identifier (namespace='fec_cmte')"
+  geography: "Candidate office state and district (cand_office_st, cand_office_district) and contributor/committee state & ZIP"
+  time: "Two-year election cycle (even year 1980-2026) and transaction_dt / cvg_end_dt"
+  legislation: ""
+entities:
+  - candidate
+  - committee
+  - candidate_committee_linkage
+  - campaign_financial_summary
+  - pac_transfer
+size_estimate_gb: >-
+  Confirmed live 2026-12-22: cn+cm+ccl+webl across all 24 cycles (1980-2026) is 21.27 MB total
+  compressed (~0.02 GB); pas2 across all 24 cycles (1980-2026) is 249.58 MB total compressed
+  (~0.25 GB). Both are well under the 100 GB/source standing approval limit.
+licence_terms: >-
+  U.S. Federal Election Commission public bulk data (U.S. government work, public domain;
+  note 52 U.S.C. 30111(a)(4) prohibits using contributor names/addresses for commercial
+  solicitation). Cite FEC as publisher.
+storage_tier: hot
+ingest:
+  connector: "fec_summary.FecSummaryConnector (cn, cm, ccl, webl) and fec_bulk (pas2, indiv, oth, oppexp)"
+  endpoint: "https://www.fec.gov/files/bulk-downloads/{cycle}/{family}{yy}.zip"
+  resume: "Idempotent on (artifact_id, family, cycle, source_ordinal) with ON CONFLICT DO NOTHING; retained zip SHA-256 deduplicates re-runs"
+  retry: "Client follows redirects with 60s timeout; re-running a cycle is safe and idempotent"
+refresh:
+  cadence: per_cycle
+  freshness_check: "Compare Content-Length / SHA-256 of active cycle zip against latest loaded ingest.artifact"
+verification:
+  - "All 24 cycles (1980-2026) of cn, cm, webl and all 14 cycles (2000-2026) of ccl staged with > 0 rows each"
+  - "Zero name-matching: every mart_member_campaign_finance and mart_member_pac_transfers row joins strictly via core.person_identifier (namespace='fec')"
+  - "Re-running any cycle inserts 0 duplicate rows in stage.fec_row"
+reporting_uses:
+  - "Longitudinal congressional member fundraising totals (1980-2026) in mart_member_campaign_finance and mart_member_overview"
+  - "PAC-to-candidate transfer timelines and committee totals in mart_member_pac_transfers"
+  - "Canonical FEC committee linkage in mart_organization_overview"
+risks:
+  - "FEC amends filings after publication; newer downloads of the same cycle carry a new SHA-256 and artifact_id, so marts select distinct on (cycle, cand_id) ordered by staged_at desc"
+  - "Pre-2000 cycles lack ccl files (HTTP 404); FecSummaryConnector defaults to (cn, cm, webl) for cycle < 2000"
+  - "Older FEC cycles occasionally contain non-UTF-8 bytes; parser decodes with errors='replace' and validates field counts"
