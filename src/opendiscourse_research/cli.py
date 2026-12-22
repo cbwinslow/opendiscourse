@@ -37,7 +37,7 @@ from .censushealth import census_health
 from .congresshealth import congressional_health, recover_stale_congressional_runs
 from .contracts import load_contracts, validate_contracts
 from .coverage import (
-    FIRST_CONGRESS,
+    FIRST_VOTES_CONGRESS,
     LAST_CONGRESS,
     coverage_report,
     format_table,
@@ -836,10 +836,10 @@ def recover_congress_bills_command(
 
 @app.command("link-vote-bills")
 def link_vote_bills(
-    congress: list[int] | None = typer.Option(None, "--congress", help="Repeatable; default 108-119."),
+    congress: list[int] | None = typer.Option(None, "--congress", help="Repeatable; default 101-119."),
 ) -> None:
     """Link stored House and Senate roll calls to the bills they officially name. Downloads nothing."""
-    congresses = congress or list(range(FIRST_CONGRESS, LAST_CONGRESS + 1))
+    congresses = congress or list(range(FIRST_VOTES_CONGRESS, LAST_CONGRESS + 1))
     with connect() as conn:
         report = {
             "house_linked": link_house_bills(conn, congresses),
@@ -929,6 +929,30 @@ def sync_voteview_command() -> None:
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
     if connector.result.get("partial"):
         raise typer.Exit(2)
+
+
+@app.command("load-early-house-votes")
+def load_early_house_votes_command(
+    congress: list[int] = typer.Option(None, "--congress", help="101 to 107 (repeatable); default is all seven."),
+) -> None:
+    """Load how each House member voted in 1990-2002, which the Clerk published without member ids.
+
+    Votes come from Voteview and join on its member numbers. Each roll call is compared with the Clerk's totals,
+    and nothing is saved when more than 2% differ. Run sync-votes and sync-voteview first.
+    """
+    from .ingestion.early_house_votes import EarlyHouseVotesConnector
+    from .providers.voteview_votes import FIRST_CONGRESS as first
+    from .providers.voteview_votes import LAST_CONGRESS as last
+
+    try:
+        for number in congress or range(first, last + 1):
+            with render_spinner(f"House member votes, Congress {number}") as report:
+                connector = EarlyHouseVotesConnector(congress=number, report=report)
+                run_connector(connector)
+            typer.echo(json.dumps(connector.result, sort_keys=True, default=str))
+    except (OSError, RuntimeError, ValueError, httpx.HTTPError, psycopg.Error, SQLAlchemyError) as exc:
+        typer.secho(f"load-early-house-votes failed: {exc} (finished Congresses are kept; a rerun is safe)", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
 
 
 @app.command("sync-votes")
