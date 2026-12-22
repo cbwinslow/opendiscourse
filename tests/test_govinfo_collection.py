@@ -231,3 +231,54 @@ def test_backfill_fails_when_a_whole_batch_is_unavailable(tmp_path: Path) -> Non
     client = _LaggingClient({f"PLAW-998publ{n}" for n in range(1, 13)}, listed=12)
     with pytest.raises(PackageUnavailable):
         backfill("PLAW", 2024, 2024, batch=20, client=client, retain_dir=tmp_path / "keep")  # type: ignore[arg-type]
+
+
+BILL_MODS = b"""<?xml version="1.0"?>
+<mods xmlns="http://www.loc.gov/mods/v3">
+ <titleInfo><title>Family and Medical Leave Act</title></titleInfo>
+ <originInfo><dateIssued>1993-01-21</dateIssued></originInfo>
+ <recordInfo><recordIdentifier>BILLS-103hr99901ih</recordIdentifier></recordInfo>
+ <extension><congress>103</congress><docClass>HR</docClass><billNumber>99901</billNumber><billVersion reprint="false">ih</billVersion></extension>
+</mods>"""
+
+
+class _BillClient(_FakeClient):
+    def list_packages(self, year: int) -> list[str]:
+        return ["BILLS-103hr99901ih"] if year == 2012 else []
+
+    def fetch_package(self, package: str) -> tuple[bytes, bytes | None]:
+        self.fetched.append(package)
+        return BILL_MODS, TEXT
+
+
+def test_bill_text_needs_its_identity_and_stops_where_bulk_xml_starts() -> None:
+    rec = parse_mods(BILL_MODS, TEXT, "BILLS")
+    assert (rec.congress, rec.bill_type, rec.bill_number, rec.version_code) == (103, "hr", "99901", "ih")
+    with pytest.raises(ValueError, match="lacks the congress"):
+        parse_mods(BILL_MODS.replace(b"<billNumber>99901</billNumber>", b""), TEXT, "BILLS")
+    with pytest.raises(ValueError, match="sync-bill-text"):
+        GovInfoCollectionConnector(collection="BILLS", year=2013)
+
+
+@pytest.mark.db
+@pytest.mark.usefixtures("_fresh")
+def test_bill_text_links_to_its_bill_by_congress_type_and_number(tmp_path: Path) -> None:
+    with connect() as conn:
+        conn.execute("INSERT INTO core.bill (jurisdiction, legislative_session, bill_type, bill_number) VALUES ('us', '103', 'hr', '99901'), ('us', '104', 'hr', '99901')")
+        conn.commit()
+    try:
+        result = backfill("BILLS", 2012, 2030, client=_BillClient(), retain_dir=tmp_path / "keep")  # type: ignore[arg-type]
+        assert list(result["years"]) == [2012] and result["packages_loaded"] == 1
+        with connect() as conn:
+            linked = conn.execute(
+                "SELECT b.legislative_session AS s, d.document_type AS t, d.version_code AS v FROM core.bill_document bd "
+                "JOIN core.bill b USING (bill_id) JOIN core.document d USING (document_id) WHERE b.bill_number = '99901'"
+            ).fetchall()
+        assert [(r["s"], r["t"], r["v"]) for r in linked] == [("103", "govinfo_bill_html", "ih")]
+    finally:
+        with connect() as conn:
+            conn.execute("DELETE FROM core.bill_document WHERE bill_id IN (SELECT bill_id FROM core.bill WHERE bill_number = '99901')")
+            conn.execute("DELETE FROM core.document_chunk WHERE document_id IN (SELECT document_id FROM core.document WHERE document_type = 'govinfo_bill_html')")
+            conn.execute("DELETE FROM core.document WHERE document_type = 'govinfo_bill_html'")
+            conn.execute("DELETE FROM core.bill WHERE bill_number = '99901'")
+            conn.commit()

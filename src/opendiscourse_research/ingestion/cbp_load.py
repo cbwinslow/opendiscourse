@@ -9,12 +9,32 @@ from pathlib import Path
 from typing import Any
 from zipfile import ZipFile
 
+import yaml
 from psycopg.types.json import Jsonb
 
 from ..db import connect
 from ..repositories.artifacts import require_current_artifact
+from .bulk import advance_plan, approve_plan, download_plan
+from .cbp_bulk import plan_path, preview_cbp_bulk_plan, write_cbp_bulk_plan
 
 LEVELS = ("us", "state", "county")
+
+
+def _value(column: str, cast: str) -> str:
+    """SQL for one published figure, NULL when the Census Bureau withheld it.
+
+    Withheld figures are printed as 0. From 2007 each has a noise flag, where D (would disclose a
+    single business) and S (below quality standards) mean withheld; before 2007 one ``empflag``,
+    filled only when data are withheld, covers employment and both payrolls.
+    """
+    return (
+        f"CASE WHEN COALESCE(source.raw->>'{column}_nf', '') IN ('D', 'S') THEN NULL "
+        f"WHEN source.raw->>'{column}_nf' IS NULL AND btrim(COALESCE(source.raw->>'empflag', '')) <> '' THEN NULL "
+        f"WHEN source.raw->>'{column}' ~ '^-?[0-9]+$' THEN (source.raw->>'{column}')::{cast} END"
+    )
+
+
+_FIGURES = ", ".join((_value("emp", "bigint"), _value("qp1", "numeric"), _value("ap", "numeric")))
 
 
 def _level_suffix(level: str) -> str:
@@ -159,16 +179,14 @@ def load_cbp(plan: dict[str, Any], update: Callable[[str], None] | None = None) 
         if update:
             update("Promoting staged CBP rows to canonical facts")
         cur.execute(
-            """WITH source AS (
+            f"""WITH source AS (
               SELECT artifact_id, source_member, source_ordinal, geography_level, raw FROM stage.cbp_row WHERE geography_level = ANY(%s) AND artifact_id = ANY(%s)
             ) INSERT INTO fact.business_pattern
               (release_year, geography_id, naics, legal_form, establishments, employment, first_quarter_payroll, annual_payroll, flags, source_artifact_id, source_member, source_ordinal)
             SELECT %s, geography.geography_id, source.raw->>'naics', COALESCE(source.raw->>'lfo', ''),
               CASE WHEN source.raw->>'est' ~ '^-?[0-9]+$' THEN (source.raw->>'est')::bigint END,
-              CASE WHEN source.raw->>'emp' ~ '^-?[0-9]+$' THEN (source.raw->>'emp')::bigint END,
-              CASE WHEN source.raw->>'qp1' ~ '^-?[0-9]+$' THEN (source.raw->>'qp1')::numeric END,
-              CASE WHEN source.raw->>'ap' ~ '^-?[0-9]+$' THEN (source.raw->>'ap')::numeric END,
-              jsonb_strip_nulls(jsonb_build_object('emp_nf', source.raw->>'emp_nf', 'qp1_nf', source.raw->>'qp1_nf', 'ap_nf', source.raw->>'ap_nf')),
+              {_FIGURES},
+              jsonb_strip_nulls(jsonb_build_object('emp_nf', source.raw->>'emp_nf', 'qp1_nf', source.raw->>'qp1_nf', 'ap_nf', source.raw->>'ap_nf', 'empflag', NULLIF(btrim(source.raw->>'empflag'), ''))),
               source.artifact_id, source.source_member, source.source_ordinal
             FROM source JOIN core.geography geography ON geography.geography_type = CASE source.geography_level WHEN 'county' THEN 'county' WHEN 'state' THEN 'state' ELSE 'nation' END
               AND geography.geoid = CASE source.geography_level WHEN 'county' THEN (source.raw->>'fipstate') || (source.raw->>'fipscty') WHEN 'state' THEN source.raw->>'fipstate' ELSE 'us' END
@@ -179,3 +197,34 @@ def load_cbp(plan: dict[str, Any], update: Callable[[str], None] | None = None) 
         total = cur.rowcount
         conn.commit()
     return total
+
+
+def load_year(year: int, update: Callable[[str], None] | None = None) -> dict[str, Any]:
+    """Size, download, stage and load one CBP year (nation from 2008, state and county) through its plan file.
+
+    Resumes from whichever phase the year's plan last completed.
+    """
+    name = f"cbp{year}"
+    path = plan_path(name)
+    if not path.is_file():
+        resource = {"dataset_id": "census.business_patterns", "resource_type": "Complete CSV bundle", "resource_key": f"full:{year}"}
+        path = write_cbp_bulk_plan(name, [resource])
+    levels = list(LEVELS if year >= 2008 else LEVELS[1:])
+    counts: dict[str, Any] = {"year": year, "levels": levels, "plan": str(path)}
+
+    def state() -> dict[str, Any]:
+        return yaml.safe_load(path.read_text())
+
+    if state()["state"] == "draft":
+        preview_cbp_bulk_plan(path, update)
+        approve_plan(path, {"geography_levels": levels, "naics_prefixes": ["all"]})
+    if state()["state"] == "approved":
+        download_plan(path, update)
+    if state()["state"] == "downloaded":
+        counts["staged"] = stage_cbp(state(), update)
+        advance_plan(path, "downloaded", "staged", "staging", {"row_count": counts["staged"]})
+    if state()["state"] == "staged":
+        counts["loaded"] = load_cbp(state(), update)
+        advance_plan(path, "staged", "loaded", "load", {"fact_count": counts["loaded"]})
+    counts["state"] = state()["state"]
+    return counts

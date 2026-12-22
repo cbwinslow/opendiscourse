@@ -1,9 +1,8 @@
 version: 1
 description: >-
-  Census LEHD LODES version 8 (2020 census blocks), year 2022, per state: crosswalk, workplace (WAC),
-  residence (RAC) and origin-destination main (OD) gzip CSVs from lehd.ces.census.gov. Approved scope
-  is a one-state trial (Alabama: about 17 MB for the four files); other states are about 5 to 100 MB
-  each (California OD alone is 96 MB) and need their own approval. Licence: the technical document read
+  Census LEHD LODES version 8 (2020 census blocks), years 2002 to 2024, per state: crosswalk, workplace (WAC),
+  residence (RAC) and origin-destination main (OD) gzip CSVs from lehd.ces.census.gov. All
+  states are in scope, about 20 GB in total (estimate); some states lack early or recent years. Licence: the technical document read
   states no licence or restriction; the data is a Census Bureau product, but the terms are UNCONFIRMED.
 contracts:
   - id: censuslehdlodes
@@ -15,8 +14,8 @@ contracts:
     enabled: true
     approval: approved
     selection:
-      years: [2022]
-      states: [al]   # operator approval 2026-12-19 for the Alabama trial only
+      years: [2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024]
+      states: all   # operator, 2026-12-22: load every dataset for all years back to 2000 where published
       job_type: JT00
       scope: block_to_119th_district_aggregates_workplace_residence_and_commute_flows
     storage:

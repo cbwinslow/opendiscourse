@@ -7,6 +7,7 @@ import hashlib
 from collections.abc import Iterator
 from pathlib import Path
 
+import httpx
 import pytest
 from db_cluster import cloned_database
 
@@ -57,7 +58,7 @@ def test_unknown_state_and_year_refused() -> None:
     with pytest.raises(ValueError, match="unknown state"):
         lodes.LodesConnector(state="zz")
     with pytest.raises(ValueError, match="not approved"):
-        lodes.LodesConnector(year=2019)
+        lodes.LodesConnector(year=2001)
 
 
 @pytest.fixture(scope="module")
@@ -137,3 +138,36 @@ def test_district_without_boundary_loads_nothing(tmp_path: Path, monkeypatch: py
         run_connector(lodes.LodesConnector(retain_dir=tmp_path / "keep"))
     with connect() as conn:
         assert conn.execute("SELECT count(*) AS n FROM fact.lodes_district_measure").fetchone()["n"] == 0
+
+
+def test_available_years_need_all_three_files(monkeypatch: pytest.MonkeyPatch) -> None:
+    pages = {
+        "wac": "al_wac_S000_JT00_2002.csv.gz al_wac_S000_JT00_2003.csv.gz al_wac_SA01_JT00_2004.csv.gz",
+        "rac": "al_rac_S000_JT00_2002.csv.gz al_rac_S000_JT00_2003.csv.gz",
+        "od": "al_od_main_JT00_2003.csv.gz al_od_aux_JT00_2002.csv.gz",
+    }
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, text=pages[request.url.path.rstrip("/").rsplit("/", 1)[1]]))
+    monkeypatch.setattr(lodes.provider, "client", lambda: httpx.Client(transport=transport))
+    assert lodes.provider.available_years("al") == [2003]
+
+
+@pytest.mark.db
+@pytest.mark.usefixtures("_clean")
+def test_backfill_skips_held_years_and_reports_failures(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _seed()
+    monkeypatch.setattr(lodes.settings, "data_root", str(tmp_path / "raw"))
+    monkeypatch.setitem(lodes.STATE_FIPS, "al", "99")
+    monkeypatch.setattr(lodes.provider, "available_years", lambda state: [2003, 2004, 2005])
+    good = _fake_download(_files(tmp_path))
+
+    def download(url: str, dest: Path) -> tuple[int, str]:
+        if "2004" in url:
+            raise ValueError("did not return a gzip file")
+        return good(url, dest)
+
+    monkeypatch.setattr(lodes.provider, "download", download)
+    first = lodes.backfill(["al"])
+    assert (first["loaded"], first["skipped"], list(first["failed"])) == (2, 0, ["al-2004"])
+    monkeypatch.setattr(lodes.provider, "download", good)
+    second = lodes.backfill(["al"])
+    assert (second["loaded"], second["skipped"], second["failed"]) == (1, 2, {})

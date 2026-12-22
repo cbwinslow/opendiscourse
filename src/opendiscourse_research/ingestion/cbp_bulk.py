@@ -26,6 +26,8 @@ def cbp_files(year: int) -> tuple[str, ...]:
     rather than guessed per year.
     """
     yy = f"{year % 100:02d}"
+    if year < 2008:  # no national file; the loadable core is state and county
+        return (f"cbp{yy}st.zip", f"cbp{yy}co.zip")
     return (
         f"cbp{yy}us.zip",
         f"cbp{yy}st.zip",
@@ -112,9 +114,14 @@ def build_cbp_bulk_plan(
     }
 
 
+def plan_path(basket_name: str) -> Path:
+    """Where the plan for one catalog selection is kept."""
+    return _root() / f"cbp-{basket_name}.yaml"
+
+
 def write_cbp_bulk_plan(basket_name: str, resources: list[dict[str, Any]]) -> Path:
     plan = build_cbp_bulk_plan(basket_name, resources)
-    path = _root() / f"cbp-{basket_name}.yaml"
+    path = plan_path(basket_name)
     temp = path.with_suffix(".yaml.part")
     temp.write_text(yaml.safe_dump(plan, sort_keys=False))
     temp.replace(path)

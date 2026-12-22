@@ -1,5 +1,23 @@
 # Project state and handoff
 
+**Jobs and district business history (2026-12-22).**
+- `load-lodes --all` loads every state for 2002-2024 on today's districts (user unit `od-lodes-backfill`, resumable).
+- `load-cbp-districts` covers 2018-2023, each year on the Congress its workbook names; 2018-2022 are loaded.
+- The checkout guide now installs the `ingest` and `spatial` extras: a plain `uv sync` lacked the Excel and shapefile
+  readers, so those loaders failed on a new machine.
+
+**Bill text before 2013 (2026-12-22).**
+- `backfill-govinfo-collection --collection BILLS` loads bill text for 1993-2012 (103rd-112th Congress) as
+  `govinfo_bill_html` documents, linked to `core.bill` by Congress, type and number, and searchable in
+  `mart_bill_clauses`. About 180,000 documents at a polite pace; runs as the user unit `od-billtext-backfill`.
+
+**Correction: withheld business-pattern figures were stored as zero (2026-12-22).**
+- The Census Bureau prints 0 where it withholds a County Business Patterns figure (flag D or S; before 2007 `empflag`).
+  `load_cbp` copied the 0, so in 2010-2016 about two thirds of `fact.business_pattern` rows claimed no employees.
+  Do not use sums or zeros taken from 2009-2017 rows before this date. The loader now stores NULL and keeps the flag.
+- Existing rows are repaired in place from their stored flags; the raw staged rows and files are unchanged.
+- New `load-business-patterns --year Y` (1998-2023) sizes, downloads, stages and loads one year and resumes.
+
 **Option 3 & Option 1 multi-year accountability expansion completed (2026-12-22, PRs #248, #251):**
 - **Option 3 (approvals & automation):** Operator approved FEC `pas2` (`inventory/sources.yaml` + `inventory/contracts/fecbulk.yaml`,
   `enabled: true`, `approval: approved`, cycles 1980–2026). Fixed `scripts/ops/od-refresh-openstates.service` to call
@@ -16,6 +34,24 @@
   organizations (**916,393** EIN, **3,181** OCD, **1,948** LDA clients, **734** LDA registrants, **467** UEI) with
   **5,870,305** linked evidence records (35/35 dbt tests passing across all 5 accountability marts). Disk headroom:
   **1.2 TB free** on `/home/cbwinslow/workspace`, **138 GB free** on `/`.
+
+||||||| ab6cc17
+
+**Lobbying: full-year, resumable load (2026-12-22).**
+- `load-senate-lda --year Y --full-year` loads every filing of a year in blocks of 1,000 (own file, own transaction),
+  skips finished blocks on a rerun and compares the count held with the publisher's count (exit 2 when short).
+- `LDA_API_KEY` is optional and raises the request rate. The 1999-2026 history runs on the server as the user unit
+  `od-lda-backfill`; check it with `systemctl --user status od-lda-backfill`.
+
+||||||| ab6cc17
+
+**Context data widened toward 2000 (2026-12-22, operator: every dataset back to 2000 where the publisher allows).**
+- BLS: held only 2007-2016, because without a key the API answers just the first ten years of a longer request and still
+  reports success. `ingest_batch` now asks in windows from 2000 and fails if BLS shortens a range.
+- IRS SOI districts: 2018-2023 (2017 is published, but its guide names no Congress; nothing earlier is listed).
+- CVAP districts: releases 2016-2024, each linked to the Congress its file names. 2009-2015 have no district file.
+- USAspending district totals: FY2008-2026 (the API refuses earlier years), all on 119th-Congress district codes.
+- House financial disclosure indexes: 2008-2025 loaded with the existing command.
 
 **Lobbying bill links v2 and a false refresh alarm (2026-12-22).**
 - `mart_lobbying_bill_links` v2: "U.S. 232" no longer matches Senate bill 232; a Congress written next to the citation is

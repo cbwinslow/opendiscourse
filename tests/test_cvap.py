@@ -146,4 +146,64 @@ def test_district_without_boundary_fails_and_loads_nothing(tmp_path: Path, monke
 @pytest.mark.db
 def test_unapproved_release_is_refused() -> None:
     with pytest.raises(ValueError, match="not approved"):
-        cvap.CvapConnector(release=2019)
+        cvap.CvapConnector(release=2015)
+
+
+def test_older_release_reads_upper_case_headers_and_its_stated_congress() -> None:
+    text = _csv("50000US", "9901").replace(CD_HEADER, CD_HEADER.upper()).replace('"Place"', '"Congressional District 1 (115th Congress), X"')
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("CD.csv", text)
+    with zipfile.ZipFile(io.BytesIO(buf.getvalue())) as z:
+        rows = cvap.read_layer(z, "CD.csv")
+    assert rows[0]["geoid"] == "9901" and cvap.stated_congress("CD.csv", rows) == 115
+    rows[3]["name"] = "Congressional District 1 (116th Congress), X"
+    with pytest.raises(cvap.CvapError, match="one Congress"):
+        cvap.stated_congress("CD.csv", rows)
+
+
+@pytest.mark.db
+def test_older_release_links_to_that_congress_and_counts_undefined_areas(database: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    body = _csv("50000US", "9907") + _csv("50000US", "7298").split("\n", 1)[1] + _csv("50000US", "99ZZ").split("\n", 1)[1]
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("CD.csv", body.replace('"Place"', '"District (116th Congress), X"'))
+
+    def download(url: str, dest: Path) -> tuple[int, str]:
+        assert "CVAP_2016-2020" in url
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(buf.getvalue())
+        return len(buf.getvalue()), hashlib.sha256(buf.getvalue()).hexdigest()
+
+    monkeypatch.setattr(cvap.provider, "download", download)
+    with connect() as conn:
+        artifact = conn.execute(
+            "INSERT INTO ingest.artifact (dataset_id, remote_url, local_path, artifact_key, status) "
+            "VALUES ('census.tiger', 'x', 'virtual://cvap-old-shape', 'cvap-old-shape', 'downloaded') RETURNING artifact_id"
+        ).fetchone()
+        for geoid in ("9907", "7298"):
+            conn.execute("INSERT INTO core.geography (geography_type, geoid, name) VALUES ('congressional_district', %s, 'x') ON CONFLICT DO NOTHING", (geoid,))
+        conn.execute(
+            "INSERT INTO core.geography_boundary (geography_id, boundary_vintage, source_artifact_id, geom) SELECT geography_id, 2019, %s, "
+            "ST_GeomFromText('POLYGON((0 0,0 1,1 1,1 0,0 0))', 4326) FROM core.geography WHERE geography_type='congressional_district' AND geoid='9907'",
+            (artifact["artifact_id"],),
+        )
+        conn.commit()
+    try:
+        connector = cvap.CvapConnector(release=2020, retain_dir=tmp_path)
+        run_connector(connector)
+        assert connector.result["boundary_vintage"] == 2019 and connector.result["skipped_no_district"] == ["99ZZ"]
+        assert connector.result["inserted"] == 26
+        with connect() as conn:
+            rows = conn.execute(
+                "SELECT g.geoid, e.boundary_id IS NOT NULL AS shaped, min(e.period_start)::text AS start FROM fact.cvap_estimate e "
+                "JOIN core.geography g USING (geography_id) WHERE e.release_year = 2020 GROUP BY 1, 2 ORDER BY 1"
+            ).fetchall()
+        assert [(r["geoid"], r["shaped"], r["start"]) for r in rows] == [("7298", False, "2016-01-01"), ("9907", True, "2016-01-01")]
+    finally:
+        with connect() as conn:
+            conn.execute("DELETE FROM fact.cvap_estimate WHERE release_year = 2020")
+            conn.execute("DELETE FROM core.geography_boundary WHERE boundary_vintage = 2019")
+            conn.execute("DELETE FROM ingest.artifact WHERE dataset_id = 'census.cvap' OR artifact_key = 'cvap-old-shape'")
+            conn.execute("DELETE FROM core.geography WHERE geography_type='congressional_district' AND geoid IN ('9907','7298')")
+            conn.commit()

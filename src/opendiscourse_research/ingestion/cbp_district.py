@@ -171,9 +171,17 @@ class CbpDistrictConnector:
             raise CbpError(f"workbook is tabulated on the {congress}th Congress, release table says {self.release['congress']}")
         return ctx
 
+    def _districts(self, conn: Any) -> dict[str, tuple[Any, Any]]:
+        """GEOID to ``(geography_id, boundary_id)``; Puerto Rico has no historical shape, so no boundary."""
+        shaped = cvap_repo.boundaries(conn, "congressional_district", int(self.release["boundary_vintage"]))
+        if not shaped:
+            raise CbpError(f"no congressional-district geography for {self.release['boundary_vintage']} is loaded; load the boundaries first")
+        delegate = {g: (gid, None) for g, gid in cvap_repo.geographies(conn, "congressional_district").items() if g == "7298"}
+        return delegate | shaped
+
     def validate(self, ctx: ConnectorContext) -> ConnectorContext:
         with connect() as conn:
-            known = cvap_repo.boundaries(conn, "congressional_district", int(self.release["boundary_vintage"]))
+            known = self._districts(conn)
         for state, district in sorted({(r["state"], r["district"]) for r in self._rows}):
             district_geoid(state, district, set(known))
         return ctx
@@ -182,7 +190,7 @@ class CbpDistrictConnector:
         self._run = IngestionRun(SOURCE_ID, mode="backfill", parameters={"reference_year": self.year, "story": "10.8"})
         self._run.__enter__()
         with connect() as conn:
-            known = cvap_repo.boundaries(conn, "congressional_district", int(self.release["boundary_vintage"]))
+            known = self._districts(conn)
             batch = []
             for row in self._rows:
                 geography_id, boundary_id = known[district_geoid(row["state"], row["district"], set(known))]

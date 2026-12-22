@@ -138,6 +138,9 @@ def test_wrong_congress_and_wrong_district_count_load_nothing(tmp_path: Path, mo
         assert conn.execute("SELECT count(*) AS n FROM fact.irs_soi_district_value").fetchone()["n"] == 0
 
 
-def test_unapproved_year_is_refused() -> None:
-    with pytest.raises(ValueError, match="not approved"):
-        soi.IrsSoiConnector(tax_year=2019)
+
+def test_every_release_points_at_its_own_year() -> None:
+    assert sorted(soi.provider.RELEASES) == [2018, 2019, 2020, 2021, 2022, 2023]
+    assert soi.provider.RELEASES[2018]["csv"].endswith("/18incd.csv") and soi.provider.RELEASES[2018]["congress"] == 116
+    with pytest.raises(ValueError, match="2017 is not approved"):
+        soi.IrsSoiConnector(tax_year=2017)

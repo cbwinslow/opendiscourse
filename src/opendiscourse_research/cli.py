@@ -4,6 +4,7 @@ import json
 import subprocess
 from pathlib import Path
 
+import httpx
 import psycopg
 import typer
 import yaml
@@ -125,6 +126,7 @@ from .ingestion.pep_load import load_pep, stage_pep
 from .ingestion.refresh_congress import DEFAULT_REFRESH_CONGRESSES, run_refresh_congress
 from .ingestion.refresh_openstates import run_refresh_openstates
 from .ingestion.senate_lda import SenateLdaConnector
+from .ingestion.senate_lda import backfill_year as backfill_lda_year
 from .ingestion.tiger_bulk import preview_tiger_bulk_plan, write_tiger_bulk_plan
 from .ingestion.tiger_load import load_tiger, stage_tiger
 from .ingestion.tiger_validate import validate_tiger_plan
@@ -1385,8 +1387,8 @@ def backfill_govinfo_record_command(
 
 @app.command("backfill-govinfo-collection")
 def backfill_govinfo_collection_command(
-    collection: str = typer.Option(..., "--collection", help="GovInfo collection: CRPT (committee reports), PLAW (public laws) or CDOC (congressional documents)."),
-    from_year: int = typer.Option(1995, "--from-year", min=1862, max=2100, help="First year (clamped to the publisher's first year)."),
+    collection: str = typer.Option(..., "--collection", help="GovInfo collection: CRPT (committee reports), PLAW (public laws), CDOC (congressional documents) or BILLS (bill text 1993-2012)."),
+    from_year: int = typer.Option(1993, "--from-year", min=1862, max=2100, help="First year (clamped to the publisher's first year)."),
     to_year: int = typer.Option(2026, "--to-year", min=1862, max=2100, help="Last year."),
     batch: int = typer.Option(100, "--batch", min=1, max=400, help="Packages fetched per batch."),
 ) -> None:
@@ -1421,7 +1423,7 @@ def load_historical_districts_command(
 
 @app.command("load-award-districts")
 def load_award_districts_command(
-    fiscal_year: int = typer.Option(2025, "--fiscal-year", min=2021, max=2025, help="Federal fiscal year (2021-2025 approved)."),
+    fiscal_year: int = typer.Option(2025, "--fiscal-year", min=2008, max=2026, help="Federal fiscal year (2008-2026; the API starts at 2008)."),
     both_scopes: bool = typer.Option(False, "--both-scopes", help="Also load totals by recipient location, not only place of performance."),
 ) -> None:
     """Load USAspending award totals by congressional district (small API calls, about 1 MB per year)."""
@@ -1440,10 +1442,21 @@ def load_award_districts_command(
 @app.command("load-lodes")
 def load_lodes_command(
     state: str = typer.Option("al", "--state", help="Two-letter state code; one state per run (Alabama trial is ~17 MB)."),
-    year: int = typer.Option(2022, "--year", help="LODES year; 2022 only."),
+    year: int = typer.Option(2022, "--year", help="LODES year, 2002-2024."),
+    all_states: bool = typer.Option(False, "--all", help="Every state and published year (about 20 GB); a rerun resumes."),
 ) -> None:
-    """Download one state's LEHD LODES files and load jobs by 119th-Congress district."""
-    from .ingestion.lodes import LodesConnector
+    """Download one state's LEHD LODES files and load jobs by 119th-Congress district.
+
+    With --all, exit code 2 means some state-years failed and are listed; a rerun tries them again.
+    """
+    from .ingestion.lodes import LodesConnector, backfill
+
+    if all_states:
+        result = backfill(report=lambda line: typer.echo(line, err=True))
+        typer.echo(json.dumps(result, indent=2, sort_keys=True))
+        if result["failed"]:
+            raise typer.Exit(2)
+        return
 
     try:
         connector = LodesConnector(state=state, year=year)
@@ -1456,7 +1469,7 @@ def load_lodes_command(
 
 @app.command("load-irs-soi-districts")
 def load_irs_soi_districts_command(
-    year: int = typer.Option(2023, "--year", help="IRS SOI tax year; 2023 only (118th Congress districts)."),
+    year: int = typer.Option(2023, "--year", help="IRS SOI tax year, 2018-2023."),
 ) -> None:
     """Download the IRS SOI congressional-district CSV (~8 MB) and guide, and load every published cell."""
     from .ingestion.irs_soi import IrsSoiConnector
@@ -1470,9 +1483,29 @@ def load_irs_soi_districts_command(
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
 
 
+@app.command("load-business-patterns")
+def load_business_patterns_command(
+    year: int = typer.Option(..., "--year", min=1998, max=2023, help="Reference year (NAICS years, 1998-2023)."),
+) -> None:
+    """Download and load one year of Census County Business Patterns for states and counties (and the nation from 2008).
+
+    A rerun resumes from the last finished step. Withheld figures load as empty, never as zero.
+    """
+    from .ingestion.cbp_load import load_year
+
+    apply_migrations()
+    try:
+        with render_spinner(f"Loading CBP {year}") as update:
+            result = load_year(year, update)
+    except (OSError, RuntimeError, ValueError, KeyError) as exc:
+        typer.secho(f"load-business-patterns failed: {exc} (a rerun resumes)", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(result, indent=2, sort_keys=True))
+
+
 @app.command("load-cbp-districts")
 def load_cbp_districts_command(
-    year: int = typer.Option(2023, "--year", help="CBP reference year; 2023 only (119th Congress districts)."),
+    year: int = typer.Option(2023, "--year", help="CBP reference year, 2018-2023."),
 ) -> None:
     """Download the Census County Business Patterns congressional-district workbook (<1 MB) and load it."""
     from .ingestion.cbp_district import CbpDistrictConnector
@@ -1488,7 +1521,7 @@ def load_cbp_districts_command(
 
 @app.command("load-cvap")
 def load_cvap_command(
-    release: int = typer.Option(2024, "--release", help="CVAP release (ACS window end year); 2024 only."),
+    release: int = typer.Option(2024, "--release", help="CVAP release (ACS window end year), 2016-2024."),
 ) -> None:
     """Download the official Census CVAP zip (~59 MB) and load congressional and state-legislative district rows."""
     from .ingestion.cvap import CvapConnector
@@ -1563,8 +1596,24 @@ def load_senate_lda_command(
     limit: int = typer.Option(
         100, "--limit", min=1, max=25_000, help="Maximum filings to fetch in this bounded run."
     ),
+    full_year: bool = typer.Option(
+        False, "--full-year", help="Load every filing of the year (about 30,000-110,000); a rerun resumes."
+    ),
 ) -> None:
-    """Download U.S. Senate LDA federal lobbying filings into DATA_ROOT, core.organization, and core.document."""
+    """Download U.S. Senate LDA federal lobbying filings into DATA_ROOT, core.organization, and core.document.
+
+    With --full-year, exit code 2 means loaded, but fewer filings are held than the publisher counts.
+    """
+    if full_year:
+        try:
+            result = backfill_lda_year(year, report=lambda line: typer.echo(line, err=True))
+        except (OSError, RuntimeError, ValueError, httpx.HTTPError) as exc:
+            typer.secho(f"load-senate-lda failed: {exc} (a rerun resumes)", err=True, fg=typer.colors.RED)
+            raise typer.Exit(1) from None
+        typer.echo(json.dumps(result, indent=2, sort_keys=True))
+        if result["missing"] > 0:
+            raise typer.Exit(2)
+        return
     connector = SenateLdaConnector(year=year, limit=limit)
     try:
         run_connector(connector)

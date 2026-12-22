@@ -1,6 +1,6 @@
 version: 1
 description: >-
-  USAspending.gov district award totals for federal fiscal years 2021 to 2025 through the public
+  USAspending.gov district award totals for federal fiscal years 2008 to 2026 through the public
   spending_by_geography endpoint (https://api.usaspending.gov/api/v2/search/spending_by_geography/,
   district layer, award level), one call per award group (contracts, grants, direct payments, loans,
   other) and scope. Each call returns about 442 district rows (a few hundred KB); a full year is about
@@ -15,7 +15,7 @@ contracts:
     enabled: true
     approval: approved
     selection:
-      fiscal_years: [2021, 2022, 2023, 2024, 2025]
+      fiscal_years: [2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026]
       groups: [contracts, grants, direct_payments, loans, other]
       scopes: [place_of_performance, recipient_location]
       scope_note: district_totals_only_no_award_level_rows
@@ -24,7 +24,8 @@ contracts:
       database_multiplier: 1.0
       reserve_gib: 1
     notes: >-
-      Districts come directly from the publisher, not a crosswalk (district_basis = publisher_direct).
+      The API refuses years before 2008. Every year is returned on current (119th Congress) district codes.
+      Fiscal year 2026 closed on 2026-09-30; later corrections appear as new snapshots. Districts come directly from the publisher, not a crosswalk (district_basis = publisher_direct).
       UNVERIFIED: the API contract does not say whether a district is the one on the original award or
       the current district. UNVERIFIED: the exact definition of total_outlays at award level. Both are
       recorded as the publisher reports them. Obligations and outlays are never summed. Each row is a

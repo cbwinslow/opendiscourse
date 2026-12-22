@@ -1,7 +1,8 @@
 """HTTP-only client for GovInfo package collections with MODS records, no API key.
 
 Covers the document collections that explain what Congress did with a bill: committee
-reports (``CRPT``), public laws (``PLAW``) and congressional documents (``CDOC``). Package
+reports (``CRPT``), public laws (``PLAW``) and congressional documents (``CDOC``), plus bill text
+(``BILLS``) for 1993-2012, before GovInfo's bulk XML starts. Package
 ids come from GovInfo's public per-year sitemap; each package contributes its MODS record
 and one HTML text rendition (a pre-formatted GPO text block).
 """
@@ -39,12 +40,15 @@ class Collection:
     text_name: str  # member name inside the retained bundle
     first_year: int  # first year the sitemap lists packages (verified 2026-12-20)
     title: str
+    last_year: int | None = None  # set when another source covers later years
 
 
 COLLECTIONS: dict[str, Collection] = {
     "CRPT": Collection("CRPT", "govinfo_crpt", "html/{package}.htm", "{package}.htm", 1995, "Congressional committee reports"),
     "PLAW": Collection("PLAW", "govinfo_plaw", "html/{package}.htm", "{package}.htm", 1995, "Public laws"),
     "CDOC": Collection("CDOC", "govinfo_cdoc", "html/{package}.htm", "{package}.htm", 1862, "Congressional documents"),
+    # The 113th Congress (2013) onward comes as XML through ``sync-bill-text``.
+    "BILLS": Collection("BILLS", "govinfo_bill_html", "html/{package}.htm", "{package}.htm", 1993, "Bill text, 103rd-112th Congress", 2012),
 }
 
 

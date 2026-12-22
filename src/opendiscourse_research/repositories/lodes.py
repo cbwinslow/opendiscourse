@@ -7,6 +7,16 @@ from typing import Any
 import psycopg
 
 
+def loaded_years(conn: psycopg.Connection, state_fips: str) -> set[int]:
+    """Years already held for a state; a state-year is written in one transaction, so it is whole."""
+    rows = conn.execute(
+        "SELECT DISTINCT m.lodes_year FROM fact.lodes_district_measure m JOIN core.geography g USING (geography_id) "
+        "WHERE left(g.geoid, 2) = %s",
+        (state_fips,),
+    ).fetchall()
+    return {r["lodes_year"] for r in rows}
+
+
 def insert_measures(conn: psycopg.Connection, rows: list[tuple[Any, ...]]) -> int:
     """Insert measure rows; existing keys are untouched. Returns rows inserted."""
     with conn.cursor() as cur:

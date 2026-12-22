@@ -1,6 +1,6 @@
 version: 1
 description: >-
-  Census County Business Patterns congressional-district file for reference year 2023: one
+  Census County Business Patterns congressional-district files for reference years 2018 to 2023, one workbook each. For 2023: one
   workbook (cbp23cd.xlsx, 639,082 bytes, last modified 2025-06-26) at www2.census.gov, listed on the
   CBP 2023 dataset page. Establishments, employment, first-quarter and annual payroll by 2-digit
   2017 NAICS sector for the 437 districts (435 states' districts plus DC and Puerto Rico); the
@@ -16,7 +16,7 @@ contracts:
     enabled: true
     approval: approved
     selection:
-      reference_years: [2023]
+      reference_years: [2018, 2019, 2020, 2021, 2022, 2023]
       scope: district_by_2digit_naics_establishments_employment_payroll_with_noise_flags
     storage:
       stage_multiplier: 0.0
@@ -25,6 +25,7 @@ contracts:
     notes: >-
       Values are noise-infused (flags G under 2 percent, H 2 to under 5, J 5 or more); they are
       not suppressed cells. Statewide employers appear in no district, so a district can be
-      slightly understated. The load fails if the header does not state the 119th Congress and
-      2017 NAICS, or a district has no matching boundary. Existing county CBP is untouched; other
-      years need their own header check and contract entry.
+      slightly understated. The load fails if the header does not state the expected Congress
+      (116th for 2018-2020, 118th for 2021-2022, 119th for 2023) or a district has no matching boundary;
+      Puerto Rico has no historical shape before 2023. The 2017 workbook has other columns and withheld
+      cells and is not loaded; earlier years have none. Existing county CBP is untouched.

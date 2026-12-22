@@ -22,8 +22,11 @@ import csv
 import gzip
 import io
 from collections import defaultdict
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+
+import httpx
 
 from ..artifact_storage import retained_path
 from ..capacity import GiB, RemoteObject, storage_preview
@@ -35,7 +38,8 @@ from ..repositories import lodes as repo
 from ..repositories.artifacts import get_current_artifact
 from ..repositories.legislation import register_artifact
 from .base import IngestionRun
-from .connector import ConnectorContext
+from .connector import ConnectorContext, run_connector
+from .division_boundary import STATE_FIPS
 
 SOURCE_ID = "census.lehd_lodes"
 STATES = frozenset(["al", "ak", "az", "ar", "ca", "co", "ct", "de", "dc", "fl", "ga", "hi", "id", "il", "in", "ia", "ks", "ky", "la", "me", "md", "ma", "mi", "mn", "ms", "mo", "mt", "ne", "nv", "nh", "nj", "nm", "ny", "nc", "nd", "oh", "ok", "or", "pa", "ri", "sc", "sd", "tn", "tx", "ut", "vt", "va", "wa", "wv", "wi", "wy"])
@@ -130,6 +134,8 @@ class LodesConnector:
         self.result: dict[str, Any] = {}
 
     def _key(self, kind: str) -> str:
+        if kind == "xwalk":
+            return f"lodes8-{self.state}-xwalk"  # one crosswalk serves every year
         return f"lodes8-{self.year}-{self.state}-{kind}"
 
     def discover(self, ctx: ConnectorContext) -> ConnectorContext:
@@ -238,3 +244,31 @@ class LodesConnector:
             self._run.__exit__(None, None, None)
         self._run = None
         return ctx
+
+
+def backfill(states: list[str] | None = None, *, report: Callable[[str], None] | None = None) -> dict[str, Any]:
+    """Load every published year of each state, newest first; state-years already held are skipped.
+
+    One failing state-year is reported and the rest continue; a rerun tries it again.
+    """
+    loaded = skipped = 0
+    failed: dict[str, str] = {}
+    for state in states or sorted(STATES):
+        try:
+            years = provider.available_years(state)
+        except httpx.HTTPError as exc:
+            failed[state] = str(exc)
+            continue
+        with connect() as conn:
+            have = repo.loaded_years(conn, STATE_FIPS[state])
+        skipped += len(have & set(years))
+        for year in sorted(set(years) - have, reverse=True):
+            try:
+                run_connector(LodesConnector(state=state, year=year))
+            except (OSError, RuntimeError, ValueError, httpx.HTTPError) as exc:
+                failed[f"{state}-{year}"] = str(exc)
+                continue
+            loaded += 1
+        if report:
+            report(f"{state}: {len(years)} years published, {loaded} state-years loaded so far")
+    return {"loaded": loaded, "skipped": skipped, "failed": failed}
