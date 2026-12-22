@@ -35,7 +35,17 @@ from .connector import ConnectorContext
 
 SOURCE_ID = "fec.campaign_finance"
 DEFAULT_FAMILIES: tuple[str, ...] = ("cn", "cm", "ccl", "webl")
+PRE_2000_FAMILIES: tuple[str, ...] = ("cn", "cm", "webl")
 CAPACITY_RESERVE_BYTES = 1 * GiB
+
+
+def default_families_for_cycle(cycle: int) -> tuple[str, ...]:
+    """Return the FEC summary families published for ``cycle``.
+
+    FEC first published candidate-committee linkage (``ccl``) in the 2000
+    election cycle; 1980-1998 return HTTP 404 for ``ccl``.
+    """
+    return PRE_2000_FAMILIES if cycle < 2000 else DEFAULT_FAMILIES
 
 SUMMARY_FIELDS: dict[str, tuple[str, ...]] = {
     "cn": (
@@ -158,17 +168,18 @@ class FecSummaryConnector:
         self,
         *,
         cycle: int = 2024,
-        families: tuple[str, ...] = DEFAULT_FAMILIES,
+        families: tuple[str, ...] | None = None,
         client: FecBulkClient | None = None,
         retain_dir: Path | None = None,
     ) -> None:
         if cycle < 1980 or cycle % 2 != 0:
             raise ValueError(f"FEC cycle must be an even year >= 1980, got {cycle}")
-        unknown = [f for f in families if f not in SUMMARY_FIELDS]
+        resolved_families = default_families_for_cycle(cycle) if families is None else families
+        unknown = [f for f in resolved_families if f not in SUMMARY_FIELDS]
         if unknown:
             raise ValueError(f"Unknown FEC summary families: {unknown}")
         self.cycle = cycle
-        self.families = families
+        self.families = resolved_families
         self._client = client or FecBulkClient()
         self._owns_client = client is None
         self.retain_dir = retain_dir or (Path(settings.data_root) / "fec" / str(cycle))

@@ -16,6 +16,7 @@ from opendiscourse_research.db import connect
 from opendiscourse_research.ingestion.connector import run_connector
 from opendiscourse_research.ingestion.fec_summary import (
     FecSummaryConnector,
+    default_families_for_cycle,
     inner_member_name,
     parse_fec_summary_row,
     parse_fec_zip_bytes,
@@ -85,6 +86,18 @@ def test_parse_fec_zip_bytes() -> None:
 def test_connector_refuses_odd_cycle() -> None:
     with pytest.raises(ValueError, match="even year"):
         FecSummaryConnector(cycle=2025)
+
+
+def test_default_families_for_cycle_omits_ccl_before_2000() -> None:
+    assert default_families_for_cycle(1998) == ("cn", "cm", "webl")
+    assert default_families_for_cycle(2000) == ("cn", "cm", "ccl", "webl")
+    assert FecSummaryConnector(cycle=1980, client=_FakeFecClient()).families == ("cn", "cm", "webl")
+    assert FecSummaryConnector(cycle=2000, client=_FakeFecClient()).families == (
+        "cn",
+        "cm",
+        "ccl",
+        "webl",
+    )
 
 
 @pytest.fixture(scope="module")
