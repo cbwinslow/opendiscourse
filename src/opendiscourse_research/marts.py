@@ -37,10 +37,15 @@ def dbt_environment() -> dict[str, str]:
     return environment
 
 
+def with_dependents(models: list[str]) -> list[str]:
+    """Add everything built on each table: replacing a table drops the views on top of it, without a warning."""
+    return [name if name.endswith("+") else f"{name}+" for name in models]
+
+
 def _dbt(verb: str, models: list[str]) -> int:
     command = [dbt_program(), verb, "--project-dir", "dbt", "--profiles-dir", "dbt"]
     if models:
-        command += ["--select", *models]
+        command += ["--select", *with_dependents(models)]
     return subprocess.run(command, cwd=PROJECT_ROOT, env=dbt_environment(), check=False).returncode
 
 

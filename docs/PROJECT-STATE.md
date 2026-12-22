@@ -1,5 +1,11 @@
 # Project state and handoff
 
+**A clean copy rebuilds the core; partial mart rebuilds fixed (2026-12-22).**
+- From an empty database: members, committees, maps, Voteview, rates, award totals, and bills and votes of the 119th Congress
+  loaded, and all 37 marts built with 197 of 197 checks. Not tried from empty: the other steps in `inventory/build.yaml`.
+- Rebuilding one mart dropped the views on top of it; four were missing live and are restored. `build-marts --select` now
+  rebuilds everything downstream too.
+
 **Federal court case index (2026-12-22).**
 - `load-court-cases --year` loads GovInfo's USCOURTS listing into `core.document` (`federal_court_case`); view
   `mart_federal_court_cases`. Appeals, district, bankruptcy and special courts. Supreme Court cases are not in it, and opinion
