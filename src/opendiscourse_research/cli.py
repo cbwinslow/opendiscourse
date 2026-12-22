@@ -1544,7 +1544,7 @@ def load_usaspending_command(
         2025, "--fiscal-year", min=2008, max=2100, help="U.S. federal fiscal year."
     ),
     limit: int = typer.Option(
-        200, "--limit", min=1, max=500, help="Maximum awards to fetch in this run."
+        200, "--limit", min=1, max=25_000, help="Maximum awards to fetch in this run."
     ),
 ) -> None:
     """Load bounded USAspending federal contracts/grants into DATA_ROOT, core.organization (by UEI), and core.document."""
@@ -1561,7 +1561,7 @@ def load_usaspending_command(
 def load_senate_lda_command(
     year: int = typer.Option(2025, "--year", min=1999, max=2100, help="LDA filing year."),
     limit: int = typer.Option(
-        100, "--limit", min=1, max=500, help="Maximum filings to fetch in this bounded run."
+        100, "--limit", min=1, max=25_000, help="Maximum filings to fetch in this bounded run."
     ),
 ) -> None:
     """Download U.S. Senate LDA federal lobbying filings into DATA_ROOT, core.organization, and core.document."""

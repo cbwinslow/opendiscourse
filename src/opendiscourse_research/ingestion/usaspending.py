@@ -32,7 +32,7 @@ from .connector import ConnectorContext
 SOURCE_ID = "usaspending.awards"
 DOCUMENT_TYPE = "usaspending_award"
 CAPACITY_RESERVE_BYTES = 1 * GiB
-MAX_PILOT_LIMIT = 500
+MAX_PILOT_LIMIT = 25_000
 
 STATE_ABBREV_TO_FIPS: dict[str, str] = {
     "AL": "01",
