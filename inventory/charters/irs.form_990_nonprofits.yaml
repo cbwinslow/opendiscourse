@@ -2,10 +2,11 @@ source_id: irs.form_990_nonprofits
 status: loading
 coverage:
   vintages:
-    - "IRS TEOS e-file CSV indexes: 2015 through current year (index_{year}.csv)"
+    - "IRS TEOS e-file CSV indexes: 2017 through 2026 (index_{year}.csv)"
   publisher_limits: >-
-    IRS TEOS public e-file XML/CSV index series begins in 2015 on apps.irs.gov.
-    Paper-filed returns and pre-2015 electronic filings are not in TEOS bulk indexes.
+    Verified live via HTTP HEAD against apps.irs.gov on 2026-12-22: index_{year}.csv
+    exists for 2017-2026 (10 years, 339.9 MB total compressed/uncompressed CSV).
+    2015 and 2016 return HTTP 404. Paper-filed returns are not in TEOS bulk indexes.
 grain: >-
   One row per IRS Form 990/990-EZ/990-PF/990-N e-file return (OBJECT_ID) in core.document
   (document_type='irs_form_990'); one row per unique 9-digit EIN in core.organization

@@ -33,7 +33,7 @@ from .connector import ConnectorContext
 SOURCE_ID = "senate.lda_lobbying"
 DOCUMENT_TYPE = "senate_lda_filing"
 CAPACITY_RESERVE_BYTES = 1 * GiB
-MAX_PILOT_LIMIT = 500
+MAX_PILOT_LIMIT = 25_000
 
 
 @dataclass(frozen=True)

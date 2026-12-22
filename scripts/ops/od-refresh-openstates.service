@@ -10,6 +10,6 @@ WorkingDirectory=%h/workspace/opendiscourse
 # OpenStates dump download budget (~4-8 GB/month compressed .pgdump)
 # and configured the read-only openstates DB restore hook.
 SuccessExitStatus=2
-ExecStart=/usr/bin/env uv run research-db refresh-openstates --skip download_dump
+ExecStart=%h/.local/bin/uv run research-db refresh-openstates --skip download_dump
 StandardOutput=journal
 StandardError=journal
