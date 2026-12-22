@@ -1,5 +1,13 @@
 # Project state and handoff
 
+**Lobbying bill links v2 and a false refresh alarm (2026-12-22).**
+- `mart_lobbying_bill_links` v2: "U.S. 232" no longer matches Senate bill 232; a Congress written next to the citation is
+  used; when the text names another Congress elsewhere the citation is kept as `ambiguous_congress` and never linked.
+  `congress_basis` records which rule applied. Not extracted (known gap): "S 1234" without a period, and lists like "H.R. 1, 2".
+- The daily `refresh-congress` was flagged as a repeated failure but only exited 2 (partial): GovInfo's 119th H.R. archive
+  lacked two bills its own list names (`BILLS-119hr11444ih`, `BILLS-119hr11460ih`). A partial refresh is now flagged only
+  after 7 runs without a clean one; real failures are flagged as before.
+
 **Wave 3–4 expansion completed (2026-12-22, PRs #241, #242, #246, and Phase 8D):**
 - **Full-history FEC summaries (1980–2026, PR #241):** Wrote charter `inventory/charters/fec.campaign_finance.yaml`,
   fixed pre-2000 `ccl` HTTP 404 publisher limit (`default_families_for_cycle`) and embedded NUL bytes in FEC 1994 `cm94.zip`.
