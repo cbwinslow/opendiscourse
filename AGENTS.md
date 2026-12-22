@@ -108,6 +108,8 @@ Supersedes the story-by-story habit. Plan: `docs/MASTER-PLAN.md`; decision: `doc
 
 ## Conventions that differ from defaults
 
+- To find who uses a function, `codegraph callers <name>` or `codegraph impact <name>` prints less than a text search
+  (index once per checkout with `codegraph init`). `codegraph explore` prints about 23 KB; read the file instead when you know it.
 - Long work uses `opendiscourse_research.feedback` (spinner or progress bar,
   phase, resume, actionable failure) — not ad-hoc prints.
 - Bound parameters only; JSON via `psycopg.types.json.Jsonb`.

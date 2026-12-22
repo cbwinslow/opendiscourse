@@ -22,10 +22,11 @@ ingest:
 refresh: {cadence: quarterly, freshness_check: a newer updated_date in list_monthly_files}
 verification:
   - transactions, awards and dollars saved equal the file's own totals before the year is committed
-  - yearly totals compared with the publisher's own search totals
+  - fiscal 2008 against the publisher's search totals (2026-12-22) - contracts +0.036 percent, grants +0.069, direct payments and contract vehicles equal
 reporting_uses: [money by company, agency, district and program; companies that both lobby and receive awards]
 risks:
   - amounts are obligations, not payments; negative amounts are reductions of earlier awards
   - contract vehicles set terms and usually carry no money
   - loans carry a face value, not an obligation; do not add the two
   - summed payments to many people appear as MULTIPLE RECIPIENTS
+  - MISCELLANEOUS FOREIGN AWARDEES has a recipient id but stands for many unnamed firms (12.2 billion dollars in 2008); leave it out of company rankings
