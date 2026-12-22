@@ -103,6 +103,16 @@ class TestPure:
     def test_single_failure_is_not_a_streak(self) -> None:
         assert monitor.failure_streaks([_cmd("c", NOW, exit_code=1)]) == []
 
+    def test_partial_refresh_is_flagged_only_after_a_week(self) -> None:
+        def runs(*codes: int, command: str = "refresh-congress") -> list[dict]:
+            return [_cmd(command, NOW - timedelta(days=i), exit_code=c) for i, c in enumerate(codes)]
+
+        assert monitor.failure_streaks(runs(2, 2, 0)) == []
+        assert monitor.failure_streaks(runs(*[2] * 6)) == []
+        assert len(monitor.failure_streaks(runs(*[2] * 7))) == 1
+        assert len(monitor.failure_streaks(runs(1, 2, 1))) == 1  # real failures still count
+        assert len(monitor.failure_streaks(runs(2, 2, command="run-plan"))) == 1  # exit 2 is an error elsewhere
+
     def test_row_band_flags_only_unusually_high_counts(self) -> None:
         rows = [_target("d", NOW - timedelta(days=i + 1), 1000) for i in range(4)]
         flags = monitor.row_band_anomalies(rows + [_target("d", NOW, 4500)])

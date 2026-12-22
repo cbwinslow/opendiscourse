@@ -67,6 +67,10 @@ SLOW_BASELINE = 20
 ROW_FACTOR = 2.0
 ROW_MIN_PRIOR = 3
 FAILURE_STREAK = 2
+# These exit 2 when a publisher lags (say, an archive two bills behind its own list). One such day
+# is normal; a week of them means something is stuck.
+PARTIAL_COMMANDS = frozenset({"refresh-congress", "refresh-openstates"})
+PARTIAL_STREAK = 7
 STUCK_RUN_HOURS = 24
 
 _COMMANDS = """
@@ -142,19 +146,24 @@ def slow_runs(commands: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def failure_streaks(commands: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Commands whose most recent runs all failed (at least ``FAILURE_STREAK``)."""
+    """Commands whose most recent runs all failed (at least ``FAILURE_STREAK``).
+
+    A partial refresh (``PARTIAL_COMMANDS``, exit 2) is not a failure by itself, but
+    ``PARTIAL_STREAK`` runs without one clean success are reported too.
+    """
     grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for row in commands:
         grouped[row["command"]].append(row)
     found: list[dict[str, Any]] = []
     for command, rows in grouped.items():
         ordered = sorted(rows, key=lambda r: r["started_at"], reverse=True)
-        streak = 0
+        streak = partial = 0
         for row in ordered:
             if row["exit_code"] == 0:
                 break
             streak += 1
-        if streak >= FAILURE_STREAK:
+            partial += row["exit_code"] == 2 and command in PARTIAL_COMMANDS
+        if streak - partial >= FAILURE_STREAK or streak >= (PARTIAL_STREAK if partial else FAILURE_STREAK):
             last = ordered[0]
             found.append(
                 {
