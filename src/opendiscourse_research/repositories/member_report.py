@@ -71,4 +71,13 @@ AWARDS = (
     "WHERE t.scope = 'place_of_performance' AND t.fiscal_year = ANY(%(years)s)) "
     "SELECT fiscal_year, award_group, obligated_amount FROM rows WHERE snapshot_date = newest ORDER BY 1 DESC, 2"
 )
+TRADES = (
+    "SELECT traded_on, filed_on, days_to_report, owner, asset, transaction_type, amount_text, canonical_url FROM mart.mart_member_trades "
+    "WHERE person_id = %(person)s AND filed_on >= %(start)s AND filed_on < %(end)s ORDER BY traded_on DESC NULLS LAST, asset LIMIT %(limit)s"
+)
+TRADE_YEARS = (
+    "SELECT filing_year, count(*) AS trades, count(*) FILTER (WHERE transaction_type = 'purchase') AS purchases, "
+    "count(*) FILTER (WHERE transaction_type = 'sale') AS sales, count(*) FILTER (WHERE days_to_report > 45) AS reported_after_45_days "
+    "FROM mart.mart_member_trades WHERE person_id = %(person)s GROUP BY 1 ORDER BY 1 DESC"
+)
 LOADED = "SELECT min(filing_year) AS first_year, max(filing_year) AS last_year, count(*) AS filings FROM mart.mart_lobbying_filings"

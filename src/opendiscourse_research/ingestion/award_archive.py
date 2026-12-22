@@ -122,6 +122,9 @@ def _typed(name: str, kind: str, expression: str) -> str:
     return f"{cast}::DATE" if kind == "date" else cast
 
 
+LINES_PER_BATCH = 3_000_000
+
+
 def summarise(archive: Path, family: str, work: Path, *, report: Callable[[str], None] = lambda text: None) -> dict[str, Any]:
     """Sum a yearly file to one line per award.
 
@@ -180,26 +183,34 @@ def summarise(archive: Path, family: str, work: Path, *, report: Callable[[str],
             else:
                 extra.append(f"{_typed(name, kind, f'l.{name}')} AS {name}")
         newest = "max_by(txn, (coalesce(action_date, ''), txn))"
-        db.execute(
-            f"""
-            CREATE TABLE award AS
-            WITH total AS (
-                SELECT award_key, {newest} AS newest, sum(coalesce(amount::DECIMAL(20,2), 0)) AS obligated,
-                       sum(loan::DECIMAL(20,2)) AS loan_value, count(*) AS transactions, min(action_date::DATE) AS first_date,
-                       max(action_date::DATE) AS last_date{sums}
-                FROM txn GROUP BY award_key
+        # Awards are summed in batches, each small enough for the memory limit even in the largest years.
+        batches = 1 + checks[0] // LINES_PER_BATCH
+        for number in range(batches):
+            if batches > 1:
+                report(f"adding up awards, batch {number + 1} of {batches}")
+            batch = f"hash(award_key) % {batches} = {number}"
+            start = "CREATE TABLE award AS" if number == 0 else "INSERT INTO award"
+            db.execute(
+                f"""
+                {start}
+                WITH total AS (
+                    SELECT award_key, {newest} AS newest, sum(coalesce(amount::DECIMAL(20,2), 0)) AS obligated,
+                           sum(loan::DECIMAL(20,2)) AS loan_value, count(*) AS transactions, min(action_date::DATE) AS first_date,
+                           max(action_date::DATE) AS last_date{sums}
+                    FROM txn WHERE {batch} GROUP BY award_key
+                )
+                SELECT l.award_key, {_group_sql(family)} AS award_group, coalesce(type_code, idv_code) AS type_code, award_id, recipient_uei,
+                       parent_uei, recipient_name, {_county('recipient_state', 'recipient_county')} AS recipient_county,
+                       {_district('recipient_state', 'recipient_cd')} AS recipient_district, place_state,
+                       {_county('place_state', 'place_county')} AS place_county,
+                       {_district('place_state', 'place_cd')} AS place_district, place_country_code,
+                       coalesce(agency_code, '') AS agency_code, coalesce(sub_agency_code, '') AS sub_agency_code,
+                       program_code, product_code, competition_code, description,
+                       t.obligated, t.loan_value, t.transactions, t.first_date, t.last_date, {', '.join(extra)}
+                FROM txn l JOIN total t ON t.newest = l.txn
+                WHERE hash(l.award_key) % {batches} = {number}
+                """
             )
-            SELECT l.award_key, {_group_sql(family)} AS award_group, coalesce(type_code, idv_code) AS type_code, award_id, recipient_uei,
-                   parent_uei, recipient_name, {_county('recipient_state', 'recipient_county')} AS recipient_county,
-                   {_district('recipient_state', 'recipient_cd')} AS recipient_district, place_state,
-                   {_county('place_state', 'place_county')} AS place_county,
-                   {_district('place_state', 'place_cd')} AS place_district, place_country_code,
-                   coalesce(agency_code, '') AS agency_code, coalesce(sub_agency_code, '') AS sub_agency_code,
-                   program_code, product_code, competition_code, description,
-                   t.obligated, t.loan_value, t.transactions, t.first_date, t.last_date, {', '.join(extra)}
-            FROM txn l JOIN total t ON t.newest = l.txn
-            """
-        )
         agencies = db.execute(
             "SELECT coalesce(agency_code, ''), coalesce(sub_agency_code, ''), max(agency_name), max(sub_agency_name) FROM txn GROUP BY 1, 2"
         ).fetchall()

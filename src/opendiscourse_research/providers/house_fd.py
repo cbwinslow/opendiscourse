@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import httpx
 
 BASE_URL = "https://disclosures-clerk.house.gov/public_disc"
@@ -43,6 +45,26 @@ class HouseFdClient:
         resp = self._client.get(url)
         resp.raise_for_status()
         return url, resp.content
+
+    def trade_report(self, year: int, doc_id: str, *, tries: int = 4, pause: float = 0.2) -> bytes | None:
+        """One periodic transaction report as PDF bytes, or None when the House lists it but has no file."""
+        url = f"{self.base_url}/ptr-pdfs/{year}/{doc_id}.pdf"
+        problem = ""
+        for attempt in range(tries):
+            time.sleep(pause if attempt == 0 else 5 * 3**attempt)
+            try:
+                resp = self._client.get(url)
+            except httpx.TransportError as exc:
+                problem = type(exc).__name__
+                continue
+            if resp.status_code == 404:
+                return None
+            if resp.status_code == 200 and resp.content.startswith(b"%PDF"):
+                return resp.content
+            problem = f"HTTP {resp.status_code}" if resp.status_code != 200 else "the answer was not a PDF"
+            if resp.status_code not in (200, 429) and resp.status_code < 500:
+                break
+        raise RuntimeError(f"House Clerk did not return {url}: {problem}")
 
     def close(self) -> None:
         if self._owns_client:

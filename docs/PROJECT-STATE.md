@@ -1,5 +1,16 @@
 # Project state and handoff
 
+**House stock trades, and better tracking (2026-12-22).**
+- Operator approved linking House trade reports to members by seat and filing date. Measured on all 7,986 listed reports
+  first: seat and date alone would have tied about 60 to the wrong person (former members reporting late, usually to their
+  successor). So the rule also needs one holder over the 45 days before filing, and a last name can block a link but never make one.
+- `fact.house_trade_report` and `fact.house_trade` (`load-house-trades --year N`, `link-house-trades`), `mart.mart_member_trades`,
+  a section in `member-report`. `pdfplumber` reads all 354 trades in 27 sample reports; `pypdf` missed 26. Scanned forms are marked, not guessed.
+- Awards: FY2020 and FY2021 assistance ran out of memory (4 GB limit) in the summing step, so awards are now summed in batches.
+  Loaded years 2012-2025 are within 0.8 percent of USAspending's own yearly totals for both families; FY2026 contracts are 5.7 percent under a newer publisher snapshot.
+- `ingest.command_run.code_version`; failed commands that print a message now also store the reason; every connector stage is
+  timed in `ingest.span`; `spans.traced` decorator; `BaseConnector` for new sources.
+
 **Column check, older laws, slow bulk loads (2026-12-22).**
 - `research-db check-columns` compares each publisher's newest kept file with the one before and exits 2 on added or removed columns. First run:
   IRS income 2023 replaced `a07260`/`n07260` with `07262` and `07265`; ACS 2024 added columns to B02015 and B02018; housing survey 2023 changed many.

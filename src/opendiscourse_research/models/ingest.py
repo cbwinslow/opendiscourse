@@ -297,6 +297,11 @@ ingest_command_run = Table(
     Column("error", Text),
     Column("os", Text),
     Column("python", Text),
+    Column(
+        "code_version",
+        Text,
+        comment="Git commit of the checkout that ran the command (+edited when files had local changes), or the package version.",
+    ),
     Index("command_run_started_idx", text("started_at DESC")),
     Index("command_run_command_idx", "command", text("started_at DESC")),
     schema="ingest",
