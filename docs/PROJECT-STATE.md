@@ -13,6 +13,12 @@
 - Checked from a clean clone against an empty container database. Not covered yet: ACS, OpenStates, DHC (listed in the manifest).
 - A new source is finished only when it has a step in `inventory/build.yaml`.
 
+**Phase 9 — Dark Investigative Newsroom Explorer, Read-Only API & MCP Server, Search Indexes & 24-Cycle PAC Coverage (2026-12-22, PRs #256, #257, and Phase 9C):**
+- **PostgreSQL 17 search extensions & indexes (PR #256):** Accepted `docs/adr/0008-search-extensions-and-explorer-architecture.md` (portable contrib `pg_trgm`, `unaccent`, `btree_gin`, `btree_gist`, `pg_stat_statements` vs. optional `pg_duckdb`, `pg_search`, `pgvector`, Apache AGE). Applied Alembic revision `e4b7c2d9a153` live on port `5434`; live search latency verified under 150 ms (`search_person` 5.6 ms, `search_org` 9.9 ms, `search_bill` 22.4 ms, `stats` 39.7 ms, `search_clauses` 126.1 ms).
+- **Read-only FastAPI backend & Warehouse MCP server (PR #256):** Shipped `uv run research-db serve` (`src/opendiscourse_research/web/api.py`, session-level `default_transaction_read_only=on`, optional provider-neutral `POST /api/brief` over any OpenAI-compatible endpoint) and `uv run research-db mcp-serve` (`src/opendiscourse_research/web/mcp_server.py`, zero-dependency stdio JSON-RPC 2.0 exposing 6 allowlisted read-only tools).
+- **Dark Investigative Newsroom Frontend (PR #257):** Shipped React 19 + TypeScript + Vite + Tailwind CSS v4 app (`web/`), pre-compiled into `src/opendiscourse_research/web/static/` (zero Node.js needed for citizens) with dark/light toggle, `/` search bar, live coverage strip, Politician / Organization / Bill Dossiers, separated PAC direct vs. outside FOR/AGAINST KPIs, printable report stylesheet, JSON/CSV downloads, and optional Cited AI Brief panel.
+- **Full 24-cycle FEC `pas2` (1980–2026) & multi-year USAspending/LDA coverage:** Loaded remaining 10 historical FEC `pas2` cycles (`1980`–`1998`, **2,061,135** rows) and rebuilt `mart.mart_member_pac_transfers` (**2,231,668** rows, **1,533** members, **18,245** PACs, **24 cycles 1980–2026**: **\$6.32B** direct contributions `24K`/`24Z`, **\$2.61B** outside spending supporting `24E`, **\$6.82B** outside spending opposing `24A`; 14/14 dbt tests). Expanded USAspending across FY 2020–2026 (`mart.mart_federal_awards_by_district`: **2,467** awards, **621** UEI orgs) and rebuilt `mart.mart_organization_overview` (**952,604** canonical orgs, **5,933,332** linked evidence records; 12/12 dbt tests). Confirmed `od-lda-backfill.service` is actively streaming full-year 1999–2026 Senate LDA filings (`mart.mart_lobbying_filings`: **36,000+** filings and climbing). Recorded operator-approved cold-tier Parquet/DuckDB charter `inventory/charters/fec.individual_contributions.yaml` and plain-English citizen guide `docs/EXPLORER-QUICKSTART.md`. Disk headroom: **1.2 TB free** on `/home/cbwinslow/workspace`, **134 GB free** on `/`.
+
 **Jobs and district business history (2026-12-22).**
 - `load-lodes --all` loads every state for 2002-2024 on today's districts (user unit `od-lodes-backfill`, resumable).
 - `load-cbp-districts` covers 2018-2023, each year on the Congress its workbook names; 2018-2022 are loaded.
@@ -48,15 +54,11 @@
   **5,870,305** linked evidence records (35/35 dbt tests passing across all 5 accountability marts). Disk headroom:
   **1.2 TB free** on `/home/cbwinslow/workspace`, **138 GB free** on `/`.
 
-||||||| ab6cc17
-
 **Lobbying: full-year, resumable load (2026-12-22).**
 - `load-senate-lda --year Y --full-year` loads every filing of a year in blocks of 1,000 (own file, own transaction),
   skips finished blocks on a rerun and compares the count held with the publisher's count (exit 2 when short).
 - `LDA_API_KEY` is optional and raises the request rate. The 1999-2026 history runs on the server as the user unit
   `od-lda-backfill`; check it with `systemctl --user status od-lda-backfill`.
-
-||||||| ab6cc17
 
 **Context data widened toward 2000 (2026-12-22, operator: every dataset back to 2000 where the publisher allows).**
 - BLS: held only 2007-2016, because without a key the API answers just the first ten years of a longer request and still
