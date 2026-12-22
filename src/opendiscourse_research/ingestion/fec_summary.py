@@ -152,7 +152,7 @@ def parse_fec_zip_bytes(family: str, cycle: int, payload: bytes) -> list[dict[st
         target = member if member in archive.namelist() else archive.namelist()[0]
         with archive.open(target) as binary:
             for raw_line in binary:
-                line = raw_line.decode("utf-8", errors="replace").rstrip("\r\n")
+                line = raw_line.decode("utf-8", errors="replace").replace("\x00", "").rstrip("\r\n")
                 if not line:
                     continue
                 rows.append(parse_fec_summary_row(family, line.split("|")))

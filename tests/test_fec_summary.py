@@ -83,6 +83,14 @@ def test_parse_fec_zip_bytes() -> None:
     assert rows[0]["cmte_id"] == "C00811158"
 
 
+def test_parse_fec_zip_bytes_strips_nul_bytes_for_postgres_jsonb() -> None:
+    nul_cm = SAMPLE_CM.replace("ALASKA", "ALASKA\x00")
+    rows = parse_fec_zip_bytes("cm", 1994, _make_zip("cm.txt", nul_cm))
+    assert len(rows) == 1
+    assert "\x00" not in rows[0]["cmte_nm"]
+    assert rows[0]["cmte_nm"] == "MARY PELTOLA FOR ALASKA"
+
+
 def test_connector_refuses_odd_cycle() -> None:
     with pytest.raises(ValueError, match="even year"):
         FecSummaryConnector(cycle=2025)
