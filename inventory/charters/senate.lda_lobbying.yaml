@@ -6,7 +6,8 @@ coverage:
   publisher_limits: >-
     Verified live against https://lda.gov/api/v1/filings/ (note: legacy lda.senate.gov
     returns NXDOMAIN; official API migrated to lda.gov). Unauthenticated rate limit applies;
-    bounded pagination is used per run.
+    `--full-year` loads a whole year in
+    resumable blocks ordered by posting date and checks the publisher's count.
 grain: >-
   One row per LDA filing UUID in core.document (document_type='senate_lda_filing') and
   mart.mart_lobbying_filings; one row per (filing_uuid, extracted_bill_ref) in

@@ -1,5 +1,11 @@
 # Project state and handoff
 
+**Lobbying: full-year, resumable load (2026-12-22).**
+- `load-senate-lda --year Y --full-year` loads every filing of a year in blocks of 1,000 (own file, own transaction),
+  skips finished blocks on a rerun and compares the count held with the publisher's count (exit 2 when short).
+- `LDA_API_KEY` is optional and raises the request rate. The 1999-2026 history runs on the server as the user unit
+  `od-lda-backfill`; check it with `systemctl --user status od-lda-backfill`.
+
 **Lobbying bill links v2 and a false refresh alarm (2026-12-22).**
 - `mart_lobbying_bill_links` v2: "U.S. 232" no longer matches Senate bill 232; a Congress written next to the citation is
   used; when the text names another Congress elsewhere the citation is kept as `ambiguous_congress` and never linked.
