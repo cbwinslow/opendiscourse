@@ -1156,9 +1156,14 @@ def load_irs_990_command(
     limit: int = typer.Option(
         500, "--limit", min=1, max=5000, help="Maximum 990 index rows to stream in this run."
     ),
+    all_rows: bool = typer.Option(
+        False,
+        "--all-rows",
+        help="Download and COPY-load the entire year's IRS TEOS index CSV (~93 MB, ~500k returns).",
+    ),
 ) -> None:
     """Stream IRS Form 990 nonprofit index rows into DATA_ROOT, core.organization (by EIN), and core.document."""
-    connector = Irs990Connector(year=year, limit=limit)
+    connector = Irs990Connector(year=year, limit=limit, all_rows=all_rows)
     try:
         run_connector(connector)
     except (OSError, RuntimeError, ValueError) as exc:

@@ -514,3 +514,33 @@ models:
         tests: [not_null]
       - name: metric_version
         tests: [not_null]
+
+  - name: mart_lobbying_bill_links
+    description: >
+      Deterministic explicit bill-number citations (H.R., S., H.J.Res., etc.)
+      extracted from Senate LDA lobbying_activities descriptions and joined to
+      core.bill by (inferred_congress, bill_type, bill_number). Marked
+      reliability_tier='estimated'; unmatched citations retained explicitly.
+    columns:
+      - name: document_id
+        tests: [not_null]
+      - name: filing_uuid
+        tests: [not_null]
+      - name: bill_type
+        tests: [not_null]
+      - name: bill_number
+        tests: [not_null]
+      - name: bill_link_status
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [matched_by_identifier, bill_not_in_warehouse]
+      - name: reliability_tier
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [estimated]
+      - name: metric_version
+        tests: [not_null]

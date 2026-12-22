@@ -1,0 +1,54 @@
+source_id: senate.lda_lobbying
+status: loading
+coverage:
+  vintages:
+    - "U.S. Senate LDA REST API v1 filings: 1999 through current year"
+  publisher_limits: >-
+    Verified live against https://lda.gov/api/v1/filings/ (note: legacy lda.senate.gov
+    returns NXDOMAIN; official API migrated to lda.gov). Unauthenticated rate limit applies;
+    bounded pagination is used per run.
+grain: >-
+  One row per LDA filing UUID in core.document (document_type='senate_lda_filing') and
+  mart.mart_lobbying_filings; one row per (filing_uuid, extracted_bill_ref) in
+  mart.mart_lobbying_bill_links.
+keys:
+  person: "Lobbyist covered positions preserved in metadata; never name-matched to core.person"
+  organisation: >-
+    Official numeric Senate LDA IDs in core.organization_identifier
+    (namespace='senate_lda_registrant' and namespace='senate_lda_client')
+  geography: "US (federal lobbying disclosures)"
+  time: "filing_year, filing_period (Q1-Q4 / mid-year / year-end), and dt_posted"
+  legislation: >-
+    Deterministic explicit bill citations (e.g. H.R. 1234, S. 567) extracted from
+    lobbying_activities[].description and joined to core.bill by (congress, bill_type, bill_number)
+    with reliability_tier='estimated'
+entities:
+  - lobbying_registrant
+  - lobbying_client
+  - lobbying_filing
+  - lobbying_bill_link
+size_estimate_gb: >-
+  ~109,000 filings/year in recent years (~200-400 MB JSON/year); full 1999-2026 history
+  estimated at 4-8 GB retained JSON — well under the 100 GB/source standing approval limit.
+licence_terms: >-
+  U.S. Senate Office of Public Records Lobbying Disclosure Act public data (U.S. government
+  work, public domain under 2 U.S.C. 1601 et seq.). Cite U.S. Senate LDA as publisher.
+storage_tier: hot
+ingest:
+  connector: "senate_lda.SenateLdaConnector (research-db load-senate-lda)"
+  endpoint: "https://lda.gov/api/v1/filings/"
+  resume: "Idempotent on (document_type, source_key=filing_uuid) and official LDA organization IDs"
+  retry: "Paginated REST client with User-Agent and timeout; re-running is idempotent"
+refresh:
+  cadence: quarterly
+  freshness_check: "Compare latest dt_posted in core.document against lda.gov/api/v1/filings/"
+verification:
+  - "Every filing links to registrant and client organizations strictly by official LDA IDs"
+  - "Explicit bill citations in lobbying_activities resolve to core.bill with reliability_tier='estimated' and unmatched citations retained explicitly"
+reporting_uses:
+  - "Lobbying registrant/client income & expense timelines in mart.mart_lobbying_filings"
+  - "Lobbying-to-bill citation links in mart.mart_lobbying_bill_links"
+  - "Unified organization spine in mart.mart_organization_overview"
+risks:
+  - "Lobbying activity descriptions are filer free text; regex extraction only matches explicit bill numbers (H.R./S./H.J.Res./S.J.Res./H.Con.Res./S.Con.Res./H.Res./S.Res.) and marks links reliability_tier='estimated' because Congress is inferred from filing_year"
+  - "Covered-position lobbyist strings are never name-matched to core.person"

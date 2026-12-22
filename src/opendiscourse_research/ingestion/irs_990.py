@@ -1,12 +1,13 @@
-"""Portable IRS Form 990 Nonprofits / NGOs Connector (``irs.form_990_nonprofits``, Phase 7B).
+"""Portable IRS Form 990 Nonprofits / NGOs Connector (``irs.form_990_nonprofits``, Phase 7B/8C).
 
-Streams a bounded slice of the official IRS TEOS e-file index CSV
+Streams either a bounded slice or a full year (``--all-rows``) of the official
+IRS TEOS e-file index CSV
 (``https://apps.irs.gov/pub/epostcard/990/xml/{year}/index_{year}.csv``) into
 ``DATA_ROOT``, retains the raw CSV bytes with SHA-256 checksum in
 ``ingest.artifact``, upserts canonical nonprofit organizations strictly by
 9-digit **EIN** into ``core.organization`` + ``core.organization_identifier
-(namespace='ein')``, and stores every filing record in ``core.document``
-(``document_type = 'irs_form_990'``).
+(namespace='ein')``, and bulk-upserts every filing record into ``core.document``
+(``document_type = 'irs_form_990'``) via a PostgreSQL ``COPY`` temporary table.
 """
 
 from __future__ import annotations
@@ -14,11 +15,10 @@ from __future__ import annotations
 import csv
 import hashlib
 import io
+import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-
-from psycopg.types.json import Jsonb
 
 from ..artifact_storage import retained_path
 from ..capacity import GiB, RemoteObject, storage_preview
@@ -61,7 +61,8 @@ def normalize_ein(raw: str | None) -> str:
 
 def parse_irs_990_csv(content: bytes, *, year: int) -> list[Irs990IndexRow]:
     """Parse IRS Form 990 TEOS CSV bytes into typed ``Irs990IndexRow`` records."""
-    reader = csv.DictReader(io.StringIO(content.decode("utf-8", errors="replace")))
+    text = content.decode("utf-8", errors="replace").replace("\x00", "")
+    reader = csv.DictReader(io.StringIO(text))
     rows: list[Irs990IndexRow] = []
     for raw in reader:
         ein_raw = (raw.get("EIN") or "").strip()
@@ -89,14 +90,14 @@ def parse_irs_990_csv(content: bytes, *, year: int) -> list[Irs990IndexRow]:
                 xml_batch_id=batch_id,
                 dln=(raw.get("DLN") or "").strip() or None,
                 canonical_url=url,
-                raw=dict(raw),
+                raw={str(k): str(v) if v is not None else "" for k, v in raw.items() if k is not None},
             )
         )
     return rows
 
 
 class Irs990Connector:
-    """10-stage Connector for EIN-keyed IRS Form 990 nonprofits/NGOs."""
+    """10-stage Connector for EIN-keyed IRS Form 990 nonprofits/NGOs (bounded or ``--all-rows``)."""
 
     source_id = SOURCE_ID
 
@@ -105,15 +106,17 @@ class Irs990Connector:
         *,
         year: int = 2025,
         limit: int = 500,
+        all_rows: bool = False,
         client: Irs990Client | None = None,
         retain_dir: Path | None = None,
     ) -> None:
         if year < 2015 or year > 2100:
             raise ValueError(f"IRS 990 year out of range: {year}")
-        if limit < 1 or limit > MAX_PILOT_LIMIT:
+        if not all_rows and (limit < 1 or limit > MAX_PILOT_LIMIT):
             raise ValueError(f"limit must be between 1 and {MAX_PILOT_LIMIT}, got {limit}")
         self.year = year
         self.limit = limit
+        self.all_rows = all_rows
         self._client = client or Irs990Client()
         self._owns_client = client is None
         self.retain_dir = retain_dir or (Path(settings.data_root) / "nonprofits" / "irs_990")
@@ -125,22 +128,31 @@ class Irs990Connector:
         self._run: IngestionRun | None = None
         self.result: dict[str, Any] = {}
 
+    def _artifact_tag(self) -> str:
+        return f"{self.year}-all" if self.all_rows else f"{self.year}-limit-{self.limit}"
+
     def discover(self, ctx: ConnectorContext) -> ConnectorContext:
         self._url = self._client.index_url(self.year)
         ctx.artifact_urls = (self._url,)
         return ctx
 
     def select(self, ctx: ConnectorContext) -> ConnectorContext:
-        ctx.selected_ids = (f"irs-990-{self.year}-limit-{self.limit}",)
+        ctx.selected_ids = (f"irs-990-{self._artifact_tag()}",)
         return ctx
 
     def plan(self, ctx: ConnectorContext) -> ConnectorContext:
-        est = self._client.estimate_bytes(self.limit)
+        if self.all_rows:
+            remote_sz = getattr(self._client, "remote_size", None)
+            est = remote_sz(self.year) if callable(remote_sz) else None
+            if est is None:
+                est = self._client.estimate_bytes(None)
+        else:
+            est = self._client.estimate_bytes(self.limit)
         preview = storage_preview(
             [RemoteObject(url=self._url, bytes=est)],
             raw_path=self.retain_dir,
-            stage_multiplier=0.0,
-            database_multiplier=1.0,
+            stage_multiplier=0.5 if self.all_rows else 0.0,
+            database_multiplier=2.0 if self.all_rows else 1.0,
             reserve_bytes=CAPACITY_RESERVE_BYTES,
         )
         if not preview["approved"]:
@@ -153,9 +165,12 @@ class Irs990Connector:
 
     def extract(self, ctx: ConnectorContext) -> ConnectorContext:
         try:
-            self._url, self._payload = self._client.fetch_index_slice(
-                year=self.year, limit=self.limit
-            )
+            if self.all_rows:
+                self._url, self._payload = self._client.fetch_index_full(year=self.year)
+            else:
+                self._url, self._payload = self._client.fetch_index_slice(
+                    year=self.year, limit=self.limit
+                )
         finally:
             if self._owns_client:
                 self._client.close()
@@ -164,7 +179,8 @@ class Irs990Connector:
         return ctx
 
     def evidence(self, ctx: ConnectorContext) -> ConnectorContext:
-        filename = f"index-{self.year}-limit-{self.limit}.csv"
+        tag = self._artifact_tag()
+        filename = f"index-{tag}.csv"
         dest = retained_path(self.retain_dir / filename, self._checksum)
         dest.parent.mkdir(parents=True, exist_ok=True)
         if not dest.exists():
@@ -173,12 +189,12 @@ class Irs990Connector:
             SOURCE_ID,
             self._url,
             str(dest),
-            f"irs-990/{self.year}-limit-{self.limit}",
+            f"irs-990/{tag}",
             status="downloaded",
             checksum_sha256=self._checksum,
             bytes_downloaded=len(self._payload),
             content_type="text/csv",
-            metadata={"year": self.year, "limit": self.limit},
+            metadata={"year": self.year, "limit": None if self.all_rows else self.limit, "all_rows": self.all_rows},
         )
         self._artifact_id = str(reg["artifact_id"]) if isinstance(reg, dict) else str(reg)
         return ctx
@@ -199,7 +215,11 @@ class Irs990Connector:
         self._run = IngestionRun(
             SOURCE_ID,
             mode="backfill",
-            parameters={"year": self.year, "limit": self.limit},
+            parameters={
+                "year": self.year,
+                "limit": None if self.all_rows else self.limit,
+                "all_rows": self.all_rows,
+            },
         )
         self._run.__enter__()
         orgs_created = 0
@@ -208,89 +228,156 @@ class Irs990Connector:
 
         with connect() as conn:
             with conn.cursor() as cur:
-                for rec in self._records:
-                    existing = cur.execute(
-                        "SELECT organization_id FROM core.organization_identifier "
-                        "WHERE namespace = 'ein' AND external_id = %s",
-                        (rec.ein,),
-                    ).fetchone()
-                    if existing is not None:
-                        org_id = str(existing["organization_id"])
-                    else:
-                        created = cur.execute(
-                            "INSERT INTO core.organization "
-                            "(organization_type, name, jurisdiction_geoid, metadata) "
-                            "VALUES ('nonprofit', %s, 'US', %s) RETURNING organization_id",
+                cur.execute(
+                    "CREATE TEMP TABLE _irs990_stage ("
+                    "ein text NOT NULL, "
+                    "taxpayer_name text NOT NULL, "
+                    "return_type text NOT NULL, "
+                    "tax_period text NOT NULL, "
+                    "sub_date text, "
+                    "object_id text NOT NULL, "
+                    "xml_batch_id text, "
+                    "dln text, "
+                    "canonical_url text NOT NULL, "
+                    "raw_json jsonb NOT NULL"
+                    ") ON COMMIT DROP"
+                )
+                with cur.copy(
+                    "COPY _irs990_stage ("
+                    "ein, taxpayer_name, return_type, tax_period, sub_date, "
+                    "object_id, xml_batch_id, dln, canonical_url, raw_json"
+                    ") FROM STDIN"
+                ) as copy:
+                    for rec in self._records:
+                        copy.write_row(
                             (
+                                rec.ein,
                                 rec.taxpayer_name,
-                                Jsonb({"source": SOURCE_ID, "ein": rec.ein}),
-                            ),
-                        ).fetchone()
-                        org_id = str(created["organization_id"])
-                        cur.execute(
-                            "INSERT INTO core.organization_identifier "
-                            "(organization_id, namespace, external_id) "
-                            "VALUES (%s, 'ein', %s) ON CONFLICT DO NOTHING",
-                            (org_id, rec.ein),
+                                rec.return_type,
+                                rec.tax_period,
+                                rec.sub_date,
+                                rec.object_id,
+                                rec.xml_batch_id,
+                                rec.dln,
+                                rec.canonical_url,
+                                json.dumps(rec.raw, ensure_ascii=False),
+                            )
                         )
-                        orgs_created += 1
 
-                    title = f"IRS Form {rec.return_type} — {rec.taxpayer_name} (EIN {rec.ein}, {rec.tax_period})"
-                    row = cur.execute(
-                        "INSERT INTO core.document "
-                        "(document_type, source_key, title, canonical_url, artifact_id, "
-                        "source_member, metadata) "
-                        "VALUES (%s, %s, %s, %s, %s, %s, %s) "
-                        "ON CONFLICT (document_type, source_key) DO UPDATE SET "
-                        "title = EXCLUDED.title, canonical_url = EXCLUDED.canonical_url, "
-                        "artifact_id = EXCLUDED.artifact_id, metadata = EXCLUDED.metadata "
-                        "RETURNING (xmax = 0) AS inserted",
-                        (
-                            DOCUMENT_TYPE,
-                            rec.object_id,
-                            title,
-                            rec.canonical_url,
-                            self._artifact_id,
-                            f"index_{self.year}.csv",
-                            Jsonb(
-                                {
-                                    "source": SOURCE_ID,
-                                    "index_year": self.year,
-                                    "ein": rec.ein,
-                                    "organization_id": org_id,
-                                    "taxpayer_name": rec.taxpayer_name,
-                                    "return_type": rec.return_type,
-                                    "tax_period": rec.tax_period,
-                                    "sub_date": rec.sub_date,
-                                    "object_id": rec.object_id,
-                                    "xml_batch_id": rec.xml_batch_id,
-                                    "dln": rec.dln,
-                                    "raw": rec.raw,
-                                }
-                            ),
-                        ),
-                    ).fetchone()
-                    if row["inserted"]:
-                        docs_inserted += 1
-                    else:
-                        docs_updated += 1
-                filename = f"index-{self.year}-limit-{self.limit}.csv"
+                orgs_row = cur.execute(
+                    """
+                    WITH missing_eins AS (
+                        SELECT DISTINCT ON (s.ein) s.ein, s.taxpayer_name
+                        FROM _irs990_stage s
+                        LEFT JOIN core.organization_identifier oi
+                          ON oi.namespace = 'ein' AND oi.external_id = s.ein
+                        WHERE oi.organization_id IS NULL
+                        ORDER BY s.ein, s.tax_period DESC
+                    ),
+                    created_orgs AS (
+                        INSERT INTO core.organization
+                            (organization_type, name, jurisdiction_geoid, metadata)
+                        SELECT 'nonprofit', m.taxpayer_name, 'US',
+                               jsonb_build_object('source', %s::text, 'ein', m.ein)
+                        FROM missing_eins m
+                        RETURNING organization_id, metadata->>'ein' AS ein
+                    ),
+                    inserted_ids AS (
+                        INSERT INTO core.organization_identifier
+                            (organization_id, namespace, external_id)
+                        SELECT organization_id, 'ein', ein FROM created_orgs
+                        ON CONFLICT DO NOTHING
+                        RETURNING organization_id
+                    )
+                    SELECT count(*) AS n FROM created_orgs
+                    """,
+                    (SOURCE_ID,),
+                ).fetchone()
+                orgs_created = int(orgs_row["n"]) if orgs_row else 0
+
+                docs_row = cur.execute(
+                    """
+                    WITH dedup AS (
+                        SELECT DISTINCT ON (s.object_id) s.*, oi.organization_id
+                        FROM _irs990_stage s
+                        JOIN core.organization_identifier oi
+                          ON oi.namespace = 'ein' AND oi.external_id = s.ein
+                        ORDER BY s.object_id, s.tax_period DESC
+                    ),
+                    upserted AS (
+                        INSERT INTO core.document
+                            (document_type, source_key, title, canonical_url, artifact_id,
+                             source_member, metadata)
+                        SELECT
+                            %s::text,
+                            d.object_id,
+                            'IRS Form ' || d.return_type || ' — ' || d.taxpayer_name
+                                || ' (EIN ' || d.ein || ', ' || d.tax_period || ')',
+                            d.canonical_url,
+                            %s::uuid,
+                            %s::text,
+                            jsonb_build_object(
+                                'source', %s::text,
+                                'index_year', %s::int,
+                                'ein', d.ein,
+                                'organization_id', d.organization_id::text,
+                                'taxpayer_name', d.taxpayer_name,
+                                'return_type', d.return_type,
+                                'tax_period', d.tax_period,
+                                'sub_date', d.sub_date,
+                                'object_id', d.object_id,
+                                'xml_batch_id', d.xml_batch_id,
+                                'dln', d.dln,
+                                'raw', d.raw_json
+                            )
+                        FROM dedup d
+                        ON CONFLICT (document_type, source_key) DO UPDATE SET
+                            title = EXCLUDED.title,
+                            canonical_url = EXCLUDED.canonical_url,
+                            artifact_id = EXCLUDED.artifact_id,
+                            metadata = EXCLUDED.metadata
+                        RETURNING (xmax = 0) AS inserted
+                    )
+                    SELECT
+                        count(*) FILTER (WHERE inserted) AS docs_inserted,
+                        count(*) FILTER (WHERE NOT inserted) AS docs_updated
+                    FROM upserted
+                    """,
+                    (
+                        DOCUMENT_TYPE,
+                        self._artifact_id,
+                        f"index_{self.year}.csv",
+                        SOURCE_ID,
+                        self.year,
+                    ),
+                ).fetchone()
+                if docs_row:
+                    docs_inserted = int(docs_row["docs_inserted"])
+                    docs_updated = int(docs_row["docs_updated"])
+
+                tag = self._artifact_tag()
+                filename = f"index-{tag}.csv"
                 register_artifact(
                     SOURCE_ID,
                     self._url,
                     str(retained_path(self.retain_dir / filename, self._checksum)),
-                    f"irs-990/{self.year}-limit-{self.limit}",
+                    f"irs-990/{tag}",
                     status="loaded",
                     checksum_sha256=self._checksum,
                     bytes_downloaded=len(self._payload),
                     content_type="text/csv",
-                    metadata={"year": self.year, "limit": self.limit},
+                    metadata={
+                        "year": self.year,
+                        "limit": None if self.all_rows else self.limit,
+                        "all_rows": self.all_rows,
+                    },
                     conn=conn,
                 )
             conn.commit()
 
         self.result = {
             "year": self.year,
+            "all_rows": self.all_rows,
             "rows_parsed": len(self._records),
             "organizations_created": orgs_created,
             "documents_inserted": docs_inserted,

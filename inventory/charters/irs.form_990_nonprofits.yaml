@@ -1,0 +1,48 @@
+source_id: irs.form_990_nonprofits
+status: loading
+coverage:
+  vintages:
+    - "IRS TEOS e-file CSV indexes: 2015 through current year (index_{year}.csv)"
+  publisher_limits: >-
+    IRS TEOS public e-file XML/CSV index series begins in 2015 on apps.irs.gov.
+    Paper-filed returns and pre-2015 electronic filings are not in TEOS bulk indexes.
+grain: >-
+  One row per IRS Form 990/990-EZ/990-PF/990-N e-file return (OBJECT_ID) in core.document
+  (document_type='irs_form_990'); one row per unique 9-digit EIN in core.organization
+  (organization_type='nonprofit') and mart.mart_nonprofit_organizations.
+keys:
+  person: ""
+  organisation: "Official 9-digit Employer Identification Number (EIN) in core.organization_identifier (namespace='ein')"
+  geography: "US (national tax-exempt registry)"
+  time: "Index year (2015-present), tax_period (YYYYMM), and sub_date"
+  legislation: ""
+entities:
+  - nonprofit_organization
+  - form_990_filing
+size_estimate_gb: >-
+  ~93 MB per year (~500,000 returns/year) uncompressed CSV on apps.irs.gov; 2015-2025 full
+  index history is ~0.9 GB retained CSV + ~1.5 GB in Postgres — well under the 100 GB/source
+  standing approval limit.
+licence_terms: >-
+  U.S. Internal Revenue Service public tax-exempt organization filings (U.S. government work,
+  public domain under IRC section 6104). Cite IRS TEOS as publisher.
+storage_tier: hot
+ingest:
+  connector: "irs_990.Irs990Connector (supports bounded --limit and full-year --all-rows via Postgres COPY)"
+  endpoint: "https://apps.irs.gov/pub/epostcard/990/xml/{year}/index_{year}.csv"
+  resume: "Idempotent on (document_type, source_key) and (namespace='ein', external_id); retained CSV SHA-256 deduplicates re-runs"
+  retry: "Streaming HTTP download with 120s timeout; re-running any year is 100% idempotent"
+refresh:
+  cadence: monthly
+  freshness_check: "Compare Content-Length / SHA-256 of current-year index_{year}.csv against latest loaded ingest.artifact"
+verification:
+  - "Full 2025 TEOS index (~500k returns) loads via COPY with 0 duplicate organizations or documents"
+  - "Every organization has a valid 9-digit EIN in core.organization_identifier (namespace='ein')"
+  - "Re-running the same index inserts 0 new organizations and 0 new documents"
+reporting_uses:
+  - "EIN-keyed nonprofit & foundation registry in mart.mart_nonprofit_organizations"
+  - "Unified organization spine in mart.mart_organization_overview"
+  - "Organization evidence timeline in mart.mart_organization_evidence"
+risks:
+  - "IRS index CSVs occasionally contain duplicate OBJECT_IDs or non-UTF-8 characters; COPY upsert deduplicates by OBJECT_ID and strips NUL bytes"
+  - "Index CSV carries filing metadata and batch zip pointers; line-item financials (revenue, grants paid, officer compensation) require downloading the XML batches in a follow-on wave"
