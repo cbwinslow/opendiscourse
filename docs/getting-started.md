@@ -58,6 +58,7 @@ All are free, and only the steps marked `NEEDS` in `build --list` require one. P
 
 | Key | Used for | Sign up |
 |---|---|---|
+| `CENSUS_API_KEY` | income, education, housing and other survey tables | <https://api.census.gov/data/key_signup.html> |
 | `CONGRESS_API_KEY` | bills before 2003 | <https://api.congress.gov/sign-up/> |
 | `FRED_API_KEY` | Federal Reserve economic series | <https://fred.stlouisfed.org/docs/api/api_key.html> |
 | `LDA_API_KEY` | optional: much faster lobbying download | <https://lda.gov/api/register/> |

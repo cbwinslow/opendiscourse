@@ -26,6 +26,7 @@ steps:
   - {id: core-maps, title: "State, county, metro and ZIP-area maps, 2016-2025", group: geography, profile: standard, run: "load-boundaries --package core --year {n}", each: {from: 2025, to: 2016}, gb: 25}
   - {id: district-crosswalk, title: How old and new districts overlap, group: geography, profile: standard, needs: [district-maps], run: load-district-crosswalk, gb: 1}
   - {id: population, title: "Population by state and county, 2010-2025", group: economy, profile: standard, needs: [core-maps], run: load-population, gb: 0.1}
+  - {id: survey-tables, title: "Income, education, housing and more by county and district, 2009-2024", group: economy, profile: standard, needs: [district-maps, historical-district-maps, core-maps], key: CENSUS_API_KEY, run: "load-acs --year {n}", each: {from: 2024, to: 2009}, gb: 6}
   - {id: prices-and-unemployment, title: Inflation and state unemployment since 2000, group: economy, profile: standard, faster_with: BLS_API_KEY, run: bootstrap bls-core, refresh_days: 30, gb: 0.1}
   - {id: economic-series, title: Federal Reserve economic series, group: economy, profile: standard, key: FRED_API_KEY, run: bootstrap fred-core, refresh_days: 7, gb: 0.3}
   - {id: treasury-rates, title: Treasury interest rates since 2000, group: economy, profile: standard, run: "bootstrap treasury-curve --year {n}", each: {from: this_year, to: 2000}, refresh_days: 7, gb: 0.1}
@@ -54,7 +55,7 @@ steps:
 
 # Loaded on the project's own server but not rebuilt by this command yet. Shown by `build --list`.
 not_included:
-  - Census survey tables (ACS 2021-2024) - still need the table picker and separate ingest acs-bulk commands
+  - The other thousand Census survey tables (ACS 2021-2024) - the chosen 65 load; the rest need the table picker
   - State legislatures (OpenStates) - restored from a monthly database dump, see docs/runbook.md
   - Individual federal awards, court opinions and New York City laws - small samples only
   - 2020 census block-level tables (DHC) - still need the separate ingest dhc-bulk commands

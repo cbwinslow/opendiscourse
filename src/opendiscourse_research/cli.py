@@ -1595,6 +1595,25 @@ def load_population_command(
         _census_package(f"Loading population {name}", lambda update, name=name: load_population(name, update))
 
 
+@app.command("load-acs")
+def load_acs_command(
+    year: int = typer.Option(..., "--year", min=2009, help="Release year (last year of the five-year window)."),
+    table: list[str] = typer.Option([], "--table", help="Only this table id (repeatable); default is inventory/acs_core_tables.yaml."),
+) -> None:
+    """Download and load Census survey tables for the nation, states, counties and districts. Needs CENSUS_API_KEY."""
+    from .ingestion.acs_tables import AcsTablesConnector
+
+    apply_migrations()
+    try:
+        with render_spinner(f"Loading ACS {year}") as update:
+            connector = AcsTablesConnector(year=year, tables=table or None, report=update)
+            run_connector(connector)
+    except (OSError, RuntimeError, ValueError, KeyError) as exc:
+        typer.secho(f"load-acs failed: {exc} (a rerun starts this year again)", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True))
+
+
 @app.command("load-district-crosswalk")
 def load_district_crosswalk_command() -> None:
     """Download and load how old and new districts overlap (Census relationship files). A rerun resumes."""

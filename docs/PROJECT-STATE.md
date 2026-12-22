@@ -1,5 +1,9 @@
 # Project state and handoff
 
+**Census survey tables for every release since 2009 (2026-12-22).**
+- `load-acs --year` loads the 65 tables in `inventory/acs_core_tables.yaml` for the nation, states, counties and districts
+  into `fact.acs_table_row`. Districts use the map of the Congress named in each row. Needs migration `f7a3d1c8e264`.
+
 **One command rebuilds the database (2026-12-22).**
 - `research-db build [--profile core|standard|full] [--only X] [--list]` runs `inventory/build.yaml` in order. The command
   ledger (`ingest.command_run`) is its memory: finished commands are skipped, the newest period is refreshed when old.

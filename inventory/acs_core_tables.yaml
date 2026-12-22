@@ -1,0 +1,75 @@
+# ACS 5-year Detailed Tables loaded for every release since 2009, for the nation, states, counties and
+# congressional districts. Chosen for political and economic research; add a table id to load it for all years.
+# Some tables start later (the Census Bureau did not ask or publish them); the loader reports those.
+tables:
+  # people
+  - B01001   # sex by age
+  - B01002   # median age
+  - B01003   # total population
+  - B02001   # race
+  - B03002   # Hispanic or Latino origin by race
+  - B03003   # Hispanic or Latino origin
+  - B05001   # citizenship
+  - B05002   # place of birth by citizenship
+  - B05006   # country of birth of the foreign-born
+  - B09001   # children by age
+  - B09005   # children by household type
+  - B11001   # household type
+  - B12001   # marital status
+  - B16001   # language spoken at home
+  - B16005   # nativity by language and English ability
+  - B18101   # disability, from 2012
+  - B21001   # veterans
+  # education
+  - B14001   # school enrollment
+  - B15001   # education by age and sex
+  - B15002   # education by sex
+  - B15003   # education, from 2012
+  # income and poverty
+  - B17001   # poverty by sex and age
+  - B17010   # family poverty
+  - B17017   # household poverty
+  - B19001   # household income brackets
+  - B19013   # median household income
+  - B19025   # aggregate household income
+  - B19055   # households with Social Security income
+  - B19057   # households with public assistance income
+  - B19058   # households with public assistance or food stamps
+  - B19083   # Gini index of income inequality
+  - B19301   # per capita income
+  - B20002   # median earnings by sex
+  - B20004   # median earnings by education
+  - B22001   # households receiving food stamps
+  - B22003   # food stamps by poverty
+  - B22010   # food stamps by disability, from 2012
+  # work and travel
+  - B08006   # how people get to work, by sex
+  - B08301   # how people get to work
+  - B08303   # travel time to work
+  - B23001   # employment by age and sex
+  - B23025   # employment status, from 2011
+  - B24080   # class of worker (government, private, self-employed)
+  - C24010   # occupation
+  - C24030   # industry
+  # housing
+  - B25001   # housing units
+  - B25002   # occupancy
+  - B25003   # owners and renters
+  - B25004   # vacancy
+  - B25010   # household size
+  - B25024   # units in structure
+  - B25034   # year built
+  - B25035   # median year built
+  - B25064   # median rent
+  - B25070   # rent as a share of income
+  - B25071   # median rent as a share of income
+  - B25077   # median home value
+  - B25081   # mortgage status
+  - B25091   # owner costs as a share of income
+  - B25103   # median property tax
+  # health cover and internet
+  - B27001   # health insurance by age and sex, from 2012
+  - B27010   # types of health insurance, from 2013
+  - B28002   # internet subscriptions, from 2017
+  - B28003   # computers and internet, from 2017
+  - C27007   # Medicaid by age and sex, from 2012
