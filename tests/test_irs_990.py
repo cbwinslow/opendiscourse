@@ -33,10 +33,18 @@ class _FakeIrs990Client:
     def index_url(self, year: int) -> str:
         return f"https://apps.irs.gov/pub/epostcard/990/xml/{year}/index_{year}.csv"
 
-    def estimate_bytes(self, limit: int) -> int:
+    def estimate_bytes(self, limit: int | None) -> int:
+        if limit is None:
+            return len(self._payload)
         return max(1, limit + 1) * 256
 
+    def remote_size(self, year: int) -> int:
+        return len(self._payload)
+
     def fetch_index_slice(self, *, year: int, limit: int = 500) -> tuple[str, bytes]:
+        return self.index_url(year), self._payload
+
+    def fetch_index_full(self, *, year: int) -> tuple[str, bytes]:
         return self.index_url(year), self._payload
 
     def close(self) -> None:
@@ -99,3 +107,16 @@ def test_irs_990_connector_end_to_end_and_idempotent(
     assert c2.result["organizations_created"] == 0
     assert c2.result["documents_inserted"] == 0
     assert c2.result["documents_updated"] == 2
+
+    # Full-year COPY mode (--all-rows) handles duplicate OBJECT_IDs cleanly.
+    dup_csv = SAMPLE_CSV + (
+        ",EFILE,934400793,202412,2025,PIVOTAL PHILANTHROPIES MOMENTUM FOUNDATION,990PF,"
+        "93491356005095,202543569349100509,2025_TEOS_XML_12A\n"
+    ).encode("utf-8")
+    c3 = Irs990Connector(year=2025, all_rows=True, client=_FakeIrs990Client(dup_csv))
+    run_connector(c3)
+    assert c3.result["all_rows"] is True
+    assert c3.result["rows_parsed"] == 3
+    assert c3.result["organizations_created"] == 0
+    assert c3.result["documents_inserted"] == 0
+    assert c3.result["documents_updated"] == 2

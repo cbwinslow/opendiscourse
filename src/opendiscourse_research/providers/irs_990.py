@@ -29,9 +29,19 @@ class Irs990Client:
     def index_url(self, year: int) -> str:
         return f"{self.base_url}/{year}/index_{year}.csv"
 
-    def estimate_bytes(self, limit: int) -> int:
-        """Conservative byte estimate (~200 bytes per CSV index row)."""
+    def estimate_bytes(self, limit: int | None) -> int:
+        """Conservative byte estimate (~256 bytes per CSV index row, or ~120 MB for a full year)."""
+        if limit is None:
+            return 120 * 1024 * 1024
         return max(1, limit + 1) * 256
+
+    def remote_size(self, year: int) -> int | None:
+        """Return Content-Length for ``index_{year}.csv`` if the server advertises it."""
+        url = self.index_url(year)
+        resp = self._client.head(url)
+        resp.raise_for_status()
+        raw_len = resp.headers.get("content-length")
+        return int(raw_len) if raw_len and raw_len.isdigit() else None
 
     def fetch_index_slice(self, *, year: int, limit: int = 500) -> tuple[str, bytes]:
         """Stream header + up to ``limit`` rows from ``index_{year}.csv`` without downloading all 90+ MB."""
@@ -46,6 +56,17 @@ class Irs990Client:
                 if len(lines) >= limit + 1:
                     break
         return url, ("\n".join(lines) + "\n").encode("utf-8")
+
+    def fetch_index_full(self, *, year: int) -> tuple[str, bytes]:
+        """Download the entire ``index_{year}.csv`` archive (~90-100 MB, ~500k returns)."""
+        url = self.index_url(year)
+        chunks: list[bytes] = []
+        with self._client.stream("GET", url, timeout=180.0) as resp:
+            resp.raise_for_status()
+            for chunk in resp.iter_bytes(chunk_size=1024 * 1024):
+                if chunk:
+                    chunks.append(chunk)
+        return url, b"".join(chunks)
 
     def close(self) -> None:
         if self._owns_client:
