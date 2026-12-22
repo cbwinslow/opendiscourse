@@ -42,6 +42,7 @@ SEARCH_FIELDS: tuple[str, ...] = (
     "generated_internal_id",
 )
 DETAIL_WORKERS = 8
+MAX_SEARCH_PAGE_LIMIT = 100
 
 
 def fiscal_year_window(fiscal_year: int) -> tuple[str, str]:
@@ -78,7 +79,12 @@ class UsaspendingClient:
         return max(1, limit) * 16 * 1024
 
     def _search_body(
-        self, codes: tuple[str, ...], start_date: str, end_date: str, limit: int
+        self,
+        codes: tuple[str, ...],
+        start_date: str,
+        end_date: str,
+        limit: int,
+        page: int = 1,
     ) -> dict[str, Any]:
         return {
             "filters": {
@@ -86,8 +92,8 @@ class UsaspendingClient:
                 "time_period": [{"start_date": start_date, "end_date": end_date}],
             },
             "fields": list(SEARCH_FIELDS),
-            "page": 1,
-            "limit": limit,
+            "page": page,
+            "limit": min(limit, MAX_SEARCH_PAGE_LIMIT),
             "sort": "Award Amount",
             "order": "desc",
         }
@@ -115,21 +121,43 @@ class UsaspendingClient:
             group_limit = allocations[group_name]
             if group_limit <= 0:
                 continue
-            body = self._search_body(codes, start_date, end_date, group_limit)
-            resp = self._client.post(self.search_url(), json=body)
-            resp.raise_for_status()
-            payload = resp.json()
-            results = payload.get("results") or []
+            group_results: list[dict[str, Any]] = []
+            page = 1
+            first_body: dict[str, Any] | None = None
+            last_meta: Any = None
+            last_messages: list[Any] = []
+            while len(group_results) < group_limit:
+                remaining = group_limit - len(group_results)
+                page_limit = min(remaining, MAX_SEARCH_PAGE_LIMIT)
+                body = self._search_body(codes, start_date, end_date, page_limit, page=page)
+                if first_body is None:
+                    first_body = body
+                resp = self._client.post(self.search_url(), json=body)
+                resp.raise_for_status()
+                payload = resp.json()
+                results = payload.get("results") or []
+                last_meta = payload.get("page_metadata")
+                last_messages = payload.get("messages") or []
+                if not results:
+                    break
+                for row in results:
+                    if isinstance(row, dict):
+                        group_results.append(row)
+                has_next = isinstance(last_meta, dict) and bool(last_meta.get("hasNext"))
+                if len(results) < page_limit or not has_next:
+                    break
+                page += 1
+            trimmed = group_results[:group_limit]
             queries[group_name] = {
                 "url": self.search_url(),
-                "request": body,
-                "page_metadata": payload.get("page_metadata"),
-                "messages": payload.get("messages") or [],
-                "result_count": len(results),
+                "request": first_body,
+                "pages_fetched": page,
+                "page_metadata": last_meta,
+                "messages": last_messages,
+                "result_count": len(trimmed),
             }
-            for row in results:
-                if isinstance(row, dict):
-                    search_rows.append((group_name, row))
+            for row in trimmed:
+                search_rows.append((group_name, row))
 
         generated_ids = [
             str(row.get("generated_internal_id") or "").strip() for _, row in search_rows
