@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import re
 from pathlib import Path
 
 from ..ingestion.base import client
@@ -11,7 +12,8 @@ from ..ingestion.base import client
 BASE = "https://lehd.ces.census.gov/data/lodes/LODES8"
 # Release table: LODES version 8 is tabulated on 2020 census blocks; its crosswalk carries the
 # 119th-Congress district (``stcd119``), which our 2024 boundary vintage matches.
-RELEASES: dict[int, dict[str, object]] = {2022: {"boundary_vintage": 2024, "congress": 119}}
+# That holds for every year, so all years compare on today's districts, not those of the time.
+RELEASES: dict[int, dict[str, object]] = {year: {"boundary_vintage": 2024, "congress": 119} for year in range(2002, 2025)}
 BYTES_PER_STATE_TRIAL = 120 * 1024 * 1024  # generous capacity estimate; Alabama is about 17 MB
 
 
@@ -23,6 +25,17 @@ def file_urls(state: str, year: int) -> dict[str, str]:
         "rac": f"{BASE}/{state}/rac/{state}_rac_S000_JT00_{year}.csv.gz",
         "od": f"{BASE}/{state}/od/{state}_od_main_JT00_{year}.csv.gz",
     }
+
+
+def available_years(state: str) -> list[int]:
+    """Years for which the server lists all three job files of a state (some states joined late or stopped)."""
+    years: list[set[int]] = []
+    with client() as http:
+        for kind, part in (("wac", "S000_JT00"), ("rac", "S000_JT00"), ("od", "main_JT00")):
+            response = http.get(f"{BASE}/{state}/{kind}/")
+            response.raise_for_status()
+            years.append({int(y) for y in re.findall(rf"{state}_{kind}_{part}_(\d{{4}})\.csv\.gz", response.text)})
+    return sorted(set.intersection(*years) & set(RELEASES))
 
 
 def download(url: str, dest: Path) -> tuple[int, str]:

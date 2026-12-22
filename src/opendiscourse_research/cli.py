@@ -1442,10 +1442,21 @@ def load_award_districts_command(
 @app.command("load-lodes")
 def load_lodes_command(
     state: str = typer.Option("al", "--state", help="Two-letter state code; one state per run (Alabama trial is ~17 MB)."),
-    year: int = typer.Option(2022, "--year", help="LODES year; 2022 only."),
+    year: int = typer.Option(2022, "--year", help="LODES year, 2002-2024."),
+    all_states: bool = typer.Option(False, "--all", help="Every state and published year (about 20 GB); a rerun resumes."),
 ) -> None:
-    """Download one state's LEHD LODES files and load jobs by 119th-Congress district."""
-    from .ingestion.lodes import LodesConnector
+    """Download one state's LEHD LODES files and load jobs by 119th-Congress district.
+
+    With --all, exit code 2 means some state-years failed and are listed; a rerun tries them again.
+    """
+    from .ingestion.lodes import LodesConnector, backfill
+
+    if all_states:
+        result = backfill(report=lambda line: typer.echo(line, err=True))
+        typer.echo(json.dumps(result, indent=2, sort_keys=True))
+        if result["failed"]:
+            raise typer.Exit(2)
+        return
 
     try:
         connector = LodesConnector(state=state, year=year)
