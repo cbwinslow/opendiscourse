@@ -1,6 +1,6 @@
 version: 1
 description: >-
-  Census Bureau CVAP special tabulation from the 2020-2024 5-year ACS. Source: one public zip
+  Census Bureau CVAP special tabulation, releases 2016 to 2024 (each a 5-year ACS window). For 2024: one public zip
   (about 59 MB, 612 MB unpacked) of CSV files at www2.census.gov, released 2026-01-30 with
   technical documentation CVAP_2020-2024_ACS_documentation_v1.pdf. Licence: federal government
   work published by the U.S. Census Bureau; cite the publisher. Loaded geographies: 119th
@@ -17,7 +17,7 @@ contracts:
     enabled: true
     approval: approved
     selection:
-      releases: [2024]
+      releases: [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024]
       layers: [CD, SLDUC, SLDLC]
       scope: district_cvap_by_race_ethnicity_line_with_margins_of_error
     storage:
@@ -28,4 +28,7 @@ contracts:
       CVAP is an estimate with a margin of error, a special tabulation of ACS data, not a
       count of registered or eligible voters. A district whose GEOID has no 2024 boundary fails
       the load. Rows are context for the district mart and make no claim about turnout or
-      outcomes. Other releases or layers need a new contract entry.
+      outcomes. Releases 2016-2023 load congressional districts
+      only, linked to the boundaries of the Congress the file names (115th, 116th or 118th); Puerto Rico and
+      "ZZ" areas in no district have no historical shape. Releases 2009-2015 hold no congressional-district
+      file. Adjacent releases share survey years, so they are not independent annual observations.

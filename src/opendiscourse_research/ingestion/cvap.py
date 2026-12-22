@@ -1,11 +1,16 @@
 """Census CVAP special tabulation Connector (``census.cvap``, Story 10.7).
 
-Downloads the official 2020-2024 5-year ACS CVAP zip into ``DATA_ROOT``, retains it with its
+Downloads one official 5-year ACS CVAP zip (releases 2016-2024) into ``DATA_ROOT``, retains it with its
 checksum, and loads the congressional-district (119th Congress), state-senate and state-house
 (2024 plan) files into ``fact.cvap_estimate``: 13 race/ethnicity lines per district with
 total, voting-age, citizen and citizen-voting-age estimates and margins of error.
 
-Each district GEOID must resolve to a 2024 boundary; a missing boundary, a missing line or a
+Releases before 2024 load congressional districts only, tied to the boundaries of the Congress the
+file itself names: the warehouse holds state-legislative boundaries for the 2024 plan alone. In those
+releases a district without a historical shape (Puerto Rico) keeps its geography with no boundary, and
+"ZZ" codes (areas in no district, all water) with no geography are counted as skipped.
+
+For 2024, each district GEOID must resolve to a 2024 boundary; a missing boundary, a missing line or a
 non-numeric cell fails the load. Block-group, tract, place, county and state files in the zip
 are retained as evidence but not loaded in this story.
 """
@@ -14,6 +19,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 import zipfile
 from datetime import date
 from pathlib import Path
@@ -32,7 +38,8 @@ from .connector import ConnectorContext
 SOURCE_ID = "census.cvap"
 LAYERS = (("CD.csv", "congressional_district"), ("SLDUC.csv", "sldu"), ("SLDLC.csv", "sldl"))
 LINES = 13
-PERIOD_START, PERIOD_END = date(2020, 1, 1), date(2024, 12, 31)
+LATEST = 2024  # the release whose three layers match the loaded 2024 boundaries
+CONGRESS = re.compile(r"\((\d+)(?:st|nd|rd|th) Congress\)")
 _MEASURES = ("tot", "adu", "cit", "cvap")
 
 
@@ -55,7 +62,8 @@ def read_layer(archive: zipfile.ZipFile, member: str) -> list[dict[str, Any]]:
     """Parse one CSV member into row dicts with ``geoid``, ``line``, ``title``, values and ordinal."""
     rows = []
     with archive.open(member) as raw:
-        for ordinal, row in enumerate(csv.DictReader(io.TextIOWrapper(raw, encoding="utf-8-sig", newline="")), start=2):
+        for ordinal, source in enumerate(csv.DictReader(io.TextIOWrapper(raw, encoding="utf-8-sig", newline="")), start=2):
+            row = {name.lower(): cell for name, cell in source.items()}  # headers are upper case before 2020
             if "US" not in row["geoid"]:
                 raise CvapError(f"{member}: unexpected geoid {row['geoid']!r}")
             line = int(row["lnnumber"])
@@ -64,8 +72,16 @@ def read_layer(archive: zipfile.ZipFile, member: str) -> list[dict[str, Any]]:
             values: list[float | None] = []
             for measure in _MEASURES:
                 values += [number(row[f"{measure}_est"]), number(row[f"{measure}_moe"])]
-            rows.append({"geoid": row["geoid"].split("US", 1)[1], "line": line, "title": row["lntitle"], "values": values, "ordinal": ordinal})
+            rows.append({"geoid": row["geoid"].split("US", 1)[1], "line": line, "title": row["lntitle"], "name": row["geoname"], "values": values, "ordinal": ordinal})
     return rows
+
+
+def stated_congress(member: str, rows: list[dict[str, Any]]) -> int:
+    """The one Congress every district name in the file states, e.g. ``(116th Congress)``."""
+    found = {match.group(1) if (match := CONGRESS.search(row["name"])) else None for row in rows}
+    if len(found) != 1 or None in found:
+        raise CvapError(f"{member}: district names do not all state one Congress: {sorted(map(str, found))}")
+    return int(found.pop() or 0)
 
 
 def check_complete(member: str, rows: list[dict[str, Any]]) -> None:
@@ -99,7 +115,11 @@ class CvapConnector:
         self._checksum = ""
         self._size = 0
         self._artifact_id = ""
+        self.layers = LAYERS if release == LATEST else LAYERS[:1]
+        self.boundary_vintage = LATEST
         self._layers: dict[str, list[dict[str, Any]]] = {}
+        self._known: dict[str, dict[str, tuple[Any, Any]]] = {}
+        self.skipped: list[str] = []
         self._run: IngestionRun | None = None
         self.result: dict[str, Any] = {}
 
@@ -161,19 +181,30 @@ class CvapConnector:
     def normalize(self, ctx: ConnectorContext) -> ConnectorContext:
         assert self._zip_path is not None
         with zipfile.ZipFile(self._zip_path) as archive:
-            for member, _ in LAYERS:
+            for member, _ in self.layers:
                 rows = read_layer(archive, member)
                 check_complete(member, rows)
                 self._layers[member] = rows
+        if self.release != LATEST:
+            congress = stated_congress("CD.csv", self._layers["CD.csv"])
+            self.boundary_vintage = 1789 + 2 * (congress - 1)  # historical shapes are keyed by the Congress's first year
         return ctx
 
     def validate(self, ctx: ConnectorContext) -> ConnectorContext:
         with connect() as conn:
-            for member, geography_type in LAYERS:
-                known = repo.boundaries(conn, geography_type, self.release)
-                missing = sorted({r["geoid"] for r in self._layers[member]} - set(known))
+            for member, geography_type in self.layers:
+                known = repo.boundaries(conn, geography_type, self.boundary_vintage)
+                if not known:
+                    raise CvapError(f"{member}: no {self.boundary_vintage} boundary is loaded for this layer; load the boundaries first")
+                geoids = {r["geoid"] for r in self._layers[member]}
+                if self.release != LATEST:
+                    shapeless = {g: (gid, None) for g, gid in repo.geographies(conn, geography_type).items() if g.endswith("ZZ") or g[:2] == "72"}
+                    known = shapeless | known
+                    self.skipped = sorted(g for g in geoids - set(known) if g.endswith("ZZ"))
+                missing = sorted(geoids - set(known) - set(self.skipped))
                 if missing:
-                    raise CvapError(f"{member}: {len(missing)} geoids have no {self.release} boundary (e.g. {missing[0]})")
+                    raise CvapError(f"{member}: {len(missing)} geoids have no {self.boundary_vintage} boundary (e.g. {missing[0]})")
+                self._known[member] = known
         return ctx
 
     def publish(self, ctx: ConnectorContext) -> ConnectorContext:
@@ -181,19 +212,21 @@ class CvapConnector:
         self._run.__enter__()
         parsed = inserted = 0
         with connect() as conn:
-            for member, geography_type in LAYERS:
-                known = repo.boundaries(conn, geography_type, self.release)
+            for member, geography_type in self.layers:
+                known = self._known[member]
                 batch = []
                 for row in self._layers[member][: self.rows_limit]:
+                    if row["geoid"] in self.skipped:
+                        continue
                     geography_id, boundary_id = known[row["geoid"]]
-                    batch.append((self.release, PERIOD_START, PERIOD_END, geography_id, boundary_id, row["line"], row["title"], *row["values"], self._artifact_id, member, row["ordinal"]))
+                    batch.append((self.release, date(self.release - 4, 1, 1), date(self.release, 12, 31), geography_id, boundary_id, row["line"], row["title"], *row["values"], self._artifact_id, member, row["ordinal"]))
                 parsed += len(batch)
                 layer_inserted = repo.insert_rows(conn, batch)
                 inserted += layer_inserted
                 self._run.record_target("fact.cvap_estimate", f"{geography_type}:{self.release}", parsed=len(batch), inserted=layer_inserted, existing=len(batch) - layer_inserted)
             conn.commit()
             stored = repo.count_rows(conn, self.release)
-        self.result = {"release": self.release, "parsed": parsed, "inserted": inserted, "existing": parsed - inserted, "stored": stored, "artifact_id": self._artifact_id}
+        self.result = {"release": self.release, "boundary_vintage": self.boundary_vintage, "skipped_no_district": self.skipped, "parsed": parsed, "inserted": inserted, "existing": parsed - inserted, "stored": stored, "artifact_id": self._artifact_id}
         self._run.record_count = inserted
         return ctx
 
