@@ -25,6 +25,10 @@ RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
 NOT_FOUND_MARKER = b"The page you requested cannot be found"
 
 
+class PackageUnavailable(ValueError):
+    """The sitemap lists a package whose MODS record GovInfo does not serve (yet)."""
+
+
 @dataclass(frozen=True)
 class Collection:
     """What differs between GovInfo collections: id shape, text rendition, first year."""
@@ -117,6 +121,8 @@ class GovInfoCollectionClient:
         mods = self._get(MODS_URL.format(package=package))
         assert mods is not None
         time.sleep(self._pace)
+        if b"<mods" not in mods:  # an HTML error page served as HTTP 200
+            raise PackageUnavailable(f"GovInfo serves no MODS record for {package}")
         text = self._get(self.text_url(package), allow_missing=True)
         time.sleep(self._pace)
         if text is not None and NOT_FOUND_MARKER in text:

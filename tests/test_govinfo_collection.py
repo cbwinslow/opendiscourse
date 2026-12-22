@@ -21,7 +21,10 @@ from opendiscourse_research.ingestion.govinfo_collection import (
     build_bundle,
     parse_mods,
 )
-from opendiscourse_research.providers.govinfo_collection import GovInfoCollectionClient
+from opendiscourse_research.providers.govinfo_collection import (
+    GovInfoCollectionClient,
+    PackageUnavailable,
+)
 
 PLAW_MODS = b"""<?xml version="1.0"?>
 <mods xmlns="http://www.loc.gov/mods/v3" version="3.3">
@@ -85,6 +88,14 @@ def test_client_drops_govinfo_200_error_pages_and_rejects_bad_ids() -> None:
         client.fetch_package("CRPT-998hrpt1")
     with pytest.raises(ValueError):
         GovInfoCollectionClient("NOPE")
+
+
+def test_client_raises_when_mods_is_an_error_page() -> None:
+    page = b"<html>Error occurred. The page you requested cannot be found.</html>"
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, content=page))
+    client = GovInfoCollectionClient("PLAW", client=httpx.Client(transport=transport), pace_seconds=0)
+    with pytest.raises(PackageUnavailable, match="PLAW-998publ1"):
+        client.fetch_package("PLAW-998publ1")
 
 
 def test_connector_rejects_years_before_the_publisher_starts() -> None:
@@ -180,3 +191,43 @@ def test_single_connector_run_is_idempotent(tmp_path: Path) -> None:
             "WHERE d.document_type = 'govinfo_plaw' AND d.source_key LIKE 'PLAW-998%'"
         ).fetchone()["n"]
     assert n == 2 and chunks == connector.result["chunks_written"]
+
+
+class _LaggingClient(_FakeClient):
+    """Lists packages whose MODS record is not served yet."""
+
+    def __init__(self, unavailable: set[str], listed: int = 2) -> None:
+        super().__init__()
+        self.unavailable = unavailable
+        self.listed = [f"PLAW-998publ{n}" for n in range(1, listed + 1)]
+
+    def list_packages(self, year: int) -> list[str]:
+        return self.listed
+
+    def fetch_package(self, package: str) -> tuple[bytes, bytes | None]:
+        if package in self.unavailable:
+            raise PackageUnavailable(package)
+        return super().fetch_package(package)
+
+
+@pytest.mark.db
+@pytest.mark.usefixtures("_fresh")
+def test_backfill_reports_unavailable_packages_and_retries_them(tmp_path: Path) -> None:
+    def run(client: _FakeClient) -> dict:
+        return backfill("PLAW", 2024, 2024, batch=20, client=client, retain_dir=tmp_path / "keep")  # type: ignore[arg-type]
+
+    first = run(_LaggingClient({"PLAW-998publ2"}))
+    assert first["packages_loaded"] == 1 and first["packages_unavailable"] == ["PLAW-998publ2"]
+    # Only the unavailable package is left, and it still is: reported, not fatal.
+    still = run(_LaggingClient({"PLAW-998publ2"}))
+    assert still["packages_loaded"] == 0 and still["packages_unavailable"] == ["PLAW-998publ2"]
+    healed = run(_FakeClient())
+    assert healed["packages_loaded"] == 1 and healed["packages_unavailable"] == []
+
+
+@pytest.mark.db
+@pytest.mark.usefixtures("_fresh")
+def test_backfill_fails_when_a_whole_batch_is_unavailable(tmp_path: Path) -> None:
+    client = _LaggingClient({f"PLAW-998publ{n}" for n in range(1, 13)}, listed=12)
+    with pytest.raises(PackageUnavailable):
+        backfill("PLAW", 2024, 2024, batch=20, client=client, retain_dir=tmp_path / "keep")  # type: ignore[arg-type]

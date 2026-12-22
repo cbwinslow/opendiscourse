@@ -31,7 +31,11 @@ from ..artifact_storage import retained_path
 from ..capacity import GiB, RemoteObject, storage_preview
 from ..config import settings
 from ..db import connect
-from ..providers.govinfo_collection import COLLECTIONS, GovInfoCollectionClient
+from ..providers.govinfo_collection import (
+    COLLECTIONS,
+    GovInfoCollectionClient,
+    PackageUnavailable,
+)
 from ..repositories.legislation import register_artifact
 from .base import IngestionRun
 from .bill_chunks import _split_text, estimate_tokens
@@ -40,6 +44,7 @@ from .govinfo_record import html_to_text
 
 SOURCE_ID = "govinfo.collection"
 CAPACITY_RESERVE_BYTES = 1 * GiB
+OUTAGE_THRESHOLD = 10
 MAX_PACKAGES_PER_RUN = 400  # one batch; a whole year is loaded as several batches by backfill()
 MODS_NS = {"m": "http://www.loc.gov/mods/v3"}
 _WS = re.compile(r"\s+")
@@ -209,6 +214,7 @@ class GovInfoCollectionConnector:
         self._records: list[CollectionRecord] = []
         self._run: IngestionRun | None = None
         self.result: dict[str, Any] = {}
+        self.unavailable: list[str] = []
 
     @property
     def _key(self) -> str:
@@ -248,10 +254,16 @@ class GovInfoCollectionConnector:
     def extract(self, ctx: ConnectorContext) -> ConnectorContext:
         try:
             for package in self._packages:
-                self._items[package] = self._client.fetch_package(package)
+                try:
+                    self._items[package] = self._client.fetch_package(package)
+                except PackageUnavailable:
+                    # Not stored, so the next backfill asks for it again.
+                    self.unavailable.append(package)
         finally:
             if self._owns_client:
                 self._client.close()
+        if not self._items:
+            raise PackageUnavailable(f"GovInfo serves no MODS record for any of {self.unavailable[:5]}")
         self._bundle = build_bundle(self._items, self.spec.text_name)
         self._checksum = hashlib.sha256(self._bundle).hexdigest()
         ctx.checksums = (self._checksum,)
@@ -291,7 +303,7 @@ class GovInfoCollectionConnector:
 
     def publish(self, ctx: ConnectorContext) -> ConnectorContext:
         self._run = IngestionRun(
-            SOURCE_ID, mode="backfill", parameters={"collection": self.collection, "year": self.year, "packages": len(self._packages)}
+            SOURCE_ID, mode="backfill", parameters={"collection": self.collection, "year": self.year, "packages": len(self._items), "unavailable": self.unavailable}
         )
         self._run.__enter__()
         inserted = updated = chunks = 0
@@ -425,12 +437,16 @@ def backfill(
     """Load every package of ``collection`` for the year range; resumable.
 
     Packages already in ``core.document`` are skipped, so a rerun continues where it stopped.
+    Packages the sitemap lists before GovInfo serves their MODS record are reported in
+    ``packages_unavailable`` and asked for again on the next run.
     """
     from .connector import run_connector
 
     spec = COLLECTIONS[collection]
     shared = client or GovInfoCollectionClient(collection)
-    totals: dict[str, Any] = {"packages_loaded": 0, "packages_skipped": 0, "chunks": 0, "years": {}}
+    totals: dict[str, Any] = {
+        "packages_loaded": 0, "packages_skipped": 0, "packages_unavailable": [], "chunks": 0, "years": {}
+    }
     try:
         for year in range(max(from_year, spec.first_year), to_year + 1):
             listed = shared.list_packages(year)
@@ -444,16 +460,26 @@ def backfill(
                 }
             todo = [p for p in listed if p not in have]
             totals["packages_skipped"] += len(have)
+            unavailable: list[str] = []
             for i in range(0, len(todo), batch):
                 part = todo[i : i + batch]
                 connector = GovInfoCollectionConnector(
                     collection=collection, year=year, packages=part, limit=max(batch, len(part)),
                     client=shared, retain_dir=retain_dir,
                 )
-                run_connector(connector)
+                try:
+                    run_connector(connector)
+                except PackageUnavailable:
+                    if len(part) > OUTAGE_THRESHOLD:
+                        raise  # a whole batch missing is an outage, not a publishing lag
+                    unavailable += part
+                    continue
+                unavailable += connector.unavailable
                 totals["chunks"] += connector.result["chunks_written"]
-            totals["packages_loaded"] += len(todo)
-            totals["years"][year] = {"listed": len(listed), "loaded": len(todo)}
+            loaded = len(todo) - len(unavailable)
+            totals["packages_loaded"] += loaded
+            totals["packages_unavailable"] += unavailable
+            totals["years"][year] = {"listed": len(listed), "loaded": loaded, "unavailable": len(unavailable)}
     finally:
         if client is None:
             shared.close()
