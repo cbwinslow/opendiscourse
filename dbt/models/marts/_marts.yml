@@ -494,9 +494,10 @@ models:
 
   - name: mart_member_pac_transfers
     description: >
-      PAC-to-candidate transfer totals per BioGuide-linked federal member x cycle x
-      committee from FEC pas2 bulk files, joined strictly via core.person_identifier
-      (namespace='fec'). Zero name-matching and zero verdict labels.
+      FEC pas2 committee activity per federal member x cycle x committee x candidate id.
+      Contributions, coordinated party spending, and independent spending for and against
+      the member are separate columns and must not be added together as money received.
+      Joined strictly via core.person_identifier (namespace='fec'). Zero name-matching and zero verdict labels.
     columns:
       - name: person_id
         tests: [not_null]
@@ -508,7 +509,19 @@ models:
         tests: [not_null]
       - name: transaction_count
         tests: [not_null]
-      - name: total_amount
+      - name: contribution_amount
+        tests: [not_null]
+      - name: coordinated_party_amount
+        tests: [not_null]
+      - name: independent_support_amount
+        tests: [not_null]
+      - name: independent_oppose_amount
+        tests: [not_null]
+      - name: communication_support_amount
+        tests: [not_null]
+      - name: communication_oppose_amount
+        tests: [not_null]
+      - name: other_amount
         tests: [not_null]
       - name: reliability_tier
         tests: [not_null]

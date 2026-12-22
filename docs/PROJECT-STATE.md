@@ -1,5 +1,16 @@
 # Project state and handoff
 
+**Correction: `mart_member_pac_transfers` v1 totals were wrong (2026-12-22).**
+- v1 (PR #242, "$15.87B transferred to members") added every FEC `pas2` transaction type together. For linked members,
+  2000-2026, that included about $6.8B spent AGAINST them (24A) and $2.6B of outside spending for them (24E); actual
+  contributions (24K, 24Z) are about $5.6B. Do not quote the v1 figure.
+- v2 has one column per kind of money and no combined total, excludes memo rows from amounts (63,137 rows, about $225M),
+  uses real dates (v1 compared MMDDYYYY as text; 245,324 rows had first and last dates in the wrong year order), and reads
+  only the newest archive per cycle, so an FEC refresh no longer doubles a cycle.
+- Checked read-only on live data: 2004 and 2024 transaction counts equal v1 (202,338 and 568,512).
+- **Open:** `inventory/sources.yaml` still says itemized `pas2` is "disabled pending separate approval" although it is loaded
+  and published; the operator needs to confirm that approval.
+
 **Command-center timer installed and verified on the server (2026-12-20).**
 - Installed `~/.config/systemd/user/od-command-monitor.{service,timer}` from the repo templates and enabled the
   timer (daily 06:30 UTC, up to 10 minutes delay; next run 06:37 UTC on 2026-12-20). A manual start of the service

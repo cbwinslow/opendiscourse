@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import io
+import re
 from collections.abc import Iterator
+from datetime import date
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo
 
@@ -14,7 +16,10 @@ from opendiscourse_research.catalog import sync_inventory
 from opendiscourse_research.config import settings
 from opendiscourse_research.db import connect
 from opendiscourse_research.ingestion.connector import run_connector
-from opendiscourse_research.ingestion.fec_pas2 import FecPas2Connector, iter_pas2_rows_from_zip
+from opendiscourse_research.ingestion.fec_pas2 import (
+    FecPas2Connector,
+    iter_pas2_rows_from_zip,
+)
 
 
 def _make_zip(member: str, content: str) -> bytes:
@@ -111,3 +116,71 @@ def test_fec_pas2_connector_copy_and_idempotent(
     run_connector(c2)
     assert c2.result["parsed"] == 2
     assert c2.result["inserted"] == 0
+
+
+MART_SQL = Path(__file__).parents[1] / "dbt/models/marts/mart_member_pac_transfers.sql"
+
+
+def _mart_query() -> str:
+    """Render the mart's SELECT without dbt: only config() and source() are used."""
+    sql = re.sub(r"\{\{\s*config\(.*?\)\s*\}\}", "", MART_SQL.read_text())
+    sql = re.sub(r"\{\{\s*source\('(\w+)',\s*'(\w+)'\)\s*\}\}", r"\1.\2", sql)
+    assert "{{" not in sql
+    return sql
+
+
+def _pas2_line(tp: str, amount: str, date: str, *, memo: str = "", sub_id: int) -> str:
+    return (
+        f"C00000935|N|M4|P2024|2024|{tp}|CCM|NAME|CITY|AK|99501|||{date}|{amount}|"
+        f"C00811158|H2AK01158|TR{sub_id}|1|{memo}||{sub_id}\n"
+    )
+
+
+@pytest.mark.db
+def test_pac_mart_separates_spending_against_a_member(
+    pas2_db: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "data_root", str(tmp_path / "raw"))
+    lines = [
+        _pas2_line("24K", "5000", "12152023", sub_id=1),
+        _pas2_line("24Z", "100", "01052024", sub_id=2),
+        _pas2_line("24E", "70000", "02302024", sub_id=3),  # impossible date
+        _pas2_line("24A", "900000", "10012024", sub_id=4),
+        _pas2_line("24C", "300", "", sub_id=5),
+        _pas2_line("24F", "20", "03012024", sub_id=6),
+        _pas2_line("24N", "30", "03012024", sub_id=7),
+        _pas2_line("24R", "7", "03012024", sub_id=8),
+        _pas2_line("24K", "4000", "03012024", memo="X", sub_id=9),
+    ]
+    first = _make_zip("itpas2.txt", "".join(lines))
+    amended = _make_zip("itpas2.txt", "".join([_pas2_line("24K", "6000", "12152023", sub_id=1), *lines[1:]]))
+
+    with connect() as conn:
+        person_id = conn.execute(
+            "INSERT INTO core.person (full_name) VALUES ('Test Member') RETURNING person_id"
+        ).fetchone()["person_id"]
+        conn.execute(
+            "INSERT INTO core.person_identifier (person_id, namespace, external_id) "
+            "VALUES (%s, 'fec', 'H2AK01158')",
+            (person_id,),
+        )
+        conn.commit()
+
+    for payload, contribution in ((first, 5100), (amended, 6100)):
+        run_connector(FecPas2Connector(cycle=2024, client=_FakePas2Client(payload=payload)))
+        with connect() as conn:
+            rows = [r for r in conn.execute(_mart_query()).fetchall() if r["cycle"] == 2024]
+        # An amended archive replaces the earlier one; it must not add to it.
+        assert len(rows) == 1
+        row = rows[0]
+        assert row["contribution_amount"] == contribution
+        assert row["independent_support_amount"] == 70000
+        assert row["independent_oppose_amount"] == 900000
+        assert row["coordinated_party_amount"] == 300
+        assert row["communication_support_amount"] == 20
+        assert row["communication_oppose_amount"] == 30
+        assert row["other_amount"] == 7
+        assert (row["transaction_count"], row["memo_transaction_count"]) == (8, 1)
+        assert row["earliest_transaction_date"] == date(2023, 12, 15)
+        assert row["latest_transaction_date"] == date(2024, 10, 1)
+        assert "total_amount" not in row
