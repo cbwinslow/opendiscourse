@@ -1,5 +1,29 @@
 # Project state and handoff
 
+**Wave 3–4 expansion completed (2026-12-22, PRs #241, #242, #246, and Phase 8D):**
+- **Full-history FEC summaries (1980–2026, PR #241):** Wrote charter `inventory/charters/fec.campaign_finance.yaml`,
+  fixed pre-2000 `ccl` HTTP 404 publisher limit (`default_families_for_cycle`) and embedded NUL bytes in FEC 1994 `cm94.zip`.
+  Loaded all 24 even cycles (1980–2026) live; `mart.mart_member_campaign_finance` now holds **10,455 rows** across
+  **1,533 BioGuide-linked Congressional members** (**24 cycles, 1980–2026**, **\$25.36B** receipts, 11/11 dbt tests).
+- **Stale economic/local/award datasets refreshed:** Refreshed `treasury.yield_curve` (3,402 measurements), `fred.series`
+  (34 series / 215,163 observations), `bls.cpi` & `bls.laus` (6 series / 720 observations), `local.nyc_council` (200 bills),
+  and `usaspending.awards` (200 awards) — all 6 cleared from command-center stale alerts.
+- **Unified organization spine & portable FEC `pas2` (PR #242 + v2 correction below):** Added `mart.mart_organization_overview`
+  and portable `FecPas2Connector` (`research-db load-fec-pas2`, PostgreSQL `COPY` staging; verified live on 2026: **265,442**
+  rows in 29s). Note: see v2 correction immediately below for `mart.mart_member_pac_transfers` transaction-type separation.
+- **Full-year IRS Form 990 COPY loader & Senate LDA bill linking (PR #246):** Wrote charters
+  `inventory/charters/irs.form_990_nonprofits.yaml` and `inventory/charters/senate.lda_lobbying.yaml`. Upgraded
+  `Irs990Connector` (`research-db load-irs-990 --all-rows`) to PostgreSQL `COPY` set-based upserts; loaded full 2025 TEOS
+  index live (**748,906** returns, **670,359** new EIN orgs in 4m47s). Live marts: `mart.mart_nonprofit_organizations`
+  (**670,859** EIN orgs, **748,906** filings), `mart.mart_organization_overview` (**674,329** canonical orgs, **749,306**
+  linked evidence records, 12/12 dbt tests), and `mart.mart_lobbying_bill_links` / `mart.mart_lobbying_filings`
+  (deterministic `H.R.`/`S.` bill-citation linking, `reliability_tier='estimated'`, 16/16 dbt tests).
+- **Bill clause citations & appropriations (Phase 8D):** Confirmed **943,322** GovInfo BILLS XML clause chunks already live
+  across Congress 113–119 (**137,544** bill-text versions, including **138,389** clauses in the 119th Congress). Added
+  deterministic U.S.C., Public Law, and dollar-appropriation extractors (`ingestion/bill_clause_citations.py`, unit tests)
+  and read-only view `mart.mart_bill_clause_citations` (verified live on 119th Congress H.R. 1: **6,532** citations in
+  0.54s — 4,069 dollar amounts, 2,033 U.S.C., 430 Public Law; 7/7 dbt tests).
+
 **Correction: `mart_member_pac_transfers` v1 totals were wrong (2026-12-22).**
 - v1 (PR #242, "$15.87B transferred to members") added every FEC `pas2` transaction type together. For linked members,
   2000-2026, that included about $6.8B spent AGAINST them (24A) and $2.6B of outside spending for them (24E); actual

@@ -557,3 +557,45 @@ models:
                 values: [estimated]
       - name: metric_version
         tests: [not_null]
+
+  - name: mart_bill_clause_citations
+    description: >
+      Deterministic U.S. Code citations, Public Law citations, and dollar
+      appropriation amounts extracted from GovInfo BILLS XML clause chunks in
+      mart_bill_clauses. Read-only view; zero name-matching and zero verdict labels.
+    columns:
+      - name: chunk_id
+        tests:
+          - not_null:
+              config:
+                where: "congress = 119 and bill_type = 'hr' and bill_number = '1'"
+      - name: document_id
+        tests:
+          - not_null:
+              config:
+                where: "congress = 119 and bill_type = 'hr' and bill_number = '1'"
+      - name: citation_type
+        tests:
+          - not_null:
+              config:
+                where: "congress = 119 and bill_type = 'hr' and bill_number = '1'"
+          - accepted_values:
+              arguments:
+                values: [usc, public_law, dollar_amount]
+              config:
+                where: "congress = 119 and bill_type = 'hr' and bill_number = '1'"
+      - name: normalized_citation
+        tests:
+          - not_null:
+              config:
+                where: "congress = 119 and bill_type = 'hr' and bill_number = '1'"
+      - name: reliability_tier
+        tests:
+          - not_null:
+              config:
+                where: "congress = 119 and bill_type = 'hr' and bill_number = '1'"
+      - name: metric_version
+        tests:
+          - not_null:
+              config:
+                where: "congress = 119 and bill_type = 'hr' and bill_number = '1'"
