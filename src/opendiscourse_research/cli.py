@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import json
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import httpx
 import psycopg
@@ -1481,6 +1483,105 @@ def load_irs_soi_districts_command(
         typer.secho(f"load-irs-soi-districts failed: {exc}", err=True, fg=typer.colors.RED)
         raise typer.Exit(1) from None
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
+
+
+@app.command("build")
+def build_command(
+    profile: str = typer.Option("core", "--profile", help="core (Congress), standard (adds money, maps, economy) or full."),
+    only: list[str] = typer.Option([], "--only", help="Load just this step or group and what it needs (repeatable)."),
+    list_only: bool = typer.Option(False, "--list", help="Show what would load, its size and missing keys; load nothing."),
+    retry: bool = typer.Option(False, "--retry", help="Also repeat loads that finished with gaps."),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask before starting."),
+) -> None:
+    """Download and load the whole database in the right order; run it again to resume or to update.
+
+    Exit code 0: everything loaded. 2: some steps failed, were skipped or have gaps; they are listed.
+    """
+    from . import build as builder
+
+    if profile not in builder.PROFILES:
+        raise typer.BadParameter(f"choose one of {', '.join(builder.PROFILES)}", param_hint="--profile")
+    try:
+        steps = builder.select(builder.load_manifest(), profile, only)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc), param_hint="--only") from None
+    rows = builder.overview(steps)
+    for row in rows:
+        state = "loaded" if not row["left"] else f"{row['left']} of {row['total']} to load" if row["total"] > 1 else "to load"
+        notes = [f"about {row['gb']:.1f} GB"] if row["left"] and row["gb"] else []
+        if row["missing_key"]:
+            notes.append(f"NEEDS {row['missing_key']} in .env")
+        elif row["left"] and row["faster_with"]:
+            notes.append(f"faster with {row['faster_with']}")
+        typer.echo(f"{row['id']:<26} {row['title']:<62} {state:<18} {'; '.join(notes)}")
+    needed, free = sum(r["gb"] for r in rows if not r["missing_key"]), builder.free_gb()
+    typer.echo(f"\nTo load: about {needed:.0f} GB (rough). Free where downloads are kept: {free:.0f} GB.")
+    if list_only:
+        typer.echo("\nNot rebuilt by this command yet:")
+        for line in builder.not_included():
+            typer.echo(f"  - {line}")
+        return
+    if needed + builder.RESERVE_GB > free:
+        typer.secho("Not enough free space. Choose a smaller --profile, use --only, or move DATA_ROOT.", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1)
+    if not yes and any(r["left"] for r in rows):
+        typer.confirm("Start?", abort=True)
+    if builder.run_command(("init-db",)) != 0:
+        typer.secho("The database is not reachable or could not be set up; check DATABASE_URL in .env.", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1)
+    outcome = builder.build(steps, report=typer.echo, retry_partial=retry)
+    typer.echo(f"\nLoaded: {len(outcome.done)} of {len(steps)} steps.")
+    for heading, found in (("Failed (run again to retry)", outcome.failed), ("Loaded with gaps (use --retry)", outcome.partial)):
+        for step_id, commands in found.items():
+            typer.echo(f"{heading}: {step_id}")
+            for line in commands:
+                typer.echo(f"    research-db {line}")
+    for step_id, reason in outcome.skipped.items():
+        typer.echo(f"Skipped: {step_id} ({reason})")
+    if outcome.failed or outcome.partial or outcome.skipped:
+        raise typer.Exit(2)
+
+
+def _census_package(label: str, load: Callable[[Callable[[str], None]], dict[str, Any]]) -> None:
+    """Run one one-step Census load with a spinner and a plain failure message."""
+    apply_migrations()
+    try:
+        with render_spinner(label) as update:
+            result = load(update)
+    except (OSError, RuntimeError, ValueError, KeyError) as exc:
+        typer.secho(f"{label} failed: {exc} (a rerun resumes)", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(result, indent=2, sort_keys=True))
+
+
+@app.command("load-boundaries")
+def load_boundaries_command(
+    package: str = typer.Option("districts", "--package", help="districts (congressional, state legislative), core (state, county, metro, ZIP area) or small-areas."),
+    year: int = typer.Option(2024, "--year", help="Map year: districts 2024; core 2016-2025; small-areas 2020."),
+) -> None:
+    """Download and load one package of Census maps. A rerun resumes."""
+    from .ingestion.census_packages import load_boundaries
+
+    _census_package(f"Loading {package} maps for {year}", lambda update: load_boundaries(package, year, update))
+
+
+@app.command("load-population")
+def load_population_command(
+    series: list[str] = typer.Option(["2010-2020", "2020-2025"], "--series", help="Estimate series (repeatable)."),
+) -> None:
+    """Download and load Census population estimates for the nation, states and counties. A rerun resumes."""
+    from .ingestion.census_packages import load_population
+
+    for name in series:
+        _census_package(f"Loading population {name}", lambda update, name=name: load_population(name, update))
+
+
+@app.command("load-district-crosswalk")
+def load_district_crosswalk_command() -> None:
+    """Download and load how old and new districts overlap (Census relationship files). A rerun resumes."""
+    from .ingestion.census_packages import load_district_crosswalk
+
+    _census_package("Loading the district crosswalk", load_district_crosswalk)
 
 
 @app.command("load-business-patterns")

@@ -402,3 +402,40 @@ def advance_plan(
     temp.write_text(yaml.safe_dump(plan, sort_keys=False))
     temp.replace(path)
     return plan
+
+
+def run_plan(
+    path: Path,
+    scope: dict[str, Any],
+    *,
+    preview: Callable[..., Any],
+    stage: Callable[..., int],
+    load: Callable[..., int],
+    update: Callable[[str], None] | None = None,
+    workers: int = 1,
+) -> dict[str, Any]:
+    """Take one plan file through size check, download, staging and load.
+
+    Resumes from whichever phase the plan last completed; a loaded plan does nothing.
+    The size check still decides: a plan it refuses is not downloaded.
+    """
+
+    def plan() -> dict[str, Any]:
+        return yaml.safe_load(path.read_text()) or {}
+
+    if plan().get("state") == "draft":
+        preview(path, update)
+        approve_plan(path, scope)
+    if plan().get("state") == "approved":
+        download_plan(path, update, workers=workers)
+    if plan().get("state") == "downloaded":
+        advance_plan(path, "downloaded", "staged", "staging", {"row_count": stage(plan(), update)})
+    if plan().get("state") == "staged":
+        advance_plan(path, "staged", "loaded", "load", {"stored": load(plan(), update)})
+    done = plan()
+    return {
+        "plan": str(path),
+        "state": done.get("state"),
+        "staged": done.get("staging", {}).get("row_count", done.get("staging", {}).get("feature_count")),
+        "stored": done.get("load", {}).get("stored", done.get("load", {}).get("boundary_count", done.get("load", {}).get("fact_count"))),
+    }
