@@ -1450,7 +1450,11 @@ def load_federal_awards_command(
     family: str = typer.Option("both", "--family", help="contracts, assistance (grants, loans, payments) or both."),
 ) -> None:
     """Download and load every federal award of one year, linked to recipients by official id (1 to 5 GB a year)."""
-    from .ingestion.award_archive import AwardArchiveConnector
+    try:
+        from .ingestion.award_archive import AwardArchiveConnector
+    except ModuleNotFoundError as exc:
+        typer.secho(f"load-federal-awards needs {exc.name}; run `uv sync --extra ingest`", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
     from .providers.usaspending_archive import FAMILIES
 
     apply_migrations()

@@ -13,11 +13,15 @@ import httpx
 import pytest
 from db_cluster import cloned_database
 
+pytest.importorskip("duckdb", reason="needs the ingest extra")
+
 from opendiscourse_research.catalog import sync_inventory
 from opendiscourse_research.db import connect
 from opendiscourse_research.ingestion import award_archive as aa
 from opendiscourse_research.ingestion.connector import run_connector
-from opendiscourse_research.providers import usaspending_archive as provider
+from opendiscourse_research.providers import (
+    usaspending_archive as provider,
+)
 
 
 def _zip(path: Path, family: str, parts: list[list[dict[str, str]]]) -> Path:
