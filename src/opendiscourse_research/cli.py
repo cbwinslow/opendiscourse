@@ -105,6 +105,7 @@ from .ingestion.dhc_load import load_dhc, stage_dhc
 from .ingestion.division_boundary import link_division_boundaries
 from .ingestion.executives import ExecutivesConnector
 from .ingestion.fec_bulk import preview_family, register_family, stage_family
+from .ingestion.fec_pas2 import FecPas2Connector
 from .ingestion.fec_summary import FecSummaryConnector
 from .ingestion.fred import ingest_manifest, ingest_series
 from .ingestion.govinfo_hearings import GovInfoHearingsConnector
@@ -1127,6 +1128,24 @@ def load_fec_summary_command(
         run_connector(connector)
     except (OSError, RuntimeError, ValueError) as exc:
         typer.secho(f"load-fec-summary failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
+
+
+@app.command("load-fec-pas2")
+def load_fec_pas2_command(
+    cycle: int = typer.Option(
+        2026,
+        "--cycle",
+        help="Even-year FEC election cycle (e.g. 2026).",
+    ),
+) -> None:
+    """Download FEC pas2 PAC-to-candidate transfers for one cycle into DATA_ROOT and stage.fec_row."""
+    connector = FecPas2Connector(cycle=cycle)
+    try:
+        run_connector(connector)
+    except (OSError, RuntimeError, ValueError) as exc:
+        typer.secho(f"load-fec-pas2 failed: {exc}", err=True, fg=typer.colors.RED)
         raise typer.Exit(1) from None
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
 
