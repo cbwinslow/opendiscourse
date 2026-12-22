@@ -1,6 +1,6 @@
 version: 1
 description: >-
-  IRS Statistics of Income congressional-district data for tax year 2023: the CSV
+  IRS Statistics of Income congressional-district data for tax years 2018 to 2023, one CSV per year. For 2023: the CSV
   (https://www.irs.gov/pub/irs-soi/23incd.csv, about 7.8 MB, 4,801 rows x 167 columns) and its documentation
   guide (23incddocguide.docx, 50,668 bytes), linked from the IRS 2023 district page. Counts and amounts of
   income and tax items by state, district and adjusted-gross-income bracket, from individual income tax
@@ -16,15 +16,17 @@ contracts:
     enabled: true
     approval: approved
     selection:
-      tax_years: [2023]
+      tax_years: [2018, 2019, 2020, 2021, 2022, 2023]
       scope: every_published_numeric_cell_by_state_district_agi_bracket
     storage:
       stage_multiplier: 0.0
       database_multiplier: 8.0
       reserve_gib: 1
     notes: >-
-      The IRS guide states district boundaries are based on the 118th Congress, so rows are keyed by
-      state and district code with congress=118 and are not linked to the warehouse's 119th-Congress
+      Each year's IRS guide names the Congress its districts use (116th for 2018-2019, 117th for 2020-2022,
+      118th for 2023) and the load refuses a mismatch. The IRS also publishes 2017, but that guide names no
+      Congress and the file differs in layout, so it is not loaded; nothing earlier is listed. Rows are keyed by
+      state and district code with that Congress and are not linked to the warehouse's 119th-Congress
       districts; states that redistricted for 2024 would be misassigned. Joining them needs a 118th
       boundary vintage first. Income and tax items with fewer than 20 returns for a district are
       excluded by the IRS and the file shows them as 0, so a 0 may be a true zero or an excluded cell.

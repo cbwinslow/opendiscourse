@@ -1421,7 +1421,7 @@ def load_historical_districts_command(
 
 @app.command("load-award-districts")
 def load_award_districts_command(
-    fiscal_year: int = typer.Option(2025, "--fiscal-year", min=2021, max=2025, help="Federal fiscal year (2021-2025 approved)."),
+    fiscal_year: int = typer.Option(2025, "--fiscal-year", min=2008, max=2026, help="Federal fiscal year (2008-2026; the API starts at 2008)."),
     both_scopes: bool = typer.Option(False, "--both-scopes", help="Also load totals by recipient location, not only place of performance."),
 ) -> None:
     """Load USAspending award totals by congressional district (small API calls, about 1 MB per year)."""
@@ -1456,7 +1456,7 @@ def load_lodes_command(
 
 @app.command("load-irs-soi-districts")
 def load_irs_soi_districts_command(
-    year: int = typer.Option(2023, "--year", help="IRS SOI tax year; 2023 only (118th Congress districts)."),
+    year: int = typer.Option(2023, "--year", help="IRS SOI tax year, 2018-2023."),
 ) -> None:
     """Download the IRS SOI congressional-district CSV (~8 MB) and guide, and load every published cell."""
     from .ingestion.irs_soi import IrsSoiConnector
@@ -1488,7 +1488,7 @@ def load_cbp_districts_command(
 
 @app.command("load-cvap")
 def load_cvap_command(
-    release: int = typer.Option(2024, "--release", help="CVAP release (ACS window end year); 2024 only."),
+    release: int = typer.Option(2024, "--release", help="CVAP release (ACS window end year), 2016-2024."),
 ) -> None:
     """Download the official Census CVAP zip (~59 MB) and load congressional and state-legislative district rows."""
     from .ingestion.cvap import CvapConnector

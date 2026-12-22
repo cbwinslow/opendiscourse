@@ -1,6 +1,6 @@
 """Census CVAP special tabulation provider (HTTP only).
 
-The 2020-2024 5-year ACS Citizen Voting Age Population special tabulation is published
+Each 5-year ACS Citizen Voting Age Population special tabulation is published
 by the U.S. Census Bureau Redistricting Data Office as one zip of CSV files. Only the
 network fetch lives here; parsing and loading are in ``ingestion/cvap.py``.
 """
@@ -12,13 +12,23 @@ from pathlib import Path
 
 from ..ingestion.base import client
 
+_PAGE = "https://www.census.gov/programs-surveys/decennial-census/about/voting-rights/cvap.{year}.html"
+# Releases 2009-2015 exist but hold no congressional-district file, so they cannot be loaded here.
 RELEASES: dict[int, dict[str, str]] = {
-    2024: {
-        "url": "https://www2.census.gov/programs-surveys/decennial/rdo/datasets/2024/2024-cvap/CVAP_2020-2024_ACS_csv_files.zip",
-        "documentation": "https://www2.census.gov/programs-surveys/decennial/rdo/technical-documentation/special-tabulation/CVAP_2020-2024_ACS_documentation_v1.pdf",
-        "page": "https://www.census.gov/programs-surveys/decennial-census/about/voting-rights/cvap.2024.html",
+    year: {
+        "url": (
+            f"https://www2.census.gov/programs-surveys/decennial/rdo/datasets/{year}/{year}-cvap/"
+            f"CVAP_{year - 4}-{year}_ACS_csv_files.zip"
+        ),
+        "documentation": _PAGE.format(year=year),
+        "page": _PAGE.format(year=year),
     }
+    for year in range(2016, 2025)
 }
+RELEASES[2024]["documentation"] = (
+    "https://www2.census.gov/programs-surveys/decennial/rdo/technical-documentation/special-tabulation/"
+    "CVAP_2020-2024_ACS_documentation_v1.pdf"
+)
 EXPECTED_BYTES = 70 * 1024 * 1024  # published zip is about 59 MB; used for the capacity preview only
 
 

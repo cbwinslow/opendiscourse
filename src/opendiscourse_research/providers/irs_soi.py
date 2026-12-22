@@ -9,13 +9,16 @@ from ..ingestion.base import client
 
 # tax year -> published files and the Congress the IRS states its districts are tabulated on.
 # The Congress comes from the IRS documentation guide for that year, not from our own boundaries.
+# The IRS also publishes 2017, but its guide names no Congress, so that year is left out rather than guessed.
+CONGRESS_BY_YEAR = {2018: 116, 2019: 116, 2020: 117, 2021: 117, 2022: 117, 2023: 118}
 RELEASES: dict[int, dict[str, object]] = {
-    2023: {
-        "csv": "https://www.irs.gov/pub/irs-soi/23incd.csv",
-        "guide": "https://www.irs.gov/pub/irs-soi/23incddocguide.docx",
-        "page": "https://www.irs.gov/statistics/soi-tax-stats-data-by-congressional-district-2023",
-        "congress": 118,
+    year: {
+        "csv": f"https://www.irs.gov/pub/irs-soi/{year % 100}incd.csv",
+        "guide": f"https://www.irs.gov/pub/irs-soi/{year % 100}incddocguide.docx",
+        "page": f"https://www.irs.gov/statistics/soi-tax-stats-data-by-congressional-district-{year}",
+        "congress": congress,
     }
+    for year, congress in CONGRESS_BY_YEAR.items()
 }
 EXPECTED_BYTES = 16 * 1024 * 1024  # the CSV is about 8 MB; capacity preview only
 

@@ -20,6 +20,12 @@ def boundaries(conn: psycopg.Connection, geography_type: str, vintage: int) -> d
     return {r["geoid"]: (r["geography_id"], r["boundary_id"]) for r in rows}
 
 
+def geographies(conn: psycopg.Connection, geography_type: str) -> dict[str, Any]:
+    """Map GEOID to ``geography_id`` for one geography type, whether or not it has a boundary."""
+    rows = conn.execute("SELECT geoid, geography_id FROM core.geography WHERE geography_type = %s", (geography_type,)).fetchall()
+    return {r["geoid"]: r["geography_id"] for r in rows}
+
+
 INSERT_SQL = """
 INSERT INTO fact.cvap_estimate (
     release_year, period_start, period_end, geography_id, boundary_id, line_number, line_title,

@@ -55,7 +55,7 @@ def test_request_body_uses_award_level_and_one_group() -> None:
 
 def test_unapproved_year_group_or_scope_refused() -> None:
     with pytest.raises(ValueError, match="not approved"):
-        ad.AwardDistrictConnector(fiscal_year=2010)
+        ad.AwardDistrictConnector(fiscal_year=2007)
     with pytest.raises(ValueError, match="unknown award group"):
         ad.AwardDistrictConnector(groups=("nope",))
 

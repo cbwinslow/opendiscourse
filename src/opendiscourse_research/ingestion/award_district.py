@@ -12,6 +12,8 @@ Semantics, kept explicit:
   district, so that is UNVERIFIED and recorded as such in the contract;
 * obligations (``aggregated_amount``) and outlays (``total_outlays``) are separate columns and are
   never added together;
+* every year, including 2008-2020, comes back on today's 119th-Congress district codes, so years compare on
+  one map but do not describe the districts that existed at the time;
 * rows are dated snapshots (the fetch date): a later run adds rows, never overwrites;
 * spending the publisher could not place in a district (an empty code) is reported, not loaded;
 * every returned district code must resolve to a 2024 boundary or the load fails.
@@ -41,7 +43,7 @@ from .connector import ConnectorContext
 
 SOURCE_ID = "usaspending.award_districts"
 BOUNDARY_VINTAGE = 2024
-APPROVED_YEARS = range(2021, 2026)  # operator-approved scope; each year is about 1 MB
+APPROVED_YEARS = range(2008, 2027)  # the API refuses years before FY2008; each year is about 1 MB
 
 
 class AwardDistrictError(ValueError):

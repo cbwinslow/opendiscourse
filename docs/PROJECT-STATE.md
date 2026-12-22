@@ -1,5 +1,13 @@
 # Project state and handoff
 
+**Context data widened toward 2000 (2026-12-22, operator: every dataset back to 2000 where the publisher allows).**
+- BLS: held only 2007-2016, because without a key the API answers just the first ten years of a longer request and still
+  reports success. `ingest_batch` now asks in windows from 2000 and fails if BLS shortens a range.
+- IRS SOI districts: 2018-2023 (2017 is published, but its guide names no Congress; nothing earlier is listed).
+- CVAP districts: releases 2016-2024, each linked to the Congress its file names. 2009-2015 have no district file.
+- USAspending district totals: FY2008-2026 (the API refuses earlier years), all on 119th-Congress district codes.
+- House financial disclosure indexes: 2008-2025 loaded with the existing command.
+
 **Lobbying bill links v2 and a false refresh alarm (2026-12-22).**
 - `mart_lobbying_bill_links` v2: "U.S. 232" no longer matches Senate bill 232; a Congress written next to the citation is
   used; when the text names another Congress elsewhere the citation is kept as `ambiguous_congress` and never linked.

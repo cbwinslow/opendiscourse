@@ -1193,6 +1193,7 @@ def test_bls_ingestion_upserts_monthly_measurements_with_sqlalchemy(
         "Results": {
             "series": [
                 {
+                    "seriesID": "TEST_BLS",
                     "data": [
                         {"year": "2030", "period": "M01", "value": "2.5"},
                         {"year": "2030", "period": "M13", "value": "9.9"},
