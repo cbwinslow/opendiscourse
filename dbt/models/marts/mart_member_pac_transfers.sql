@@ -11,7 +11,7 @@
 -- linked to BioGuide-identified members — NEVER name-matching.
 -- Committee names come from FEC Committee Master (family='cm') by exact cmte_id.
 -- Carries explicit reliability_tier='established', metric_version='v1', and zero verdict labels.
-{{ config(materialized='table') }}
+{{ config(materialized='table', indexes=[{'columns': ['person_id', 'cycle']}]) }}
 
 with bioguides as (
     select distinct on (person_id)
