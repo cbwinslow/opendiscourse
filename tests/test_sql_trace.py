@@ -124,10 +124,12 @@ class TestSqlSpans:
 
 @pytest.mark.db
 def test_copy_waits_for_the_server_instead_of_queueing_everything() -> None:
+    from db_cluster import cloned_database
+
     from opendiscourse_research.db import connect
 
     row = b"x" * 1000 + b"\n"
-    with connect() as conn, conn.cursor() as cur:
+    with cloned_database(), connect() as conn, conn.cursor() as cur:
         cur.execute("CREATE TEMP TABLE paced (body text) ON COMMIT DROP")
         with cur.copy("COPY paced FROM STDIN") as copy:
             for _ in range(20):
