@@ -16,6 +16,11 @@
   award and year, recipients linked by UEI only. The publisher's yearly files do not go back before 2007.
 - `mart_federal_awards_by_district` (v2) is now a view over that table; it replaces the 200-award sample in `core.document`.
 
+**Correction: 2009 business patterns were stored as 2010 (2026-12-22).**
+- On 2026-08-07 a load of 2010 also picked up the staged 2009 state and county files (that scoping bug was fixed since) and
+  stamped them 2010, so 2010 state and county sums were double and 2009 had only the nation. Relabelled by source file;
+  the retained files were right. A reload now also corrects the year. Found by comparing state, county and nation totals.
+
 **Census survey tables for every release since 2009 (2026-12-22).**
 - `load-acs --year` loads the 65 tables in `inventory/acs_core_tables.yaml` for the nation, states, counties and districts
   into `fact.acs_table_row`. Districts use the map of the Congress named in each row. Needs migration `f7a3d1c8e264`.

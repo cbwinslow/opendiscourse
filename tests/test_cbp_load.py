@@ -60,3 +60,24 @@ def test_withheld_figures_load_as_empty_in_both_file_generations(database: None,
 
     old = _load(tmp_path, 2000, [OLD, "01,001,11,A,0,0,0,2", "01,001,22,,12,30,99,4", "01,001,23,,0,5,20,1"])
     assert {k: (r["employment"], r["annual_payroll"]) for k, r in old.items()} == {"11": (None, None), "22": (12, 99), "23": (0, 20)}
+
+
+@pytest.mark.db
+def test_a_reload_corrects_the_year_and_disagreeing_levels_are_reported(database: None, tmp_path: Path) -> None:
+    lines = [NEW, "01,001,------,,G,9,G,7,G,30,4"]
+    _load(tmp_path, 2012, lines)
+    with connect() as conn:
+        conn.execute("UPDATE fact.business_pattern SET release_year = 2013 WHERE release_year = 2012")
+        conn.commit()
+    cbp_load.load_cbp({"state": "staged", "selection": {"release_year": 2012}, "canonical_load_scope": {"geography_levels": ["county"]}})
+    assert cbp_load.check_levels(2012) == {"county": 4}
+    assert cbp_load.check_levels(2013) == {}
+    with connect() as conn:
+        conn.execute("INSERT INTO core.geography (geography_type, geoid) VALUES ('state', '01') ON CONFLICT DO NOTHING")
+        conn.execute(
+            "INSERT INTO fact.business_pattern (release_year, geography_id, naics, establishments, source_artifact_id, source_member, source_ordinal) "
+            "SELECT 2012, g.geography_id, '------', 8, b.source_artifact_id, 'cbp12st.txt', 1 FROM core.geography g, fact.business_pattern b "
+            "WHERE g.geography_type = 'state' AND g.geoid = '01' AND b.release_year = 2012 LIMIT 1")
+        conn.commit()
+    with pytest.raises(ValueError, match="levels do not agree"):
+        cbp_load.check_levels(2012)

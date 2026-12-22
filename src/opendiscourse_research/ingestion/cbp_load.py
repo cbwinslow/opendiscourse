@@ -190,13 +190,31 @@ def load_cbp(plan: dict[str, Any], update: Callable[[str], None] | None = None) 
               source.artifact_id, source.source_member, source.source_ordinal
             FROM source JOIN core.geography geography ON geography.geography_type = CASE source.geography_level WHEN 'county' THEN 'county' WHEN 'state' THEN 'state' ELSE 'nation' END
               AND geography.geoid = CASE source.geography_level WHEN 'county' THEN (source.raw->>'fipstate') || (source.raw->>'fipscty') WHEN 'state' THEN source.raw->>'fipstate' ELSE 'us' END
-            ON CONFLICT (source_artifact_id, source_member, source_ordinal) DO UPDATE SET establishments = EXCLUDED.establishments,
+            ON CONFLICT (source_artifact_id, source_member, source_ordinal) DO UPDATE SET release_year = EXCLUDED.release_year, establishments = EXCLUDED.establishments,
               employment = EXCLUDED.employment, first_quarter_payroll = EXCLUDED.first_quarter_payroll, annual_payroll = EXCLUDED.annual_payroll, flags = EXCLUDED.flags""",
             (levels, artifact_ids, year),
         )
         total = cur.rowcount
         conn.commit()
     return total
+
+
+def check_levels(year: int) -> dict[str, int]:
+    """Establishments by level for one year; raises when counties, states and the nation do not agree.
+
+    A few establishments differ by design, because the nation is published separately.
+    """
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT g.geography_type AS level, sum(b.establishments)::bigint AS total FROM core.geography g "
+            "JOIN fact.business_pattern b USING (geography_id) WHERE g.geography_type IN ('county', 'state', 'nation') "
+            "AND b.release_year = %s AND b.naics = '------' AND b.legal_form IN ('', '-') GROUP BY 1",
+            (year,),
+        ).fetchall()
+    totals = {r["level"]: int(r["total"] or 0) for r in rows}
+    if totals and max(totals.values()) - min(totals.values()) > max(totals.values()) // 10_000:
+        raise ValueError(f"business patterns {year}: levels do not agree on establishments: {totals}")
+    return totals
 
 
 def load_year(year: int, update: Callable[[str], None] | None = None) -> dict[str, Any]:
@@ -225,6 +243,7 @@ def load_year(year: int, update: Callable[[str], None] | None = None) -> dict[st
         advance_plan(path, "downloaded", "staged", "staging", {"row_count": counts["staged"]})
     if state()["state"] == "staged":
         counts["loaded"] = load_cbp(state(), update)
+        counts["establishments"] = check_levels(year)
         advance_plan(path, "staged", "loaded", "load", {"fact_count": counts["loaded"]})
     counts["state"] = state()["state"]
     return counts
