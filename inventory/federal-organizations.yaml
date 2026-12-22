@@ -1,0 +1,7 @@
+# The federal bodies every member, vote and term hangs from. The ids are the Open Civic Data ids OpenStates
+# publishes for the United States, so loading an OpenStates dump later finds these rows and adds no duplicates.
+organizations:
+  - {ocd_id: ocd-organization/98590d80-8f8a-57fa-bdfc-55d778fbd88a, name: US Congress, classification: legislature, parent_id: null}
+  - {ocd_id: ocd-organization/24af4233-d9b5-5933-91b2-51d29f721037, name: House, classification: lower, parent_id: ocd-organization/98590d80-8f8a-57fa-bdfc-55d778fbd88a}
+  - {ocd_id: ocd-organization/072da2ce-df81-52c3-9cc8-323e208cdf10, name: Senate, classification: upper, parent_id: ocd-organization/98590d80-8f8a-57fa-bdfc-55d778fbd88a}
+  - {ocd_id: ocd-organization/16b52117-31a3-5f05-96a6-fd580a4f9f4d, name: President of the United States, classification: executive, parent_id: null}

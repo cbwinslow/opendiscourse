@@ -1,0 +1,34 @@
+source_id: census.acs_5
+status: loading
+coverage:
+  vintages: ["ACS 5-year releases 2009 through 2024 (every release published)"]
+  publisher_limits: >-
+    There is no 5-year release before 2009 (window 2005-2009). Some tables start later: education B15003,
+    disability and health insurance in 2012, employment status B23025 in 2011, internet use in 2017.
+    The nearest earlier source with the same subjects is the 2000 Census long form (Summary File 3), not loaded.
+grain: one row per release, place and table; estimates and margins of error as arrays in published field order
+keys:
+  person: none
+  organisation: none
+  geography: nation, state, county and congressional district by GEOID; each district row carries the map of the Congress the Census Bureau names in it
+  time: release year with the five-year window start and end
+  legislation: none
+entities: [geography]
+size_estimate_gb: "estimated 6 for 65 tables and 16 releases; the complete table set for 2021-2024 is loaded separately from bulk files"
+licence_terms: "Census Bureau API terms of service; a free key is required. The terms ask users to show a notice that the product is not endorsed or certified by the Census Bureau (unverified: not re-read for this charter)."
+storage_tier: hot
+ingest:
+  connector: acs_tables.AcsTablesConnector (research-db load-acs)
+  endpoint: https://api.census.gov/data/{year}/acs/acs5
+  resume: one zip per release is retained; a rerun reads it and inserts only missing rows
+  retry: five tries with growing waits on busy responses
+refresh: {cadence: yearly, freshness_check: "a new year in https://api.census.gov/data.json"}
+verification:
+  - district, county, state and nation counts per release
+  - 2024 district values equal those loaded independently from the bulk files
+reporting_uses: [district and county profiles, change over time between non-overlapping windows]
+risks:
+  - overlapping five-year windows are not independent yearly readings
+  - district lines change; compare districts across Congresses only through the crosswalk
+  - dollar amounts are in each release year's dollars and are not adjusted for inflation
+  - table layouts change between releases; read fields through fact.acs_table_row_field with their labels

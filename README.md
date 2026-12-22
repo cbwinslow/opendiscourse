@@ -5,20 +5,16 @@ economics, markets, crime, elections, and public-policy research.
 
 ## Quick start
 
-New to this repo? Start with `docs/getting-started.md` for a Docker-based
-walkthrough that gets a database running in minutes; see `CONTRIBUTING.md`
-for how to run tests and propose changes. The steps below are the full
-bare-metal setup this project runs in production.
-
 ```bash
-cp .env.example .env
-python -m venv .venv && source .venv/bin/activate
-pip install -e '.[analytics,spatial,ingest,search,ops]'
-research-db init-db
-research-db sync   # contacts census/fred/congress; add their API keys to .env first
-research-db status
-research-db browse
+git clone https://github.com/cbwinslow/opendiscourse.git && cd opendiscourse
+uv sync --extra ingest --extra spatial --extra marts
+cp .env.example .env            # set DATABASE_URL; `docker compose up -d` gives you a database
+uv run research-db build --list # what would load, how big, which free keys are missing
+uv run research-db build        # download and load it; run again to resume or update
 ```
+
+`docs/getting-started.md` walks through this. `build` runs the loads listed in `inventory/build.yaml` in
+dependency order; every load is also a command of its own. See `CONTRIBUTING.md` for tests and changes.
 
 No provider is contacted by `init-db`. Each ingestion run records the provider,
 dataset, request parameters, source URL, response checksum, and raw payload so

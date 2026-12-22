@@ -234,7 +234,7 @@ TERM_STAGE_COLUMNS = (
 def congress_chamber_organizations(conn: psycopg.Connection) -> tuple[UUID, UUID]:
     """The House and Senate organizations (US ``lower`` and ``upper``): exactly one of each.
 
-    They come from the OpenStates baseline. Guessing or creating one here would fork
+    ``init-db`` creates them from their published ids. Guessing or creating one here would fork
     organization identity, so a missing or ambiguous chamber is an error that names the fix.
     """
     with conn.cursor() as cur:
@@ -246,7 +246,7 @@ def congress_chamber_organizations(conn: psycopg.Connection) -> tuple[UUID, UUID
         if len(found.get(kind, [])) != 1:
             raise RuntimeError(
                 f"expected exactly one US {name} organization ({kind}), found "
-                f"{len(found.get(kind, []))}; run `research-db load-openstates-organizations`"
+                f"{len(found.get(kind, []))}; run `research-db init-db`"
             )
     return found["lower"][0], found["upper"][0]
 

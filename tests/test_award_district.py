@@ -7,6 +7,7 @@ from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
 
+import httpx
 import pytest
 from db_cluster import cloned_database
 
@@ -131,3 +132,19 @@ def test_district_without_boundary_loads_nothing(tmp_path: Path, monkeypatch: py
         run_connector(_connector(tmp_path, monkeypatch, [_row("9901"), _row("9902")]))
     with connect() as conn:
         assert conn.execute("SELECT count(*) AS n FROM fact.award_district_total").fetchone()["n"] == 0
+
+
+def test_a_temporary_refusal_is_waited_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    waits: list[float] = []
+    monkeypatch.setattr(provider.time, "sleep", waits.append)
+    answers = iter([httpx.Response(403), httpx.Response(200, json={"results": []})])
+    http = httpx.Client(transport=httpx.MockTransport(lambda request: next(answers)))
+    assert b"results" in provider.fetch(2015, "loans", "recipient_location", http=http)
+    assert waits == [60]
+
+
+def test_a_lasting_refusal_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(provider.time, "sleep", lambda seconds: None)
+    http = httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(403)))
+    with pytest.raises(httpx.HTTPStatusError):
+        provider.fetch(2015, "loans", "recipient_location", http=http)

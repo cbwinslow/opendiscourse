@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 
-from pydantic import ValidationInfo, field_validator
+from pydantic import AliasChoices, Field, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # The checkout that holds inventory/, .env and relative paths. Override with
@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     # Optional: BLS API v2 works unregistered at a lower daily rate limit.
     bls_api_key: str | None = None
     # Optional: the lobbying API answers without a key, at a lower request rate.
-    lda_api_key: str | None = None
+    lda_api_key: str | None = Field(default=None, validation_alias=AliasChoices("lda_api_key", "lda_gov_key"))
     # CourtListener (Free Law Project) REST API v4 requires a free account token.
     courtlistener_api_key: str | None = None
     # Raw artifacts belong on the large workspace partition, not alongside the

@@ -1,0 +1,61 @@
+# Everything `research-db build` loads, in dependency order. Each step is an ordinary research-db command
+# that downloads from the publisher, keeps the file, and loads it; run one by hand to load just that.
+#   profile  core < standard < full; a profile includes the smaller ones
+#   each     one command per value of {n}, newest first; this_year / this_congress / this_cycle never go stale
+#   needs    steps that must have loaded first
+#   derived  recomputed whenever a step it needs (or, with no needs, any step) has loaded something newer
+#   gaps     exit code 2 of this command means "loaded, but the publisher's set was incomplete"
+#   key      API key that must be in .env; faster_with is optional and only raises the request rate
+#   gb       rough download plus database size for the whole step; hours only where a full run was measured
+steps:
+  - {id: members, title: Members of Congress and their terms, group: people, profile: core, run: load-legislators, refresh_days: 7, gb: 0.2}
+  - {id: executives, title: Presidents and vice presidents, group: people, profile: core, run: load-executives, refresh_days: 30, gb: 0.1, gaps: true}
+  - {id: committees, title: Current committee seats, group: people, profile: core, needs: [members], run: sync-committee-membership, refresh_days: 7, gb: 0.1, gaps: true}
+  - {id: bills, title: Bills since 2003, group: congress, profile: core, needs: [members], run: "sync-billstatus --congress {n}", each: {from: this_congress, to: 108}, refresh_days: 1, gb: 12, gaps: true}
+  - {id: house-votes, title: House votes since 1990, group: congress, profile: core, needs: [members], run: "sync-votes --chamber house --congress {n}", each: {from: this_congress, to: 101}, refresh_days: 1, gb: 7, hours: 3, gaps: true}
+  - {id: senate-votes, title: Senate votes since 1989, group: congress, profile: core, needs: [members], run: "sync-votes --chamber senate --congress {n}", each: {from: this_congress, to: 101}, refresh_days: 1, gb: 2, gaps: true}
+  - {id: voteview, title: Voteview ideology scores and vote index, group: congress, profile: core, needs: [members], run: sync-voteview, refresh_days: 30, gb: 1, gaps: true}
+  - {id: district-maps, title: Current congressional and state legislative district maps, group: geography, profile: core, run: load-boundaries --package districts --year 2024, gb: 3}
+
+  - {id: bill-text, title: Bill text since 2013, group: congress, profile: standard, needs: [bills], run: "sync-bill-text --congress {n}", each: {from: this_congress, to: 113}, refresh_days: 7, gb: 5, gaps: true}
+  - {id: bills-2000, title: "Bills, 1999-2002", group: congress, profile: standard, needs: [members], key: CONGRESS_API_KEY, run: "sync-congress-bills --congress {n}", each: {from: 107, to: 106}, gb: 1, gaps: true}
+  - {id: laws, title: Public laws, group: congress, profile: standard, run: "backfill-govinfo-collection --collection PLAW --from-year {n} --to-year {n}", each: {from: this_year, to: 1995}, refresh_days: 7, gb: 1, hours: 2}
+  - {id: committee-reports, title: Committee reports, group: congress, profile: standard, run: "backfill-govinfo-collection --collection CRPT --from-year {n} --to-year {n}", each: {from: this_year, to: 1995}, refresh_days: 7, gb: 3, hours: 7.5}
+  - {id: congressional-documents, title: House and Senate documents, group: congress, profile: standard, run: "backfill-govinfo-collection --collection CDOC --from-year {n} --to-year {n}", each: {from: this_year, to: 1995}, refresh_days: 7, gb: 1, hours: 1.5}
+  - {id: historical-district-maps, title: "District maps for every Congress, 1789-2024", group: geography, profile: standard, run: load-historical-districts, gb: 6}
+  - {id: core-maps, title: "State, county, metro and ZIP-area maps, 2016-2025", group: geography, profile: standard, run: "load-boundaries --package core --year {n}", each: {from: 2025, to: 2016}, gb: 25}
+  - {id: district-crosswalk, title: How old and new districts overlap, group: geography, profile: standard, needs: [district-maps], run: load-district-crosswalk, gb: 1}
+  - {id: population, title: "Population by state and county, 2010-2025", group: economy, profile: standard, needs: [core-maps], run: load-population, gb: 0.1}
+  - {id: survey-tables, title: "Income, education, housing and more by county and district, 2009-2024", group: economy, profile: standard, needs: [district-maps, historical-district-maps, core-maps], key: CENSUS_API_KEY, run: "load-acs --year {n}", each: {from: 2024, to: 2009}, gb: 6}
+  - {id: prices-and-unemployment, title: Inflation and state unemployment since 2000, group: economy, profile: standard, faster_with: BLS_API_KEY, run: bootstrap bls-core, refresh_days: 30, gb: 0.1}
+  - {id: economic-series, title: Federal Reserve economic series, group: economy, profile: standard, key: FRED_API_KEY, run: bootstrap fred-core, refresh_days: 7, gb: 0.3}
+  - {id: treasury-rates, title: Treasury interest rates since 2000, group: economy, profile: standard, run: "bootstrap treasury-curve --year {n}", each: {from: this_year, to: 2000}, refresh_days: 7, gb: 0.1}
+  - {id: business-by-county, title: "Businesses, jobs and pay by county, 2000-2023", group: economy, profile: standard, needs: [core-maps], run: "load-business-patterns --year {n}", each: {from: 2023, to: 2000}, gb: 38}
+  - {id: business-by-district, title: "Businesses, jobs and pay by district, 2018-2023", group: economy, profile: standard, needs: [district-maps, historical-district-maps], run: "load-cbp-districts --year {n}", each: {from: 2023, to: 2018}, gb: 0.1}
+  - {id: voting-age-citizens, title: "Voting-age citizens by race and district, 2016-2024", group: elections, profile: standard, needs: [district-maps, historical-district-maps], run: "load-cvap --release {n}", each: {from: 2024, to: 2016}, gb: 0.6}
+  - {id: income-tax-by-district, title: "Income tax statistics by district, 2018-2023", group: economy, profile: standard, needs: [district-maps, historical-district-maps], run: "load-irs-soi-districts --year {n}", each: {from: 2023, to: 2018}, gb: 1}
+  - {id: awards-by-district, title: Federal award totals by district since 2008, group: spending, profile: standard, needs: [district-maps], run: "load-award-districts --fiscal-year {n} --both-scopes", each: {from: 2026, to: 2008}, refresh_days: 30, gb: 0.1, hours: 0.5}
+  - {id: campaign-summaries, title: "Candidates, committees and totals since 1980", group: money, profile: standard, needs: [members], run: "load-fec-summary --cycle {n}", each: {from: this_cycle, to: 1980, step: 2}, refresh_days: 7, gb: 3}
+  - {id: pac-money, title: PAC money to candidates since 2000, group: money, profile: standard, needs: [campaign-summaries], run: "load-fec-pas2 --cycle {n}", each: {from: this_cycle, to: 2000, step: 2}, refresh_days: 7, gb: 15}
+  - {id: financial-disclosures, title: House financial disclosure index since 2008, group: money, profile: standard, run: "load-house-fd --year {n}", each: {from: this_year, to: 2008}, refresh_days: 7, gb: 0.1}
+  - {id: nonprofits, title: "Nonprofit tax returns, index since 2017", group: organizations, profile: standard, run: "load-irs-990 --year {n} --all-rows", each: {from: this_year, to: 2017}, refresh_days: 30, gb: 5}
+
+  - {id: lobbying, title: Federal lobbying filings since 1999, group: money, profile: full, faster_with: LDA_API_KEY, run: "load-senate-lda --year {n} --full-year", each: {from: this_year, to: 1999}, refresh_days: 7, gb: 25, gaps: true}
+  - {id: jobs-by-district, title: "Where people live and work by district, 2002-2024", group: economy, profile: full, needs: [district-maps], run: load-lodes --all, gb: 21, gaps: true}
+  - {id: hearings, title: Committee hearings since 1993, group: congress, profile: full, run: "load-govinfo-hearings --year {n} --full-year", each: {from: this_year, to: 1993}, refresh_days: 7, gb: 5, hours: 12.5}
+  - {id: floor-debates, title: Congressional Record since 1994, group: congress, profile: full, run: "backfill-govinfo-record --from-year {n} --to-year {n}", each: {from: this_year, to: 1994}, refresh_days: 7, gb: 15, hours: 18}
+  - {id: old-bill-text, title: "Bill text, 1993-2012", group: congress, profile: full, needs: [bills], run: "backfill-govinfo-collection --collection BILLS --from-year {n} --to-year {n}", each: {from: 2012, to: 1993}, gb: 8}
+  - {id: old-bills, title: "Bills, 1973-1998", group: congress, profile: full, needs: [members], key: CONGRESS_API_KEY, run: "sync-congress-bills --congress {n}", each: {from: 105, to: 93}, gb: 5, gaps: true}
+  - {id: small-area-maps, title: "Tract, block group and place maps, 2020", group: geography, profile: full, run: load-boundaries --package small-areas --year 2020, gb: 8}
+
+  - {id: vote-links, title: Link votes to their bills, group: derived, profile: core, derived: true, needs: [bills, house-votes, senate-votes], run: link-vote-bills}
+  - {id: vote-kinds, title: Sort votes by kind, group: derived, profile: core, derived: true, needs: [house-votes, senate-votes], run: classify-votes}
+  - {id: bill-sections, title: Split bill text into searchable sections, group: derived, profile: standard, derived: true, needs: [bill-text], run: chunk-bills, gb: 10, gaps: true}
+  - {id: summaries, title: Summary tables for reports, group: derived, profile: core, derived: true, run: build-marts, gb: 1, gaps: true}
+
+# Loaded on the project's own server but not rebuilt by this command yet. Shown by `build --list`.
+not_included:
+  - The other thousand Census survey tables (ACS 2021-2024) - the chosen 65 load; the rest need the table picker
+  - State legislatures (OpenStates) - restored from a monthly database dump, see docs/runbook.md
+  - Individual federal awards, court opinions and New York City laws - small samples only
+  - 2020 census block-level tables (DHC) - still need the separate ingest dhc-bulk commands

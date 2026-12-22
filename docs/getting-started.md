@@ -1,60 +1,80 @@
-# Getting Started
+# Getting started
 
-This is the fastest path to a working local OpenDiscourse database. It uses
-the Docker Compose Postgres service, not the bare-metal production setup
-described in `README.md`.
+Clone the repository, start a database, run one command. It downloads from the official publishers,
+keeps every downloaded file, loads the database, and builds the summary tables.
 
-## 1. Clone and configure
+You need [git](https://git-scm.com), [uv](https://docs.astral.sh/uv/), and either Docker or your own
+PostgreSQL 17 with PostGIS.
+
+## 1. Clone and install
 
 ```bash
 git clone https://github.com/cbwinslow/opendiscourse.git
 cd opendiscourse
+uv sync --extra ingest --extra spatial --extra marts
 cp .env.example .env
 ```
 
-Open `.env` and point `DATABASE_URL` at the Docker Compose database instead
-of the bare-metal default:
+## 2. Start a database
 
-```
-DATABASE_URL=postgresql://research:change-me@localhost:5433/opendiscourse
-```
-
-Leave `POSTGRES_*`, `OD_LAKE_ROOT`, and `DATA_ROOT` at their defaults for a
-first run — they already point at a `./data-lake` folder inside this
-checkout, which Docker creates automatically.
-
-## 2. Start Postgres
+With Docker:
 
 ```bash
 docker compose up -d
 ```
 
-## 3. Install and initialize
+Then set this line in `.env` (the password is `POSTGRES_PASSWORD` from the same file):
 
-```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -e '.[analytics,spatial,ingest]'
-research-db init-db
+```
+DATABASE_URL=postgresql://research:change-me@localhost:5433/opendiscourse
 ```
 
-`init-db` only creates schema and seeds the catalog of *known* datasets — it
-never contacts a provider or downloads data.
+With your own PostgreSQL 17 + PostGIS server, set `DATABASE_URL` to an empty database there instead.
 
-## 4. Explore
+Downloads go to `./data-lake` in the checkout. For the larger profiles, point `DATA_ROOT` in `.env` at a
+bigger disk first.
+
+## 3. See what would load, then load it
 
 ```bash
-research-db status   # catalog-ready datasets vs. registered-but-unimplemented
-research-db browse    # interactive catalog browser
+uv run research-db build --list                   # sizes and missing keys; loads nothing
+uv run research-db build                          # members, bills, votes, district maps
+uv run research-db build --profile standard       # adds bill text, money, business, population, maps
+uv run research-db build --profile full           # adds lobbying, hearings, floor debates, older bills
+```
+
+- **Stopping is safe.** Run the same command again and it skips what is finished.
+- **Updating is the same command.** The newest year or Congress is loaded again once it is out of date.
+- **One failure does not stop the rest.** Failed and skipped steps are listed at the end.
+- **Just one subject:** `--only money`, `--only bills`. Whatever a step needs is added for you.
+
+`--list` prints a rough size for every step. The full profile takes days, mostly because the publishers
+limit how fast they can be asked. `inventory/build.yaml` is the whole list, in order, and says what this
+command does not rebuild yet.
+
+## 4. API keys
+
+All are free, and only the steps marked `NEEDS` in `build --list` require one. Put them in `.env`:
+
+| Key | Used for | Sign up |
+|---|---|---|
+| `CENSUS_API_KEY` | income, education, housing and other survey tables | <https://api.census.gov/data/key_signup.html> |
+| `CONGRESS_API_KEY` | bills before 2003 | <https://api.congress.gov/sign-up/> |
+| `FRED_API_KEY` | Federal Reserve economic series | <https://fred.stlouisfed.org/docs/api/api_key.html> |
+| `LDA_API_KEY` | optional: much faster lobbying download | <https://lda.gov/api/register/> |
+| `BLS_API_KEY` | optional: higher limits for inflation and jobs | <https://data.bls.gov/registrationEngine/> |
+
+## 5. Look at the data
+
+```bash
+uv run research-db loaded                         # what is in the database
+uv run research-db entity-profile --person bioguide:S000148
+uv run research-db export --help                  # CSV and Parquet exports
 ```
 
 ## Next steps
 
-- Download Congress bills, members, and votes: `docs/download-congress.md`
-- Full adapter-by-adapter command reference: `README.md`
-- How to add a new data source: `docs/adding-a-provider.md`
-- How to propose a change: `CONTRIBUTING.md`
-- If you're using an AI coding assistant on this repo, read `AGENTS.md`
-  (`CLAUDE.md` is a pointer to it).
-- Running this for real, not local exploration: see the bare-metal
-  PostgreSQL setup in `README.md`. Docker Compose here is a development
-  convenience only.
+- Each Congress loader in detail: `docs/download-congress.md`
+- Exports and what the numbers do and do not mean: `docs/citizen-checkout.md`
+- Adding a source: `docs/adding-a-provider.md`; proposing a change: `CONTRIBUTING.md`
+- Running a permanent server: `README.md`. AI coding assistants: `AGENTS.md`.

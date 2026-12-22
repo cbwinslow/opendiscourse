@@ -587,11 +587,9 @@ def upsert_congress_person(member: dict[str, Any], conn: Any | None = None) -> s
     return person_id
 
 
-def sync_openstates_federal_organizations(conn: Any) -> int:
-    """Seed canonical federal organizations from the read-only OpenStates baseline."""
+def upsert_federal_organizations(conn: Any, organizations: list[dict[str, Any]]) -> int:
+    """Add federal organizations that are missing, matched by their Open Civic Data id."""
     with conn.cursor() as cur:
-        cur.execute(_query("openstates_federal_organizations"))
-        organizations = cur.fetchall()
         for organization in organizations:
             cur.execute(
                 _query("upsert_organization_by_ocd"),
@@ -604,13 +602,21 @@ def sync_openstates_federal_organizations(conn: Any) -> int:
                             "canonical_baseline": "openstates",
                             "openstates_ocd_id": organization["ocd_id"],
                             "parent_ocd_id": organization["parent_id"],
-                            "openstates_extras": organization["extras"] or {},
+                            "openstates_extras": organization.get("extras") or {},
                         }
                     ),
                 },
             )
             assert cur.fetchone() is not None
     return len(organizations)
+
+
+def sync_openstates_federal_organizations(conn: Any) -> int:
+    """Seed canonical federal organizations from the read-only OpenStates baseline."""
+    with conn.cursor() as cur:
+        cur.execute(_query("openstates_federal_organizations"))
+        organizations = cur.fetchall()
+    return upsert_federal_organizations(conn, organizations)
 
 
 def load_openstates_votes(

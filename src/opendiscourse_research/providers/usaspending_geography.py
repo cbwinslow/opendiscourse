@@ -21,6 +21,8 @@ AWARD_GROUPS: dict[str, tuple[str, ...]] = {
     "other": ("09", "11"),
 }
 SCOPES = ("place_of_performance", "recipient_location")
+# The publisher answers 403 for a while after many requests, then accepts the same request again.
+REFUSED_WAIT_SECONDS = 60
 APPROX_BYTES_PER_CALL = 200 * 1024  # about 442 district rows; capacity preview only
 
 
@@ -50,6 +52,9 @@ def fetch(fiscal_year: int, group: str, scope: str, *, http: httpx.Client | None
                 continue
             if resp.status_code in (429, 500, 502, 503, 504) and attempt < 3:
                 time.sleep(2 ** attempt)
+                continue
+            if resp.status_code == 403 and attempt < 3:
+                time.sleep(REFUSED_WAIT_SECONDS * (attempt + 1))
                 continue
             resp.raise_for_status()
             payload = resp.json()

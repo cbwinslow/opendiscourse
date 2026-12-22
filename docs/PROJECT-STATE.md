@@ -1,5 +1,18 @@
 # Project state and handoff
 
+**Census survey tables for every release since 2009 (2026-12-22).**
+- `load-acs --year` loads the 65 tables in `inventory/acs_core_tables.yaml` for the nation, states, counties and districts
+  into `fact.acs_table_row`. Districts use the map of the Congress named in each row. Needs migration `f7a3d1c8e264`.
+
+**One command rebuilds the database (2026-12-22).**
+- `research-db build [--profile core|standard|full] [--only X] [--list]` runs `inventory/build.yaml` in order. The command
+  ledger (`ingest.command_run`) is its memory: finished commands are skipped, the newest period is refreshed when old.
+- New one-step commands: `load-boundaries`, `load-population`, `load-district-crosswalk`, `build-marts`.
+- `init-db` now creates Congress, House, Senate and the presidency from their published ids. Until now they came only from
+  an OpenStates dump, so no member, bill link or vote could load on a new machine.
+- Checked from a clean clone against an empty container database. Not covered yet: ACS, OpenStates, DHC (listed in the manifest).
+- A new source is finished only when it has a step in `inventory/build.yaml`.
+
 **Phase 9 — Dark Investigative Newsroom Explorer, Read-Only API & MCP Server, Search Indexes & 24-Cycle PAC Coverage (2026-12-22, PRs #256, #257, and Phase 9C):**
 - **PostgreSQL 17 search extensions & indexes (PR #256):** Accepted `docs/adr/0008-search-extensions-and-explorer-architecture.md` (portable contrib `pg_trgm`, `unaccent`, `btree_gin`, `btree_gist`, `pg_stat_statements` vs. optional `pg_duckdb`, `pg_search`, `pgvector`, Apache AGE). Applied Alembic revision `e4b7c2d9a153` live on port `5434`; live search latency verified under 150 ms (`search_person` 5.6 ms, `search_org` 9.9 ms, `search_bill` 22.4 ms, `stats` 39.7 ms, `search_clauses` 126.1 ms).
 - **Read-only FastAPI backend & Warehouse MCP server (PR #256):** Shipped `uv run research-db serve` (`src/opendiscourse_research/web/api.py`, session-level `default_transaction_read_only=on`, optional provider-neutral `POST /api/brief` over any OpenAI-compatible endpoint) and `uv run research-db mcp-serve` (`src/opendiscourse_research/web/mcp_server.py`, zero-dependency stdio JSON-RPC 2.0 exposing 6 allowlisted read-only tools).
