@@ -1,0 +1,290 @@
+"""Unit, FastAPI TestClient, and MCP stdio tests for the Investigative Explorer."""
+
+from __future__ import annotations
+
+import io
+import json
+from contextlib import contextmanager
+from typing import Any
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from opendiscourse_research.web import api, brief, mcp_server, queries
+
+
+class _FakeResult:
+    def __init__(self, rows: list[dict[str, Any]]) -> None:
+        self._rows = rows
+
+    def fetchone(self) -> dict[str, Any] | None:
+        return self._rows[0] if self._rows else None
+
+    def fetchall(self) -> list[dict[str, Any]]:
+        return list(self._rows)
+
+
+class _FakeConn:
+    """In-memory stub implementing ``execute(sql, params)`` for deterministic tests."""
+
+    def __init__(self, responses: list[list[dict[str, Any]]]) -> None:
+        self._responses = list(responses)
+        self.calls: list[tuple[str, tuple[Any, ...]]] = []
+
+    def execute(self, sql: str, params: tuple[Any, ...] = ()) -> _FakeResult:
+        self.calls.append((sql, params))
+        if not self._responses:
+            return _FakeResult([])
+        return _FakeResult(self._responses.pop(0))
+
+
+def _factory(responses: list[list[dict[str, Any]]]):
+    conn = _FakeConn(responses)
+
+    @contextmanager
+    def _open():
+        yield conn
+
+    return _open, conn
+
+
+@pytest.mark.unit
+def test_parse_bill_query_and_congress_url() -> None:
+    assert queries.parse_bill_query("H.R. 1") == (None, "hr", "1")
+    assert queries.parse_bill_query("119 S. 25") == (119, "s", "25")
+    assert queries.parse_bill_query("hjres 12") == (None, "hjres", "12")
+    assert queries.parse_bill_query("medicare spending") is None
+    assert (
+        queries.congress_gov_bill_url(119, "hr", "1")
+        == "https://www.congress.gov/bill/119th-congress/house-bill/1"
+    )
+    assert queries.congress_gov_bill_url("119", "unknown", "1") is None
+
+
+@pytest.mark.unit
+def test_api_health_and_stats() -> None:
+    open_conn, _ = _factory(
+        [
+            [
+                {
+                    "people_count": 26569,
+                    "federal_members_count": 1533,
+                    "organizations_count": 922723,
+                    "bills_count": 160000,
+                    "member_votes_estimate": 31000000,
+                    "campaign_finance_rows": 10455,
+                    "campaign_finance_total_receipts": 25360000000.0,
+                    "pac_transfer_rows": 1760700,
+                    "nonprofit_organizations_count": 916393,
+                    "nonprofit_filings_count": 5864872,
+                    "lobbying_filings_count": 2000,
+                    "federal_awards_count": 1437,
+                    "bill_clauses_estimate": 943322,
+                }
+            ]
+        ]
+    )
+    client = TestClient(api.create_app(conn_factory=open_conn))
+
+    health = client.get("/api/health")
+    assert health.status_code == 200
+    assert health.json() == {"status": "ok", "read_only": True}
+
+    stats = client.get("/api/stats")
+    assert stats.status_code == 200
+    body = stats.json()
+    assert body["counts"]["organizations_count"] == 922723
+    assert body["coverage_notes"]
+
+
+@pytest.mark.unit
+def test_api_search_rejects_invalid_type_and_returns_canonical_ids() -> None:
+    open_conn, _ = _factory(
+        [
+            [
+                {
+                    "person_id": "11111111-1111-1111-1111-111111111111",
+                    "full_name": "Nancy Pelosi",
+                    "primary_namespace": "bioguide",
+                    "primary_external_id": "P000197",
+                    "career_recorded_votes": 18000,
+                    "career_bills_sponsored": 120,
+                    "fec_total_receipts": 50000000.0,
+                    "fec_cycles_reported": 19,
+                    "reliability_tier": "established",
+                }
+            ]
+        ]
+    )
+    client = TestClient(api.create_app(conn_factory=open_conn))
+
+    bad = client.get("/api/search", params={"q": "pelosi", "type": "invalid"})
+    assert bad.status_code == 400
+
+    ok = client.get("/api/search", params={"q": "pelosi", "type": "person"})
+    assert ok.status_code == 200
+    data = ok.json()
+    assert data["total_results"] == 1
+    assert data["people"][0]["primary_namespace"] == "bioguide"
+    assert data["people"][0]["primary_external_id"] == "P000197"
+
+
+@pytest.mark.unit
+def test_api_person_dossier_and_csv_export() -> None:
+    responses = [
+        [{"person_id": "11111111-1111-1111-1111-111111111111"}],  # resolve
+        [{"person_id": "11111111-1111-1111-1111-111111111111", "full_name": "Nancy Pelosi"}],  # person
+        [{"namespace": "bioguide", "external_id": "P000197"}],  # identifiers
+        [{"bioguide_id": "P000197", "full_name": "Nancy Pelosi", "fec_total_receipts": 50000000}],  # overview
+        [],  # voting_profiles
+        [],  # legislative_profiles
+        [{"cycle": 2024, "fec_candidate_id": "H8CA05035", "total_receipts": 1000000, "reliability_tier": "established"}],  # cf
+        [
+            {
+                "distinct_pacs": 50,
+                "direct_contributions": 200000,
+                "outside_spending_support": 50000,
+                "outside_spending_oppose": 120000,
+                "reliability_tier": "established",
+            }
+        ],  # pac_summary
+        [],  # pac_transfers
+        [],  # committees
+        [
+            {
+                "bill_id": "22222222-2222-2222-2222-222222222222",
+                "jurisdiction": "us",
+                "legislative_session": "119",
+                "bill_type": "hr",
+                "bill_number": "1",
+                "title": "Sample Act",
+                "introduced_date": "2025-01-10",
+                "role": "sponsor",
+            }
+        ],  # sponsored_bills
+        [],  # recent_votes
+    ]
+    open_conn, _ = _factory(responses)
+    client = TestClient(api.create_app(conn_factory=open_conn))
+
+    resp = client.get("/api/person/bioguide/P000197")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["status"] == "resolved"
+    assert body["pac_summary"]["direct_contributions"] == 200000
+    assert body["pac_summary"]["outside_spending_support"] == 50000
+    assert body["pac_summary"]["outside_spending_oppose"] == 120000
+    assert body["sponsored_bills"][0]["canonical_url"] == "https://www.congress.gov/bill/119th-congress/house-bill/1"
+
+    open_conn_csv, _ = _factory(responses)
+    client_csv = TestClient(api.create_app(conn_factory=open_conn_csv))
+    csv_resp = client_csv.get("/api/person/bioguide/P000197/export", params={"format": "csv"})
+    assert csv_resp.status_code == 200
+    assert "text/csv" in csv_resp.headers["content-type"]
+    assert "Sample Act" in csv_resp.text
+
+
+@pytest.mark.unit
+def test_api_person_unresolved_returns_404() -> None:
+    open_conn, _ = _factory([[]])
+    client = TestClient(api.create_app(conn_factory=open_conn))
+    resp = client.get("/api/person/bioguide/DOESNOTEXIST")
+    assert resp.status_code == 404
+
+
+@pytest.mark.unit
+def test_ai_brief_unconfigured_degrades_gracefully() -> None:
+    unconfigured = brief.AIConfig(base_url=None, model=None, api_key=None)
+    result = brief.generate_brief(
+        "person",
+        {"person": {"full_name": "Test"}, "timeline": [{"canonical_url": "https://www.congress.gov/bill/119th-congress/house-bill/1"}]},
+        config=unconfigured,
+    )
+    assert result["configured"] is False
+    assert result["markdown"] is None
+    assert result["sources"] == ["https://www.congress.gov/bill/119th-congress/house-bill/1"]
+
+
+@pytest.mark.unit
+def test_ai_brief_configured_calls_openai_compatible_endpoint() -> None:
+    captured: dict[str, Any] = {}
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        captured["url"] = str(request.url)
+        captured["auth"] = request.headers.get("Authorization")
+        captured["body"] = json.loads(request.content.decode())
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": "## Brief\nVerified fact [1]."}}]},
+        )
+
+    transport = httpx.MockTransport(_handler)
+    with httpx.Client(transport=transport) as http_client:
+        cfg = brief.AIConfig(
+            base_url="http://127.0.0.1:11434/v1",
+            model="llama3.1",
+            api_key="test-token",
+        )
+        result = brief.generate_brief(
+            "person",
+            {"person": {"full_name": "Test"}, "coverage_notes": ["note"]},
+            question="Summarize campaign finance",
+            config=cfg,
+            http_client=http_client,
+        )
+
+    assert result["configured"] is True
+    assert result["model"] == "llama3.1"
+    assert "Verified fact [1]." in result["markdown"]
+    assert captured["url"] == "http://127.0.0.1:11434/v1/chat/completions"
+    assert captured["auth"] == "Bearer test-token"
+    assert "NEVER use verdict" in captured["body"]["messages"][0]["content"]
+
+
+@pytest.mark.unit
+def test_mcp_server_protocol_and_tools() -> None:
+    open_conn, _ = _factory([[{"people_count": 100, "organizations_count": 200}]])
+    requests_ndjson = "\n".join(
+        [
+            json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}),
+            json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+            json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}),
+            json.dumps(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 3,
+                    "method": "tools/call",
+                    "params": {"name": "get_warehouse_stats", "arguments": {}},
+                }
+            ),
+            json.dumps(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 4,
+                    "method": "tools/call",
+                    "params": {"name": "drop_tables", "arguments": {}},
+                }
+            ),
+        ]
+    )
+    out = io.StringIO()
+    mcp_server.serve_stdio(stdin=io.StringIO(requests_ndjson), stdout=out, conn_factory=open_conn)
+    lines = [json.loads(line) for line in out.getvalue().strip().splitlines()]
+
+    assert len(lines) == 4  # notifications/initialized produces no response
+    assert lines[0]["result"]["serverInfo"]["name"] == "opendiscourse-warehouse"
+    tool_names = {t["name"] for t in lines[1]["result"]["tools"]}
+    assert tool_names == {
+        "get_warehouse_stats",
+        "search_entities",
+        "get_person_dossier",
+        "get_organization_dossier",
+        "get_bill_dossier",
+        "search_bill_clauses",
+    }
+    assert lines[2]["result"]["isError"] is False
+    payload = json.loads(lines[2]["result"]["content"][0]["text"])
+    assert payload["counts"]["organizations_count"] == 200
+    assert lines[3]["result"]["isError"] is True
+    assert "Unknown tool" in lines[3]["result"]["content"][0]["text"]

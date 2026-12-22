@@ -1,0 +1,285 @@
+"""Read-only Model Context Protocol (MCP) stdio server for the OpenDiscourse warehouse.
+
+Exposes the exact same allowlisted, read-only, identifier-keyed query layer as
+the Investigative Explorer API over standard MCP JSON-RPC 2.0 (newline-delimited
+JSON on stdin/stdout), with zero third-party MCP SDK dependencies so any citizen
+can connect Claude, ChatGPT, Gemini, Cursor, or Codex via::
+
+    uv run research-db mcp-serve
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from collections.abc import Callable
+from contextlib import AbstractContextManager
+from typing import Any, TextIO
+
+from . import queries
+
+SERVER_INFO = {
+    "name": "opendiscourse-warehouse",
+    "version": "0.1.0",
+}
+
+PROTOCOL_VERSION = "2024-11-05"
+
+ConnFactory = Callable[[], AbstractContextManager[queries.ReadOnlyConnection]]
+
+TOOLS: list[dict[str, Any]] = [
+    {
+        "name": "get_warehouse_stats",
+        "description": (
+            "Return live OpenDiscourse warehouse coverage counts (people, federal members, "
+            "organizations, bills, votes, campaign finance, PAC transfers, IRS 990 nonprofits, "
+            "Senate LDA lobbying, USAspending federal awards, and GovInfo bill clauses)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "search_entities",
+        "description": (
+            "Search canonical politicians, organizations, bills, and bill clauses. "
+            "Returns official identifiers (bioguide, ein, uei, senate_lda_registrant, "
+            "senate_lda_client, ocd, or federal bill keys) for follow-up dossier lookups."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "q": {"type": "string", "description": "Search query (name, official ID, or bill citation)."},
+                "type": {
+                    "type": "string",
+                    "enum": ["all", "person", "organization", "bill", "clause"],
+                    "default": "all",
+                },
+                "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 25},
+            },
+            "required": ["q"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "get_person_dossier",
+        "description": (
+            "Retrieve a complete, identifier-keyed politician dossier (overview, voting profile, "
+            "1980-2026 campaign finance, separated PAC direct contributions vs. outside spending "
+            "supporting/opposing, committees, sponsored bills, recent votes, and dated timeline)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "namespace": {"type": "string", "description": "Identifier namespace, e.g. 'bioguide' or 'fec'."},
+                "external_id": {"type": "string", "description": "Official identifier, e.g. 'P000197'."},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 250, "default": 50},
+            },
+            "required": ["namespace", "external_id"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "get_organization_dossier",
+        "description": (
+            "Retrieve a complete, identifier-keyed organization dossier (IRS Form 990 history, "
+            "Senate LDA lobbying filings and bill links, USAspending federal awards, and timeline)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "namespace": {
+                    "type": "string",
+                    "description": "Identifier namespace, e.g. 'ein', 'uei', 'senate_lda_registrant', 'senate_lda_client'.",
+                },
+                "external_id": {"type": "string", "description": "Official organization identifier."},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 250, "default": 50},
+            },
+            "required": ["namespace", "external_id"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "get_bill_dossier",
+        "description": (
+            "Retrieve a federal bill dossier (overview, sponsors, actions, roll-call votes, "
+            "Senate LDA lobbying links, GovInfo clauses, and extracted U.S.C./Pub. L./dollar citations)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "congress": {"type": "integer", "minimum": 1, "description": "Congress number, e.g. 119."},
+                "bill_type": {"type": "string", "description": "Bill type, e.g. 'hr', 's', 'hjres'."},
+                "bill_number": {"type": "string", "description": "Bill number, e.g. '1'."},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 250, "default": 50},
+            },
+            "required": ["congress", "bill_type", "bill_number"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "search_bill_clauses",
+        "description": (
+            "Full-text search across GovInfo federal bill clauses with highlighted excerpts, "
+            "section headings, and primary-source links."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "q": {"type": "string", "description": "Full-text search query."},
+                "congress": {"type": "integer", "minimum": 1, "description": "Optional Congress filter."},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 25},
+            },
+            "required": ["q"],
+            "additionalProperties": False,
+        },
+    },
+]
+
+
+def call_tool(
+    name: str,
+    arguments: dict[str, Any] | None,
+    *,
+    conn_factory: ConnFactory | None = None,
+) -> dict[str, Any]:
+    """Dispatch one allowlisted read-only warehouse tool call."""
+    args = arguments or {}
+    open_conn: ConnFactory = conn_factory or queries.connect_readonly
+
+    with open_conn() as conn:
+        if name == "get_warehouse_stats":
+            return queries.get_warehouse_stats(conn)
+        if name == "search_entities":
+            return queries.search_entities(
+                conn,
+                str(args.get("q", "")),
+                entity_type=str(args.get("type", "all")),
+                limit=int(args.get("limit", 25)),
+            )
+        if name == "get_person_dossier":
+            return queries.get_person_dossier(
+                conn,
+                str(args.get("namespace", "")),
+                str(args.get("external_id", "")),
+                limit=int(args.get("limit", 50)),
+            )
+        if name == "get_organization_dossier":
+            return queries.get_organization_dossier(
+                conn,
+                str(args.get("namespace", "")),
+                str(args.get("external_id", "")),
+                limit=int(args.get("limit", 50)),
+            )
+        if name == "get_bill_dossier":
+            return queries.get_bill_dossier(
+                conn,
+                int(args["congress"]),
+                str(args.get("bill_type", "")),
+                str(args.get("bill_number", "")),
+                limit=int(args.get("limit", 50)),
+            )
+        if name == "search_bill_clauses":
+            congress_val = args.get("congress")
+            return queries.search_bill_clauses(
+                conn,
+                str(args.get("q", "")),
+                congress=int(congress_val) if congress_val is not None else None,
+                limit=int(args.get("limit", 25)),
+            )
+    raise KeyError(f"Unknown tool: {name}")
+
+
+def handle_jsonrpc_message(
+    message: dict[str, Any],
+    *,
+    conn_factory: ConnFactory | None = None,
+) -> dict[str, Any] | None:
+    """Process one MCP JSON-RPC 2.0 request and return a response dict (or None for notifications)."""
+    method = message.get("method")
+    msg_id = message.get("id")
+    params = message.get("params") or {}
+
+    if method == "notifications/initialized":
+        return None
+
+    if method == "initialize":
+        return {
+            "jsonrpc": "2.0",
+            "id": msg_id,
+            "result": {
+                "protocolVersion": PROTOCOL_VERSION,
+                "capabilities": {"tools": {}},
+                "serverInfo": SERVER_INFO,
+            },
+        }
+
+    if method == "ping":
+        return {"jsonrpc": "2.0", "id": msg_id, "result": {}}
+
+    if method == "tools/list":
+        return {"jsonrpc": "2.0", "id": msg_id, "result": {"tools": TOOLS}}
+
+    if method == "tools/call":
+        tool_name = str(params.get("name") or "")
+        arguments = params.get("arguments") or {}
+        try:
+            data = call_tool(tool_name, arguments, conn_factory=conn_factory)
+            return {
+                "jsonrpc": "2.0",
+                "id": msg_id,
+                "result": {
+                    "content": [{"type": "text", "text": json.dumps(data, indent=2)}],
+                    "isError": False,
+                },
+            }
+        except (KeyError, ValueError, TypeError) as exc:
+            return {
+                "jsonrpc": "2.0",
+                "id": msg_id,
+                "result": {
+                    "content": [{"type": "text", "text": json.dumps({"error": str(exc)})}],
+                    "isError": True,
+                },
+            }
+
+    if msg_id is None:
+        return None
+
+    return {
+        "jsonrpc": "2.0",
+        "id": msg_id,
+        "error": {"code": -32601, "message": f"Method not found: {method}"},
+    }
+
+
+def serve_stdio(
+    *,
+    stdin: TextIO | None = None,
+    stdout: TextIO | None = None,
+    conn_factory: ConnFactory | None = None,
+) -> None:
+    """Run the MCP JSON-RPC 2.0 stdio loop until EOF."""
+    in_stream = stdin or sys.stdin
+    out_stream = stdout or sys.stdout
+    for raw_line in in_stream:
+        line = raw_line.strip()
+        if not line:
+            continue
+        try:
+            message = json.loads(line)
+        except json.JSONDecodeError as exc:
+            err = {
+                "jsonrpc": "2.0",
+                "id": None,
+                "error": {"code": -32700, "message": f"Parse error: {exc}"},
+            }
+            out_stream.write(json.dumps(err) + "\n")
+            out_stream.flush()
+            continue
+        response = handle_jsonrpc_message(message, conn_factory=conn_factory)
+        if response is not None:
+            out_stream.write(json.dumps(response) + "\n")
+            out_stream.flush()

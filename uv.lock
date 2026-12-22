@@ -1434,6 +1434,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
+    { name = "fastapi" },
     { name = "geoalchemy2" },
     { name = "httpx" },
     { name = "psycopg", extra = ["binary"] },
@@ -1443,6 +1444,7 @@ dependencies = [
     { name = "sqlmodel" },
     { name = "tenacity" },
     { name = "typer" },
+    { name = "uvicorn" },
 ]
 
 [package.optional-dependencies]
@@ -1493,6 +1495,7 @@ requires-dist = [
     { name = "alembic", specifier = ">=1.14,<2" },
     { name = "dlt", extras = ["postgres"], marker = "extra == 'ingest'", specifier = ">=1.29,<2" },
     { name = "duckdb", marker = "extra == 'analytics'", specifier = ">=1.2,<2" },
+    { name = "fastapi", specifier = ">=0.115,<1" },
     { name = "fredapi", marker = "extra == 'fred'", specifier = ">=0.5,<1" },
     { name = "geoalchemy2", specifier = ">=0.17,<1" },
     { name = "geopandas", marker = "extra == 'spatial'", specifier = ">=1,<2" },
@@ -1512,6 +1515,7 @@ requires-dist = [
     { name = "tenacity", specifier = ">=8.3,<10" },
     { name = "textual", marker = "extra == 'browser'", specifier = ">=0.85,<9" },
     { name = "typer", specifier = ">=0.12,<1" },
+    { name = "uvicorn", specifier = ">=0.30,<1" },
 ]
 provides-extras = ["analytics", "spatial", "fred", "ingest", "browser", "search", "ops"]
 

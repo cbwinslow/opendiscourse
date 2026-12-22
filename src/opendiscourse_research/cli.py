@@ -2765,5 +2765,24 @@ def openstates_dump(
         typer.echo(path)
 
 
+@app.command("serve")
+def serve(
+    host: str = typer.Option("127.0.0.1", help="Host interface to bind."),
+    port: int = typer.Option(8080, min=1, max=65535, help="Port to listen on."),
+) -> None:
+    """Start the read-only Investigative Explorer web server and JSON API."""
+    from .web.api import run_server
+
+    run_server(host=host, port=port)
+
+
+@app.command("mcp-serve")
+def mcp_serve() -> None:
+    """Start the read-only Warehouse MCP server over stdio for AI agents."""
+    from .web.mcp_server import serve_stdio
+
+    serve_stdio()
+
+
 if __name__ == "__main__":
     app()
