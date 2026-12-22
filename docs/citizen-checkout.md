@@ -5,6 +5,9 @@ downloaded from its original government endpoint into **your** `DATA_ROOT`, inve
 (checksummed artifact registry), loaded into the data model, summarised by a mart, and
 exported. Nothing reads a machine-specific path.
 
+`docs/getting-started.md` loads everything with one command (`research-db build`). The commands below load
+one source at a time.
+
 ```bash
 # 1. Setup: Postgres 17 + PostGIS, then point the tool at it and at a data folder.
 uv sync --extra ingest --extra spatial   # Excel and shapefile readers, needed by several loaders

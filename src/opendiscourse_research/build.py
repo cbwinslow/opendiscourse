@@ -147,7 +147,8 @@ def finished_commands() -> dict[tuple[str, ...], tuple[int, datetime]]:
 
 def newest_input(step: Step, by_id: dict[str, Step], finished: dict[tuple[str, ...], tuple[int, datetime]]) -> datetime | None:
     """When anything a derived step is computed from was last loaded."""
-    times = [finished[c][1] for need in step.needs if need in by_id for c in by_id[need].commands if c in finished]
+    sources = step.needs or [other for other in by_id if other != step.id]  # no needs: computed from everything
+    times = [finished[c][1] for need in sources if need in by_id for c in by_id[need].commands if c in finished]
     return max(times, default=None)
 
 

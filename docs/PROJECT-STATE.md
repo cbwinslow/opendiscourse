@@ -1,5 +1,14 @@
 # Project state and handoff
 
+**One command rebuilds the database (2026-12-22).**
+- `research-db build [--profile core|standard|full] [--only X] [--list]` runs `inventory/build.yaml` in order. The command
+  ledger (`ingest.command_run`) is its memory: finished commands are skipped, the newest period is refreshed when old.
+- New one-step commands: `load-boundaries`, `load-population`, `load-district-crosswalk`, `build-marts`.
+- `init-db` now creates Congress, House, Senate and the presidency from their published ids. Until now they came only from
+  an OpenStates dump, so no member, bill link or vote could load on a new machine.
+- Checked from a clean clone against an empty container database. Not covered yet: ACS, OpenStates, DHC (listed in the manifest).
+- A new source is finished only when it has a step in `inventory/build.yaml`.
+
 **Jobs and district business history (2026-12-22).**
 - `load-lodes --all` loads every state for 2002-2024 on today's districts (user unit `od-lodes-backfill`, resumable).
 - `load-cbp-districts` covers 2018-2023, each year on the Congress its workbook names; 2018-2022 are loaded.

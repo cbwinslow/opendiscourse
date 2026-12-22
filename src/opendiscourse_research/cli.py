@@ -1557,6 +1557,22 @@ def _census_package(label: str, load: Callable[[Callable[[str], None]], dict[str
     typer.echo(json.dumps(result, indent=2, sort_keys=True))
 
 
+@app.command("build-marts")
+def build_marts_command(
+    select: list[str] = typer.Option([], "--select", help="Only these summary tables (repeatable); default is all."),
+) -> None:
+    """Build and check the summary tables that reports read. Exit 2: built, but a data check failed."""
+    from .marts import build_marts
+
+    try:
+        code = build_marts(select)
+    except (OSError, RuntimeError) as exc:
+        typer.secho(f"build-marts failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    if code:
+        raise typer.Exit(code)
+
+
 @app.command("load-boundaries")
 def load_boundaries_command(
     package: str = typer.Option("districts", "--package", help="districts (congressional, state legislative), core (state, county, metro, ZIP area) or small-areas."),
