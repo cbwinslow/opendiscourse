@@ -173,4 +173,4 @@ def test_district_without_boundary_fails_and_loads_nothing(tmp_path: Path, monke
 
 def test_unapproved_year_is_refused() -> None:
     with pytest.raises(ValueError, match="not approved"):
-        cbp.CbpDistrictConnector(reference_year=2019)
+        cbp.CbpDistrictConnector(reference_year=2017)

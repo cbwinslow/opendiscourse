@@ -1,5 +1,11 @@
 # Project state and handoff
 
+**Jobs and district business history (2026-12-22).**
+- `load-lodes --all` loads every state for 2002-2024 on today's districts (user unit `od-lodes-backfill`, resumable).
+- `load-cbp-districts` covers 2018-2023, each year on the Congress its workbook names; 2018-2022 are loaded.
+- The checkout guide now installs the `ingest` and `spatial` extras: a plain `uv sync` lacked the Excel and shapefile
+  readers, so those loaders failed on a new machine.
+
 **Bill text before 2013 (2026-12-22).**
 - `backfill-govinfo-collection --collection BILLS` loads bill text for 1993-2012 (103rd-112th Congress) as
   `govinfo_bill_html` documents, linked to `core.bill` by Congress, type and number, and searchable in

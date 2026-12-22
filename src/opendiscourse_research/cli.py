@@ -1505,7 +1505,7 @@ def load_business_patterns_command(
 
 @app.command("load-cbp-districts")
 def load_cbp_districts_command(
-    year: int = typer.Option(2023, "--year", help="CBP reference year; 2023 only (119th Congress districts)."),
+    year: int = typer.Option(2023, "--year", help="CBP reference year, 2018-2023."),
 ) -> None:
     """Download the Census County Business Patterns congressional-district workbook (<1 MB) and load it."""
     from .ingestion.cbp_district import CbpDistrictConnector

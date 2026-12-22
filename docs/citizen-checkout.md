@@ -7,7 +7,7 @@ exported. Nothing reads a machine-specific path.
 
 ```bash
 # 1. Setup: Postgres 17 + PostGIS, then point the tool at it and at a data folder.
-uv sync
+uv sync --extra ingest --extra spatial   # Excel and shapefile readers, needed by several loaders
 export DATA_ROOT=~/opendiscourse-data            # your own folder; raw bytes are kept here
 uv run research-db init-db                        # schemas + source inventory
 
