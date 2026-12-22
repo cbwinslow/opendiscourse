@@ -90,6 +90,10 @@ def bootstrap_upstream(
     return outcome
 
 
+# Verified 2026-12-22 against the pinned openstates-mcp commit.
+OPENSTATES_MCP_REQUIREMENTS = ("fastmcp==2.13.3", "pydantic>=2.11")
+
+
 def mcp_command(name: str, root: Path | None = None) -> tuple[list[str], Path]:
     """Return the argv and working folder that start one MCP server, or raise with advice."""
     if name == "census":
@@ -108,7 +112,9 @@ def mcp_command(name: str, root: Path | None = None) -> tuple[list[str], Path]:
     if name == "congress":
         return ["uv", "--directory", str(dest), "run", "congressmcp"], dest
     if name == "openstates":
-        return ["uv", "--directory", str(dest), "run", "python", "-m", "app", "--transport", "stdio"], dest
+        # The pinned clone calls FastMCP(version=...) but allows releases that lack it, so pin here.
+        overrides = [arg for spec in OPENSTATES_MCP_REQUIREMENTS for arg in ("--with", spec)]
+        return ["uv", "--directory", str(dest), "run", *overrides, "python", "-m", "app", "--transport", "stdio"], dest
     built = dest / "build" / "index.js"
     if not built.is_file():
         raise RuntimeError(f"FEC MCP is not built at {built}. From {dest} run: npm ci && npm run build")

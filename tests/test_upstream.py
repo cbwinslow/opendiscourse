@@ -70,6 +70,13 @@ def test_missing_clone_and_unbuilt_fec_give_next_steps(tmp_path) -> None:
         upstream.mcp_command("fec", tmp_path)
 
 
+def test_openstates_launch_supplies_the_library_version_the_clone_needs(tmp_path) -> None:
+    (tmp_path / "vendor" / "mcp" / "openstates" / ".git").mkdir(parents=True)
+    argv, _cwd = upstream.mcp_command("openstates", tmp_path)
+    assert argv[argv.index("fastmcp==2.13.3") - 1] == "--with"
+    assert argv[-5:] == ["python", "-m", "app", "--transport", "stdio"]
+
+
 def test_launch_commands_have_no_shell_and_use_pins_listed_in_the_docs() -> None:
     docs = (Path(__file__).resolve().parents[1] / "docs" / "mcp-servers.md").read_text()
     for name, (_url, sha) in upstream.MCP_PINS.items():
