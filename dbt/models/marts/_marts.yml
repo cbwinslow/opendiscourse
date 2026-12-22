@@ -421,6 +421,11 @@ models:
       - name: metric_version
         tests: [not_null]
 
+  - name: mart_federal_contract_awards
+    description: >
+      Federal contracts by fiscal year with bidding, pricing, set-aside and value terms in words. Add only
+      obligated_amount across years.
+
   - name: mart_district_metric_history
     description: >
       The curated ACS 5-year metrics per congressional district for every loaded release (2009 on), each on

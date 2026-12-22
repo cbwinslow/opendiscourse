@@ -35,6 +35,8 @@ sources:
       - name: cvap_estimate
       - name: cbp_district_estimate
       - name: federal_award_year
+      - name: federal_award_recipient_year
+      - name: federal_award_code
       - name: federal_award_agency
   - name: ingest
     schema: ingest

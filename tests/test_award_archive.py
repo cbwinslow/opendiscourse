@@ -18,21 +18,30 @@ pytest.importorskip("duckdb", reason="needs the ingest extra")
 from opendiscourse_research.catalog import sync_inventory
 from opendiscourse_research.db import connect
 from opendiscourse_research.ingestion import award_archive as aa
+from opendiscourse_research.ingestion import award_fields as fields
 from opendiscourse_research.ingestion.connector import run_connector
 from opendiscourse_research.providers import (
     usaspending_archive as provider,
 )
 
 
-def _zip(path: Path, family: str, parts: list[list[dict[str, str]]]) -> Path:
+def _header(family: str) -> list[str]:
+    officers = [f"highly_compensated_officer_{n}_{part}" for n in range(1, 6) for part in ("name", "amount")]
+    recipient = [c for c in fields.RECIPIENT if c != "recipient_zip" and (family == "contracts" or c not in ("cage_code", "organizational_type"))]
+    flags = sorted(fields.FLAGS) if family == "contracts" else []
+    return list(dict.fromkeys(
+        [*aa.COLUMNS[family].values(), *fields.EXTRA[family], *fields.LABELS[family].values(), *recipient, *flags, *officers, *fields.SKIPPED]))
+
+
+def _zip(path: Path, family: str, parts: list[list[dict[str, str]]], header: list[str] | None = None) -> Path:
     names = aa.COLUMNS[family]
     with zipfile.ZipFile(path, "w") as out:
         for number, rows in enumerate(parts, start=1):
             text = io.StringIO()
-            writer = csv.DictWriter(text, fieldnames=[*names.values(), "not_used"])
+            writer = csv.DictWriter(text, fieldnames=header or _header(family))
             writer.writeheader()
             for row in rows:
-                writer.writerow({names[k]: v for k, v in row.items()} | {"not_used": "x"})
+                writer.writerow({names.get(k, k): v for k, v in row.items()})
             out.writestr(f"part_{number}.csv", text.getvalue())
     return path
 
@@ -64,6 +73,17 @@ def test_transactions_sum_across_parts_and_the_latest_describes_the_award(tmp_pa
     first = rows["CONT_AWD_1"]
     assert (first[1], first[6], first[10], first[11], first[19], first[21]) == ("contracts", "ACME INC", "08069", "", "100.00", "2")
     assert (rows["CONT_AWD_2"][11], rows["CONT_IDV_3"][1]) == ("0802", "contract_vehicles")
+
+
+def test_every_published_column_is_placed_and_changes_are_noticed(tmp_path: Path) -> None:
+    for family in ("contracts", "assistance"):
+        assert fields.classify(_header(family), family, set(aa.COLUMNS[family].values())) == {"new": [], "gone": []}
+    with_new = _zip(tmp_path / "new.zip", "contracts", PARTS, [*_header("contracts"), "tariff_code"])
+    assert aa.summarise(with_new, "contracts", tmp_path)["new_columns"] == ["tariff_code"]
+    (tmp_path / "awards.duckdb").unlink()
+    short = [c for c in _header("contracts") if c != "number_of_offers_received"]
+    with pytest.raises(ValueError, match="no longer provides number_of_offers_received"):
+        aa.summarise(_zip(tmp_path / "gone.zip", "contracts", PARTS, short), "contracts", tmp_path)
 
 
 def test_unpadded_county_codes_and_loans(tmp_path: Path) -> None:
@@ -119,9 +139,28 @@ def test_reload_is_skipped_and_a_newer_file_replaces_the_year(tmp_path: Path, mo
         run_connector(connector)
         return connector.result
 
-    first = load("one.zip", PARTS)
+    detail = {
+        "number_of_offers_received": "1", "potential_total_value_of_award": "900.5", "type_of_set_aside_code": "SBA",
+        "type_of_set_aside": "SMALL BUSINESS SET ASIDE", "period_of_performance_potential_end_date": "2013-01-31 00:00:00",
+        "current_total_value_of_award": "not a number", "woman_owned_business": "t", "foreign_owned": "f", "recipient_zip_4_code": "802020001",
+        "highly_compensated_officer_1_name": "PAT DOE", "highly_compensated_officer_1_amount": "5",
+        "prime_award_transaction_place_of_performance_cd_original": "CO-07", "prime_award_base_transaction_description": "first text",
+    }
+    rich = [[*PARTS[0]], [{**PARTS[1][0], **detail}, PARTS[1][1]]]
+    first = load("one.zip", rich)
+    assert first["unreadable_values"] == {"current_total_value_of_award": 1}
+    with connect() as conn:
+        award = conn.execute("SELECT * FROM fact.federal_award_year WHERE award_key = 'CONT_AWD_1'").fetchone()
+        company = conn.execute("SELECT * FROM fact.federal_award_recipient_year").fetchall()
+        code = conn.execute("SELECT label FROM fact.federal_award_code WHERE field = 'type_of_set_aside_code' AND code = 'SBA'").fetchone()
+    assert (award["number_of_offers_received"], award["potential_total_value_of_award"]) == (1, Decimal("900.50"))
+    assert (str(award["period_of_performance_potential_end_date"]), award["current_total_value_of_award"]) == ("2013-01-31", None)
+    assert award["prime_award_transaction_place_of_performance_cd_original"] == "CO-07"
+    assert len(company) == 1 and company[0]["business_kinds"] == ["woman_owned_business"] and company[0]["recipient_zip"] == "802020001"
+    assert company[0]["officers"] == [{"name": "PAT DOE", "amount": "5"}] and company[0]["recipient_organization_id"]
+    assert code["label"] == "SMALL BUSINESS SET ASIDE"
     assert (first["awards"], first["new_recipients"], first["linked_to_a_recipient"]) == (3, 1, 2)
-    assert load("one.zip", PARTS)["already_loaded"] is True
+    assert load("one.zip", rich)["already_loaded"] is True
     second = load("two.zip", [PARTS[0]])
     assert (second["awards"], second["new_recipients"]) == (2, 0)
     with connect() as conn:

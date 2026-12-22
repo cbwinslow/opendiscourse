@@ -1,0 +1,16 @@
+dataset: census.acs_5
+audited_on: '2026-12-22'
+origin: https://api.census.gov/data/{year}/acs/acs5
+capture:
+  whole_record: null
+  notes: The API answers are retained per table and geography. inventory/acs_core_tables.yaml lists the 65 tables.
+fields:
+- name: estimate and margin of every cell in the 65 core tables, 2009-2024
+  status: typed
+  where: fact.acs_table_row (read by name through fact.acs_table_row_field)
+- name: annotation columns (EA, MA)
+  status: not_stored
+  reason: They only explain an empty cell, which is stored as empty.
+- name: all other detailed tables
+  status: not_stored
+  reason: Add a table to inventory/acs_core_tables.yaml and run load-acs again; the bulk 2024 release has more tables.

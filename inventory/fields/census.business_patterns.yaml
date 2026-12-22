@@ -1,0 +1,23 @@
+dataset: census.business_patterns
+audited_on: '2026-12-22'
+origin: https://www2.census.gov/programs-surveys/cbp/datasets/{year}/ yearly zip files
+capture:
+  whole_record: stage.cbp_row.raw
+  notes: Every column of every staged row is kept. The retained zip files hold the metro, ZIP-code and Puerto Rico files
+    that are downloaded but not staged.
+fields:
+- name: fipstate, fipscty, naics, lfo
+  status: typed
+  where: fact.business_pattern (geography_id, naics, legal_form)
+- name: est, emp, qp1, ap
+  status: typed
+  where: fact.business_pattern; a withheld figure is NULL, never zero
+- name: empflag, emp_nf, qp1_nf, ap_nf
+  status: typed
+  where: fact.business_pattern.flags
+- name: n<5 through n1000_4 (establishments by size class)
+  status: whole_record_only
+  reason: Kept in stage.cbp_row.raw; type them when a question needs firm size.
+- name: metro, ZIP-code and Puerto Rico files
+  status: not_stored
+  reason: Kept as retained files; the loader reads the nation, state and county files.

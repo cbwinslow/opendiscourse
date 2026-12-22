@@ -1,0 +1,13 @@
+dataset: census.tiger
+audited_on: '2026-12-22'
+origin: https://www2.census.gov/geo/tiger/ yearly boundary files
+capture:
+  whole_record: stage.tiger_feature.raw
+  notes: Every attribute of a feature is kept beside its geometry.
+fields:
+- name: GEOID, NAME, STATEFP, county code and geometry
+  status: typed
+  where: core.geography and core.geography_boundary
+- name: LSAD, MTFCC, FUNCSTAT, ALAND, AWATER, REGION, DIVISION, STUSPS, INTPTLAT, INTPTLON
+  status: whole_record_only
+  reason: Kept in stage.tiger_feature.raw.
