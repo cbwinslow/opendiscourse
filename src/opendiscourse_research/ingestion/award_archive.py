@@ -1,13 +1,16 @@
 """Load every federal award of a fiscal year from USAspending's yearly files into ``fact.federal_award_year``.
 
 The files hold one line per transaction. Rows here are one award in one fiscal year: amounts are summed,
-and descriptive fields come from the award's latest transaction in that year. Recipients are linked to
+and descriptive fields come from the award's latest transaction in that year. ``award_fields`` says where each
+published column goes; details of a recipient are kept once per year, and code names once. Recipients are linked to
 organizations only by their official UEI. Payments the publisher reports for many people at once have no
 UEI and stay unlinked. DuckDB reads and sums the files on disk, so a year does not have to fit in memory.
 """
 
 from __future__ import annotations
 
+import csv
+import io
 import shutil
 import zipfile
 from collections.abc import Callable
@@ -26,6 +29,7 @@ from ..providers.usaspending_geography import AWARD_GROUPS
 from ..repositories import federal_award_year as repo
 from ..repositories.artifacts import get_current_artifact
 from ..repositories.legislation import register_artifact
+from . import award_fields as fields
 from .base import IngestionRun
 from .connector import ConnectorContext
 
@@ -55,6 +59,7 @@ COLUMNS: dict[str, dict[str, str]] = {
     },
 }
 _ABSENT = {"idv_code", "product_code", "competition_code", "loan"}
+_FIELD_NAMES = {"type_code": "award_type_code"}  # database name where it differs from the name used while summing
 
 
 def _county(state: str, county: str) -> str:
@@ -78,21 +83,69 @@ def _group_sql(family: str) -> str:
     return f"CASE {cases} ELSE 'unspecified' END"  # the publisher files some rows with type -1
 
 
-def summarise(archive: Path, family: str, work: Path, *, report: Callable[[str], None] = lambda text: None) -> dict[str, Any]:
-    """Sum a yearly file to one line per award; writes ``awards.csv`` in ``work`` and returns control totals."""
+def _header(zipped: zipfile.ZipFile, member: str) -> list[str]:
+    with zipped.open(member) as source:
+        return next(csv.reader(io.TextIOWrapper(source, "utf-8-sig", newline="")))
+
+
+def _selection(family: str, header: list[str]) -> str:
+    """Select list that turns one published file into the ``txn`` table: every stored column under its database name."""
+    def text(source: str) -> str:
+        return f'nullif(trim("{source}"), \'\')'
+
     names = COLUMNS[family]
+    parts = [f"{text(source)} AS {name}" for name, source in names.items()]
+    parts += [f"NULL::VARCHAR AS {name}" for name in sorted(_ABSENT - names.keys())]
+    own = {fields.column_name(source): source for source in fields.EXTRA[family]}
+    parts += [f"{text(own[name]) if name in own else 'NULL::VARCHAR'} AS {name}" for name in fields.stored_columns()]
+    for name in fields.RECIPIENT:
+        zips = [c for c in ("recipient_zip_4_code", "recipient_zip_code") if c in header]
+        source = (zips or [None])[0] if name == "recipient_zip" else name if name in header else None
+        parts.append(f"{text(source) if source else 'NULL::VARCHAR'} AS r_{name}")
+    for label in fields.LABELS[family].values():
+        parts.append(f'{text(label)} AS "l_{label}"')
+    flags = [c for c in header if c in fields.FLAGS]
+    listed = ", ".join(f"CASE WHEN \"{c}\" = 't' THEN '{c}' END" for c in flags) or "NULL"
+    parts.append(f"array_to_string(list_filter([{listed}], v -> v IS NOT NULL), '|') AS r_kinds" if flags else "NULL::VARCHAR AS r_kinds")
+    officers = ", ".join(
+        f"{{'name': {text(f'highly_compensated_officer_{n}_name')}, 'amount': {text(f'highly_compensated_officer_{n}_amount')}}}" for n in range(1, 6)
+    )
+    parts.append(f"nullif(to_json(list_filter([{officers}], v -> v.name IS NOT NULL))::VARCHAR, '[]') AS r_officers")
+    return ", ".join(parts)
+
+
+def _typed(name: str, kind: str, expression: str) -> str:
+    duck = {"numeric(20,2)": "DECIMAL(20,2)", "date": "TIMESTAMP", "timestamptz": "TIMESTAMP", "integer": "INTEGER"}.get(kind)
+    if duck is None:
+        return expression
+    cast = f"try_cast({expression} AS {duck})"
+    return f"{cast}::DATE" if kind == "date" else cast
+
+
+def summarise(archive: Path, family: str, work: Path, *, report: Callable[[str], None] = lambda text: None) -> dict[str, Any]:
+    """Sum a yearly file to one line per award.
+
+    Writes ``awards.csv``, ``recipients.csv`` and ``codes.csv`` in ``work`` and returns control totals, any columns
+    the publisher added, and how many values could not be read as the number or date they should be.
+    """
+    names, stored = COLUMNS[family], fields.stored_columns()
     db = duckdb.connect(str(work / "awards.duckdb"))
     try:
-        db.execute("SET memory_limit = '3GB'")
-        db.execute("SET threads = 2")
+        db.execute("SET memory_limit = '4GB'")
+        db.execute("SET threads = 3")
         db.execute("SET preserve_insertion_order = false")
         db.execute(f"SET temp_directory = '{work / 'spill'}'")
-        picked = ", ".join(f'nullif(trim("{source}"), \'\') AS {name}' for name, source in names.items())
-        absent = "".join(f", NULL::VARCHAR AS {name}" for name in sorted(_ABSENT - names.keys()))
         with zipfile.ZipFile(archive) as zipped:
             members = sorted(m for m in zipped.namelist() if m.endswith(".csv"))
             if not members:
                 raise ValueError(f"{archive.name} holds no CSV files")
+            header = _header(zipped, members[0])
+            changed = fields.classify(header, family, set(names.values()))
+            if changed["gone"]:
+                raise ValueError(f"{archive.name}: the publisher no longer provides {', '.join(changed['gone'])}; update award_fields.py")
+            if changed["new"]:
+                report(f"new columns not stored yet: {', '.join(changed['new'])}")
+            selection = _selection(family, header)
             for number, member in enumerate(members):
                 report(f"reading {member} ({number + 1} of {len(members)})")
                 part = work / "part.csv"
@@ -100,7 +153,7 @@ def summarise(archive: Path, family: str, work: Path, *, report: Callable[[str],
                     shutil.copyfileobj(source, out, 1 << 20)
                 start = "CREATE TABLE txn AS" if number == 0 else "INSERT INTO txn BY NAME"
                 db.execute(
-                    f"{start} SELECT {picked}{absent} FROM read_csv(?, all_varchar = true, header = true, delim = ',', "
+                    f"{start} SELECT {selection} FROM read_csv(?, all_varchar = true, header = true, delim = ',', "
                     "quote = '\"', escape = '\"', max_line_size = 10000000)",
                     [str(part)],
                 )
@@ -111,16 +164,30 @@ def summarise(archive: Path, family: str, work: Path, *, report: Callable[[str],
         assert checks is not None
         if not checks[0] or checks[0] != checks[1] or checks[2]:
             raise ValueError(f"{archive.name}: {checks[0]} lines, {checks[1]} distinct transactions, {checks[2]} without an award")
+        typed = {name: kind for name, kind in stored.items() if kind != "text"}
+        lost = db.execute("SELECT " + ", ".join(f"count({n}) - count({_typed(n, k, n)})" for n, k in typed.items()) + " FROM txn").fetchone()
+        assert lost is not None
+        unreadable = {name: count for name, count in zip(typed, lost, strict=True) if count}
         report("adding up awards")
+        summed = {fields.column_name(c) for c in fields.SUMMED}
+        sums = "".join(f", sum({_typed(n, stored[n], n)}) AS {n}" for n in stored if n in summed)
+        extra = []
+        for name, kind in stored.items():
+            if name in summed:
+                extra.append(f"t.{name}")
+            elif name == "prime_award_base_transaction_description":  # kept only where it says something else
+                extra.append(f"CASE WHEN l.{name} IS DISTINCT FROM l.description THEN l.{name} END AS {name}")
+            else:
+                extra.append(f"{_typed(name, kind, f'l.{name}')} AS {name}")
+        newest = "max_by(txn, (coalesce(action_date, ''), txn))"
         db.execute(
             f"""
             CREATE TABLE award AS
             WITH total AS (
-                SELECT award_key, sum(coalesce(amount::DECIMAL(20,2), 0)) AS obligated, sum(loan::DECIMAL(20,2)) AS loan_value,
-                       count(*) AS transactions, min(action_date::DATE) AS first_date, max(action_date::DATE) AS last_date
+                SELECT award_key, {newest} AS newest, sum(coalesce(amount::DECIMAL(20,2), 0)) AS obligated,
+                       sum(loan::DECIMAL(20,2)) AS loan_value, count(*) AS transactions, min(action_date::DATE) AS first_date,
+                       max(action_date::DATE) AS last_date{sums}
                 FROM txn GROUP BY award_key
-            ), latest AS (
-                SELECT * FROM txn QUALIFY row_number() OVER (PARTITION BY award_key ORDER BY action_date DESC NULLS LAST, txn DESC) = 1
             )
             SELECT l.award_key, {_group_sql(family)} AS award_group, coalesce(type_code, idv_code) AS type_code, award_id, recipient_uei,
                    parent_uei, recipient_name, {_county('recipient_state', 'recipient_county')} AS recipient_county,
@@ -128,9 +195,9 @@ def summarise(archive: Path, family: str, work: Path, *, report: Callable[[str],
                    {_county('place_state', 'place_county')} AS place_county,
                    {_district('place_state', 'place_cd')} AS place_district, place_country_code,
                    coalesce(agency_code, '') AS agency_code, coalesce(sub_agency_code, '') AS sub_agency_code,
-                   program_code, product_code, competition_code, left(description, 250) AS description,
-                   t.obligated, t.loan_value, t.transactions, t.first_date, t.last_date
-            FROM latest l JOIN total t USING (award_key)
+                   program_code, product_code, competition_code, description,
+                   t.obligated, t.loan_value, t.transactions, t.first_date, t.last_date, {', '.join(extra)}
+            FROM txn l JOIN total t ON t.newest = l.txn
             """
         )
         agencies = db.execute(
@@ -138,8 +205,29 @@ def summarise(archive: Path, family: str, work: Path, *, report: Callable[[str],
         ).fetchall()
         count = db.execute("SELECT count(*) FROM award").fetchone()
         assert count is not None
-        db.execute(f"COPY award TO '{work / 'awards.csv'}' (HEADER false, DELIMITER ',', QUOTE '\"', ESCAPE '\"', NULL '')")
-        return {"transactions": checks[0], "obligated": Decimal(checks[3] or 0), "awards": count[0], "agencies": agencies}
+        layout = "(HEADER false, DELIMITER ',', QUOTE '\"', ESCAPE '\"', NULL '')"
+        db.execute(f"COPY award TO '{work / 'awards.csv'}' {layout}")
+        details = ", ".join(f"l.r_{name}" for name in fields.RECIPIENT)
+        db.execute(
+            f"COPY (WITH pick AS (SELECT {newest} AS newest FROM txn WHERE recipient_uei IS NOT NULL GROUP BY recipient_uei) "
+            f"SELECT l.recipient_uei, {details}, {_county('l.recipient_state', 'l.recipient_county')}, l.r_kinds, l.r_officers "
+            f"FROM txn l JOIN pick ON pick.newest = l.txn) TO '{work / 'recipients.csv'}' {layout}"
+        )
+        alias = {source: name for name, source in names.items()}
+        pairs = [(alias.get(code, fields.column_name(code)), label) for code, label in fields.LABELS[family].items()]
+        pairs = [("type_code" if name == "idv_code" else name, name, label) for name, label in pairs]
+        db.execute("CREATE TABLE code (field VARCHAR, code VARCHAR, label VARCHAR)")
+        for field, name, label in pairs:
+            kind = "CASE WHEN type_code IS NULL THEN 'award_type_code_vehicle' END" if name == "idv_code" else f"'{_FIELD_NAMES.get(field, field)}'"
+            db.execute(
+                f"INSERT INTO code SELECT {kind}, {name}, max(\"l_{label}\") FROM txn "
+                f"WHERE {name} IS NOT NULL AND \"l_{label}\" IS NOT NULL{' AND type_code IS NULL' if name == 'idv_code' else ''} GROUP BY ALL"
+            )
+        db.execute(f"COPY code TO '{work / 'codes.csv'}' {layout}")
+        return {
+            "transactions": checks[0], "obligated": Decimal(checks[3] or 0), "awards": count[0], "agencies": agencies,
+            "new_columns": changed["new"], "unreadable_values": unreadable,
+        }
     finally:
         db.close()
 
@@ -240,12 +328,15 @@ class AwardArchiveConnector:
             return ctx
         self._report("saving to the database")
         with connect() as conn:
-            saved = repo.replace_year(conn, self.year, self.family, self._work / "awards.csv", self._summary["agencies"], self._artifact_id)
+            saved = repo.replace_year(conn, self.year, self.family, self._work, self._summary["agencies"], self._artifact_id)
             expected = (self._summary["awards"], self._summary["transactions"], self._summary["obligated"])
             if (saved["awards"], saved["transactions"], saved["obligated"]) != expected:
                 raise RuntimeError(f"saved totals {saved} differ from the file's {expected}; nothing was changed")
             conn.commit()
-        self.result = {"fiscal_year": self.year, "family": self.family, "artifact_id": self._artifact_id, **saved}
+        self.result = {
+            "fiscal_year": self.year, "family": self.family, "artifact_id": self._artifact_id, **saved,
+            "new_columns": self._summary["new_columns"], "unreadable_values": self._summary["unreadable_values"],
+        }
         self._run.record_count = saved["awards"]
         self._run.record_target(
             "fact.federal_award_year", f"fiscal_year={self.year} family={self.family}",

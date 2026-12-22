@@ -1,47 +1,31 @@
 dataset: usaspending.awards
-audited_on: '2026-12-18'
+audited_on: '2026-12-22'
 origin: >-
-  https://api.usaspending.gov/api/v2/search/spending_by_award/ (zero-auth public
-  federal spending API) plus /api/v2/awards/{generated_internal_id}/ detail for
-  place-of-performance Congressional district, streamed over HTTPS into DATA_ROOT.
+  https://files.usaspending.gov/award_data_archive/ yearly files: 297 contract columns and 116 assistance
+  columns, with identical headers in fiscal 2007 and 2026.
 capture:
-  whole_record: core.document.metadata
+  whole_record: retained yearly zip files under DATA_ROOT, checksummed in ingest.artifact
   notes: >-
-    Each bounded fiscal-year bundle (raw search rows and raw award detail JSON)
-    is retained verbatim in DATA_ROOT with SHA-256 checksum in ingest.artifact.
-    Recipients resolve strictly by official 12-character UEI into
-    core.organization + core.organization_identifier (namespace='uei'), and
-    every award is stored losslessly in core.document.metadata
-    (document_type='usaspending_award'). Recipient people are never name-matched
-    to core.person.
+    src/opendiscourse_research/ingestion/award_fields.py lists every column and is checked against each file:
+    a column the publisher drops stops the load, and one it adds is reported. One award and fiscal year is one
+    row; amounts of single transactions are added up and every other value is the latest of the year. The
+    separate transactions are only in the retained files.
 fields:
-  - name: generated_internal_id
+  - name: award, amounts, dates, agencies, places, contract terms and assistance terms
     status: typed
-    where: core.document.source_key and mart.mart_federal_awards_by_district
-  - name: Award ID
+    where: fact.federal_award_year (added columns keep the publisher's names)
+  - name: recipient address, parent, CAGE code, business kinds, officers' pay
     status: typed
-    where: core.document.metadata (award_id) and mart.mart_federal_awards_by_district
-  - name: Recipient Name
+    where: fact.federal_award_recipient_year (latest of the year for each UEI)
+  - name: names of codes (industry, product, competition, pricing, set-aside and others)
     status: typed
-    where: core.document.metadata (recipient_name) and core.organization.name
-  - name: Recipient UEI
-    status: typed
-    where: core.organization_identifier (namespace='uei') and mart.mart_federal_awards_by_district
-  - name: Award Amount
-    status: typed
-    where: core.document.metadata (award_amount) and mart.mart_federal_awards_by_district
-  - name: Awarding Agency, Awarding Sub Agency
-    status: typed
-    where: core.document.metadata and mart.mart_federal_awards_by_district
-  - name: Start Date, End Date, Description
-    status: typed
-    where: core.document.metadata and mart.mart_federal_awards_by_district
-  - name: Place of Performance State/City/Zip5/Country
-    status: typed
-    where: core.document.metadata and mart.mart_federal_awards_by_district
-  - name: Place of Performance Congressional District
-    status: typed
-    where: core.document.metadata (place_of_performance_congressional_code, congressional_district_geoid) and mart.mart_federal_awards_by_district
-  - name: raw search row and award detail JSON
-    status: whole_record_only
-    reason: preserved verbatim in core.document.metadata (raw_search, raw_detail and the retained bundle artifact).
+    where: fact.federal_award_code; agency names in fact.federal_award_agency
+  - name: recipient_phone_number, recipient_fax_number
+    status: not_stored
+    reason: Contact details with no research use; they stay in the retained files.
+  - name: recipient_duns, recipient_parent_duns
+    status: not_stored
+    reason: Retired identifier; empty in the 2026 rows sampled.
+  - name: usaspending_permalink, action_date_fiscal_year, state and county names
+    status: not_stored
+    reason: Built from stored values.

@@ -1,0 +1,16 @@
+dataset: census.decennial
+audited_on: '2026-12-22'
+origin: https://www2.census.gov/ 2020 census DHC files
+capture:
+  whole_record: null
+  notes: The retained files hold everything; the database holds the approved tables.
+fields:
+- name: approved DHC table cells
+  status: typed
+  where: fact.decennial_dhc_value
+- name: geographic header record
+  status: whole_record_only
+  reason: Kept in stage.dhc_geo_row.raw.
+- name: DHC tables outside the approved plan
+  status: not_stored
+  reason: They are in the retained files and need an approved plan to load.

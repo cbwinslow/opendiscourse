@@ -38,3 +38,16 @@ def test_checklist_is_complete_and_honest(path: Path) -> None:
             assert field.get("reason"), f"{name!r}: {field['status']} needs a reason"
         if field["status"] == "typed":
             assert field.get("where"), f"{name!r}: typed needs the table it lands in"
+
+
+COVERED_ELSEWHERE = {
+    "census.tiger_small_areas": "census.tiger",
+    "congress_gov.bills_93_105": "congress.congress_gov_bills",
+    "fec.individual_contributions": "fec.campaign_finance",
+}
+
+
+def test_every_chartered_source_has_a_field_checklist() -> None:
+    charters = {p.stem for p in (FIELDS.parent / "charters").glob("[!_]*.yaml")}
+    listed = {p.stem for p in CHECKLISTS}
+    assert not {COVERED_ELSEWHERE.get(name, name) for name in charters} - listed, "add inventory/fields/<source>.yaml: what is stored, what is not, and why"

@@ -1,5 +1,11 @@
 # Project state and handoff
 
+**Federal awards keep every published field (2026-12-22, operator request).**
+- The first loader kept 19 of 297 contract columns. `award_fields.py` now places all 297 contract and 116 assistance columns:
+  with the award, once per recipient and year (`fact.federal_award_recipient_year`), or as a code name (`fact.federal_award_code`).
+  Skipped with a reason: phone, fax, DUNS and values built from others. PostgreSQL only, as ADR 0007's amendment decides.
+- View `mart_federal_contract_awards` puts bids, pricing, set-asides and values in words. The original district code is kept too.
+
 **All ACS 5-year releases live, 2009-2024 (2026-12-22).**
 - 65 tables for the nation, states, counties and congressional districts. State and district populations add up to the nation in all 16 years.
 - `mart_district_metric_history` holds the 12 curated district metrics for every release, each on its own boundary;

@@ -1,0 +1,22 @@
+dataset: govinfo.uscourts
+audited_on: '2026-12-22'
+origin: https://api.govinfo.gov/published/{start}/{end}?collection=USCOURTS
+capture:
+  whole_record: retained yearly listing (gzip JSON)
+  notes: A listing of cases, not their opinions.
+fields:
+- name: packageId, title, packageLink
+  status: typed
+  where: core.document (source_key, title, canonical_url)
+- name: dateIssued
+  status: typed
+  where: core.document.published_at; the date of the latest opinion, not the filing date
+- name: lastModified and the court, number and kind read from packageId
+  status: typed
+  where: core.document.metadata
+- name: docClass, congress
+  status: not_stored
+  reason: docClass is always USCOURTS in this listing; congress was empty in the rows looked at.
+- name: opinion text, parties, judges and nature of suit
+  status: not_stored
+  reason: In each case package, not in the listing; about 2.2 million separate requests.

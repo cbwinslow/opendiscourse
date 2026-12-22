@@ -1,0 +1,13 @@
+dataset: census.population_estimates
+audited_on: '2026-12-22'
+origin: https://www2.census.gov/programs-surveys/popest/ county and state files (2020-2025 vintage)
+capture:
+  whole_record: stage.pep_row.raw
+  notes: Every column of every row is kept.
+fields:
+- name: POPESTIMATE by year
+  status: typed
+  where: fact.population_estimate
+- name: births, deaths, natural change, domestic and international migration, group quarters, residual and their rates
+  status: whole_record_only
+  reason: Kept in stage.pep_row.raw; type them when a report needs population change.
