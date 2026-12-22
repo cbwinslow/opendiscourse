@@ -96,3 +96,22 @@ def test_votes_join_by_number_match_the_totals_and_reload_safely(tmp_path: Path,
         load(_file((1, 10, 6), (1, 11, 6), (2, 10, 1), (2, 11, 1)))
     with connect() as conn:
         assert conn.execute("SELECT count(*) AS n FROM fact.member_vote WHERE position = 'yes'").fetchone()["n"] == 3
+
+
+@pytest.mark.db
+@pytest.mark.usefixtures("rolls")
+def test_a_member_missing_at_the_source_excuses_only_one_short_votes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def load(content: bytes) -> dict[str, object]:
+        monkeypatch.setattr(provider, "fetch", lambda congress: (content, ""))
+        connector = early.EarlyHouseVotesConnector(congress=106, retain_dir=tmp_path)
+        run_connector(connector)
+        return connector.result
+
+    one_short = _file((1, 10, 1), (2, 10, 1), (2, 11, 1))
+    with pytest.raises(RuntimeError, match="nothing was saved"):
+        load(one_short)
+    monkeypatch.setattr(early, "MISSING_MEMBERS", {106: "X000001"})
+    result = load(one_short)
+    assert (result["different_totals"], result["one_vote_short"], result["member_missing_at_source"]) == (1, 1, "X000001")
+    with pytest.raises(RuntimeError, match="nothing was saved"):
+        load(_file((1, 10, 6), (1, 11, 6), (2, 10, 1), (2, 11, 1)))

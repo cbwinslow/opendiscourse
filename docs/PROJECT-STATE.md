@@ -3,6 +3,7 @@
 **House member votes for 1990-2002, lost votes and older bill links (2026-12-22).**
 - 7,327 House roll calls before 2003 had no member votes: the Clerk published last names only. `load-early-house-votes` takes them
   from Voteview by ICPSR number and compares every roll call with the Clerk's totals.
+  Known gap: Voteview has no 1990 votes for Patsy Mink (M000797); about 124 roll calls from September 1990 are one vote short.
 - 239 House (2000) and 154 Senate votes (1989, 1995, 1996) were lost to a network failure on 2026-12-20 and are loaded.
 - `link-vote-bills` now covers the 101st Congress on; its default used to start at the 108th.
 

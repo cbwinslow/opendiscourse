@@ -61,6 +61,8 @@ def save(conn: psycopg.Connection, congress: int, rows: list[tuple[int, str, str
             )
             SELECT count(*) AS roll_calls,
                    count(*) FILTER (WHERE r.yea_total IS NOT NULL AND (c.yes, c.no) IS DISTINCT FROM (r.yea_total, r.nay_total)) AS different_totals,
+                   count(*) FILTER (WHERE c.yes <= r.yea_total AND c.no <= r.nay_total
+                                      AND r.yea_total + r.nay_total - c.yes - c.no = 1) AS one_vote_short,
                    coalesce(max(abs(c.yes - r.yea_total) + abs(c.no - r.nay_total)), 0) AS largest_difference,
                    (SELECT count(*) FROM early_linked WHERE person_id IS NULL) AS votes_without_a_known_member
             FROM counted c JOIN core.roll_call r USING (roll_call_id)

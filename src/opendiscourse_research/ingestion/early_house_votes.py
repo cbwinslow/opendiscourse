@@ -31,6 +31,9 @@ POSITIONS = {
 }
 NOT_A_MEMBER = 0
 MAX_DIFFERENT_SHARE = 0.02
+# Members Voteview leaves out of a whole Congress. Their votes stay missing: the Clerk's file has only a last name.
+# Every roll call they voted in is one vote short, so those are reported but do not count against the limit.
+MISSING_MEMBERS = {101: "M000797 (Patsy Mink, seated September 1990)"}
 
 
 def parse(content: bytes, congress: int) -> list[tuple[int, str, str, str]]:
@@ -122,7 +125,11 @@ class EarlyHouseVotesConnector:
             saved = repo.save(conn, self.congress, self._rows, self._artifact_id)
             if not saved["roll_calls"]:
                 raise RuntimeError("no roll call is linked to Voteview yet; run sync-votes and sync-voteview first")
-            if saved["different_totals"] > MAX_DIFFERENT_SHARE * saved["roll_calls"]:
+            missing = MISSING_MEMBERS.get(self.congress)
+            unexplained = saved["different_totals"] - (saved["one_vote_short"] if missing else 0)
+            if missing:
+                saved["member_missing_at_source"] = missing
+            if unexplained > MAX_DIFFERENT_SHARE * saved["roll_calls"]:
                 raise RuntimeError(f"too many roll calls differ from the Clerk's totals, nothing was saved: {saved}")
             conn.commit()
         self.result = {"congress": self.congress, **saved}

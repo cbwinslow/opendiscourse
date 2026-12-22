@@ -140,6 +140,7 @@ fields:
   where: >-
     fact.member_vote for 1990-2002, marked "Voteview:" in position_raw, because the Clerk's
     files for those years give last names and no member id
+    (known gap) Voteview has no 1990 votes for Patsy Mink (M000797), so they are missing here too.
 - name: H101 to H107 prob
   status: not_stored
   reason: Voteview's estimated probability of the vote; it stays in the retained files
