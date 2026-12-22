@@ -51,6 +51,7 @@ steps:
   - {id: small-area-maps, title: "Tract, block group and place maps, 2020", group: geography, profile: full, run: load-boundaries --package small-areas --year 2020, gb: 8}
 
   - {id: early-house-votes, title: "How House members voted, 1990-2002", group: derived, profile: core, needs: [house-votes, voteview], run: load-early-house-votes, gb: 1}
+  - {id: bill-laws, title: Record which older bills became law, group: derived, profile: standard, derived: true, needs: [bills-2000], run: link-bill-laws, gaps: true}
   - {id: vote-links, title: Link votes to their bills, group: derived, profile: core, derived: true, needs: [bills, house-votes, senate-votes], run: link-vote-bills}
   - {id: vote-kinds, title: Sort votes by kind, group: derived, profile: core, derived: true, needs: [house-votes, senate-votes], run: classify-votes}
   - {id: bill-sections, title: Split bill text into searchable sections, group: derived, profile: standard, derived: true, needs: [bill-text], run: chunk-bills, gb: 10, gaps: true}

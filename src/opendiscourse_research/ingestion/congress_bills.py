@@ -245,10 +245,21 @@ def assemble_bill(
         "committees": committee_rows,
         "subjects": subject_rows,
         "summaries": summary_rows,
+        "laws": bill_laws(bill),
         "documents": documents,
         "record": record,
         "policy_area": _text(policy.get("name")),
     }
+
+
+def bill_laws(bill: dict[str, Any]) -> list[dict[str, Any]]:
+    """Public and private laws a bill became, as its Congress.gov detail record lists them."""
+    listed = bill.get("laws") if isinstance(bill.get("laws"), list) else []
+    return [
+        {"law_type": _text(item.get("type")), "law_number": _text(item.get("number")), "source_ordinal": ordinal, "source_member": "detail"}
+        for ordinal, item in enumerate(listed, start=1)
+        if isinstance(item, dict) and _text(item.get("number"))
+    ]
 
 
 def assemble_list_bill(

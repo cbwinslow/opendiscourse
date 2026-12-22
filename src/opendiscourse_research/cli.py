@@ -1380,6 +1380,35 @@ def entity_profile_command(
         raise typer.Exit(1)
 
 
+@app.command("link-bill-laws")
+def link_bill_laws_command() -> None:
+    """Record which older bills became law, from Congress.gov files already kept. Downloads nothing."""
+    from .ingestion.bill_law_backfill import backfill_laws
+
+    with render_spinner("Linking bills to laws") as report, connect() as conn:
+        result = backfill_laws(conn, report)
+    typer.echo(json.dumps(result, indent=2))
+    if result["unreadable"]:
+        raise typer.Exit(2)
+
+
+@app.command("check-columns")
+def check_columns_command(
+    dataset: str | None = typer.Option(None, "--dataset", help="One source, for example fec.campaign_finance; default is all."),
+    history: bool = typer.Option(False, "--history", help="Every year-to-year change, not only the newest."),
+) -> None:
+    """Warn when a publisher added or removed columns, by comparing the files already kept. Exit 2: changes found."""
+    from .column_check import check
+
+    with render_spinner("Comparing column names"), connect() as conn:
+        report = check(conn, dataset, history=history)
+    typer.echo(json.dumps(report, indent=2))
+    if report["unreadable"]:
+        raise typer.Exit(1)
+    if report["changes"]:
+        raise typer.Exit(2)
+
+
 @app.command("member-report")
 def member_report_command(
     bioguide: str = typer.Argument(..., help="BioGuide id, for example P000197. Names are not accepted."),
