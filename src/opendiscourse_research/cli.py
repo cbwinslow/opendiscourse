@@ -1470,6 +1470,26 @@ def load_irs_soi_districts_command(
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
 
 
+@app.command("load-business-patterns")
+def load_business_patterns_command(
+    year: int = typer.Option(..., "--year", min=1998, max=2023, help="Reference year (NAICS years, 1998-2023)."),
+) -> None:
+    """Download and load one year of Census County Business Patterns for states and counties (and the nation from 2008).
+
+    A rerun resumes from the last finished step. Withheld figures load as empty, never as zero.
+    """
+    from .ingestion.cbp_load import load_year
+
+    apply_migrations()
+    try:
+        with render_spinner(f"Loading CBP {year}") as update:
+            result = load_year(year, update)
+    except (OSError, RuntimeError, ValueError, KeyError) as exc:
+        typer.secho(f"load-business-patterns failed: {exc} (a rerun resumes)", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(result, indent=2, sort_keys=True))
+
+
 @app.command("load-cbp-districts")
 def load_cbp_districts_command(
     year: int = typer.Option(2023, "--year", help="CBP reference year; 2023 only (119th Congress districts)."),

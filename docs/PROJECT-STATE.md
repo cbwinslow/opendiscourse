@@ -1,5 +1,12 @@
 # Project state and handoff
 
+**Correction: withheld business-pattern figures were stored as zero (2026-12-22).**
+- The Census Bureau prints 0 where it withholds a County Business Patterns figure (flag D or S; before 2007 `empflag`).
+  `load_cbp` copied the 0, so in 2010-2016 about two thirds of `fact.business_pattern` rows claimed no employees.
+  Do not use sums or zeros taken from 2009-2017 rows before this date. The loader now stores NULL and keeps the flag.
+- Existing rows are repaired in place from their stored flags; the raw staged rows and files are unchanged.
+- New `load-business-patterns --year Y` (1998-2023) sizes, downloads, stages and loads one year and resumes.
+
 **Option 3 & Option 1 multi-year accountability expansion completed (2026-12-22, PRs #248, #251):**
 - **Option 3 (approvals & automation):** Operator approved FEC `pas2` (`inventory/sources.yaml` + `inventory/contracts/fecbulk.yaml`,
   `enabled: true`, `approval: approved`, cycles 1980–2026). Fixed `scripts/ops/od-refresh-openstates.service` to call
