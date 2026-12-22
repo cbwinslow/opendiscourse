@@ -1,5 +1,11 @@
 # Project state and handoff
 
+**House member votes for 1990-2002, lost votes and older bill links (2026-12-22).**
+- 7,327 House roll calls before 2003 had no member votes: the Clerk published last names only. `load-early-house-votes` takes them
+  from Voteview by ICPSR number and compares every roll call with the Clerk's totals.
+- 239 House (2000) and 154 Senate votes (1989, 1995, 1996) were lost to a network failure on 2026-12-20 and are loaded.
+- `link-vote-bills` now covers the 101st Congress on; its default used to start at the 108th.
+
 **Federal awards keep every published field (2026-12-22, operator request).**
 - The first loader kept 19 of 297 contract columns. `award_fields.py` now places all 297 contract and 116 assistance columns:
   with the award, once per recipient and year (`fact.federal_award_recipient_year`), or as a code name (`fact.federal_award_code`).

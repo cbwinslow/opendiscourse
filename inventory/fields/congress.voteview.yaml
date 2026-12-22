@@ -135,8 +135,16 @@ fields:
 - name: parties any other column
   status: whole_record_only
   reason: kept on core.voteview_party.record; type it when a question needs it
+- name: votes/H101_votes.csv to H107_votes.csv (rollnumber, icpsr, cast_code)
+  status: typed
+  where: >-
+    fact.member_vote for 1990-2002, marked "Voteview:" in position_raw, because the Clerk's
+    files for those years give last names and no member id
+- name: H101 to H107 prob
+  status: not_stored
+  reason: Voteview's estimated probability of the vote; it stays in the retained files
 - name: HSall_votes.csv
   status: not_stored
   reason: >-
-    individual votes the Clerk and Senate.gov already supply; this loader refuses
-    to download the file
+    every Congress in one file; the Clerk (from 2003) and Senate.gov already supply those
+    votes with member ids, and the seven early House files above cover the rest
