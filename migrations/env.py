@@ -34,11 +34,23 @@ def include_object(object_: object, name: str | None, type_: str, reflected: boo
     """Keep cross-schema reference stubs and unrelated reflected tables out."""
     if getattr(object_, "info", {}).get("alembic_exclude", False):
         return False
-    # PostgreSQL normalizes the immutable FTS expression when reflecting the
-    # index, while SQLAlchemy retains its source text. Autogenerate would thus
-    # propose a destructive drop/recreate every time despite equivalent SQL.
-    # Its dedicated PostGIS regression test proves the index's actual shape.
-    if type_ == "index" and name == "resource_fts_idx":
+    # PostgreSQL normalizes immutable FTS/trigram/expression indexes when
+    # reflecting them, while migration-managed search/lookup indexes are
+    # verified by dedicated migration tests rather than SQLModel metadata.
+    if type_ == "index" and name in {
+        "resource_fts_idx",
+        "person_full_name_trgm_idx",
+        "organization_name_trgm_idx",
+        "bill_title_trgm_idx",
+        "bill_title_fts_idx",
+        "bill_identifier_lookup_idx",
+        "person_identifier_person_id_idx",
+        "person_identifier_external_id_idx",
+        "organization_identifier_org_id_idx",
+        "organization_identifier_external_id_idx",
+        "bill_action_bill_id_idx",
+        "roll_call_bill_id_idx",
+    }:
         return False
     # Year partitions of a modeled partitioned table (fact.acs_table_row_2024 ...)
     # are created by migrations, not modeled one by one.

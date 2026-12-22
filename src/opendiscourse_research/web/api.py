@@ -1,0 +1,316 @@
+"""Read-only FastAPI backend for the OpenDiscourse Investigative Explorer.
+
+Serves allowlisted read-only JSON endpoints over PostgreSQL (enforced with
+``default_transaction_read_only=on``), optional provider-neutral AI research
+briefs, and pre-compiled static frontend assets from ``web/static/`` so
+citizens need zero Node.js setup to run the site locally.
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import json
+from collections.abc import Callable
+from contextlib import AbstractContextManager
+from pathlib import Path
+from typing import Any, Literal
+
+import httpx
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from . import brief, queries
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+ConnFactory = Callable[[], AbstractContextManager[queries.ReadOnlyConnection]]
+
+
+class BriefRequest(BaseModel):
+    """Request body for ``POST /api/brief``."""
+
+    kind: Literal["person", "organization", "bill", "search"]
+    namespace: str | None = None
+    external_id: str | None = None
+    congress: int | None = Field(default=None, ge=1)
+    bill_type: str | None = None
+    bill_number: str | None = None
+    query: str | None = None
+    question: str | None = None
+
+
+def _timeline_to_csv(rows: list[dict[str, Any]]) -> str:
+    """Serialize dossier timeline rows as RFC-4180 CSV."""
+    fieldnames = [
+        "domain",
+        "occurred_at",
+        "title",
+        "role",
+        "amount",
+        "canonical_url",
+        "reliability_tier",
+    ]
+    buf = io.StringIO()
+    writer = csv.DictWriter(buf, fieldnames=fieldnames, extrasaction="ignore")
+    writer.writeheader()
+    for row in rows:
+        writer.writerow(row)
+    return buf.getvalue()
+
+
+def create_app(
+    *,
+    conn_factory: ConnFactory | None = None,
+    static_dir: Path | None = None,
+    ai_config: brief.AIConfig | None = None,
+    http_client: httpx.Client | None = None,
+) -> FastAPI:
+    """Build the read-only Investigative Explorer FastAPI application."""
+    open_conn: ConnFactory = conn_factory or queries.connect_readonly
+    assets_dir = static_dir or STATIC_DIR
+
+    app = FastAPI(
+        title="OpenDiscourse Investigative Explorer API",
+        description=(
+            "Read-only, provenance-first API over the OpenDiscourse U.S. public-policy "
+            "warehouse. All dossiers resolve strictly by official identifier."
+        ),
+        version="0.1.0",
+    )
+
+    @app.get("/api/health")
+    def health() -> dict[str, Any]:
+        return {"status": "ok", "read_only": True}
+
+    @app.get("/api/stats")
+    def stats() -> dict[str, Any]:
+        with open_conn() as conn:
+            return queries.get_warehouse_stats(conn)
+
+    @app.get("/api/search")
+    def search(
+        q: str = Query(..., min_length=1, max_length=200),
+        type: str = Query("all", alias="type"),
+        limit: int = Query(25, ge=1, le=100),
+    ) -> dict[str, Any]:
+        try:
+            with open_conn() as conn:
+                return queries.search_entities(conn, q, entity_type=type, limit=limit)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+
+    @app.get("/api/person/{namespace}/{external_id}")
+    def person_dossier(
+        namespace: str,
+        external_id: str,
+        limit: int = Query(100, ge=1, le=250),
+    ) -> dict[str, Any]:
+        try:
+            with open_conn() as conn:
+                result = queries.get_person_dossier(conn, namespace, external_id, limit=limit)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+        if result["status"] == "unresolved":
+            raise HTTPException(
+                status_code=404,
+                detail=f"No person found for {namespace}:{external_id}",
+            )
+        return result
+
+    @app.get("/api/person/{namespace}/{external_id}/export")
+    def person_export(
+        namespace: str,
+        external_id: str,
+        format: Literal["json", "csv"] = Query("json"),
+        limit: int = Query(200, ge=1, le=250),
+    ) -> Response:
+        with open_conn() as conn:
+            result = queries.get_person_dossier(conn, namespace, external_id, limit=limit)
+        if result["status"] == "unresolved":
+            raise HTTPException(
+                status_code=404,
+                detail=f"No person found for {namespace}:{external_id}",
+            )
+        safe_id = f"{namespace}-{external_id}".replace("/", "_")
+        if format == "csv":
+            csv_body = _timeline_to_csv(result.get("timeline", []))
+            return Response(
+                content=csv_body,
+                media_type="text/csv; charset=utf-8",
+                headers={"Content-Disposition": f'attachment; filename="person-{safe_id}.csv"'},
+            )
+        return Response(
+            content=json.dumps(result, indent=2),
+            media_type="application/json",
+            headers={"Content-Disposition": f'attachment; filename="person-{safe_id}.json"'},
+        )
+
+    @app.get("/api/organization/{namespace}/{external_id}")
+    def organization_dossier(
+        namespace: str,
+        external_id: str,
+        limit: int = Query(100, ge=1, le=250),
+    ) -> dict[str, Any]:
+        try:
+            with open_conn() as conn:
+                result = queries.get_organization_dossier(conn, namespace, external_id, limit=limit)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+        if result["status"] == "unresolved":
+            raise HTTPException(
+                status_code=404,
+                detail=f"No organization found for {namespace}:{external_id}",
+            )
+        return result
+
+    @app.get("/api/organization/{namespace}/{external_id}/export")
+    def organization_export(
+        namespace: str,
+        external_id: str,
+        format: Literal["json", "csv"] = Query("json"),
+        limit: int = Query(200, ge=1, le=250),
+    ) -> Response:
+        with open_conn() as conn:
+            result = queries.get_organization_dossier(conn, namespace, external_id, limit=limit)
+        if result["status"] == "unresolved":
+            raise HTTPException(
+                status_code=404,
+                detail=f"No organization found for {namespace}:{external_id}",
+            )
+        safe_id = f"{namespace}-{external_id}".replace("/", "_")
+        if format == "csv":
+            csv_body = _timeline_to_csv(result.get("timeline", []))
+            return Response(
+                content=csv_body,
+                media_type="text/csv; charset=utf-8",
+                headers={"Content-Disposition": f'attachment; filename="org-{safe_id}.csv"'},
+            )
+        return Response(
+            content=json.dumps(result, indent=2),
+            media_type="application/json",
+            headers={"Content-Disposition": f'attachment; filename="org-{safe_id}.json"'},
+        )
+
+    @app.get("/api/bills/{congress}/{bill_type}/{bill_number}")
+    def bill_dossier(
+        congress: int,
+        bill_type: str,
+        bill_number: str,
+        limit: int = Query(100, ge=1, le=250),
+    ) -> dict[str, Any]:
+        try:
+            with open_conn() as conn:
+                result = queries.get_bill_dossier(
+                    conn, congress, bill_type, bill_number, limit=limit
+                )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+        if result["status"] == "unresolved":
+            raise HTTPException(
+                status_code=404,
+                detail=f"No federal bill found for {congress} {bill_type} {bill_number}",
+            )
+        return result
+
+    @app.get("/api/clauses/search")
+    def clauses_search(
+        q: str = Query(..., min_length=1, max_length=200),
+        congress: int | None = Query(default=None, ge=1),
+        limit: int = Query(25, ge=1, le=100),
+    ) -> dict[str, Any]:
+        try:
+            with open_conn() as conn:
+                return queries.search_bill_clauses(conn, q, congress=congress, limit=limit)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+
+    @app.get("/api/brief/status")
+    def brief_status() -> dict[str, Any]:
+        return brief.ai_status(ai_config)
+
+    @app.post("/api/brief")
+    def create_brief(payload: BriefRequest) -> dict[str, Any]:
+        with open_conn() as conn:
+            if payload.kind == "person":
+                if not payload.namespace or not payload.external_id:
+                    raise HTTPException(status_code=400, detail="namespace and external_id required")
+                evidence = queries.get_person_dossier(
+                    conn, payload.namespace, payload.external_id, limit=50
+                )
+            elif payload.kind == "organization":
+                if not payload.namespace or not payload.external_id:
+                    raise HTTPException(status_code=400, detail="namespace and external_id required")
+                evidence = queries.get_organization_dossier(
+                    conn, payload.namespace, payload.external_id, limit=50
+                )
+            elif payload.kind == "bill":
+                if not payload.congress or not payload.bill_type or not payload.bill_number:
+                    raise HTTPException(
+                        status_code=400, detail="congress, bill_type, and bill_number required"
+                    )
+                evidence = queries.get_bill_dossier(
+                    conn, payload.congress, payload.bill_type, payload.bill_number, limit=50
+                )
+            else:
+                if not payload.query:
+                    raise HTTPException(status_code=400, detail="query required for search brief")
+                evidence = queries.search_entities(conn, payload.query, entity_type="all", limit=20)
+
+        if evidence.get("status") == "unresolved":
+            raise HTTPException(status_code=404, detail="Requested entity was not found in warehouse")
+
+        try:
+            return brief.generate_brief(
+                payload.kind,
+                evidence,
+                question=payload.question,
+                config=ai_config,
+                http_client=http_client,
+            )
+        except httpx.HTTPError as exc:
+            raise HTTPException(
+                status_code=502,
+                detail=f"Configured AI endpoint returned an error: {exc}",
+            ) from None
+
+    # Mount pre-compiled frontend assets if present.
+    assets_subdir = assets_dir / "assets"
+    if assets_subdir.is_dir():
+        app.mount("/assets", StaticFiles(directory=assets_subdir), name="assets")
+
+    index_file = assets_dir / "index.html"
+
+    @app.get("/", include_in_schema=False)
+    def root() -> Response:
+        if index_file.is_file():
+            return FileResponse(index_file)
+        return HTMLResponse(
+            "<html><body style='background:#0b0f17;color:#e5e7eb;font-family:sans-serif;padding:2rem'>"
+            "<h1>OpenDiscourse Investigative Explorer API</h1>"
+            "<p>The read-only API is running. Explore <a style='color:#60a5fa' href='/docs'>/docs</a> "
+            "or <a style='color:#60a5fa' href='/api/stats'>/api/stats</a>.</p>"
+            "</body></html>"
+        )
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def spa_fallback(full_path: str) -> Response:
+        if full_path.startswith("api/"):
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
+        candidate = (assets_dir / full_path).resolve()
+        if assets_dir.is_dir() and candidate.is_file() and str(candidate).startswith(str(assets_dir.resolve())):
+            return FileResponse(candidate)
+        if index_file.is_file():
+            return FileResponse(index_file)
+        return JSONResponse({"detail": "Not Found"}, status_code=404)
+
+    return app
+
+
+def run_server(host: str = "127.0.0.1", port: int = 8080) -> None:
+    """Start the local read-only Investigative Explorer HTTP server with Uvicorn."""
+    import uvicorn
+
+    uvicorn.run(create_app(), host=host, port=port, log_level="info")
