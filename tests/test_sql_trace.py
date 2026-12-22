@@ -120,3 +120,17 @@ class TestSqlSpans:
         with db.connect() as conn:
             conn.execute("DELETE FROM ingest.command_run WHERE command_id = %s", (command_id,))
             conn.commit()
+
+
+@pytest.mark.db
+def test_copy_waits_for_the_server_instead_of_queueing_everything() -> None:
+    from opendiscourse_research.db import connect
+
+    row = b"x" * 1000 + b"\n"
+    with connect() as conn, conn.cursor() as cur:
+        cur.execute("CREATE TEMP TABLE paced (body text) ON COMMIT DROP")
+        with cur.copy("COPY paced FROM STDIN") as copy:
+            for _ in range(20):
+                copy.write(row * 1000)
+                assert conn.pgconn.flush() == 0
+        assert cur.execute("SELECT count(*) AS n FROM paced").fetchone()["n"] == 20_000

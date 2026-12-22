@@ -12,12 +12,14 @@ Recording is in memory and never changes a query or its result;
 from __future__ import annotations
 
 import re
+import select
 import time
 from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
 from typing import Any
 
 import psycopg
+from psycopg.copy import LibpqWriter
 
 from . import spans
 
@@ -30,6 +32,22 @@ _WRITE_HEAD = re.compile(
     rf"(?is)^\s*(insert\s+into|insert|update|delete\s+from|merge\s+into|copy)\s+"
     rf"(?:only\s+)?({_IDENT}(?:\.{_IDENT})?)"
 )
+
+
+class PacedCopyWriter(LibpqWriter):
+    """Send COPY data no faster than the server takes it.
+
+    The driver queues unsent data in memory and moves the whole queue on every send. When the server is slower
+    than the loader that queue grew past 2 GB and each send took longer than the last, so wait until it is empty.
+    """
+
+    def write(self, data: Any) -> None:
+        super().write(data)
+        pgconn = self._pgconn
+        while pgconn.flush():
+            readable, _, _ = select.select([pgconn.socket], [pgconn.socket], [], 10)
+            if readable:
+                pgconn.consume_input()
 
 
 def _statement_text(query: Any, context: Any = None) -> str:
@@ -157,6 +175,8 @@ class TracedCursor(psycopg.Cursor[Any]):
 
     @contextmanager
     def copy(self, statement, params=None, *, writer=None):
+        if writer is None and "from stdin" in _statement_text(statement, self).lower():
+            writer = PacedCopyWriter(self)
         if spans.is_paused():
             with super().copy(statement, params, writer=writer) as copy:
                 yield copy

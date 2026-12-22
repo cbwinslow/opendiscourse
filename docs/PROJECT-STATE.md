@@ -1,5 +1,15 @@
 # Project state and handoff
 
+**Column check, older laws, slow bulk loads (2026-12-22).**
+- `research-db check-columns` compares each publisher's newest kept file with the one before and exits 2 on added or removed columns. First run:
+  IRS income 2023 replaced `a07260`/`n07260` with `07262` and `07265`; ACS 2024 added columns to B02015 and B02018; housing survey 2023 changed many.
+- 13 ACS 2021-2024 tables were kept as "Request Rejected" web pages (from before the downloader refused HTML). 11 are refetched; 2022 B06008 is
+  still refused and 2024 B18121 is not published (404). None is among the 65 loaded topics.
+- Bills before 2003 had no laws because the Congress.gov loader ignored the `laws` field. `link-bill-laws` filled 5,851 bills (97th-107th) from kept
+  records. Rerun it when the 93rd-96th finish loading.
+- COPY loads now wait for the server (`sql_trace.PacedCopyWriter`). Without that the driver queued 2.4 GB and the 2026 awards write slowed to
+  about 1,000 rows a second; it now takes 35 MB a second.
+
 **Member report (2026-12-22).** `research-db member-report P000197 [--congress N] [--json] [--output FILE]` puts one member's votes, bills,
 committees, campaign money, outside spending, lobbying on sponsored bills and district figures on one page, by BioGuide id. It reads only.
 It leaves out House disclosures (no member id) and past committees (not loaded), and says so. `mart_lobbying_bill_links` is now a table with an
