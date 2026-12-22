@@ -1444,6 +1444,51 @@ def load_award_districts_command(
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
 
 
+@app.command("load-federal-awards")
+def load_federal_awards_command(
+    fiscal_year: int = typer.Option(..., "--fiscal-year", min=2007, help="Federal fiscal year; the publisher's yearly files start with 2007."),
+    family: str = typer.Option("both", "--family", help="contracts, assistance (grants, loans, payments) or both."),
+) -> None:
+    """Download and load every federal award of one year, linked to recipients by official id (1 to 5 GB a year)."""
+    try:
+        from .ingestion.award_archive import AwardArchiveConnector
+    except ModuleNotFoundError as exc:
+        typer.secho(f"load-federal-awards needs {exc.name}; run `uv sync --extra ingest`", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    from .providers.usaspending_archive import FAMILIES
+
+    apply_migrations()
+    results = []
+    try:
+        for name in FAMILIES if family == "both" else (family,):
+            with render_spinner(f"Loading {name} for fiscal {fiscal_year}") as update:
+                connector = AwardArchiveConnector(fiscal_year=fiscal_year, family=name, report=update)
+                run_connector(connector)
+            results.append(connector.result)
+    except (OSError, RuntimeError, ValueError, KeyError) as exc:
+        typer.secho(f"load-federal-awards failed: {exc} (a rerun reuses files already downloaded)", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(results, indent=2, sort_keys=True, default=str))
+
+
+@app.command("load-court-cases")
+def load_court_cases_command(
+    year: int = typer.Option(..., "--year", min=1970, help="Year GovInfo gives the case; dense from about 2005."),
+    refresh: bool = typer.Option(False, "--refresh", help="Read the listing again to add new and changed cases."),
+) -> None:
+    """Load the index of federal court cases with published opinions. Needs CONGRESS_API_KEY."""
+    from .ingestion.govinfo_courts import CourtCasesConnector
+
+    try:
+        with render_spinner(f"Loading court cases {year}") as update:
+            connector = CourtCasesConnector(year=year, refresh=refresh, report=update)
+            run_connector(connector)
+    except (OSError, RuntimeError, ValueError, KeyError) as exc:
+        typer.secho(f"load-court-cases failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True))
+
+
 @app.command("load-lodes")
 def load_lodes_command(
     state: str = typer.Option("al", "--state", help="Two-letter state code; one state per run (Alabama trial is ~17 MB)."),

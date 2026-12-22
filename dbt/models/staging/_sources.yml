@@ -33,6 +33,8 @@ sources:
       - name: acs_table_row_field
       - name: cvap_estimate
       - name: cbp_district_estimate
+      - name: federal_award_year
+      - name: federal_award_agency
   - name: ingest
     schema: ingest
     tables:

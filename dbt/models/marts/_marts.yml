@@ -254,22 +254,9 @@ models:
 
   - name: mart_federal_awards_by_district
     description: >
-      One row per USAspending.gov federal contract or grant award, joined
-      directly to core.geography Congressional districts by the official
-      place-of-performance district geoid (null when the source has no district).
-    columns:
-      - name: document_id
-        tests: [not_null, unique]
-      - name: generated_internal_id
-        tests: [not_null]
-      - name: award_id
-        tests: [not_null]
-      - name: award_group
-        tests: [not_null]
-      - name: reliability_tier
-        tests: [not_null]
-      - name: metric_version
-        tests: [not_null]
+      One row per USAspending.gov award and fiscal year: contracts, contract vehicles, grants, direct
+      payments, loans, other assistance and awards filed without a type (unspecified). award_amount is what was obligated in that year. Key and
+      not-null rules are enforced by fact.federal_award_year, so they are not tested again here.
 
   - name: mart_nonprofit_organizations
     description: >
@@ -399,6 +386,16 @@ models:
               arguments:
                 values: [matched_by_identifier, bill_not_in_warehouse, ambiguous_congress]
       - name: metric_version
+        tests: [not_null]
+
+  - name: mart_federal_court_cases
+    description: Federal court cases with published opinions, one row per case, from GovInfo's USCOURTS collection.
+    columns:
+      - name: document_id
+        tests: [not_null, unique]
+      - name: court_code
+        tests: [not_null]
+      - name: case_number
         tests: [not_null]
 
   - name: mart_court_cases

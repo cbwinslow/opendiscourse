@@ -414,6 +414,15 @@ providers:
         identifiers: [package_id, granule_id, congress]
         cadence: daily_or_collection_release
         priority: 1
+      - id: govinfo.uscourts
+        title: Federal court cases with published opinions (USCOURTS index)
+        access: GovInfo API published listing, api.data.gov key
+        client: httpx
+        grain: case (package_id)
+        identifiers: [package_id, court_code, case_number]
+        cadence: daily
+        priority: 2
+        notes: Context only. Names in case titles are never matched to people or organizations.
   - id: openstates
     name: Plural Open / OpenStates
     base_url: https://v3.openstates.org

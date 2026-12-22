@@ -1,5 +1,21 @@
 # Project state and handoff
 
+**A clean copy rebuilds the core; partial mart rebuilds fixed (2026-12-22).**
+- From an empty database: members, committees, maps, Voteview, rates, award totals, and bills and votes of the 119th Congress
+  loaded, and all 37 marts built with 197 of 197 checks. Not tried from empty: the other steps in `inventory/build.yaml`.
+- Rebuilding one mart dropped the views on top of it; four were missing live and are restored. `build-marts --select` now
+  rebuilds everything downstream too.
+
+**Federal court case index (2026-12-22).**
+- `load-court-cases --year` loads GovInfo's USCOURTS listing into `core.document` (`federal_court_case`); view
+  `mart_federal_court_cases`. Appeals, district, bankruptcy and special courts. Supreme Court cases are not in it, and opinion
+  text is not loaded.
+
+**Every federal award since fiscal 2007 (2026-12-22).**
+- `load-federal-awards --fiscal-year` reads USAspending's complete yearly files into `fact.federal_award_year`: one row per
+  award and year, recipients linked by UEI only. The publisher's yearly files do not go back before 2007.
+- `mart_federal_awards_by_district` (v2) is now a view over that table; it replaces the 200-award sample in `core.document`.
+
 **Census survey tables for every release since 2009 (2026-12-22).**
 - `load-acs --year` loads the 65 tables in `inventory/acs_core_tables.yaml` for the nation, states, counties and districts
   into `fact.acs_table_row`. Districts use the map of the Congress named in each row. Needs migration `f7a3d1c8e264`.

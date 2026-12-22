@@ -108,6 +108,8 @@ Supersedes the story-by-story habit. Plan: `docs/MASTER-PLAN.md`; decision: `doc
 
 ## Conventions that differ from defaults
 
+- To find who uses a function, `codegraph callers <name>` or `codegraph impact <name>` prints less than a text search
+  (index once per checkout with `codegraph init`). `codegraph explore` prints about 23 KB; read the file instead when you know it.
 - Long work uses `opendiscourse_research.feedback` (spinner or progress bar,
   phase, resume, actionable failure) — not ad-hoc prints.
 - Bound parameters only; JSON via `psycopg.types.json.Jsonb`.
@@ -137,6 +139,8 @@ Supersedes the story-by-story habit. Plan: `docs/MASTER-PLAN.md`; decision: `doc
 
 ## Known pitfalls
 
+- Rebuild one mart with `research-db build-marts --select <name>` or `dbt run --select <name>+` (note the `+`). Without the `+`,
+  replacing a table silently drops the views built on it; four live views were lost that way (2026-12-22).
 - `cli.py` and `plans.py` are god modules. New sources go through a Connector,
   not another dispatcher branch.
 - `IngestionRun` is a provenance context manager, not a Connector.

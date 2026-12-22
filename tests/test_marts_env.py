@@ -25,3 +25,16 @@ def test_exit_code_tells_a_failed_check_from_a_failed_build(monkeypatch: pytest.
     results = dict(zip(("run", "test"), codes, strict=True))
     monkeypatch.setattr(marts, "_dbt", lambda verb, models: results[verb])
     assert marts.build_marts([]) == expected
+
+
+def test_rebuilding_one_table_includes_what_is_built_on_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    commands: list[list[str]] = []
+
+    def run(command: list[str], **_: object) -> object:
+        commands.append(command)
+        return type("Done", (), {"returncode": 0})()
+
+    monkeypatch.setattr(marts.subprocess, "run", run)
+    monkeypatch.setattr(marts, "dbt_program", lambda: "dbt")
+    assert marts.build_marts(["mart_bill_clauses", "stg_bills+"]) == 0
+    assert [c[-2:] for c in commands] == [["mart_bill_clauses+", "stg_bills+"]] * 2

@@ -54,7 +54,7 @@ def include_object(object_: object, name: str | None, type_: str, reflected: boo
         return False
     # Year partitions of a modeled partitioned table (fact.acs_table_row_2024 ...)
     # are created by migrations, not modeled one by one.
-    if type_ == "table" and name and name.startswith("acs_table_row_") and name[-4:].isdigit():
+    if type_ == "table" and name and name.startswith(("acs_table_row_", "federal_award_year_")) and name[-4:].isdigit():
         return False
     return True
 

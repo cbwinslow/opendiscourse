@@ -34,9 +34,11 @@ steps:
   - {id: business-by-district, title: "Businesses, jobs and pay by district, 2018-2023", group: economy, profile: standard, needs: [district-maps, historical-district-maps], run: "load-cbp-districts --year {n}", each: {from: 2023, to: 2018}, gb: 0.1}
   - {id: voting-age-citizens, title: "Voting-age citizens by race and district, 2016-2024", group: elections, profile: standard, needs: [district-maps, historical-district-maps], run: "load-cvap --release {n}", each: {from: 2024, to: 2016}, gb: 0.6}
   - {id: income-tax-by-district, title: "Income tax statistics by district, 2018-2023", group: economy, profile: standard, needs: [district-maps, historical-district-maps], run: "load-irs-soi-districts --year {n}", each: {from: 2023, to: 2018}, gb: 1}
+  - {id: court-cases, title: "Federal court cases with published opinions since 2000", group: courts, profile: standard, key: CONGRESS_API_KEY, run: "load-court-cases --year {n} --refresh", each: {from: this_year, to: 2000}, refresh_days: 30, gb: 2}
+  - {id: federal-awards, title: "Every federal contract, grant, loan and payment since 2007", group: spending, profile: full, run: "load-federal-awards --fiscal-year {n}", each: {from: 2026, to: 2007}, refresh_days: 90, gb: 85}
   - {id: awards-by-district, title: Federal award totals by district since 2008, group: spending, profile: standard, needs: [district-maps], run: "load-award-districts --fiscal-year {n} --both-scopes", each: {from: 2026, to: 2008}, refresh_days: 30, gb: 0.1, hours: 0.5}
   - {id: campaign-summaries, title: "Candidates, committees and totals since 1980", group: money, profile: standard, needs: [members], run: "load-fec-summary --cycle {n}", each: {from: this_cycle, to: 1980, step: 2}, refresh_days: 7, gb: 3}
-  - {id: pac-money, title: PAC money to candidates since 2000, group: money, profile: standard, needs: [campaign-summaries], run: "load-fec-pas2 --cycle {n}", each: {from: this_cycle, to: 2000, step: 2}, refresh_days: 7, gb: 15}
+  - {id: pac-money, title: PAC money to candidates since 1980, group: money, profile: standard, needs: [campaign-summaries], run: "load-fec-pas2 --cycle {n}", each: {from: this_cycle, to: 1980, step: 2}, refresh_days: 7, gb: 18}
   - {id: financial-disclosures, title: House financial disclosure index since 2008, group: money, profile: standard, run: "load-house-fd --year {n}", each: {from: this_year, to: 2008}, refresh_days: 7, gb: 0.1}
   - {id: nonprofits, title: "Nonprofit tax returns, index since 2017", group: organizations, profile: standard, run: "load-irs-990 --year {n} --all-rows", each: {from: this_year, to: 2017}, refresh_days: 30, gb: 5}
 
@@ -57,5 +59,5 @@ steps:
 not_included:
   - The other thousand Census survey tables (ACS 2021-2024) - the chosen 65 load; the rest need the table picker
   - State legislatures (OpenStates) - restored from a monthly database dump, see docs/runbook.md
-  - Individual federal awards, court opinions and New York City laws - small samples only
+  - The text of court opinions, Supreme Court cases and New York City laws - small samples only
   - 2020 census block-level tables (DHC) - still need the separate ingest dhc-bulk commands
