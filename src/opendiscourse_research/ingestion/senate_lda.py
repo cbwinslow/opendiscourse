@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -25,15 +26,17 @@ from ..artifact_storage import retained_path
 from ..capacity import GiB, RemoteObject, storage_preview
 from ..config import settings
 from ..db import connect
-from ..providers.senate_lda import SenateLdaClient
+from ..providers.senate_lda import PAGE_SIZE, LdaPages, SenateLdaClient
+from ..repositories.artifacts import current_artifacts
 from ..repositories.legislation import register_artifact
 from .base import IngestionRun
-from .connector import ConnectorContext
+from .connector import ConnectorContext, run_connector
 
 SOURCE_ID = "senate.lda_lobbying"
 DOCUMENT_TYPE = "senate_lda_filing"
 CAPACITY_RESERVE_BYTES = 1 * GiB
 MAX_PILOT_LIMIT = 25_000
+CHUNK_PAGES = 40  # 1,000 filings per retained file and transaction
 
 
 @dataclass(frozen=True)
@@ -158,6 +161,11 @@ def _upsert_lda_org(
     return org_id, True
 
 
+def chunk_name(year: int, first_page: int) -> str:
+    """Stable name of one block of pages, used for its file and artifact key."""
+    return f"{year}-pages-{first_page:05d}-{first_page + CHUNK_PAGES - 1:05d}"
+
+
 class SenateLdaConnector:
     """10-stage Connector for U.S. Senate LDA federal lobbying filings."""
 
@@ -170,6 +178,7 @@ class SenateLdaConnector:
         limit: int = 100,
         client: SenateLdaClient | None = None,
         retain_dir: Path | None = None,
+        first_page: int | None = None,
     ) -> None:
         if year < 1999 or year > 2100:
             raise ValueError(f"Senate LDA year out of range: {year}")
@@ -177,7 +186,11 @@ class SenateLdaConnector:
             raise ValueError(f"limit must be between 1 and {MAX_PILOT_LIMIT}, got {limit}")
         self.year = year
         self.limit = limit
-        self._client = client or SenateLdaClient()
+        self.first_page = first_page  # set by backfill_year: load one block of pages, not the newest `limit`
+        self.pages: LdaPages | None = None
+        self._name = f"{year}-limit-{limit}" if first_page is None else chunk_name(year, first_page)
+        self._metadata: dict[str, Any] = {"year": year, "limit": limit}
+        self._client = client or SenateLdaClient(api_key=settings.lda_api_key)
         self._owns_client = client is None
         self.retain_dir = retain_dir or (Path(settings.data_root) / "lobbying" / "senate_lda")
         self._url = ""
@@ -194,7 +207,7 @@ class SenateLdaConnector:
         return ctx
 
     def select(self, ctx: ConnectorContext) -> ConnectorContext:
-        ctx.selected_ids = (f"senate-lda-{self.year}-limit-{self.limit}",)
+        ctx.selected_ids = (f"senate-lda-{self._name}",)
         return ctx
 
     def plan(self, ctx: ConnectorContext) -> ConnectorContext:
@@ -216,7 +229,12 @@ class SenateLdaConnector:
 
     def extract(self, ctx: ConnectorContext) -> ConnectorContext:
         try:
-            self._url, self._payload = self._client.fetch_filings(year=self.year, limit=self.limit)
+            if self.first_page is None:
+                self._url, self._payload = self._client.fetch_filings(year=self.year, limit=self.limit)
+            else:
+                self.pages = self._client.fetch_pages(year=self.year, first_page=self.first_page, pages=CHUNK_PAGES)
+                self._url, self._payload = self.pages.url, self.pages.payload
+                self._metadata = {"year": self.year, "first_page": self.first_page, "last_page": self.pages.last_page, "complete": self.pages.complete}
         finally:
             if self._owns_client:
                 self._client.close()
@@ -225,7 +243,7 @@ class SenateLdaConnector:
         return ctx
 
     def evidence(self, ctx: ConnectorContext) -> ConnectorContext:
-        filename = f"lda-{self.year}-limit-{self.limit}.json"
+        filename = f"lda-{self._name}.json"
         dest = retained_path(self.retain_dir / filename, self._checksum)
         dest.parent.mkdir(parents=True, exist_ok=True)
         if not dest.exists():
@@ -234,12 +252,12 @@ class SenateLdaConnector:
             SOURCE_ID,
             self._url,
             str(dest),
-            f"senate-lda/{self.year}-limit-{self.limit}",
+            f"senate-lda/{self._name}",
             status="downloaded",
             checksum_sha256=self._checksum,
             bytes_downloaded=len(self._payload),
             content_type="application/json",
-            metadata={"year": self.year, "limit": self.limit},
+            metadata=self._metadata,
         )
         self._artifact_id = str(reg["artifact_id"]) if isinstance(reg, dict) else str(reg)
         return ctx
@@ -260,7 +278,7 @@ class SenateLdaConnector:
         self._run = IngestionRun(
             SOURCE_ID,
             mode="backfill",
-            parameters={"year": self.year, "limit": self.limit},
+            parameters=self._metadata,
         )
         self._run.__enter__()
         orgs_created = 0
@@ -317,7 +335,7 @@ class SenateLdaConnector:
                             rec.dt_posted,
                             rec.canonical_url,
                             self._artifact_id,
-                            f"lda-{self.year}.json",
+                            f"lda-{self._name}.json",
                             Jsonb(
                                 {
                                     "source": SOURCE_ID,
@@ -343,17 +361,17 @@ class SenateLdaConnector:
                         docs_inserted += 1
                     else:
                         docs_updated += 1
-                filename = f"lda-{self.year}-limit-{self.limit}.json"
+                filename = f"lda-{self._name}.json"
                 register_artifact(
                     SOURCE_ID,
                     self._url,
                     str(retained_path(self.retain_dir / filename, self._checksum)),
-                    f"senate-lda/{self.year}-limit-{self.limit}",
+                    f"senate-lda/{self._name}",
                     status="loaded",
                     checksum_sha256=self._checksum,
                     bytes_downloaded=len(self._payload),
                     content_type="application/json",
-                    metadata={"year": self.year, "limit": self.limit},
+                    metadata=self._metadata,
                     conn=conn,
                 )
             conn.commit()
@@ -385,3 +403,53 @@ class SenateLdaConnector:
             self._run.__exit__(None, None, None)
         self._run = None
         return ctx
+
+
+def backfill_year(
+    year: int,
+    *,
+    client: SenateLdaClient | None = None,
+    retain_dir: Path | None = None,
+    report: Callable[[str], None] | None = None,
+) -> dict[str, Any]:
+    """Load every filing of one year in resumable blocks, then compare with the publisher's count.
+
+    Filings are read oldest posting first, so a full block never changes and a rerun skips it; the
+    last, partly filled block is always read again. Each block is its own file and transaction, so an
+    interruption loses at most one block. ``missing`` is the publisher's count minus the filings held.
+    """
+    owned = client is None
+    client = client or SenateLdaClient(api_key=settings.lda_api_key)
+    done = {
+        key
+        for key, row in current_artifacts(SOURCE_ID).items()
+        if row["status"] == "loaded" and (row["metadata"] or {}).get("complete")
+    }
+    loaded = skipped = 0
+    total: int | None = None
+    first_page = 1
+    try:
+        while total is None or (first_page - 1) * PAGE_SIZE < total:
+            if f"senate-lda/{chunk_name(year, first_page)}" in done:
+                skipped += 1
+                first_page += CHUNK_PAGES
+                if total is None:
+                    total = client.fetch_pages(year=year, first_page=1, pages=1).total
+                continue
+            connector = SenateLdaConnector(year=year, client=client, retain_dir=retain_dir, first_page=first_page)
+            run_connector(connector)
+            assert connector.pages is not None
+            total = connector.pages.total
+            loaded += connector.result["filings_parsed"]
+            first_page += CHUNK_PAGES
+            if report:
+                report(f"{year}: {min((first_page - 1) * PAGE_SIZE, total):,} of {total:,} filings")
+    finally:
+        if owned:
+            client.close()
+    with connect() as conn:
+        held = conn.execute(
+            "SELECT count(*) AS n FROM core.document WHERE document_type = %s AND (metadata->>'filing_year')::int = %s",
+            (DOCUMENT_TYPE, year),
+        ).fetchone()["n"]
+    return {"year": year, "publisher_count": total, "held": held, "missing": (total or 0) - held, "fetched": loaded, "blocks_skipped": skipped}

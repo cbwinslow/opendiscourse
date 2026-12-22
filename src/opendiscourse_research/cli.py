@@ -4,6 +4,7 @@ import json
 import subprocess
 from pathlib import Path
 
+import httpx
 import psycopg
 import typer
 import yaml
@@ -125,6 +126,7 @@ from .ingestion.pep_load import load_pep, stage_pep
 from .ingestion.refresh_congress import DEFAULT_REFRESH_CONGRESSES, run_refresh_congress
 from .ingestion.refresh_openstates import run_refresh_openstates
 from .ingestion.senate_lda import SenateLdaConnector
+from .ingestion.senate_lda import backfill_year as backfill_lda_year
 from .ingestion.tiger_bulk import preview_tiger_bulk_plan, write_tiger_bulk_plan
 from .ingestion.tiger_load import load_tiger, stage_tiger
 from .ingestion.tiger_validate import validate_tiger_plan
@@ -1583,8 +1585,24 @@ def load_senate_lda_command(
     limit: int = typer.Option(
         100, "--limit", min=1, max=25_000, help="Maximum filings to fetch in this bounded run."
     ),
+    full_year: bool = typer.Option(
+        False, "--full-year", help="Load every filing of the year (about 30,000-110,000); a rerun resumes."
+    ),
 ) -> None:
-    """Download U.S. Senate LDA federal lobbying filings into DATA_ROOT, core.organization, and core.document."""
+    """Download U.S. Senate LDA federal lobbying filings into DATA_ROOT, core.organization, and core.document.
+
+    With --full-year, exit code 2 means loaded, but fewer filings are held than the publisher counts.
+    """
+    if full_year:
+        try:
+            result = backfill_lda_year(year, report=lambda line: typer.echo(line, err=True))
+        except (OSError, RuntimeError, ValueError, httpx.HTTPError) as exc:
+            typer.secho(f"load-senate-lda failed: {exc} (a rerun resumes)", err=True, fg=typer.colors.RED)
+            raise typer.Exit(1) from None
+        typer.echo(json.dumps(result, indent=2, sort_keys=True))
+        if result["missing"] > 0:
+            raise typer.Exit(2)
+        return
     connector = SenateLdaConnector(year=year, limit=limit)
     try:
         run_connector(connector)
