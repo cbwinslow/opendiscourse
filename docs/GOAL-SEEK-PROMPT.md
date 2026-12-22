@@ -1,121 +1,88 @@
-# Goal-Seek Prompt (v9): reusable build-research-review-docs loop
+# Goal-Seek Prompt (v8): Full-History Money & Influence (Wave 4), Organization Spine (Wave 3), Bill Clauses & Freshness
 
-This is the standing loop. Phase lists change; the loop contract below does not. v8 (Phases 8A-8D) is
-complete except the CourtListener token gate; v9 phases are listed at the bottom.
-
-Run with Claude Code: `/loop Read docs/GOAL-SEEK-PROMPT.md and execute the next unfinished phase (see "Loop contract").`
-(no interval = self-paced). Antigravity output is unverified: re-run gates and get independent review.
-
-## Loop contract (every iteration, in order)
-
-1. **Orient.** Read this file, AGENTS.md, `docs/PROJECT-STATE.md` (the loop's memory). Check `git branch --show-current`,
-   `git status`, `git worktree list`, open PRs and `list_sessions`; if another session edits the same folder or files,
-   work in `git worktree add -b <branch> ../od-wt-<name> origin/main` and never touch its files.
-2. **Research.** Before writing code: search for a maintained project (`reuse.md`), read the relevant ADR, skill
-   (`.agents/skills/opendiscourse-*`) and contract in `inventory/`; probe the real endpoint or database read-only;
-   check library docs (context7) rather than memory. Record unverified facts as unverified.
-3. **Build test-first.** Failure, idempotency, resume and provenance cases included. Portable paths only; no `/mnt`,
-   no drive letters, no bash-only logic in Python, no `fcntl`/POSIX-only imports without a fallback.
-4. **Verify.** `just check-fast`; affected DB tests without `-n`; `dbt test` on changed marts;
-   `uv run python scripts/render_baseline_ddl.py --check` after any schema change; `research-db schema-audit` after index or table changes.
-5. **Review.** Run an independent review of your own diff (`code-review`, `pr-gatekeeper`, or `silent-failure-hunter`
-   for error handling); fix real findings, record skipped ones with reasons.
-6. **Docs sweep.** Update everything the change touches: PROJECT-STATE entry, `inventory/dataset-roadmap.yaml`,
-   `.env.example`, `docs/citizen-checkout.md`, README, skill files, `stories.yaml`; grep the old names so nothing
-   stale remains.
-7. **Record.** Before merging, write what was done, what is open and the next phase into PROJECT-STATE and commit it
-   on the PR branch, so a clean checkout of `main` carries the handoff.
-8. **Ship and loop.** Small commits, PR, squash-merge on green CI (standing instruction), leave the main checkout on
-   `main`; remove your worktree and branch when merged; delete only scratch files you created, never retained
-   artifacts. Stop and ask the operator only as `AGENTS.md` "Operating mode" says (licensed or non-government sources, data-use agreements, over 100 GB, below the free-space floor, new key or paid tier, non-adoption-safe migration); never for a name-matching join (forbidden).
-   When no phase remains output `<!-- GOAL_COMPLETE -->` and schedule nothing.
-
-Tools to use: `research-db run-report`, `schema-audit`, `datasets --universe`, `entity-profile`; the postgres, context7,
-codebase-memory and serena MCP servers; subagents (`postgres-pro`, `database-optimizer`, `code-reviewer`).
-
-Operator replies: plain answer first, terms explained, options with a recommendation, what happens next.
-
-## Phases v10 (supersede v9 order; read `docs/MASTER-PLAN.md`)
-
-Execute waves, not stories: Wave 0 foundations (command center, charters, cold tier, bootstrap profiles), then Waves 1-8 in
-the Master Plan. Each loop iteration finishes a whole wave step (all sources in it), not one table.
-
-## Phases v9 (kept)
-
-Operator direction in PROJECT-STATE (district chain first) takes precedence over this order; otherwise first
-unfinished wins.
-
-- 9A Portability: done 2026-12-18 (legacy paths, `rate_gate`). CI fast lane on Windows and macOS done (PR #214). Open: PowerShell or Python
-  equivalents of `bootstrap_upstream.sh` and the ops scripts, DB tests off Linux, citizen-checkout dry run on a clean machine.
-- 9B Index and schema audit: tool done; the two big unused ACS/CBP indexes reviewed and kept (2026-12-19). Open: the
-  un-indexed foreign keys (most are provenance columns) if a real query needs one; adoption-safe migrations only.
-- 9C Docs and contracts tightening after PROJECT-STATE settles (it is very long; split history into an archive file).
-- 9D Optional Parquet/DuckDB export beside `research-db export` (analytics extra already exists).
-- 9E District chain: Stories 10.4-10.6 are merged; continue from the loop memory in `docs/PROJECT-STATE.md`.
-
----
-
-## v8 reference (kept for history)
-
-# Goal-Seek Prompt (v8): Entity Evidence Marts, Bill-Clause Chunks, Court/Hearing/Record Connectors
-
-Run the next autonomous build-test-review loop with either:
-- Antigravity: `/goal docs/GOAL-SEEK-PROMPT.md`
-- Claude Code: `/loop Read docs/GOAL-SEEK-PROMPT.md and execute the next unfinished phase end to end (see "Claude Code loop contract").` (no interval = self-paced)
-
-## Claude Code loop contract
-
-Each iteration: (1) read this file, AGENTS.md, docs/PROJECT-STATE.md; (2) pick the first phase not
-marked done in PROJECT-STATE; (3) build it test-first, run the verification loop, open a PR and
-squash-merge on green CI; (4) record the phase in PROJECT-STATE.md (that file is the loop's memory,
-because each iteration starts without chat history); (5) stop and ask the operator before any
-multi-GB download, new key/paid tier, schema migration that is not adoption-safe, or an identity join
-that would need name matching; (6) when 8A-8D are all merged and recorded, output
-`<!-- GOAL_COMPLETE -->` and do not schedule another iteration.
-v7 (Phases 7A-7D, PRs #189-#192: Senate LDA, IRS 990, USAspending, entity-graph blueprint) is complete.
-Design source: `docs/research/2026-12-18-entity-graph-and-bill-clauses.md` (sections 3-6).
+Use `/compact` first to save context tokens, then run `/goal docs/GOAL-SEEK-PROMPT.md` to execute the next coverage-first autonomous loop.
 
 ---
 
 ```text
-GOAL: Turn the loaded money/lobbying/NGO/awards/vote data into the entity-linked research layer the
-blueprint describes, then widen coverage, with 100% provenance, zero name-matching, zero silent
-data loss, and full portability:
-  1. Phase 8A - Entity evidence marts (no new download): build and dbt-test
-     `mart.mart_person_evidence` and `mart.mart_organization_evidence` as unions over existing
-     domains (bills/sponsorships, votes, committees, campaign finance, House disclosures; lobbying,
-     Form 990, USAspending awards, memberships) in the common shape: person_id/organization_id,
-     domain, source_record_id, occurred_at, title, role, amount, canonical_url, source_artifact_id,
-     reliability_tier, metric_version. Resolve entities ONLY via core.person_identifier /
-     core.organization_identifier; person-keyed rows go through identitygate. Add a read-only
-     entity lookup (`research-db entity-profile --person bioguide:ID | --org ein:ID`) returning
-     entity, identifiers, evidence[] by date, and coverage_notes[] for unloaded domains.
-  2. Phase 8B - BILLS XML clause chunker: `research-db chunk-bills` reads retained GovInfo BILLS XML
-     (via bill_text_source_record / ingest.current_artifact) and writes deterministic
-     core.document_chunk rows (section/clause-first, 1,200-token budget, stable ordinals, SHA-256,
-     structural path + char offsets in metadata). Idempotent, resumable, bounded by --limit/--congress.
-     Add a read-only full-text search path (mart or query SQL); an index migration only if
-     adoption-safe and render_baseline_ddl.py --check passes. Deterministic tags only
-     (reliability_tier='established'); exploratory tagging stays out of core.
-  3. Phase 8C - New source connectors, one bounded pilot each, each preceded by a written contract
-     (coverage, licence, size) and capacity preview; change roadmap gate only in the story that
-     opens the source: `govinfo.congressional_record`, `govinfo.hearings` (BioGuide-keyed, gated by
-     person_join), `courtlistener.cases` (check API auth/terms first; stop and ask the operator if a
-     key or paid tier is required). Then add their evidence unions to the two entity marts.
-  4. Phase 8D - Read-only export/API surface over the allowlisted marts (exports.py pattern), no
-     arbitrary SQL, with docs for a citizen checkout (download -> inventory -> ingest -> mart -> export).
+GOAL: Execute the coverage-first expansion aligned with `docs/MASTER-PLAN.md` (Waves 3–4) so
+OpenDiscourse holds maximum publisher history across money, lobbying, NGOs, and bill clauses,
+fully linked through the centralized `core.person` and `core.organization` entity graph, with
+zero stale command-center alerts and full citizen portability:
+  1. Phase 8A — Refresh Stale Datasets & Full-History FEC Candidate/Committee Summaries (1980–2026):
+     - Write charter `inventory/charters/fec.campaign_finance.yaml` (full cycles 1980–2026, size
+       preview, licence, grain, keys).
+     - Load ALL remaining available FEC even cycles (1980–2016 alongside 2018–2026) via
+       `research-db load-fec-summary --cycle <YYYY>` (~1–2 MB/cycle, < 50 MB total) and rebuild
+       & test `mart.mart_member_campaign_finance` and `mart.mart_member_overview`.
+     - Refresh the stale economic/local datasets flagged by `research-db runs status`
+       (`fred.series`, `treasury.yield_curve`, `bls.cpi`, `bls.laus`, `local.nyc_council`) so
+       the command-center freshness board clears.
+  2. Phase 8B — Unified Organization Spine Mart (`mart.mart_organization_overview`) + FEC `cm` /
+     `pas2` PAC-to-Candidate Promotion:
+     - Build `dbt/models/marts/mart_organization_overview.sql` (grain: `organization_id`) uniting
+       every canonical organization across `core.organization_identifier` (`ocd`, `ein`, `uei`,
+       `senate_lda_registrant`, `senate_lda_client`, `fec_cmte`) with linked IRS 990 filing
+       counts, Senate LDA lobbying counts & totals, and USAspending award counts & totals — zero
+       name-matching, zero verdict labels, explicit `reliability_tier` and `metric_version`.
+     - Add portable network download + staging for FEC `pas2` (PAC-to-candidate transfers, ~15–29 MB
+       per cycle, charter + capacity preview first) starting with recent cycles (2018–2026, ~120 MB
+       total — well under the 100 GB/source standing approval) and expose `mart.mart_member_pac_transfers`
+       joining `cand_id` strictly via `core.person_identifier (namespace='fec')`.
+  3. Phase 8C — Full-Scale Streaming Connectors for IRS Form 990 (`COPY` bulk) & Senate LDA Bill
+     Linking:
+     - Write charters `inventory/charters/irs.form_990_nonprofits.yaml` and
+       `inventory/charters/senate.lda_lobbying.yaml`.
+     - Upgrade `ingestion/irs_990.py` to support full-year streaming via PostgreSQL `COPY` temp
+       tables (`--all-rows` flag, resumable) so an entire IRS TEOS year (~93 MB CSV, ~500k NGO
+       returns) loads in ~1–2 minutes instead of row-by-row inserts; load full 2025 index live and
+       rebuild `mart.mart_nonprofit_organizations`.
+     - Add deterministic bill-number extraction to `mart.mart_lobbying_filings` (linking explicit
+       bill citations like `H.R. 1234` / `S. 567` in `lobbying_activities` to `core.bill` with
+       `reliability_tier = 'estimated'`, never guessing ambiguous text).
+  4. Phase 8D — GovInfo BILLS XML Clause Parser (`core.document_chunk`) & Deterministic Entity
+     Extraction:
+     - Implement the clause-level XML parser from
+       `docs/research/2026-12-18-entity-graph-and-bill-clauses.md` (`ingestion/bill_clauses.py`,
+       `research-db parse-bill-clauses --congress 119 --limit N`) parsing retained GovInfo BILLS
+       XML files into `core.document_chunk` (exact `<title>` / `<section>` citations, 100%
+       idempotent, zero network download) plus deterministic extraction of statutory citations
+       (`U.S.C.`, `Public Law`) and dollar appropriations.
+     - Run a verified live 119th Congress batch and expose `mart.mart_bill_clauses` + unit/DB tests.
 
-ALREADY COMPLETED & LIVE (do NOT redo): everything in v7 plus Phases 1-7D: Congress 106-119, executives,
-56/56 OpenStates jurisdictions (13/13 tables), FEC 2018-2026, House FD 2020-2025, NYC Council pilot,
-Senate LDA, IRS 990, USAspending, marts, daily refresh timer.
+ALREADY COMPLETED & LIVE ON PORT 5434 (through PR #239 — do NOT redo):
+- Command center + SQL batch spans + daily `od-command-monitor.timer` (06:30 UTC) + daily
+  `od-refresh-congress.timer` (05:15 UTC, 2 GB/day approved).
+- Wave 1 TIGER 2020 small-area geography (`tract`, `block_group`, `puma`, `place`) loaded.
+- Wave 2 GovInfo `CRPT`, `PLAW`, `CDOC` collections + historical bills/votes/hearings/debates
+  built (do NOT touch files owned by active concurrent Wave 2 runs).
+- All 56/56 U.S. states/territories/DC promoted live for all 13/13 OpenStates tables (~47.2M
+  member votes, ~1.69M bills, ~14.1M actions, ~8.7M sponsorships, +7,634 posts, +901,585 bill
+  documents) + portable `refresh-openstates`.
+- Multi-cycle FEC (`2018`–`2026`, $12.91B, 925 members), House Clerk FD (`2020`–`2025`, 16,060
+  filings / 3,463 PTRs), Senate LDA pilot (100 filings / 162 orgs), IRS 990 pilot (500 NGOs),
+  USAspending pilot (200 awards), NYC City Council pilot (200 bills), and all dbt marts live.
 
-NON-NEGOTIABLE RULES: (same as v7) read AGENTS.md + docs/PROJECT-STATE.md + inventory/dataset-roadmap.yaml
-first; official IDs only, never name-match; never overwrite/delete retained files; no machine-specific
-paths; no market prices/news product/opaque scores/verdict labels; migrations adoption-safe; pilots
-< 50 MB, ask before any multi-GB download; operator replies in plain language with options and a
-recommendation.
+NON-NEGOTIABLE RULES (per `AGENTS.md` + `docs/MASTER-PLAN.md`):
+1. Read `AGENTS.md`, `docs/MASTER-PLAN.md`, and `docs/PROJECT-STATE.md` first.
+2. **Plan the whole target first:** write `inventory/charters/<source>.yaml` (coverage, grain,
+   keys, size preview, licence, refresh, verification) BEFORE writing code for any new/expanded source.
+3. **Standing download approval:** Official U.S. government bulk files/APIs are pre-approved when
+   capacity preview is recorded, size <= 100 GB per source, >= 300 GB free remains on `odspace`
+   (currently ~1.3 TB free), licence is noted, and evidence is retained in `DATA_ROOT`. Stop and ask
+   the operator for any non-government/licensed source, DUA, paid tier, or > 100 GB source.
+4. Never name-match people or organizations where an official ID exists (BioGuide, FEC, OCD, EIN,
+   UEI, LDA ID). Never overwrite/delete retained files in `DATA_ROOT`.
+5. No market-price data, no news product, NEVER opaque single scores or verdict labels.
+6. Every Alembic migration (prefer existing `core.*`/`stage.*` tables first!) MUST be adoption-safe
+   and pass `scripts/render_baseline_ddl.py --check`.
+7. One cohesive PR per phase, squash-merge on green CI, leave `main` checked out, and update
+   `docs/PROJECT-STATE.md` with exact verified live counts.
 
-VERIFICATION LOOP (every PR): tests first (happy, failure, idempotency, provenance, no name-matching);
-`just check-fast`; affected DB tests without -n; `dbt test` on changed marts; update roadmap + PROJECT-STATE;
-squash-merge on green CI; leave main checked out.
+MANDATORY REVIEW & VERIFICATION LOOP (every PR):
+1. Tests first (unit + DB tests with mocked HTTP covering happy path, failure, idempotency,
+   provenance, and zero person name-matching).
+2. Run `just check-fast`, affected DB tests WITHOUT `-n`, and `dbt test` on all new/changed marts.
+3. Audit SQL plans, disk headroom (`df -h`), and live row counts before merging.
+4. Update `docs/PROJECT-STATE.md`, squash-merge on green CI, and leave `main` checked out.
 ```
