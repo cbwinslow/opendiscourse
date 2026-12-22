@@ -1,12 +1,12 @@
 source_id: govinfo.collection
 status: loading
 coverage:
-  vintages: ["CRPT 1995 through current year", "PLAW 1995 through current year", "CDOC 1862 through current year (text only for the digital era)"]
+  vintages: ["CRPT 1995 through current year", "PLAW 1995 through current year", "CDOC 1862 through current year (text only for the digital era)", "BILLS 1993-2012 (103rd-112th Congress); 2013 on comes as XML through sync-bill-text"]
   publisher_limits: "Sitemaps verified 2026-12-20: CRPT and PLAW start 1995 (earlier years not listed by GovInfo). CDOC lists from 1862; most pre-1990s packages have no HTML text rendition and are stored as metadata only."
 grain: package (one report, one public law, one document); text split into ~350-word chunks
 keys: {person: "BioGuide id from MODS congMember (no name matching)", organisation: "", geography: "", time: "dateIssued, congress, session", legislation: "congress+type+number from MODS bill elements; public law number; statute at large volume and pages"}
 entities: [report, public law, congressional document, bill reference, committee, chunk]
-size_estimate_gb: "about 0.1-1 MB per package; CRPT about 600/yr, PLAW about 100-250/yr, CDOC about 100-170/yr; 1995-2026 is an estimated 5-10 GB retained plus chunks in Postgres"
+size_estimate_gb: "about 0.1-1 MB per package; CRPT about 600/yr, PLAW about 100-250/yr, CDOC about 100-170/yr; BILLS about 7,000-14,000/yr (about 180,000 in all, estimated 5-10 GB retained); 1995-2026 is an estimated 5-10 GB retained plus chunks in Postgres"
 licence_terms: "U.S. government work; GovInfo terms. Unverified wording, cite the publisher."
 storage_tier: hot
 ingest: {connector: govinfo_collection.GovInfoCollectionConnector, endpoint: "https://www.govinfo.gov/sitemap/{COLL}_{year}_sitemap.xml, /metadata/pkg/{id}/mods.xml, /content/pkg/{id}/html/", resume: "packages already in core.document are skipped", retry: "client retries 429/5xx and dropped connections, 0.5 s pace"}

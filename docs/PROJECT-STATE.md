@@ -1,5 +1,10 @@
 # Project state and handoff
 
+**Bill text before 2013 (2026-12-22).**
+- `backfill-govinfo-collection --collection BILLS` loads bill text for 1993-2012 (103rd-112th Congress) as
+  `govinfo_bill_html` documents, linked to `core.bill` by Congress, type and number, and searchable in
+  `mart_bill_clauses`. About 180,000 documents at a polite pace; runs as the user unit `od-billtext-backfill`.
+
 **Correction: withheld business-pattern figures were stored as zero (2026-12-22).**
 - The Census Bureau prints 0 where it withholds a County Business Patterns figure (flag D or S; before 2007 `empflag`).
   `load_cbp` copied the 0, so in 2010-2016 about two thirds of `fact.business_pattern` rows claimed no employees.

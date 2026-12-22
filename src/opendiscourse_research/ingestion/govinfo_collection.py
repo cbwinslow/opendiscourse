@@ -1,14 +1,15 @@
 """Portable GovInfo package-collection Connector (``govinfo.collection``).
 
 Loads committee reports (CRPT), public laws (PLAW) and congressional documents (CDOC):
-the records that show what Congress did with a bill. Listing comes from GovInfo's public
+the records that show what Congress did with a bill; and bill text (BILLS) for 1993-2012. Listing comes from GovInfo's public
 per-year sitemap; each package contributes its MODS record and text rendition (no API key).
 Both are retained verbatim in a deterministic zip bundle in ``DATA_ROOT`` with SHA-256, one
 ``core.document`` is stored per package (``document_type`` ``govinfo_crpt`` / ``govinfo_plaw``
-/ ``govinfo_cdoc``), and the text is split into ``core.document_chunk`` rows for search.
+/ ``govinfo_cdoc`` / ``govinfo_bill_html``), and the text is split into ``core.document_chunk`` rows for search.
 
 Bills are linked only by the congress/type/number GovInfo writes in MODS ``<bill>``
-elements; nothing is matched by title or name. Committee rosters keep GovInfo's own
+elements; a bill text is linked in ``core.bill_document`` by the same three fields of its own record.
+Nothing is matched by title or name. Committee rosters keep GovInfo's own
 BioGuide ids; people are never name-matched.
 """
 
@@ -80,6 +81,9 @@ class CollectionRecord:
     detail_url: str | None
     text_sha256: str | None
     text_bytes: int
+    bill_type: str | None = None
+    bill_number: str | None = None
+    version_code: str | None = None
 
 
 def parse_mods(mods: bytes, text: bytes | None, collection: str) -> CollectionRecord:
@@ -135,6 +139,9 @@ def parse_mods(mods: bytes, text: bytes | None, collection: str) -> CollectionRe
         president = {"id": pres.get("id", ""), "party": pres.get("party", ""), "name": _clean(full.text if full is not None else "")}
     conf = ext("isConferenceReport")
     urls = {_clean(u.get("displayLabel")): _clean(u.text) for u in root.iterfind(".//m:url", MODS_NS)}
+    is_bill = collection == "BILLS"
+    if is_bill and not (ext("congress") and ext("docClass") and ext("billNumber") and ext("billVersion")):
+        raise ValueError(f"{package_id}: MODS lacks the congress, type, number or version of the bill")
     return CollectionRecord(
         package_id=package_id,
         collection=collection,
@@ -159,6 +166,9 @@ def parse_mods(mods: bytes, text: bytes | None, collection: str) -> CollectionRe
         detail_url=urls.get("Content Detail"),
         text_sha256=hashlib.sha256(text).hexdigest() if text else None,
         text_bytes=len(text) if text else 0,
+        bill_type=(ext("docClass") or "").lower() if is_bill else None,
+        bill_number=ext("billNumber") if is_bill else None,
+        version_code=ext("billVersion") if is_bill else None,
     )
 
 
@@ -197,6 +207,8 @@ class GovInfoCollectionConnector:
         self.spec = COLLECTIONS[collection]
         if year < self.spec.first_year or year > 2100:
             raise ValueError(f"{collection} year out of range: {year} (publisher starts {self.spec.first_year})")
+        if self.spec.last_year is not None and year > self.spec.last_year:
+            raise ValueError(f"{collection} year out of range: {year}; from {self.spec.last_year + 1} use sync-bill-text")
         if limit < 1 or limit > MAX_PACKAGES_PER_RUN:
             raise ValueError(f"limit must be between 1 and {MAX_PACKAGES_PER_RUN}, got {limit}")
         self.collection = collection
@@ -306,7 +318,7 @@ class GovInfoCollectionConnector:
             SOURCE_ID, mode="backfill", parameters={"collection": self.collection, "year": self.year, "packages": len(self._items), "unavailable": self.unavailable}
         )
         self._run.__enter__()
-        inserted = updated = chunks = 0
+        inserted = updated = chunks = linked = 0
         with connect() as conn:
             with conn.cursor() as cur:
                 for rec in self._records:
@@ -319,8 +331,8 @@ class GovInfoCollectionConnector:
                     row = cur.execute(
                         "INSERT INTO core.document "
                         "(document_type, source_key, title, published_at, canonical_url, "
-                        "checksum_sha256, artifact_id, congress, source_member, metadata) "
-                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                        "checksum_sha256, artifact_id, congress, bill_type, bill_number, version_code, source_member, metadata) "
+                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
                         "ON CONFLICT (document_type, source_key) DO UPDATE SET "
                         "title = EXCLUDED.title, published_at = EXCLUDED.published_at, "
                         "canonical_url = EXCLUDED.canonical_url, checksum_sha256 = EXCLUDED.checksum_sha256, "
@@ -335,6 +347,9 @@ class GovInfoCollectionConnector:
                             rec.text_sha256,
                             self._artifact_id,
                             rec.congress,
+                            rec.bill_type,
+                            rec.bill_number,
+                            rec.version_code,
                             f"{rec.package_id}/mods.xml",
                             Jsonb(
                                 {
@@ -365,6 +380,14 @@ class GovInfoCollectionConnector:
                         inserted += 1
                     else:
                         updated += 1
+                    if rec.bill_type:
+                        linked += cur.execute(
+                            "INSERT INTO core.bill_document (bill_id, document_id, relation) "
+                            "SELECT bill_id, %s, 'text' FROM core.bill WHERE jurisdiction = 'us' "
+                            "AND legislative_session = %s AND bill_type = %s AND bill_number = %s "
+                            "ON CONFLICT DO NOTHING",
+                            (row["document_id"], str(rec.congress), rec.bill_type, rec.bill_number),
+                        ).rowcount
                     raw = self._items[rec.package_id][1]
                     if raw:
                         chunks += self._write_chunks(cur, row["document_id"], html_to_text(raw))
@@ -389,6 +412,7 @@ class GovInfoCollectionConnector:
             "bill_references": sum(len(r.bills) for r in self._records),
             "documents_inserted": inserted,
             "documents_updated": updated,
+            "bill_links_added": linked,
             "chunks_written": chunks,
             "artifact_id": self._artifact_id,
         }
@@ -448,7 +472,7 @@ def backfill(
         "packages_loaded": 0, "packages_skipped": 0, "packages_unavailable": [], "chunks": 0, "years": {}
     }
     try:
-        for year in range(max(from_year, spec.first_year), to_year + 1):
+        for year in range(max(from_year, spec.first_year), min(to_year, spec.last_year or to_year) + 1):
             listed = shared.list_packages(year)
             with connect() as conn:
                 have = {

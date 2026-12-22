@@ -1387,8 +1387,8 @@ def backfill_govinfo_record_command(
 
 @app.command("backfill-govinfo-collection")
 def backfill_govinfo_collection_command(
-    collection: str = typer.Option(..., "--collection", help="GovInfo collection: CRPT (committee reports), PLAW (public laws) or CDOC (congressional documents)."),
-    from_year: int = typer.Option(1995, "--from-year", min=1862, max=2100, help="First year (clamped to the publisher's first year)."),
+    collection: str = typer.Option(..., "--collection", help="GovInfo collection: CRPT (committee reports), PLAW (public laws), CDOC (congressional documents) or BILLS (bill text 1993-2012)."),
+    from_year: int = typer.Option(1993, "--from-year", min=1862, max=2100, help="First year (clamped to the publisher's first year)."),
     to_year: int = typer.Option(2026, "--to-year", min=1862, max=2100, help="Last year."),
     batch: int = typer.Option(100, "--batch", min=1, max=400, help="Packages fetched per batch."),
 ) -> None:
