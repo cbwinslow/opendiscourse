@@ -288,3 +288,20 @@ def test_mcp_server_protocol_and_tools() -> None:
     assert payload["counts"]["organizations_count"] == 200
     assert lines[3]["result"]["isError"] is True
     assert "Unknown tool" in lines[3]["result"]["content"][0]["text"]
+
+
+@pytest.mark.unit
+def test_compiled_frontend_static_assets_and_spa_fallback() -> None:
+    open_conn, _ = _factory([])
+    client = TestClient(api.create_app(conn_factory=open_conn))
+
+    root = client.get("/")
+    assert root.status_code == 200
+    assert "OpenDiscourse — Public-Policy Investigative Explorer" in root.text
+
+    spa = client.get("/person/bioguide/P000197")
+    assert spa.status_code == 200
+    assert "OpenDiscourse — Public-Policy Investigative Explorer" in spa.text
+
+    missing_api = client.get("/api/does-not-exist")
+    assert missing_api.status_code == 404

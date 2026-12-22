@@ -52,3 +52,6 @@ _bmad-output/implementation-artifacts/
 # Wrapped upstream clones (see vendor/README.md and scripts/bootstrap_upstream.sh)
 vendor/*
 !vendor/README.md
+
+# Frontend build dependencies
+web/node_modules/
