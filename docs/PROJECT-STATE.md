@@ -1,5 +1,9 @@
 # Project state and handoff
 
+**Jobs by district: Connecticut, Illinois and New Hampshire (2026-12-22).** The full LODES load finished with 1,079 state-years and refused
+every year of CT, IL and NH, because the crosswalk marks a few blocks (81, 72 and 3, mostly open water) as district `9999`. Those blocks are now
+left out and the jobs in them are reported as `jobs_in_no_district` (0 for CT and NH in 2022); above 0.5 percent of jobs the load stops.
+
 **Column check, older laws, slow bulk loads (2026-12-22).**
 - `research-db check-columns` compares each publisher's newest kept file with the one before and exits 2 on added or removed columns. First run:
   IRS income 2023 replaced `a07260`/`n07260` with `07262` and `07265`; ACS 2024 added columns to B02015 and B02018; housing survey 2023 changed many.

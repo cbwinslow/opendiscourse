@@ -171,3 +171,15 @@ def test_backfill_skips_held_years_and_reports_failures(tmp_path: Path, monkeypa
     monkeypatch.setattr(lodes.provider, "download", good)
     second = lodes.backfill(["al"])
     assert (second["loaded"], second["skipped"], second["failed"]) == (1, 2, {})
+
+
+def test_water_blocks_in_no_district_are_left_out_and_counted_but_never_many() -> None:
+    connector = lodes.LodesConnector()
+    connector._crosswalk = {"a": "0901", "b": lodes.NO_DISTRICT}
+    connector._measures = {(side, (d, "C000")): [jobs, 1] for side in ("workplace", "residence") for d, jobs in (("0901", 1000), (lodes.NO_DISTRICT, 2))}
+    connector._flows = {("0901", "0901", "S000"): 900, ("0901", lodes.NO_DISTRICT, "S000"): 2}
+    assert connector._drop_blocks_without_district() == {"workplace": 2, "residence": 2}
+    assert set(connector._crosswalk.values()) == {"0901"} and len(connector._measures) == 2 and list(connector._flows) == [("0901", "0901", "S000")]
+    connector._measures[("workplace", (lodes.NO_DISTRICT, "C000"))] = [500, 1]
+    with pytest.raises(lodes.LodesError, match="are in no district"):
+        connector._drop_blocks_without_district()
