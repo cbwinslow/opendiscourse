@@ -475,3 +475,42 @@ models:
         tests: [not_null]
       - name: district_geoid
         tests: [not_null]
+
+  - name: mart_organization_overview
+    description: >
+      Unified canonical organization spine uniting core.organization with official
+      identifiers (ocd, ein, uei, senate_lda_registrant, senate_lda_client, fec_cmte)
+      and linked IRS 990, Senate LDA lobbying, and USAspending award counts/totals.
+      Strictly identifier-joined; zero name-matching and zero verdict labels.
+    columns:
+      - name: organization_id
+        tests: [not_null, unique]
+      - name: organization_name
+        tests: [not_null]
+      - name: reliability_tier
+        tests: [not_null]
+      - name: metric_version
+        tests: [not_null]
+
+  - name: mart_member_pac_transfers
+    description: >
+      PAC-to-candidate transfer totals per BioGuide-linked federal member x cycle x
+      committee from FEC pas2 bulk files, joined strictly via core.person_identifier
+      (namespace='fec'). Zero name-matching and zero verdict labels.
+    columns:
+      - name: person_id
+        tests: [not_null]
+      - name: cycle
+        tests: [not_null]
+      - name: fec_candidate_id
+        tests: [not_null]
+      - name: committee_id
+        tests: [not_null]
+      - name: transaction_count
+        tests: [not_null]
+      - name: total_amount
+        tests: [not_null]
+      - name: reliability_tier
+        tests: [not_null]
+      - name: metric_version
+        tests: [not_null]
