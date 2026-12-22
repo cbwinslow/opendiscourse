@@ -26,8 +26,8 @@ server will not start.
 3. One-time per clone:
    - Congress: `uv sync` in `vendor/mcp/congress`
    - FEC: `npm ci && npm run build` in `vendor/mcp/fec`
-   - OpenStates: `uv sync` in `vendor/mcp/openstates` (this clone currently
-     fails to start because of an upstream library conflict; leave it unused)
+   - OpenStates: `uv sync` in `vendor/mcp/openstates` (`research-db mcp-run openstates`
+     supplies the library versions this clone needs; plain `python -m app` fails)
    - Do not start the official Census MCP. It wants its own Postgres 16 Docker
      database (`mcp_db`). Warehouse facts stay in the one bare-metal
      PostgreSQL 17 database `opendiscourse` on port 5434. Census ACS/CBP/TIGER
