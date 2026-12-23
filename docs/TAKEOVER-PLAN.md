@@ -96,7 +96,7 @@ A new migration on the live database must also be copied, untracked, into `od-wt
   Two tables, because one 702-column table drew a row-size warning when compressed.
 - Types: dictionary `N` becomes smallint, integer, bigint or numeric by measured range; dictionary `C` stays text as published, because
   zeros and prefixes matter. Without a dictionary type, use a number only if no value is zero-padded. Record padded numbers in the field list.
-- Traps: 2006 archives repeat members across files, so load each member name once; header names change case; 2000 uses spaces for blank;
+- Traps: 2006 and 2007 archives repeat members across files (`csv_pus`, `csv_pusa`, `csv_pusb`), so load each member name once; header names change case; 2000 uses spaces for blank;
   in 2000-2002 `PUMA` holds a state code, never join it as an area; `SERIALNO` changes format; person number is `PORDER` in early years.
   Test whether (year, serial number, person number) is unique before making it the key.
 - Verify: row counts per file; every value rebuilt and compared; weighted population against the publisher's yearly estimate as a data check.
