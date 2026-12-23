@@ -15,12 +15,14 @@ import re
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any, Protocol
 
 import psycopg
 from psycopg.rows import dict_row
 
 from ..config import settings
+from . import cold_fec
 
 ENTITY_TYPES = frozenset({"all", "person", "organization", "bill", "clause"})
 
@@ -1351,4 +1353,60 @@ def get_state_bill_dossier(
         "actions": actions,
         "roll_calls": roll_calls,
         "coverage_notes": list(COVERAGE_NOTES),
+    }
+
+
+def get_person_individual_donors(
+    conn: ReadOnlyConnection,
+    namespace: str,
+    external_id: str,
+    *,
+    cold_root: Path | None = None,
+    limit: int = 25,
+) -> dict[str, Any]:
+    """Summarize cold-tier FEC individual contributions for a politician's linked committees."""
+    ns = (namespace or "").strip().lower()
+    ext_id = (external_id or "").strip()
+    if not ns or not ext_id:
+        raise ValueError("namespace and external_id are required.")
+
+    resolved = _safe_fetchone(
+        conn,
+        "SELECT person_id FROM core.person_identifier WHERE namespace = %s AND external_id = %s",
+        (ns, ext_id),
+    )
+    if resolved is None:
+        return {
+            "status": "unresolved",
+            "requested": {"namespace": ns, "external_id": ext_id},
+            "available": False,
+            "committee_ids": [],
+            "notice": cold_fec.FEC_INDIV_STATUTORY_NOTICE,
+            "summary": None,
+            "by_cycle": [],
+            "top_states": [],
+            "top_employers": [],
+            "top_occupations": [],
+        }
+
+    person_id = resolved["person_id"]
+    rows = _safe_fetchall(
+        conn,
+        """
+        SELECT DISTINCT committee_id
+        FROM mart.mart_member_fec_committees
+        WHERE person_id = %s
+        ORDER BY committee_id
+        """,
+        (person_id,),
+    )
+    committee_ids = [str(r["committee_id"]) for r in rows if r.get("committee_id")]
+    donor_data = cold_fec.get_committee_individual_donors(
+        committee_ids, cold_root=cold_root, limit=limit
+    )
+    return {
+        "status": "resolved",
+        "requested": {"namespace": ns, "external_id": ext_id},
+        "person_id": person_id,
+        **donor_data,
     }

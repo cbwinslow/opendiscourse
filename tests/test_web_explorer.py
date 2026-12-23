@@ -281,6 +281,7 @@ def test_mcp_server_protocol_and_tools() -> None:
         "get_warehouse_stats",
         "search_entities",
         "get_person_dossier",
+        "get_person_individual_donors",
         "get_organization_dossier",
         "get_bill_dossier",
         "get_state_bill_dossier",
@@ -403,3 +404,20 @@ def test_parse_state_bill_query_and_state_dossier_endpoints() -> None:
     )
     assert mcp_res["bill"]["jurisdiction"] == "sd"
     assert mcp_res["governor_actions"][0]["action_category"] == "signed"
+
+
+@pytest.mark.unit
+def test_api_person_individual_donors_endpoint() -> None:
+    open_conn, _ = _factory(
+        [
+            [{"person_id": "11111111-1111-1111-1111-111111111111"}],
+            [{"committee_id": "C00213512"}],
+        ]
+    )
+    client = TestClient(api.create_app(conn_factory=open_conn))
+    resp = client.get("/api/person/bioguide/P000197/individual-donors")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["status"] == "resolved"
+    assert body["committee_ids"] == ["C00213512"]
+    assert "52 U.S.C. 30111(a)(4)" in body["notice"]

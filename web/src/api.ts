@@ -99,6 +99,10 @@ export const apiClient = {
     ),
   getPerson: (ns: string, id: string) =>
     fetchJson<any>(`/api/person/${encodeURIComponent(ns)}/${encodePathId(id)}`),
+  getPersonIndividualDonors: (ns: string, id: string, limit = 25) =>
+    fetchJson<any>(
+      `/api/person/${encodeURIComponent(ns)}/${encodePathId(id)}/individual-donors?limit=${limit}`
+    ),
   getOrganization: (ns: string, id: string) =>
     fetchJson<any>(`/api/organization/${encodeURIComponent(ns)}/${encodePathId(id)}`),
   getBill: (congress: string | number, billType: string, billNumber: string) =>

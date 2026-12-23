@@ -1,5 +1,5 @@
 source_id: fec.individual_contributions
-status: approved_planned
+status: active
 operator_approval: >-
   Approved by operator on 2026-12-22 for full historical coverage, subject to
   keeping at least 300 GB free on /home/cbwinslow/workspace and keeping the hot
@@ -43,7 +43,7 @@ licence_terms: >-
   for commercial solicitation or fundraising.
 storage_tier: cold_parquet_duckdb
 ingest:
-  connector: "Planned: FecIndivParquetConnector writing Zstd Parquet partitioned by cycle under DATA_ROOT/cold/fec_indiv/cycle=YYYY/"
+  connector: "FecIndivParquetConnector (uv run research-db load-fec-indiv --cycle YYYY [--all-cycles]) writing Zstd Parquet partitioned by cycle under DATA_ROOT/cold/fec_indiv/cycle=YYYY/"
   endpoint: "https://www.fec.gov/files/bulk-downloads/{cycle}/indiv{yy}.zip"
   resume: "Per-cycle zip SHA-256 registered in ingest.artifact; Parquet partitions written atomically per cycle"
   retry: "Resumable HTTP download with capacity preview checking >= 300 GB free before each cycle"
