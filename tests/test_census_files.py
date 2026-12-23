@@ -1,0 +1,89 @@
+"""Whole-country downloads: folder reading, refusal of partial sets, and a rerun-safe connector."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from opendiscourse_research.ingestion import census_files as cf
+from opendiscourse_research.ingestion.connector import run_connector
+from opendiscourse_research.providers.census import DirectoryEntry, directory_entries
+
+BASE = "https://www2.census.gov/x/"
+
+
+def _entries(*names: str, size: int = 10) -> list[DirectoryEntry]:
+    return [DirectoryEntry(n, BASE + n, size) for n in names]
+
+
+def test_directory_page_gives_files_with_sizes_and_skips_folders_and_site_links() -> None:
+    html = (
+        '<a href="https://www.census.gov/about">About</a><table>'
+        '<tr><td><a href="?C=N;O=D">Name</a></td></tr>'
+        '<tr><td><a href="1_year/">1_year/</a></td><td align="right">2019-01-01 10:00  </td><td align="right">  - </td></tr>'
+        '<tr><td><a href="All.zip">All.zip</a></td><td align="right">2019-01-01 10:00  </td><td align="right">6.5G</td></tr>'
+        '<tr><td><a href="n.txt">n.txt</a></td><td align="right">2019-01-01 10:00  </td><td align="right">426 </td></tr></table>'
+    )
+    assert directory_entries(BASE, html) == [
+        DirectoryEntry("All.zip", BASE + "All.zip", int(6.5 * (1 << 30))), DirectoryEntry("n.txt", BASE + "n.txt", 426),
+    ]
+
+
+def test_a_missing_part_of_the_country_is_refused() -> None:
+    rule = {"expect": [r"Tracts.*"], "state_pattern": None}
+    with pytest.raises(cf.IncompleteCoverageError, match="no file matches"):
+        cf.require_whole_country(["All.zip"], rule, "acs 2019")
+    rule = {"expect": [], "state_pattern": r"est-([a-z]{2})\."}
+    names = [f"est-{s}.txt" for s in cf.STATE_POSTAL]
+    cf.require_whole_country(names, rule, "saipe")
+    with pytest.raises(cf.IncompleteCoverageError, match="1 states missing: wy"):
+        cf.require_whole_country([n for n in names if n != "est-wy.txt"], rule, "saipe")
+
+
+def test_fips_states_are_fifty_plus_dc() -> None:
+    assert len(cf.STATE_FIPS) == len(cf.STATE_POSTAL) == 51
+
+
+def test_every_product_rule_applies_to_each_of_its_years() -> None:
+    for product in cf.products().values():
+        for year in product.years:
+            folders = product.folders_for(year)
+            assert folders, (product.name, year)
+            assert not any("{" in f["path"] for f in folders)
+            assert any(f["expect"] or f.get("state_pattern") for f in folders)
+
+
+def test_older_and_newer_releases_use_their_own_folders() -> None:
+    acs = cf.products()["acs5_areas"]
+    assert any("5_year_entire_sf" in f["path"] for f in acs.folders_for(2020))
+    assert all("table-based-SF" in f["path"] for f in acs.folders_for(2021))
+
+
+def test_connector_keeps_every_file_and_records_the_total(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    product = cf.Product("p", "census.acs_5_bulk", "t", (2019,), ({"path": "a/", "include": [".*"], "expect": ["b.txt"]},))
+    fetched = []
+
+    def fetch(spec, **_):
+        fetched.append(spec.filename)
+        path = tmp_path / spec.filename.replace("/", "_")
+        path.write_bytes(b"12345")
+        return path
+
+    class Run:
+        record_count = 0
+
+    monkeypatch.setattr(cf.CensusFilesConnector, "start_run", lambda self: Run())
+    monkeypatch.setattr(cf, "storage_preview", lambda *a, **k: {"approved": True})
+    connector = cf.CensusFilesConnector(product, 2019, listing=lambda url: _entries("a.txt", "b.txt"), fetch=fetch)
+    run_connector(connector)
+    assert fetched == ["p/2019/a.txt", "p/2019/b.txt"]
+    assert connector.result == {"product": "p", "year": 2019, "files": 2, "bytes": 10}
+
+
+def test_a_full_disk_stops_before_any_transfer(monkeypatch: pytest.MonkeyPatch) -> None:
+    product = cf.Product("p", "census.acs_5_bulk", "t", (2019,), ({"path": "a/", "include": [".*"], "expect": []},))
+    monkeypatch.setattr(cf, "storage_preview", lambda *a, **k: {"approved": False, "reason": "too small", "path": "/x"})
+    connector = cf.CensusFilesConnector(product, 2019, listing=lambda url: _entries("a.txt"), fetch=lambda *a, **k: pytest.fail("fetched"))
+    with pytest.raises(RuntimeError, match="too small"):
+        run_connector(connector)

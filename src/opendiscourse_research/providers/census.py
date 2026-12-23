@@ -64,6 +64,43 @@ def census_directory_links(index_url: str, html: str) -> list[str]:
 
 
 @dataclass(frozen=True)
+class DirectoryEntry:
+    """One file in a publisher folder; ``bytes`` is the listing's rounded size."""
+
+    name: str
+    url: str
+    bytes: int | None
+
+
+_LISTING_ROW = re.compile(r'href="([^"?/][^"]*)"(.*?)(?=<tr|</table|$)', re.DOTALL)
+_LISTING_SIZE = re.compile(r">\s*([\d.]+)\s*([KMG]?)\s*<")
+
+
+def directory_entries(index_url: str, html: str) -> list[DirectoryEntry]:
+    """Files (not folders) in an Apache folder page with their listed sizes."""
+    entries = []
+    for name, rest in _LISTING_ROW.findall(html):
+        url = urljoin(index_url, name)
+        if name.endswith("/") or "/" in name or not url.startswith(index_url):
+            continue
+        size = _LISTING_SIZE.search(rest)
+        scale = {"": 1, "K": 1 << 10, "M": 1 << 20, "G": 1 << 30}
+        entries.append(DirectoryEntry(name, url, int(float(size[1]) * scale[size[2]]) if size else None))
+    return entries
+
+
+def list_directory(index_url: str) -> list[DirectoryEntry]:
+    """Read one official folder page; an unexpected page is an error, never an empty folder."""
+    with client() as http:
+        response = http.get(index_url)
+        response.raise_for_status()
+    entries = directory_entries(index_url, response.text)
+    if not entries:
+        raise ValueError(f"no files listed at {index_url}")
+    return entries
+
+
+@dataclass(frozen=True)
 class ArchiveIndex:
     """One official directory plus the release identity it describes."""
 

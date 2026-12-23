@@ -93,8 +93,10 @@ A new migration on the live database must also be copied, untracked, into `od-wt
 ## 5. Work, in order
 
 ### 5.1 Census survey records (PUMS) as typed tables
-- **Read `docs/superpowers/specs/2026-12-23-census-overhaul-design.md` first.** Proposed to the operator 2026-12-23; build nothing until they
-  approve it. It widens this item to all Census data: every area level and table, the housing survey (downloaded, never loaded) and the 2000/2010 censuses.
+- **Read `docs/superpowers/specs/2026-12-23-census-overhaul-design.md` first.** Approved 2026-12-23 with one condition: the
+  whole country and every record, never a part or a sample (hard rule in `AGENTS.md`). It widens this item to all Census data: every area level and table, the housing survey (downloaded, never loaded) and the 2000/2010 censuses.
+- Unit `od-census-areas` downloads every ACS area release 2009-2024 (script `meta/census-areas.sh`). After it: load all of 2022 first.
+- 1-year area tables for 2005-2008 are published in one folder per state (`summary_file/2005/data/Alabama/` and so on): extend `census_files.py` to read them.
 - Proof that state files repeat the national file: unit `od-pums-dup`, results in `meta/pums/dup-results.txt`.
 - Already downloaded: national and Puerto Rico files for 2000-2024 except 2020, and the dictionaries. Helpers saved in
   `~/workspace/data-lake/opendiscourse/meta/pums/` (`prof.py`, `typed.py`, `hdr.py`, `dict/`). Profiles are JSON, `{year}_{p|h}.json` in `meta/pums/prof/`:

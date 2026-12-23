@@ -1,0 +1,80 @@
+# Whole national file sets from the Census Bureau. `research-db download-census PRODUCT --year N` keeps every file.
+# expect: patterns that must each match a file, or the download is refused.
+# state_pattern: for sets published one file per state; all fifty states and DC must be listed.
+# {year} and {yy} are filled in. Folder rules apply between their `from` and `to` years.
+products:
+  acs5_areas:
+    dataset: census.acs_5_bulk
+    title: American Community Survey 5-year, every table for every area
+    years: {from: 2009, to: 2024}
+    folders:
+      - to: 2020
+        path: "programs-surveys/acs/summary_file/{year}/data/5_year_entire_sf/"
+        include: ['.*\.(zip|tar|gz|txt|pdf)']
+        expect: ['All_Geographies_Not_Tracts_Block_Groups\..*', 'Tracts_Block_Groups_Only\..*']
+      - to: 2020
+        path: "programs-surveys/acs/summary_file/{year}/data/"
+        include: ['{year}_5yr_Summary_?FileTemplates\.zip']
+        expect: ['.*Templates\.zip']
+      - to: 2012
+        path: "programs-surveys/acs/summary_file/{year}/documentation/5_year/user_tools/"
+        include: ['Sequence_Number_and_Table_Number_Lookup\.txt', 'ACS{year}_5-Year_TableShells\.xls']
+        expect: ['Sequence_Number_and_Table_Number_Lookup\.txt']
+      - from: 2013
+        to: 2020
+        path: "programs-surveys/acs/summary_file/{year}/documentation/user_tools/"
+        include: ['ACS_5yr_Seq_Table_Number_Lookup\.txt', 'ACS{year}_Table_?Shells\.xlsx?']
+        expect: ['ACS_5yr_Seq_Table_Number_Lookup\.txt']
+      - from: 2021
+        path: "programs-surveys/acs/summary_file/{year}/table-based-SF/data/5YRData/"
+        include: ['5YRData\.zip']
+        expect: ['5YRData\.zip']
+      - from: 2021
+        path: "programs-surveys/acs/summary_file/{year}/table-based-SF/documentation/"
+        include: ['ACS{year}5YR_Table_Shells\.txt', 'Geos{year}5YR\.txt', 'README\.txt']
+        expect: ['ACS.*Shells\.txt', 'Geos.*\.txt']
+  acs1_areas:
+    dataset: census.acs_1
+    title: American Community Survey 1-year, every table for every area of 65,000 people or more
+    # Not done yet, though published: 2005-2008, kept by the Census in one folder per state.
+    years: {from: 2009, to: 2024, except: [2020]}
+    folders:
+      - to: 2019
+        path: "programs-surveys/acs/summary_file/{year}/data/1_year_entire_sf/"
+        include: ['.*\.zip']
+        expect: ['(All_Geographies|{year}1YRSF)\.zip']
+      - to: 2019
+        path: "programs-surveys/acs/summary_file/{year}/data/"
+        include: ['{year}_1yr_Summary_?FileTemplates\.zip']
+        expect: ['.*Templates\.zip']
+      - to: 2009
+        path: "programs-surveys/acs/summary_file/{year}/documentation/1_year/user_tools/"
+        include: ['merge_5_6\.txt', 'SummaryFileXLS\.zip', 'ACS2009TableShells\.xls']
+        expect: ['merge_5_6\.txt', 'SummaryFileXLS\.zip']
+      - from: 2010
+        to: 2012
+        path: "programs-surveys/acs/summary_file/{year}/documentation/1_year/user_tools/"
+        include: ['Sequence_Number_and_Table_Number_Lookup\.txt', 'ACS{year}_1-Year_TableShells\.xls']
+        expect: ['Sequence_Number_and_Table_Number_Lookup\.txt']
+      - from: 2013
+        to: 2019
+        path: "programs-surveys/acs/summary_file/{year}/documentation/user_tools/"
+        include: ['ACS_1yr_Seq_Table_Number_Lookup\.txt']
+        expect: ['ACS_1yr_Seq_Table_Number_Lookup\.txt']
+      - from: 2021
+        path: "programs-surveys/acs/summary_file/{year}/table-based-SF/data/1YRData/"
+        include: ['1YRData\.zip']
+        expect: ['1YRData\.zip']
+      - from: 2021
+        path: "programs-surveys/acs/summary_file/{year}/table-based-SF/documentation/"
+        include: ['ACS{year}1YR_Table_Shells\.txt', 'Geos{year}1YR\.txt']
+        expect: ['ACS.*Shells\.txt', 'Geos.*\.txt']
+  population_by_age_2010s:
+    dataset: census.population_estimates
+    title: County population by age, sex, race and origin, 2010-2020
+    years: [2020]
+    folders:
+      - path: "programs-surveys/popest/datasets/2010-2020/counties/asrh/"
+        include: ['.*\.csv']
+        expect: []
+        state_pattern: 'CC-EST2020-AGESEX-(\d\d)\.csv'

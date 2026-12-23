@@ -1,10 +1,11 @@
 # Design: Census overhaul
 
-Status: **proposed 2026-12-23, waiting for the operator.** Replaces section 5.1 of `docs/TAKEOVER-PLAN.md` once approved.
+Status: **approved by the operator 2026-12-23**, on the condition that nothing is ever loaded for only part of the country. See the hard rule
+"Full coverage, always" in `AGENTS.md`; it overrides anything here. Replaces section 5.1 of `docs/TAKEOVER-PLAN.md`.
 Within the approved storage design (`2026-12-23-postgres-only-storage-design.md`): PostgreSQL only, typed columns, compression where large.
 
 ## What the operator asked for
-All years, all columns, the most observations and the smallest areas; no duplicates; one neat set; load as published first, and derive
+All years, all columns, every observation, and every area of the whole nation at every level; no duplicates; one neat set; load as published first, and derive
 everything else in views or other tables.
 
 ## What is wrong today (measured 2026-12-23)
@@ -12,8 +13,8 @@ everything else in views or other tables.
 |---|---|
 | Survey answers (`stage.acs_pums_record`, 286 GB) | Every 1-year record is stored twice; JSON repeats column names in every row; 2000-2004, 2007 and 2008 absent |
 | Area tables, full set (`fact.acs_bulk_estimate`, 105 GB) | 2021-2024 only, states and counties only, one row per number |
-| Area tables, history (`fact.acs_table_row`, 2009-2024) | 65 of about 580 published table files; nation, state, county, district only |
-| Files on disk for 2021-2024 | Hold tracts, block groups, ZIP areas, cities and more; none of that is loaded |
+| Area tables, history (`fact.acs_table_row`, 2009-2024) | 65 of more than 1,100 published tables; nation, state, county, district only |
+| Files on disk for 2021-2024 | Hold tracts, block groups, ZIP areas, cities and more; none of that is loaded. **About half of the tables were never downloaded**: 569 of 1,145 for 2021, 577 of 1,182 for 2022, 578 of 1,193 for 2023, 581 of 1,198 for 2024. Every race and origin table and all 39 Puerto Rico tables are among the missing |
 | American Housing Survey (2001-2023 files on disk) | `stage.ahs_record` is empty: never loaded |
 | 2020 Census | Two numbers per area (people, homes) |
 | 2000 and 2010 Census | Not loaded |
@@ -67,8 +68,8 @@ looks like beside how its member votes; whether federal awards reach poorer area
 | Step | Download | Database (estimate) |
 |---|---|---|
 | Person and housing records | none, except the small 1996-1998 files | about 25 GB compressed, about 90 GB before compression |
-| Area tables 2021-2024, all levels | none | to be measured by the pilot |
-| Area tables 2009-2020, all levels | about 125 GB (listed sizes: 9.8-11.6 GB per release) | to be measured by the pilot |
+| Area tables 2021-2024, all levels | about 50 GB (complete packages) | to be measured by the pilot |
+| Area tables 2009-2020, all levels | about 140 GB | to be measured by the pilot |
 | Housing survey | none | small, unmeasured |
 | Censuses 2000 and 2010, and the rest of 2020 | unmeasured; preview first | unmeasured |
 
@@ -78,7 +79,7 @@ guess until the pilot. Free now: 937 GB, floor 300 GB. Replacing the two old tab
 ## Order
 1. Person and housing tables, 2000-2024. Proof, then ask before dropping the old table.
 2. American Housing Survey, already downloaded and never loaded.
-3. Pilot: one full area release (2022), every table and level. Measure size and speed, then set the rest.
+3. The full 2022 area release first, every table and level for the whole nation; measure size and speed before the other fifteen.
 4. Area tables 2021, 2023, 2024, then 2009-2020 newest first. Prove 2021-2024 equal the old table, then ask before dropping it.
 5. Census 2000, 2010 and 2020 tables, then their person samples.
 6. 1-year area tables.
@@ -87,9 +88,12 @@ guess until the pilot. Free now: 937 GB, floor 300 GB. Replacing the two old tab
 ## Alternatives rejected
 - **Keep JSON, remove repeats:** still about 143 GB, slow, and every number is text.
 - **All text columns:** the most literal copy, but every calculation needs a conversion. The value-by-value proof gives the same assurance.
-- **Smallest areas only:** loses medians, percentages and tables not published at that level.
+- **Only some states, areas, tables or a sample:** forbidden by the operator. Every level is loaded, not only the smallest.
+
+## Approved downloads
+`research-db download-census acs5_areas --year N` keeps the complete national packages: about 140 GB for 2009-2020 and 50 GB for 2021-2024,
+which replaces the half-complete 2021-2024 set. It refuses a folder that leaves out any part of the country.
 
 ## Needs the operator
-- About 125 GB of downloads for 2009-2020 (over the 100 GB per source limit).
 - Dropping `stage.acs_pums_record` and `fact.acs_bulk_estimate`, each only after its proof.
 - A PostgreSQL restart to install compression.
