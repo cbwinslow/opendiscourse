@@ -57,6 +57,26 @@ def test_every_printed_field_is_read() -> None:
     assert (second["filing_status"], second["location"], second["comments"]) == ("Amended", "Reno, NV, US", "late")
 
 
+def test_the_2014_forms_with_small_letter_codes_are_read_the_same() -> None:
+    old = REPORT.replace(" S (partial) ", " s (partial) ").replace(" JT ", " jT ").replace(" SP ", " sP ")
+    assert parse_text(old).trades == parse_text(REPORT).trades
+
+
+def test_the_open_ended_band_for_a_spouse_is_read_with_its_wrapped_amount() -> None:
+    form = [
+        "Name: Hon. Example Person  Status: Member  State/District: CA52 and more words to make a readable form with enough text in it",
+        "ID   Owner Asset                 Transaction Date Notification Amount",
+        "         SP   U.S. Treasury Bills    S        02/18/2016 02/29/2016 Spouse/DC over",
+        "                                                              $1,000,000",
+        "              Filing Status: New",
+    ]
+    report = parse_text("\n".join(form))
+    trade = report.trades[0]
+    assert (report.read_status, trade["asset"]) == ("read", "U.S. Treasury Bills")
+    assert (trade["amount_text"], trade["amount_low"], trade["amount_high"]) == ("Spouse/DC Over $1,000,000", Decimal(1000000), None)
+    assert parse_text("\n".join([*form[:3], form[4]])).read_status == "count_mismatch", "an amount without its number is noticed"
+
+
 def test_a_lost_row_or_a_cut_amount_is_noticed_and_a_picture_is_not_guessed_at() -> None:
     assert parse_text(REPORT.replace("Big Fund P ", "Big Fund ? ")).read_status == "count_mismatch"
     assert parse_text(REPORT.replace("$50,000 gfedcb", "")).read_status == "count_mismatch"
