@@ -15,23 +15,34 @@ import { apiClient, fmtNum, fmtUsd, type SearchResponse, type WarehouseStats } f
 import { PersonDossier } from "./components/PersonDossier";
 import { OrganizationDossier } from "./components/OrganizationDossier";
 import { BillDossier } from "./components/BillDossier";
+import { StateBillDossier } from "./components/StateBillDossier";
 
 type Route =
   | { kind: "home" }
   | { kind: "person"; namespace: string; externalId: string }
   | { kind: "organization"; namespace: string; externalId: string }
-  | { kind: "bill"; congress: string; billType: string; billNumber: string };
+  | { kind: "bill"; congress: string; billType: string; billNumber: string }
+  | { kind: "state_bill"; jurisdiction: string; session: string; billType: string; billNumber: string };
 
 function parseRoute(pathname: string): Route {
   const parts = pathname.split("/").filter(Boolean).map(decodeURIComponent);
   if (parts[0] === "person" && parts[1] && parts[2]) {
-    return { kind: "person", namespace: parts[1], externalId: parts[2] };
+    return { kind: "person", namespace: parts[1], externalId: parts.slice(2).join("/") };
   }
   if (parts[0] === "organization" && parts[1] && parts[2]) {
-    return { kind: "organization", namespace: parts[1], externalId: parts[2] };
+    return { kind: "organization", namespace: parts[1], externalId: parts.slice(2).join("/") };
   }
   if ((parts[0] === "bill" || parts[0] === "bills") && parts[1] && parts[2] && parts[3]) {
     return { kind: "bill", congress: parts[1], billType: parts[2], billNumber: parts[3] };
+  }
+  if (parts[0] === "state-bill" && parts[1] && parts[2] && parts[3] && parts[4]) {
+    return {
+      kind: "state_bill",
+      jurisdiction: parts[1],
+      session: parts[2],
+      billType: parts[3],
+      billNumber: parts[4],
+    };
   }
   return { kind: "home" };
 }
@@ -40,6 +51,7 @@ const EXAMPLE_QUERIES = [
   { label: "Nancy Pelosi", q: "Pelosi", type: "person" },
   { label: "American Red Cross", q: "Red Cross", type: "organization" },
   { label: "119th H.R. 1", q: "119 hr 1", type: "bill" },
+  { label: "State bill: SD HB 1174", q: "SD HB 1174", type: "bill" },
   { label: 'Bill clauses: "medicare"', q: "medicare", type: "clause" },
 ];
 
@@ -165,6 +177,11 @@ export function App() {
             externalId={route.externalId}
             onBack={() => navigate("/")}
             onOpenBill={(c, t, n) => navigate(`/bill/${c}/${t}/${n}`)}
+            onOpenStateBill={(j, s, t, n) =>
+              navigate(
+                `/state-bill/${encodeURIComponent(j)}/${encodeURIComponent(s)}/${encodeURIComponent(t)}/${encodeURIComponent(n)}`
+              )
+            }
           />
         )}
 
@@ -180,6 +197,17 @@ export function App() {
         {route.kind === "bill" && (
           <BillDossier
             congress={route.congress}
+            billType={route.billType}
+            billNumber={route.billNumber}
+            onBack={() => navigate("/")}
+            onOpenPerson={(ns, id) => navigate(`/person/${encodeURIComponent(ns)}/${encodeURIComponent(id)}`)}
+          />
+        )}
+
+        {route.kind === "state_bill" && (
+          <StateBillDossier
+            jurisdiction={route.jurisdiction}
+            session={route.session}
             billType={route.billType}
             billNumber={route.billNumber}
             onBack={() => navigate("/")}
@@ -326,14 +354,27 @@ export function App() {
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="font-editorial text-lg font-bold">{p.full_name}</div>
-                            <span className="font-mono-id rounded bg-[var(--surface-elevated)] px-2 py-0.5 text-[11px] text-[var(--link)]">
-                              {p.primary_namespace}:{p.primary_external_id}
-                            </span>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {p.state_jurisdiction && (
+                                <span className="rounded bg-sky-500/20 px-1.5 py-0.5 font-mono-id text-[10px] font-semibold uppercase text-sky-300">
+                                  STATE:{p.state_jurisdiction}
+                                </span>
+                              )}
+                              <span className="font-mono-id rounded bg-[var(--surface-elevated)] px-2 py-0.5 text-[11px] text-[var(--link)]">
+                                {p.primary_namespace}:{p.primary_external_id}
+                              </span>
+                            </div>
                           </div>
                           <div className="mt-2 flex flex-wrap gap-3 font-mono-id text-xs text-[var(--ink-muted)]">
-                            <span>Receipts: {fmtUsd(p.fec_total_receipts)}</span>
-                            <span>Votes: {fmtNum(p.career_recorded_votes)}</span>
-                            <span>Sponsored: {fmtNum(p.career_bills_sponsored)}</span>
+                            {p.fec_total_receipts !== null && p.fec_total_receipts !== undefined && (
+                              <span>Receipts: {fmtUsd(p.fec_total_receipts)}</span>
+                            )}
+                            <span>
+                              Votes: {fmtNum(p.career_recorded_votes ?? p.state_recorded_votes)}
+                            </span>
+                            {p.career_bills_sponsored !== null && p.career_bills_sponsored !== undefined && (
+                              <span>Sponsored: {fmtNum(p.career_bills_sponsored)}</span>
+                            )}
                           </div>
                         </button>
                       ))}
@@ -384,13 +425,24 @@ export function App() {
                           onClick={() =>
                             b.jurisdiction === "us"
                               ? navigate(`/bill/${b.legislative_session}/${b.bill_type}/${b.bill_number}`)
-                              : undefined
+                              : navigate(
+                                  `/state-bill/${encodeURIComponent(b.jurisdiction)}/${encodeURIComponent(b.legislative_session)}/${encodeURIComponent(b.bill_type)}/${encodeURIComponent(b.bill_number)}`
+                                )
                           }
                           className="block w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4 text-left transition hover:border-[var(--accent)] cursor-pointer"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-mono-id text-xs font-semibold text-[var(--accent)]">
-                              {b.jurisdiction.toUpperCase()} · {b.legislative_session} {b.bill_type.toUpperCase()} {b.bill_number}
+                            <span className="flex items-center gap-2 font-mono-id text-xs font-semibold text-[var(--accent)]">
+                              <span
+                                className={`rounded px-1.5 py-0.5 text-[10px] uppercase ${
+                                  b.jurisdiction === "us"
+                                    ? "bg-amber-500/20 text-amber-300"
+                                    : "bg-sky-500/20 text-sky-300"
+                                }`}
+                              >
+                                {b.jurisdiction === "us" ? "FEDERAL" : `STATE · ${b.jurisdiction.toUpperCase()}`}
+                              </span>
+                              {b.legislative_session} {b.bill_type.toUpperCase()} {b.bill_number}
                             </span>
                             <span className="font-mono-id text-xs text-[var(--ink-muted)]">
                               {b.latest_action_date || b.introduced_date || "—"}

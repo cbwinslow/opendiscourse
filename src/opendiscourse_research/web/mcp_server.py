@@ -120,6 +120,25 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "get_state_bill_dossier",
+        "description": (
+            "Retrieve a state/territory bill dossier from OpenStates (metadata, sponsors, "
+            "governor signings/vetoes/overrides, legislative actions, and roll-call votes)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "jurisdiction": {"type": "string", "description": "Two-letter state/territory code, e.g. 'ca', 'tx', 'sd'."},
+                "session": {"type": "string", "description": "Legislative session identifier, e.g. '2022', '20232024'."},
+                "bill_type": {"type": "string", "description": "State bill type, e.g. 'hb', 'sb', 'ab'."},
+                "bill_number": {"type": "string", "description": "Bill number, e.g. '1174'."},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 250, "default": 50},
+            },
+            "required": ["jurisdiction", "session", "bill_type", "bill_number"],
+            "additionalProperties": False,
+        },
+    },
+    {
         "name": "search_bill_clauses",
         "description": (
             "Full-text search across GovInfo federal bill clauses with highlighted excerpts, "
@@ -177,6 +196,15 @@ def call_tool(
             return queries.get_bill_dossier(
                 conn,
                 int(args["congress"]),
+                str(args.get("bill_type", "")),
+                str(args.get("bill_number", "")),
+                limit=int(args.get("limit", 50)),
+            )
+        if name == "get_state_bill_dossier":
+            return queries.get_state_bill_dossier(
+                conn,
+                str(args.get("jurisdiction", "")),
+                str(args.get("session", "")),
                 str(args.get("bill_type", "")),
                 str(args.get("bill_number", "")),
                 limit=int(args.get("limit", 50)),

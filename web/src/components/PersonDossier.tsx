@@ -8,11 +8,18 @@ interface PersonDossierProps {
   externalId: string;
   onBack: () => void;
   onOpenBill: (congress: string, billType: string, billNumber: string) => void;
+  onOpenStateBill?: (jurisdiction: string, session: string, billType: string, billNumber: string) => void;
 }
 
 type TabKey = "timeline" | "finance" | "legislation" | "committees";
 
-export function PersonDossier({ namespace, externalId, onBack, onOpenBill }: PersonDossierProps) {
+export function PersonDossier({
+  namespace,
+  externalId,
+  onBack,
+  onOpenBill,
+  onOpenStateBill,
+}: PersonDossierProps) {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +52,14 @@ export function PersonDossier({ namespace, externalId, onBack, onOpenBill }: Per
   const person = data.person || {};
   const overview = data.overview || {};
   const pac = data.pac_summary || {};
-  const exportBase = `/api/person/${encodeURIComponent(namespace)}/${encodeURIComponent(externalId)}/export`;
+  const stateProfiles: any[] = data.state_voting_profiles || [];
+  const executiveTerms: any[] = data.executive_terms || [];
+  const totalStateVotes = stateProfiles.reduce(
+    (acc: number, row: any) => acc + (Number(row.total_recorded_votes) || 0),
+    0
+  );
+  const encodedExtId = externalId.split("/").map(encodeURIComponent).join("/");
+  const exportBase = `/api/person/${encodeURIComponent(namespace)}/${encodedExtId}/export`;
 
   return (
     <div className="space-y-6">
@@ -128,11 +142,15 @@ export function PersonDossier({ namespace, externalId, onBack, onOpenBill }: Per
           </div>
           <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-elevated)] p-3">
             <div className="text-[11px] text-[var(--ink-muted)]">Recorded Votes</div>
-            <div className="font-mono-id mt-1 text-lg font-bold">{fmtNum(overview.career_recorded_votes)}</div>
+            <div className="font-mono-id mt-1 text-lg font-bold">
+              {fmtNum(overview.career_recorded_votes ?? (totalStateVotes > 0 ? totalStateVotes : null))}
+            </div>
           </div>
           <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-elevated)] p-3">
             <div className="text-[11px] text-[var(--ink-muted)]">Bills Sponsored</div>
-            <div className="font-mono-id mt-1 text-lg font-bold">{fmtNum(overview.career_bills_sponsored)}</div>
+            <div className="font-mono-id mt-1 text-lg font-bold">
+              {fmtNum(overview.career_bills_sponsored ?? ((data.sponsored_bills || []).length || null))}
+            </div>
           </div>
         </div>
         <p className="mt-2 text-[11px] text-[var(--ink-muted)]">
@@ -284,7 +302,78 @@ export function PersonDossier({ namespace, externalId, onBack, onOpenBill }: Per
       )}
 
       {tab === "legislation" && (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="space-y-6">
+          {executiveTerms.length > 0 && (
+            <section className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface)]">
+              <div className="border-b border-[var(--border)] px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+                Executive Branch Terms ({executiveTerms.length})
+              </div>
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--ink-muted)]">
+                  <tr>
+                    <th className="px-4 py-2">Office</th>
+                    <th className="px-4 py-2">Party</th>
+                    <th className="px-4 py-2">Term</th>
+                    <th className="px-4 py-2">Entry</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border)]">
+                  {executiveTerms.map((term: any) => (
+                    <tr key={term.membership_id}>
+                      <td className="px-4 py-2 font-semibold capitalize">
+                        {String(term.role || "").replace(/_/g, " ")}
+                      </td>
+                      <td className="px-4 py-2">{term.party || "—"}</td>
+                      <td className="px-4 py-2 font-mono-id">
+                        {fmtDate(term.start_date)} – {fmtDate(term.end_date)}
+                      </td>
+                      <td className="px-4 py-2 text-[var(--ink-muted)]">{term.how_took_office || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          )}
+
+          {stateProfiles.length > 0 && (
+            <section className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface)]">
+              <div className="border-b border-[var(--border)] px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+                State Legislative Voting Profiles ({stateProfiles.length} sessions)
+              </div>
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--ink-muted)]">
+                  <tr>
+                    <th className="px-4 py-2">State</th>
+                    <th className="px-4 py-2">Session</th>
+                    <th className="px-4 py-2">Chamber</th>
+                    <th className="px-4 py-2 text-right">Votes</th>
+                    <th className="px-4 py-2 text-right">Attendance</th>
+                    <th className="px-4 py-2 text-right">Yea / Nay</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border)] font-mono-id">
+                  {stateProfiles.map((sp: any, idx: number) => (
+                    <tr key={`${sp.jurisdiction}-${sp.legislative_session}-${sp.chamber}-${idx}`}>
+                      <td className="px-4 py-2 font-semibold uppercase text-sky-300">{sp.jurisdiction}</td>
+                      <td className="px-4 py-2">{sp.legislative_session}</td>
+                      <td className="px-4 py-2 font-sans capitalize">{sp.chamber}</td>
+                      <td className="px-4 py-2 text-right">{fmtNum(sp.total_recorded_votes)}</td>
+                      <td className="px-4 py-2 text-right">
+                        {sp.attendance_rate !== null && sp.attendance_rate !== undefined
+                          ? `${(Number(sp.attendance_rate) * 100).toFixed(1)}%`
+                          : "—"}
+                      </td>
+                      <td className="px-4 py-2 text-right">
+                        {fmtNum(sp.yea_votes)} / {fmtNum(sp.nay_votes)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          )}
+
+          <div className="grid gap-6 lg:grid-cols-2">
           <section className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4">
             <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
               Sponsored Bills
@@ -295,9 +384,19 @@ export function PersonDossier({ namespace, externalId, onBack, onOpenBill }: Per
                   <div className="flex items-center justify-between gap-2">
                     <button
                       type="button"
-                      onClick={() => onOpenBill(b.legislative_session, b.bill_type, b.bill_number)}
+                      onClick={() =>
+                        b.jurisdiction === "us"
+                          ? onOpenBill(b.legislative_session, b.bill_type, b.bill_number)
+                          : onOpenStateBill?.(
+                              b.jurisdiction,
+                              b.legislative_session,
+                              b.bill_type,
+                              b.bill_number
+                            )
+                      }
                       className="font-mono-id font-semibold text-[var(--accent)] hover:underline cursor-pointer"
                     >
+                      {b.jurisdiction !== "us" ? `${String(b.jurisdiction).toUpperCase()} · ` : ""}
                       {b.legislative_session} {String(b.bill_type).toUpperCase()} {b.bill_number}
                     </button>
                     <span className="font-mono-id text-[var(--ink-muted)]">{fmtDate(b.introduced_date)}</span>
@@ -324,6 +423,7 @@ export function PersonDossier({ namespace, externalId, onBack, onOpenBill }: Per
               ))}
             </div>
           </section>
+          </div>
         </div>
       )}
 
