@@ -87,3 +87,7 @@ def test_a_full_disk_stops_before_any_transfer(monkeypatch: pytest.MonkeyPatch) 
     connector = cf.CensusFilesConnector(product, 2019, listing=lambda url: _entries("a.txt"), fetch=lambda *a, **k: pytest.fail("fetched"))
     with pytest.raises(RuntimeError, match="too small"):
         run_connector(connector)
+
+
+def test_run_mode_is_one_the_run_ledger_accepts() -> None:
+    assert cf.CensusFilesConnector.run_mode in {"backfill", "incremental", "manual", "plan"}

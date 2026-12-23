@@ -100,8 +100,6 @@ def select_files(product: Product, year: int, listing: Callable[[str], list[Dire
 class CensusFilesConnector(BaseConnector):
     """Retain every file of one product and year; a rerun keeps finished files and resumes partial ones."""
 
-    run_mode = "download"
-
     def __init__(
         self, product: Product, year: int, *, listing: Callable[[str], list[DirectoryEntry]] = list_directory,
         fetch: Callable[..., Path] = download_retrying, report: Callable[[str], None] | None = None,
