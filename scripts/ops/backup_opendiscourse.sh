@@ -40,7 +40,7 @@ if [ -z "$BACKUP_DIR" ]; then
   BACKUP_DIR="$(dirname "$DATA_ROOT")/backup"
 fi
 # Rows we do not dump: rebuildable from raw files by their loaders (sizes measured 2026-09-19).
-EXCLUDE_DATA="${OPENDISCOURSE_BACKUP_EXCLUDE_DATA:-stage.* fact.acs_bulk_estimate fact.business_pattern fact.acs_table_row* fact.cvap_estimate fact.cbp_district_estimate fact.irs_soi_district_value fact.lodes_district_measure fact.lodes_district_flow fact.award_district_total core.geography_boundary core.division_boundary}"
+EXCLUDE_DATA="${OPENDISCOURSE_BACKUP_EXCLUDE_DATA:-stage.* fact.acs_bulk_estimate fact.business_pattern fact.acs_table_row* fact.acs_pums_person* fact.acs_pums_housing* fact.cvap_estimate fact.cbp_district_estimate fact.irs_soi_district_value fact.lodes_district_measure fact.lodes_district_flow fact.award_district_total core.geography_boundary core.division_boundary}"
 
 # pg_dump must be at least as new as the server; the default one on PATH may be older.
 MIRROR_DIR="${OPENDISCOURSE_BACKUP_MIRROR_DIR:-$(env_value OPENDISCOURSE_BACKUP_MIRROR_DIR)}"

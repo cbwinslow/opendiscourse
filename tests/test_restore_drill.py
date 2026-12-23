@@ -43,7 +43,7 @@ Command was: ALTER TABLE core.child OWNER TO someone;
 """
 
 
-def _drill(tmp_path: Path, log: str) -> subprocess.CompletedProcess[str]:
+def _drill(tmp_path: Path, log: str, **env: str) -> subprocess.CompletedProcess[str]:
     tools = tmp_path / "bin"
     tools.mkdir()
     (tools / "docker").write_text(_DOCKER)
@@ -53,7 +53,7 @@ def _drill(tmp_path: Path, log: str) -> subprocess.CompletedProcess[str]:
     (tmp_path / "restore.log").write_text(log)
     return subprocess.run(
         ["bash", str(SCRIPT), str(tmp_path / "od.dump")],
-        env={"PATH": f"{tools}:{os.environ['PATH']}", "FAKE_RESTORE_LOG": str(tmp_path / "restore.log")},
+        env={"PATH": f"{tools}:{os.environ['PATH']}", "FAKE_RESTORE_LOG": str(tmp_path / "restore.log"), **env},
         capture_output=True,
         text=True,
         timeout=60,
@@ -74,6 +74,17 @@ def test_the_drill_removes_its_database_volume(tmp_path: Path, log: str) -> None
 
     calls = (tmp_path / "restore.log.calls").read_text().splitlines()
     assert calls[-1].startswith("rm -f -v od-restore-drill-")
+
+
+def test_the_restored_database_can_live_on_another_disk_and_is_removed(tmp_path: Path) -> None:
+    big = tmp_path / "big disk"
+    done = _drill(tmp_path, _MISSING_PGVECTOR, DRILL_DIR=str(big))
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    calls = (tmp_path / "restore.log.calls").read_text()
+    assert f"-v {big}/restore-drill." in calls and "od.dump:/tmp/od.dump:ro" in calls
+    assert "--network none" in calls and "-delete" in calls.splitlines()[-1]
+    assert list(big.iterdir()) == []
 
 
 @pytest.mark.parametrize("unexpected", [_BROKEN_LINK, _MISSING_OTHER_ROLE], ids=["broken link", "missing role"])

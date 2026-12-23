@@ -81,7 +81,7 @@ def load_manifest(path: Path = MANIFEST, *, today: date | None = None) -> list[S
             first, last = _bound(each["from"], today), _bound(each["to"], today)
             by = abs(int(each.get("step", 1)))
             values: Iterable[int] = range(first, last - 1, -by) if first >= last else range(first, last + 1, by)
-            commands = tuple(tuple(shlex.split(raw["run"].format(n=n))) for n in values)
+            commands = tuple(tuple(shlex.split(raw["run"].format(n=n))) for n in values if n not in each.get("except", []))
         else:
             commands = (tuple(shlex.split(raw["run"])),)
         step = Step(

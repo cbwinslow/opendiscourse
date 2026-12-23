@@ -6,7 +6,7 @@ contracts:
     dataset: census.acs_housing_archive
     kind: archive_manifest
     products: [acs_pums_1, acs_pums_5, ahs]
-    target: [fact.acs_pums_person, fact.acs_pums_housing, fact.acs_pums_file, fact.acs_pums_column, fact.acs_pums_control_total, stage.ahs_record, core.housing_archive_release]
+    target: [fact.acs_pums_person, fact.acs_pums_housing, fact.acs_pums_file, fact.acs_pums_column, fact.acs_pums_control_total, fact.ahs_file, fact.ahs_column, fact.ahs_record, core.housing_archive_release]
     cadence: annual
     enabled: true
     approval: required

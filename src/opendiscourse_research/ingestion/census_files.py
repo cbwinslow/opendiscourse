@@ -156,6 +156,7 @@ class CensusFilesConnector(BaseConnector):
     def publish(self, ctx: ConnectorContext) -> ConnectorContext:
         run = self.start_run()
         total = 0
+        untested: list[str] = []
         for number, entry in enumerate(self.files, start=1):
             name = unquote(entry.name)
             self._report(f"{self.product.title} {self.year}: file {number} of {len(self.files)}, {name}")
@@ -166,8 +167,10 @@ class CensusFilesConnector(BaseConnector):
                 ),
                 attempts=12, backoff_seconds=10,
             )
-            verify(path)
+            untested += verify(path)
             total += path.stat().st_size
         run.record_count = len(self.files)
         self.result = {"product": self.product.name, "year": self.year, "files": len(self.files), "bytes": total}
+        if untested:
+            self.result["kept_but_not_tested"] = untested
         return ctx

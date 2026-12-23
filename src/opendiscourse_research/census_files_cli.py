@@ -67,3 +67,21 @@ def load_survey_records(
     typer.echo(json.dumps(connector.result, default=str))
     if connector.result.get("totals_that_differ"):
         raise typer.Exit(2)
+
+
+def load_housing_survey(
+    year: int = typer.Option(..., "--year", help="Survey year, 1973-2023; most even years since 2006 have none."),
+    reload: bool = typer.Option(False, "--reload", help="Replace a year that is already loaded."),
+) -> None:
+    """Load every record of one American Housing Survey year, checked against the published files."""
+    from .ingestion.housing_survey import HousingSurveyConnector
+
+    try:
+        apply_migrations()
+        with spinner(f"Loading housing survey {year}") as update:
+            connector = HousingSurveyConnector(year, reload=reload, report=update)
+            run_connector(connector)
+    except Exception as exc:
+        typer.secho(f"load-housing-survey failed: {exc} (nothing was changed; downloaded files are kept)", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from exc
+    typer.echo(json.dumps(connector.result, default=str))

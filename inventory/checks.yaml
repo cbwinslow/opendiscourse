@@ -93,6 +93,32 @@ checks:
                FROM fact.federal_award_year GROUP BY 1, 2)
       SELECT p.year || ' ' || p.family AS item, round(h.billions, 2) || ' held, ' || p.billions || ' published' AS detail
       FROM published p JOIN held h USING (year, family) WHERE abs(h.billions / p.billions - 1) > 0.01 ORDER BY 1
+  - id: housing-survey-complete
+    dataset: census.acs_housing_archive
+    title: The American Housing Survey holds every sample the publisher released, 1973-2023 (its folders were listed 2026-12-23)
+    sql: |
+      WITH published AS (
+        SELECT y, s FROM generate_series(1973, 2023) y CROSS JOIN (VALUES ('national'), ('metropolitan')) t (s)
+        WHERE y NOT IN (2000, 2006, 2008, 2010, 2012, 2014, 2016, 2018, 2020, 2022)
+          AND NOT (s = 'national' AND y IN (1982, 1984, 1986, 1988, 1990, 1992, 1994, 1996, 1998, 2002, 2004))
+          AND NOT (s = 'metropolitan' AND y IN (1973, 1997, 1999, 2001, 2003, 2005)))
+      SELECT y || ' ' || s AS item, 'not loaded' AS detail FROM published
+      WHERE EXISTS (SELECT 1 FROM fact.ahs_file)
+        AND NOT EXISTS (SELECT 1 FROM fact.ahs_file f WHERE f.survey_year = y AND f.sample = s AND f.record_type = 'household' AND f.record_count > 0)
+      ORDER BY 1
+  - id: housing-survey-matches-publisher
+    dataset: census.acs_housing_archive
+    title: Weighted homes add up to the estimates the publisher computed from the same files (thousands; its workbooks exist for 2017-2023)
+    slow: true
+    sql: |
+      WITH published (year, all_homes, occupied) AS (VALUES (2017, 137403.460, 121559.885), (2019, 139684, 124135), (2021, 142153, 128504), (2023, 145345, 133231)),
+      held AS (
+        SELECT p.year, sum(w.number) / 1000 AS all_homes, sum(w.number) FILTER (WHERE i.code = '1') / 1000 AS occupied
+        FROM published p JOIN fact.ahs_file f ON f.survey_year = p.year AND f.sample = 'national' AND f.record_type = 'household'
+        CROSS JOIN LATERAL fact.ahs_values(f.survey_year, f.sample, f.record_type, 'WEIGHT') w
+        JOIN LATERAL fact.ahs_values(f.survey_year, f.sample, f.record_type, 'INTSTATUS') i USING (record_number) GROUP BY 1)
+      SELECT p.year || '' AS item, round(h.all_homes) || ' homes and ' || round(h.occupied) || ' occupied held, ' || p.all_homes || ' and ' || p.occupied || ' published' AS detail
+      FROM published p JOIN held h USING (year) WHERE abs(h.all_homes - p.all_homes) > 0.51 OR abs(h.occupied - p.occupied) > 0.51 ORDER BY 1
   - id: survey-records-complete
     dataset: census.acs_housing_archive
     title: Census survey records hold every year since 2000, with as many people and homes as the publisher counts (its counts exist for 2017-2024)

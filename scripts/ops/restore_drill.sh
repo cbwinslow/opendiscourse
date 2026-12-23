@@ -4,6 +4,9 @@
 #
 #   scripts/ops/restore_drill.sh [path/to/opendiscourse.dump]
 #
+# The restored database is large (about 200 GB in 2026-12). Docker keeps it on its own disk, often the system
+# disk; set DRILL_DIR to a folder on a big disk to put it there instead. It is deleted at the end either way.
+#
 # Needs docker. Exit 0 = every count matches; 1 = a mismatch or an unexpected restore error.
 # This is also the recipe for restoring on a new machine: create a database, run
 # `pg_restore --no-owner --no-acl -d <db> opendiscourse.dump`, then rebuild the left-out large
@@ -26,11 +29,26 @@ command -v docker >/dev/null || { echo "docker is required for the drill" >&2; e
 
 NAME="od-restore-drill-$$"
 LOG="$(mktemp)"
-cleanup() { docker rm -f -v "$NAME" >/dev/null 2>&1 || true; rm -f "$LOG"; }
+WORK=""
+storage=()
+if [ -n "${DRILL_DIR:-}" ]; then
+  mkdir -p "$DRILL_DIR"
+  WORK="$(mktemp -d "$(cd "$DRILL_DIR" && pwd)/restore-drill.XXXXXX")"
+  storage=(-v "$WORK:/var/lib/postgresql/data")
+fi
+cleanup() {
+  rm -f "$LOG"
+  docker rm -f -v "$NAME" >/dev/null 2>&1 || true
+  if [ -n "$WORK" ]; then  # the files belong to the container's user, so a container empties the folder
+    docker run --rm --network none -v "$WORK:/drill" --entrypoint find "$IMAGE" /drill -mindepth 1 -delete >/dev/null 2>&1 || true
+    rmdir "$WORK" 2>/dev/null || echo "could not remove $WORK" >&2
+  fi
+}
 trap cleanup EXIT
 
 echo "starting $IMAGE ..."
-docker run -d --name "$NAME" -e POSTGRES_PASSWORD=drill -e POSTGRES_DB=drill "$IMAGE" >/dev/null
+DUMP="$(cd "$(dirname "$DUMP")" && pwd)/$(basename "$DUMP")"
+docker run -d --name "$NAME" --network none ${storage[@]+"${storage[@]}"} -v "$DUMP:/tmp/od.dump:ro" -e POSTGRES_PASSWORD=drill -e POSTGRES_DB=drill "$IMAGE" >/dev/null
 # The image starts a temporary server for its init scripts, stops it, and starts the real one:
 # the message "ready to accept connections" appears twice, and only the second is the real server.
 for _ in $(seq 1 120); do
@@ -39,7 +57,6 @@ for _ in $(seq 1 120); do
 done
 docker exec "$NAME" pg_isready -U postgres -d drill >/dev/null || { echo "container did not become ready" >&2; exit 1; }
 
-docker cp "$DUMP" "$NAME:/tmp/od.dump"
 echo "restoring $(du -h "$DUMP" | cut -f1) ..."
 # Two kinds of error are expected from a throwaway server: the extension its image does not ship
 # (pgvector), and a user mapping for a role that only the real server has. Anything else fails.

@@ -79,6 +79,17 @@ def test_damaged_and_unsafe_archives_are_refused(tmp_path):
         files.members(unsafe)
 
 
+def test_a_member_python_cannot_unpack_is_reported_and_never_read_as_data(tmp_path):
+    path = _zip(tmp_path / "old.zip", a_csv="id\n7\n", notes_pdf="x" * 100)
+    data = bytearray(path.read_bytes())
+    local, central = data.rindex(b"PK\x03\x04"), data.rindex(b"PK\x01\x02")
+    data[local + 8] = data[central + 10] = 9  # Deflate64
+    path.write_bytes(data)
+    assert files.verify(path) == ["notes.pdf"]
+    with pytest.raises(files.UnsupportedCompressionError), files.members(path, ".pdf")[0].open():
+        pass
+
+
 def test_fixed_width_rows_keep_leading_zeros_and_refuse_short_lines(tmp_path):
     path = tmp_path / "f.txt"
     path.write_bytes(b"01ABC 7\r\n02DEF 8\r\n")

@@ -50,44 +50,35 @@ new accounts or keys; non-government or licensed sources; moving Docker (about 8
 - Rebuild a mart with `research-db build-marts --select <name>`; never replace a table without its dependants.
 - Conflicts in `docs/PROJECT-STATE.md`: keep both entries, and check that no `<<<<<<<`, `|||||||` or `>>>>>>>` line remains.
 - Commands over two minutes go in the background; long loads run as `systemd-run --user --unit=od-...`.
-- Live database: `postgresql:///opendiscourse?port=5434` (PostgreSQL 17, Alembic head `e7a2d5c9b364`). Use `timeout` and `</dev/null`.
+- Live database: `postgresql:///opendiscourse?port=5434` (PostgreSQL 17, Alembic head `b3f8d1a6e247`). Use `timeout` and `</dev/null`.
 
-## 0. Pick up here (2026-12-23, 08:30 UTC)
+## 0. Pick up here (2026-12-23, 09:10 UTC)
 
-The survey loader (5.1) is written and tested in PR #285. **Nothing is in the live survey tables yet.** Do these in order:
-
-1. **Check the merge:** `gh pr view 285`; `journalctl --user -u od-merge-285 -o cat -n 5`. It merges itself when the macOS job passes. If GitHub cancelled that
-   job for lack of a machine, the script reruns it up to five times. If it stopped, read why and rerun `meta/merge-pr.sh 285 COMMIT` as a user service.
-   Make sure `~/workspace/opendiscourse` is on `main` and up to date.
-2. **Give the running loads the new migration** before applying it, or they refuse to start: copy
-   `migrations/versions/b3f8d1a6e247_survey_records_typed.py`, untracked, into `od-wt-loads` and `od-wt-cbp`.
-3. **Load the years**, two jobs side by side, newest first (the first run applies the migration; let its first year begin before starting the second):
-   `systemd-run --user --unit=od-survey-a ~/workspace/data-lake/opendiscourse/meta/survey-load.sh 2024 2022 2020 ...` and `od-survey-b` with the other years.
-   It runs from `~/workspace/od-wt-pums`; keep that folder until the loads end. A loaded year is skipped, so a rerun continues. 2020 took 10 minutes in
-   the trial. `rc=2` means loaded exactly as published, but a publisher total differs: look at it.
-4. **Check:** `research-db check-data --only census.acs_housing_archive --slow`.
-5. **Prove the old table is contained in the new ones** (reads only, hours; run as a service with the Python in `od-wt-pums/.venv`):
+1. **Survey years are loading** (units `od-survey-a`, `od-survey-b`, from `od-wt-pums`; started 08:43 UTC). Each year is saved only when every value matches the file.
+   `journalctl --user -u od-survey-a -o cat | grep ^rc`: `rc=2` means loaded as published but a publisher total differs, so look at it. A loaded year is
+   skipped, so rerunning `meta/survey-load.sh YEARS` continues.
+2. **Check:** `research-db check-data --only census.acs_housing_archive --slow`.
+3. **Prove the old table is contained in the new ones** (reads only, hours; run as a service with the Python in `od-wt-pums/.venv`):
    `meta/pums/prove_old_table.py OUTPUT 2005 2006 2009 ...` for the years the old table holds: 2005, 2006, 2009-2019, 2021-2023, and six state files of 2024.
-   Written but **never run**: try one year first. Every line must say `PROVEN`.
-6. **Test a restore from backup**, record all three results in `docs/PROJECT-STATE.md`, then drop `stage.acs_pums_record` (approved, section 2).
+   **Never run yet**: try one year first. Every line must say `PROVEN`.
+4. **Test a restore from backup** (`scripts/ops/restore_drill.sh`), record all three results in `docs/PROJECT-STATE.md`, then drop `stage.acs_pums_record`
+   (approved, section 2).
+5. **PR #287** (download gaps) merges by unit `od-merge-files2`. Branch `feat/housing-survey` in `od-wt-ahs` builds on it: housing survey files and loader, ZIP
+   members Python cannot unpack, backup without the survey tables.
 
-**Small fixes waiting:**
-- `files.py` `_kind()` rejects government finance archives of 1992 and 1994-2000. They start with `MZ` (self-opening Windows archives) but open as ZIP:
-  accept them when `zipfile.is_zipfile` is true, add a test, then rerun those years. `od-extra-files` runs from `od-wt-pac-fix`, which needs the fix too.
-- Government finances 2004: a file answers 404; cause not known. Building permits 1984 and poverty and income 2006 and 2008 failed for
-  passing reasons; `od-extra-files` tries them again by itself. `grep FAILED` in its journal shows what is left.
-- `od-billtext-backfill` had logged nothing since 07:43 UTC: check that it still moves.
+**Watch:** Census's firewall refuses some pages ("Request Rejected"): poverty and income 2006 and 2008, one-year area tables 2006 (Florida). `od-extra-files` and
+`od-extra-gaps` try again by themselves; name whatever is still missing at the end. Bill text logs only when a year ends (2 to 5 hours each).
 
 ## 4. State on 2026-12-23
 
 ### Code
 - `main` holds everything through #278, including all of Gemini's work: #277 (bill citations as a table, faster explorer), #279 (state
   legislator, governor and state bill pages) and #280 (individual donations, Parquet).
-- #281, #282 and #284 are merged; #285 (typed survey tables) merges by unit `od-merge-285`. Units `od-merge-283`, `od-merge-284` and `od-merge-queue` show as failed:
+- #281, #282, #284, #285 (typed survey tables) and #286 are merged. Units `od-merge-283`, `od-merge-284` and `od-merge-queue` show as failed:
   #284 did merge and only its last step failed; the other two were not looked into.
 - **Folders:** work in `~/workspace/opendiscourse` on a branch, merge by PR, then go back to `main` before stopping, because the scheduled jobs run from it.
   Remaining worktrees only carry running loads; remove each when its load ends: `od-wt-loads` (lobbying, bill text), `od-wt-cbp` (`od-bills-retry`),
-  `od-wt-pac-fix` (Census downloads), `od-wt-pums` (survey loader). `od-wt-govinfo-fix` ran the survey profile, which is finished: check it for unsaved work, then remove it.
+  `od-wt-pac-fix` (Census downloads), `od-wt-pums` (survey loader). `od-wt-ahs` holds the housing survey work and runs its downloads.
 - Unit `od-extra-files` downloads the extra datasets (`meta/extra-files.sh`); each still needs a loader, checks and a dataset guide.
 - Merge with `meta/merge-pr.sh NUMBER COMMIT` (as a user service). #281 merged while its macOS job was cancelled for lack of a machine; the
   script now refuses anything but five passed test jobs.
@@ -107,7 +98,7 @@ The survey loader (5.1) is written and tested in PR #285. **Nothing is in the li
 | `od-extra-files` | Smaller national datasets | `~/workspace/od-wt-pac-fix` |
 | timers | Congress refresh 05:15 UTC, monitor 06:30 UTC | main checkout |
 
-A new migration on the live database must also be copied, untracked, into `od-wt-loads` and `od-wt-cbp`, or their loads refuse to start.
+A new migration on the live database must also be copied, untracked, into `od-wt-loads`, `od-wt-cbp` and `od-wt-pac-fix`, or their loads refuse to start.
 
 ### Data
 - Loaded: awards 2007-2026, all years (2012-2025 compared and within 1 percent; 2021 assistance and 2007-2011 not yet compared); votes 1989/1990 to
@@ -134,7 +125,7 @@ A new migration on the live database must also be copied, untracked, into `od-wt
 - **Built (PR #285):** `research-db load-survey-records --year N`, `ingestion/survey_records.py`, guide `docs/datasets/census.acs_housing_archive.md`. Real years
   2000, 2003 and 2020 loaded in a throwaway database with every value equal; all 1,092 publisher totals of 2003 matched. Next steps are in section 0.
 - **2020 does have a one-year file**, with experimental weights: it is used for the states. Puerto Rico 2020 comes from the 2016-2020 file with five-year weights.
-- Still to do after that: the 1996-1998 test counties, then the American Housing Survey (step 2 of the design), then the area tables starting with 2022.
+- Still to do after that: the 1996-1998 test counties, then the American Housing Survey, 1973-2023 (step 2 of the design; the 2013 home file has 2,167 columns, over PostgreSQL's limit of 1,600 per table), then the area tables starting with 2022.
 - The 5-year files (about 770 GB as CSV) are downloaded and not loaded. They repeat the 1-year records, except
   that Puerto Rico's 2020 records exist only there; the survey loader takes those. Ask before loading more.
 - Then drop the old table once the three checks in section 2 pass. It should go from 286 GB to an estimated 18 GB compressed, plus the added years.
