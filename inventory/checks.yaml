@@ -13,6 +13,7 @@ checks:
     dataset: congress.house_votes
     title: Votes since 2001 say how each member voted
     severity: warning
+    slow: true
     sql: |
       SELECT v.chamber || ' ' || v.roll_year AS item, count(*) || ' votes without member positions' AS detail
       FROM core.roll_call v WHERE v.jurisdiction = 'us' AND v.chamber IN ('house', 'senate') AND v.roll_year >= 2001
@@ -49,11 +50,12 @@ checks:
       WHERE fips NOT IN (SELECT fips FROM held) AND (SELECT count(*) FROM held) > 25 ORDER BY 1
   - id: trades-complete
     dataset: disclosures.financial
-    title: Each readable trade report has as many trades as it prints
+    title: Each readable trade report has as many trades as it prints (a form that prints no count is skipped)
     sql: |
       SELECT 'report ' || r.doc_id AS item, count(t.*) || ' trades stored, ' || r.trades_expected || ' printed' AS detail
       FROM fact.house_trade_report r LEFT JOIN fact.house_trade t USING (document_id) WHERE r.read_status IN ('read', 'count_mismatch', 'no_trades')
-      GROUP BY r.doc_id, r.trades_expected HAVING count(t.*) <> r.trades_expected OR count(t.*) = 0 ORDER BY 1
+      AND r.trades_expected > 0
+      GROUP BY r.doc_id, r.trades_expected HAVING count(t.*) <> r.trades_expected ORDER BY 1
   - id: trades-after-filing
     dataset: disclosures.financial
     title: No trade is dated after the report that lists it
