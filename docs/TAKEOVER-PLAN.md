@@ -56,6 +56,10 @@ new accounts or keys; non-government or licensed sources; moving Docker (about 8
 - `feat/pums-typed` (survey selection fix, seven missing years, `files.py`) goes in by its own PR.
 - **Folders:** `~/workspace/opendiscourse` stays on `main`, because the scheduled jobs run from it. Edit in one work folder,
   `~/workspace/od-wt-govinfo-fix`, on a branch, merge by PR, then `git merge --ff-only origin/main` in the main folder.
+- Merge with `meta/merge-pr.sh NUMBER COMMIT` (as a user service). #281 merged while its macOS job was cancelled for lack of a machine; the
+  script now refuses anything but five passed test jobs. Check that the `Test` run on `main` at `cea82a0` passed.
+- Award totals for 2007-2011 and 2021: unit `od-award-totals` writes `meta/award-totals.txt`; compare with USAspending (contracts plus IDVs) and
+  add those years to the `awards-match-publisher` check.
 - A macOS check that "fails" with zero steps means GitHub had no free machine: rerun it.
 - Older open PRs #107, #123, #128, #129, #258 and many unmerged `origin/archive`, `docs` branches: review, salvage or close.
 
@@ -89,6 +93,9 @@ A new migration on the live database must also be copied, untracked, into `od-wt
 ## 5. Work, in order
 
 ### 5.1 Census survey records (PUMS) as typed tables
+- **Read `docs/superpowers/specs/2026-12-23-census-overhaul-design.md` first.** Proposed to the operator 2026-12-23; build nothing until they
+  approve it. It widens this item to all Census data: every area level and table, the housing survey (downloaded, never loaded) and the 2000/2010 censuses.
+- Proof that state files repeat the national file: unit `od-pums-dup`, results in `meta/pums/dup-results.txt`.
 - Already downloaded: national and Puerto Rico files for 2000-2024 except 2020, and the dictionaries. Helpers saved in
   `~/workspace/data-lake/opendiscourse/meta/pums/` (`prof.py`, `typed.py`, `hdr.py`, `dict/`). Profiles are JSON, `{year}_{p|h}.json` in `meta/pums/prof/`:
   per column non-blank count, not-plain-integer count, not-a-number count, min, max, longest, shortest, example.
