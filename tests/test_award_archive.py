@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 import zipfile
 from collections.abc import Iterator
 from decimal import Decimal
@@ -180,3 +181,38 @@ def test_reload_is_skipped_and_a_newer_file_replaces_the_year(tmp_path: Path, mo
             "JOIN core.organization o ON o.organization_id = a.recipient_organization_id GROUP BY 1").fetchall()
     assert [(r["name"], r["total"]) for r in rows] == [("ACME INC", Decimal("107.50"))]
     assert not list((tmp_path / "kept").glob(".work*"))
+
+
+def _mart(name: str) -> str:
+    """A mart's SELECT without dbt; ref() becomes a stand-in table of the same name."""
+    sql = (Path(__file__).parents[1] / f"dbt/models/marts/{name}.sql").read_text()
+    sql = re.sub(r"\{\{\s*config\(.*?\)\s*\}\}", "", sql)
+    sql = re.sub(r"\{\{\s*source\('(\w+)',\s*'(\w+)'\)\s*\}\}", r"\1.\2", sql)
+    sql = re.sub(r"\{\{\s*ref\('(\w+)'\)\s*\}\}", r"\1", sql)
+    assert "{{" not in sql
+    return sql
+
+
+@pytest.mark.db
+@pytest.mark.usefixtures("database")
+def test_summaries_count_a_loan_by_its_cost_and_keep_the_sum_lent_apart() -> None:
+    with connect() as conn:
+        source = conn.execute(
+            "INSERT INTO ingest.artifact (dataset_id, artifact_key, remote_url, local_path, status) "
+            "VALUES ('usaspending.awards', 'loan-test', 'https://example.gov/l', '/tmp/l', 'loaded') RETURNING artifact_id").fetchone()["artifact_id"]
+        company = conn.execute(
+            "INSERT INTO core.organization (name, organization_type) VALUES ('BORROWER LLC', 'company') RETURNING organization_id").fetchone()["organization_id"]
+        for key, group, code, obligated, cost, lent in (
+            ("CONT_AWD_L", "contracts", "B", 100, None, None), ("ASST_NON_G", "grants", "04", 40, 40, None), ("ASST_NON_L", "loans", "08", 0, 7, 5000)):
+            conn.execute(
+                "INSERT INTO fact.federal_award_year (fiscal_year, award_key, award_group, award_type_code, agency_code, sub_agency_code, obligated_amount, "
+                "generated_pragmatic_obligations, loan_face_value, transaction_count, recipient_organization_id, source_artifact_id) "
+                "VALUES (2020, %s, %s, %s, '073', '7300', %s, %s, %s, 1, %s, %s)", (key, group, code, obligated, cost, lent, company, source))
+        awards = conn.execute(f"SELECT * FROM ({_mart('mart_federal_awards_by_district')}) m WHERE recipient_organization_id = %s", (company,)).fetchall()
+        conn.execute("CREATE TEMP TABLE mart_nonprofit_organizations (organization_id uuid, filing_count int, return_types text[], earliest_tax_period text, latest_tax_period text)")
+        conn.execute("CREATE TEMP TABLE mart_lobbying_filings (registrant_organization_id uuid, client_organization_id uuid, lobbying_income numeric, lobbying_expenses numeric, filing_year int)")
+        total = conn.execute(f"SELECT * FROM ({_mart('mart_organization_overview')}) m WHERE organization_id = %s", (company,)).fetchone()
+        conn.rollback()
+    assert {a["award_group"]: (a["award_amount"], a["obligated_amount"], a["loan_face_value"]) for a in awards} == {
+        "contracts": (100, 100, None), "grants": (40, 40, None), "loans": (7, 0, 5000)}
+    assert (total["federal_award_count"], total["federal_award_total_amount"], total["federal_loan_face_value"]) == (3, 147, 5000)
