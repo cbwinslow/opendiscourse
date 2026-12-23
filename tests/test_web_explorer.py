@@ -138,6 +138,8 @@ def test_api_person_dossier_and_csv_export() -> None:
         [{"namespace": "bioguide", "external_id": "P000197"}],  # identifiers
         [{"bioguide_id": "P000197", "full_name": "Nancy Pelosi", "fec_total_receipts": 50000000}],  # overview
         [],  # voting_profiles
+        [],  # state_voting_profiles
+        [],  # executive_terms
         [],  # legislative_profiles
         [{"cycle": 2024, "fec_candidate_id": "H8CA05035", "total_receipts": 1000000, "reliability_tier": "established"}],  # cf
         [
@@ -281,6 +283,7 @@ def test_mcp_server_protocol_and_tools() -> None:
         "get_person_dossier",
         "get_organization_dossier",
         "get_bill_dossier",
+        "get_state_bill_dossier",
         "search_bill_clauses",
     }
     assert lines[2]["result"]["isError"] is False
@@ -323,3 +326,80 @@ def test_query_timeout_returns_504() -> None:
     resp = client.get("/api/stats")
     assert resp.status_code == 504
     assert "timeout" in resp.json()["detail"].lower()
+
+
+@pytest.mark.unit
+def test_parse_state_bill_query_and_state_dossier_endpoints() -> None:
+    assert queries.parse_state_bill_query("SD HB 1174") == ("sd", None, "hb", "1174")
+    assert queries.parse_state_bill_query("CA 2024 AB 10") == ("ca", "2024", "ab", "10")
+    assert queries.parse_state_bill_query("US HR 1") is None
+
+    # Verify slash-containing OpenStates person IDs work on both dossier and /export routes
+    os_responses = [
+        [{"person_id": "33333333-3333-3333-3333-333333333333"}],  # resolve
+        [{"person_id": "33333333-3333-3333-3333-333333333333", "full_name": "Constance Van Houten"}],
+        [{"namespace": "openstates", "external_id": "ocd-person/5e54c6e7-01cb-42c8-b3ed-8137e6c995fd"}],
+        [],  # federal overview
+        [],  # federal voting_profiles
+        [{"jurisdiction": "nh", "legislative_session": "2021", "chamber": "lower", "total_recorded_votes": 166}],
+        [],  # executive_terms
+        [],  # legislative_profiles
+        [],  # campaign_finance
+        [],  # pac_summary
+        [],  # pac_transfers
+        [],  # committees
+        [],  # sponsored_bills
+        [],  # recent_votes
+    ]
+    open_conn, _ = _factory(os_responses)
+    client = TestClient(api.create_app(conn_factory=open_conn))
+    os_resp = client.get("/api/person/openstates/ocd-person/5e54c6e7-01cb-42c8-b3ed-8137e6c995fd")
+    assert os_resp.status_code == 200
+    assert os_resp.json()["state_voting_profiles"][0]["jurisdiction"] == "nh"
+
+    open_conn_exp, _ = _factory(os_responses)
+    client_exp = TestClient(api.create_app(conn_factory=open_conn_exp))
+    exp_resp = client_exp.get(
+        "/api/person/openstates/ocd-person/5e54c6e7-01cb-42c8-b3ed-8137e6c995fd/export",
+        params={"format": "json"},
+    )
+    assert exp_resp.status_code == 200
+    assert "Constance Van Houten" in exp_resp.text
+
+    # Verify state bill dossier endpoint + MCP tool
+    state_bill_responses = [
+        [
+            {
+                "bill_id": "44444444-4444-4444-4444-444444444444",
+                "jurisdiction": "sd",
+                "legislative_session": "2022",
+                "bill_type": "hb",
+                "bill_number": "1174",
+                "title": "Catalytic converter sales",
+                "sponsor_count": 2,
+                "cosponsor_count": 1,
+                "linked_roll_call_count": 3,
+                "reliability_tier": "established",
+            }
+        ],
+        [{"person_id": "33333333-3333-3333-3333-333333333333", "member_namespace": "openstates", "member_external_id": "ocd-person/abc", "role": "sponsor", "full_name": "Sponsor One"}],
+        [{"bill_action_id": "55555555-5555-5555-5555-555555555555", "action_category": "signed", "description": "Signed by the Governor"}],
+        [{"bill_action_id": "55555555-5555-5555-5555-555555555555", "description": "Signed by the Governor"}],
+        [],
+    ]
+    open_conn_sb, _ = _factory(state_bill_responses)
+    client_sb = TestClient(api.create_app(conn_factory=open_conn_sb))
+    sb_resp = client_sb.get("/api/state-bills/sd/2022/hb/1174")
+    assert sb_resp.status_code == 200
+    sb_body = sb_resp.json()
+    assert sb_body["status"] == "resolved"
+    assert sb_body["governor_actions"][0]["action_category"] == "signed"
+
+    open_conn_mcp, _ = _factory(state_bill_responses)
+    mcp_res = mcp_server.call_tool(
+        "get_state_bill_dossier",
+        {"jurisdiction": "sd", "session": "2022", "bill_type": "hb", "bill_number": "1174"},
+        conn_factory=open_conn_mcp,
+    )
+    assert mcp_res["bill"]["jurisdiction"] == "sd"
+    assert mcp_res["governor_actions"][0]["action_category"] == "signed"
