@@ -112,10 +112,11 @@ checks:
     slow: true
     sql: |
       WITH published (year, all_homes, occupied) AS (VALUES (2017, 137403.460, 121559.885), (2019, 139684, 124135), (2021, 142153, 128504), (2023, 145345, 133231)),
+      files AS MATERIALIZED (  -- chosen first: other years have no column INTSTATUS, and the function refuses an unknown column
+        SELECT f.survey_year, f.sample, f.record_type FROM published p JOIN fact.ahs_file f ON f.survey_year = p.year AND f.sample = 'national' AND f.record_type = 'household'),
       held AS (
-        SELECT p.year, sum(w.number) / 1000 AS all_homes, sum(w.number) FILTER (WHERE i.code = '1') / 1000 AS occupied
-        FROM published p JOIN fact.ahs_file f ON f.survey_year = p.year AND f.sample = 'national' AND f.record_type = 'household'
-        CROSS JOIN LATERAL fact.ahs_values(f.survey_year, f.sample, f.record_type, 'WEIGHT') w
+        SELECT f.survey_year AS year, sum(w.number) / 1000 AS all_homes, sum(w.number) FILTER (WHERE i.code = '1') / 1000 AS occupied
+        FROM files f CROSS JOIN LATERAL fact.ahs_values(f.survey_year, f.sample, f.record_type, 'WEIGHT') w
         JOIN LATERAL fact.ahs_values(f.survey_year, f.sample, f.record_type, 'INTSTATUS') i USING (record_number) GROUP BY 1)
       SELECT p.year || '' AS item, round(h.all_homes) || ' homes and ' || round(h.occupied) || ' occupied held, ' || p.all_homes || ' and ' || p.occupied || ' published' AS detail
       FROM published p JOIN held h USING (year) WHERE abs(h.all_homes - p.all_homes) > 0.51 OR abs(h.occupied - p.occupied) > 0.51 ORDER BY 1
@@ -144,9 +145,8 @@ checks:
     dataset: census.acs_housing_archive
     title: People by sex and age, and homes by ownership, add up to the publisher's own totals for every state (none published for 2000-2002 and 2020)
     slow: true
+    each: SELECT DISTINCT survey_year FROM fact.acs_pums_control_total ORDER BY 1
     sql: |
-      SELECT survey_year || ' ' || state_fips || ' ' || characteristic AS item, held || ' held, ' || published || ' published' AS detail
-      FROM fact.acs_pums_control_comparison WHERE held <> published
-      UNION ALL SELECT f.survey_year || '', 'only ' || count(DISTINCT c.characteristic) || ' of 21 kinds of total could be compared'
-      FROM (SELECT DISTINCT survey_year FROM fact.acs_pums_control_total) f LEFT JOIN fact.acs_pums_control_comparison c USING (survey_year)
-      GROUP BY f.survey_year HAVING count(DISTINCT c.characteristic) < 21 ORDER BY 1
+      WITH compared AS MATERIALIZED (SELECT * FROM fact.acs_pums_control_comparison WHERE survey_year = %(each)s)
+      SELECT survey_year || ' ' || state_fips || ' ' || characteristic AS item, held || ' held, ' || published || ' published' AS detail FROM compared WHERE held <> published
+      UNION ALL SELECT %(each)s::text, 'only ' || count(DISTINCT characteristic) || ' of 21 kinds of total could be compared' FROM compared HAVING count(DISTINCT characteristic) < 21 ORDER BY 1

@@ -1,5 +1,9 @@
 # Project state and handoff
 
+**American Housing Survey loaded; two checks corrected (2026-12-23).** All 41 survey years 1973-2023 are in `fact.ahs_record` (7,939,751 records in 144 files, 9.9 GB).
+`housing-survey-matches-publisher` could not run because the planner asked every year for a column only recent years have; it now chooses its years first.
+`survey-records-match-publisher` passed its 30-minute limit; a check can now list values in `each` and run once per value, here per year.
+
 **Survey records complete; area tables measured (2026-12-23).** All 25 survey years 2000-2024 and the 1996-1998 test counties are in the live database with every value
 equal to the files. The 2022 area release (1,182 tables) would take 225 GB in today's layout and 28 GB compressed, so compression comes first: numbers in
 `docs/superpowers/specs/2026-12-23-census-overhaul-design.md`.

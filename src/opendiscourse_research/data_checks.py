@@ -42,6 +42,7 @@ class Check:
     sql: str
     severity: str = "error"
     slow: bool = False
+    each: str = ""  # a query listing values; the check runs once per value (%(each)s), so each part gets its own time limit
 
 
 def load_checks(path: Path = MANIFEST) -> list[Check]:
@@ -76,7 +77,10 @@ BUILT_IN: dict[str, Callable[[psycopg.Connection], list[str]]] = {"kept_files": 
 def _problems(conn: psycopg.Connection, check: Check) -> list[str]:
     if check.sql in BUILT_IN:
         return BUILT_IN[check.sql](conn)
-    return [f"{row['item']}: {row['detail']}" for row in conn.execute(check.sql).fetchall()]
+    if not check.each:
+        return [f"{row['item']}: {row['detail']}" for row in conn.execute(check.sql).fetchall()]
+    values = [next(iter(row.values())) for row in conn.execute(check.each).fetchall()]
+    return [f"{row['item']}: {row['detail']}" for value in values for row in conn.execute(check.sql, {"each": value}).fetchall()]
 
 
 def run_checks(
