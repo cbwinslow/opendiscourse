@@ -30,7 +30,7 @@ function parseRoute(pathname: string): Route {
   if (parts[0] === "organization" && parts[1] && parts[2]) {
     return { kind: "organization", namespace: parts[1], externalId: parts[2] };
   }
-  if (parts[0] === "bill" && parts[1] && parts[2] && parts[3]) {
+  if ((parts[0] === "bill" || parts[0] === "bills") && parts[1] && parts[2] && parts[3]) {
     return { kind: "bill", congress: parts[1], billType: parts[2], billNumber: parts[3] };
   }
   return { kind: "home" };
@@ -70,7 +70,13 @@ export function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "/" && document.activeElement?.tagName !== "INPUT") {
+      const tag = (document.activeElement as HTMLElement | null)?.tagName;
+      const isEditable =
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        (document.activeElement as HTMLElement | null)?.isContentEditable;
+      if (e.key === "/" && !isEditable) {
         e.preventDefault();
         navigate("/");
         setTimeout(() => inputRef.current?.focus(), 0);

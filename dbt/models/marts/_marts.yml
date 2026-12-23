@@ -609,7 +609,7 @@ models:
     description: >
       Deterministic U.S. Code citations, Public Law citations, and dollar
       appropriation amounts extracted from GovInfo BILLS XML clause chunks in
-      mart_bill_clauses. Read-only view; zero name-matching and zero verdict labels.
+      mart_bill_clauses. Materialized indexed table; zero name-matching and zero verdict labels.
     columns:
       - name: chunk_id
         tests:
