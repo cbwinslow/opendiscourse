@@ -75,6 +75,17 @@ def test_transactions_sum_across_parts_and_the_latest_describes_the_award(tmp_pa
     assert (rows["CONT_AWD_2"][11], rows["CONT_IDV_3"][1]) == ("0802", "contract_vehicles")
 
 
+def test_a_large_year_summed_in_batches_gives_the_same_awards(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    whole, split = tmp_path / "whole", tmp_path / "split"
+    whole.mkdir()
+    split.mkdir()
+    archive = _zip(tmp_path / "a.zip", "contracts", PARTS)
+    expected = aa.summarise(archive, "contracts", whole)
+    monkeypatch.setattr(aa, "LINES_PER_BATCH", 1)
+    assert aa.summarise(archive, "contracts", split) == expected
+    assert _read(split) == _read(whole)
+
+
 def test_every_published_column_is_placed_and_changes_are_noticed(tmp_path: Path) -> None:
     for family in ("contracts", "assistance"):
         assert fields.classify(_header(family), family, set(aa.COLUMNS[family].values())) == {"new": [], "gone": []}

@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import os
 import platform
+import subprocess
 import sys
 import time
 import traceback
@@ -21,9 +22,14 @@ from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
+from functools import cache
+from importlib import metadata
 from typing import Any
 
+import typer
+
 from . import spans
+from .config import PROJECT_ROOT
 from .telemetry import SLOW_SECONDS, emit, log_file, redact
 
 COMMAND_EVENTS = ("command_started", "command_finished")
@@ -87,6 +93,32 @@ def current_command_id() -> str | None:
     return _current_id
 
 
+def failure_reason(exc: BaseException) -> str | None:
+    """The error behind a command that printed a message and exited, found through the exception chain."""
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if not isinstance(current, SystemExit | typer.Exit):
+            return redact(f"{type(current).__name__}: {current}")[-_TRACE_TAIL:]
+        current = current.__cause__ or current.__context__
+    return None
+
+
+@cache
+def code_version() -> str:
+    """The git commit running, marked ``+edited`` when tracked files differ; else the package version."""
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(PROJECT_ROOT), *args], capture_output=True, text=True, timeout=5, check=True).stdout.strip()
+
+    try:
+        return git("rev-parse", "--short=12", "HEAD") + ("+edited" if git("status", "--porcelain", "--untracked-files=no") else "")
+    except (OSError, subprocess.SubprocessError):
+        with suppress(metadata.PackageNotFoundError):
+            return metadata.version("opendiscourse-research")
+        return "unknown"
+
+
 def run_tracked(call: Any, argv: Sequence[str]) -> int:
     """Run ``call()`` while recording start, finish, duration and failures.
 
@@ -113,6 +145,8 @@ def run_tracked(call: Any, argv: Sequence[str]) -> int:
         call()
     except SystemExit as exc:
         exit_code = _exit_code(exc)
+        if exit_code:
+            error = failure_reason(exc)
         raise
     except BaseException:
         exit_code = 1
@@ -146,6 +180,7 @@ def run_tracked(call: Any, argv: Sequence[str]) -> int:
                 "error": error,
                 "os": base["os"],
                 "python": base["python"],
+                "code_version": code_version(),
             }
         )
     return exit_code

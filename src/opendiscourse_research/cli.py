@@ -1549,6 +1549,35 @@ def load_federal_awards_command(
     typer.echo(json.dumps(results, indent=2, sort_keys=True, default=str))
 
 
+@app.command("load-house-trades")
+def load_house_trades_command(
+    year: int = typer.Option(..., "--year", min=2012, help="Filing year; load-house-fd must have loaded its index."),
+    workers: int = typer.Option(2, "--workers", min=1, max=8, help="Processes used to read the files."),
+) -> None:
+    """Load House members' stock trades from their periodic transaction reports."""
+    from .ingestion.house_trades import HouseTradesConnector
+
+    try:
+        with render_spinner(f"Loading House trades {year}") as update:
+            connector = HouseTradesConnector(year=year, workers=workers, report=update)
+            run_connector(connector)
+    except (ImportError, OSError, RuntimeError, ValueError, KeyError) as exc:
+        typer.secho(f"load-house-trades failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True))
+
+
+@app.command("link-house-trades")
+def link_house_trades_command() -> None:
+    """Decide the member link of every House trade report again, after member terms change."""
+    from .ingestion.house_trades import link_reports
+
+    with connect() as conn:
+        counts = link_reports(conn)
+        conn.commit()
+    typer.echo(json.dumps(counts, indent=2, sort_keys=True))
+
+
 @app.command("load-court-cases")
 def load_court_cases_command(
     year: int = typer.Option(..., "--year", min=1970, help="Year GovInfo gives the case; dense from about 2005."),

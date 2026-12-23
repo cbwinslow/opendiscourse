@@ -1,0 +1,25 @@
+version: 1
+description: >-
+  House members' periodic transaction reports (STOCK Act trades). Source: Clerk of the House,
+  one PDF per report, listed in the yearly index; no account needed. About 8,000 reports,
+  roughly 0.6 GB. Terms: 5 U.S.C. 13107 forbids using the reports for any commercial purpose
+  other than by news media for dissemination to the public, for credit ratings, or to solicit money.
+contracts:
+  - id: housetrades
+    provider: disclosures
+    dataset: disclosures.financial
+    kind: house_trades
+    target: fact.house_trade
+    cadence: weekly
+    enabled: true
+    approval: approved
+    selection:
+      filing_type: P
+      person_link: house_seat_and_term_dates_single_holder_in_45_days_before_filing
+    storage:
+      stage_multiplier: 0.0
+      database_multiplier: 0.5
+      reserve_gib: 2
+    notes: >-
+      Approved by the operator on 2026-12-22. Amounts are the published ranges, never estimated.
+      Scanned paper forms are recorded as scanned and never guessed at.

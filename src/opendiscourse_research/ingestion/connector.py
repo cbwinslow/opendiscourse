@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Protocol, runtime_checkable
 
+from ..spans import span
 from .base import IngestionRun
 
 STAGES: tuple[str, ...] = (
@@ -59,10 +60,51 @@ class Connector(Protocol):
     def checkpoint(self, ctx: ConnectorContext) -> ConnectorContext: ...
 
 
+class BaseConnector:
+    """Optional base for a new Connector: write only the stages the source needs.
+
+    Unwritten stages pass the context on. Call ``start_run`` first in ``publish`` and fill ``result``;
+    ``checkpoint`` then closes the run as succeeded, or as failed with the reason.
+    """
+
+    source_id: str = ""
+    run_mode: str = "backfill"
+
+    def __init__(self) -> None:
+        self.result: dict[str, Any] = {}
+        self._run: IngestionRun | None = None
+
+    def run_parameters(self) -> dict[str, Any]:
+        """What identifies this run in the ledger, such as the year."""
+        return {}
+
+    def start_run(self) -> IngestionRun:
+        """Open the ledger entry that ``checkpoint`` closes."""
+        self._run = IngestionRun(self.source_id, mode=self.run_mode, parameters=self.run_parameters())
+        self._run.__enter__()
+        return self._run
+
+    def _pass(self, ctx: ConnectorContext) -> ConnectorContext:
+        return ctx
+
+    discover = select = plan = extract = evidence = stage = normalize = validate = publish = _pass
+
+    def checkpoint(self, ctx: ConnectorContext) -> ConnectorContext:
+        if self._run is not None:
+            run, self._run = self._run, None
+            if ctx.error or not self.result:
+                exc = RuntimeError(ctx.error or "interrupted before publish finished")
+                run.__exit__(type(exc), exc, None)
+            else:
+                run.__exit__(None, None, None)
+        return ctx
+
+
 def _call_stage(
     connector: Connector, name: str, ctx: ConnectorContext
 ) -> ConnectorContext:
-    result = getattr(connector, name)(ctx)
+    with span("stage", f"{connector.source_id}.{name}"):
+        result = getattr(connector, name)(ctx)
     if not isinstance(result, ConnectorContext):
         raise TypeError(f"{connector.source_id}.{name} must return ConnectorContext")
     if result.source_id != connector.source_id:

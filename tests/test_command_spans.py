@@ -39,6 +39,22 @@ def test_exception_marks_error_and_propagates():
     assert spans.collected()[0].status == "error"
 
 
+def test_traced_times_a_function_keeps_its_name_and_records_why_it_failed():
+    @spans.traced("parse")
+    def read_file(ok):
+        """Docs stay."""
+        if not ok:
+            raise ValueError("bad row 7")
+        return "done"
+
+    assert read_file(True) == "done" and read_file.__doc__ == "Docs stay."
+    with pytest.raises(ValueError):
+        read_file(False)
+    good, bad = spans.collected()
+    assert (good.kind, good.status) == ("parse", "ok") and good.name.endswith("read_file")
+    assert bad.status == "error" and bad.fields["error"] == "ValueError: bad row 7"
+
+
 def test_secrets_in_names_and_fields_are_masked():
     with spans.span("http", "GET host", api_key="SECRETVALUE1234567890"):
         pass

@@ -1,5 +1,5 @@
 dataset: disclosures.financial
-audited_on: '2026-12-17'
+audited_on: '2026-12-22'
 origin: >-
   https://disclosures-clerk.house.gov/public_disc/financial-pdfs/{year}FD.zip
   (official U.S. House of Representatives Office of the Clerk public-domain
@@ -12,8 +12,8 @@ capture:
     checksum in ingest.artifact, and every <Member> filing entry in {year}FD.xml
     is stored in core.document (document_type='house_financial_disclosure') with
     all 9 XML fields preserved verbatim in metadata. Because the House Clerk XML
-    index carries filer name and StateDst without BioGuide ID, person_join
-    remains blocked and filers are NEVER name-matched to core.person.
+    index carries filer name and StateDst without BioGuide ID, only trade reports are linked
+    to a member, through the House seat and dated terms; filers are NEVER name-matched.
 fields:
   - name: DocID
     status: typed
@@ -28,8 +28,8 @@ fields:
     status: typed
     where: core.document (published_at, metadata)
   - name: StateDst
-    status: whole_record_only
-    reason: congressional state-district code preserved in core.document.metadata
+    status: typed
+    where: core.document.metadata; the seat used for the member link of trade reports
   - name: Prefix
     status: whole_record_only
     reason: filer honorific preserved verbatim in core.document.metadata
@@ -42,3 +42,18 @@ fields:
   - name: Suffix
     status: whole_record_only
     reason: filer name suffix preserved verbatim in core.document.metadata
+  - name: "trade report: status, state/district, date signed"
+    status: typed
+    where: fact.house_trade_report (filer_status, seat, signed_on)
+  - name: "trade report: owner, asset, transaction type, dates, amount, gain over $200"
+    status: typed
+    where: fact.house_trade (ticker and asset type code are read from the printed asset)
+  - name: "trade report: filing status, subholding of, description, location, comments"
+    status: typed
+    where: fact.house_trade
+  - name: "trade report: asset class details, investment vehicle details, initial public offerings answer"
+    status: whole_record_only
+    reason: free-form page sections; the whole page text is in fact.house_trade_report.report_text
+  - name: scanned paper trade reports
+    status: not_stored
+    reason: pictures without text; the file is kept and the report is marked scanned

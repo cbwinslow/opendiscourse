@@ -6,6 +6,7 @@ The member is found by BioGuide id only. Items are shown side by side; the repor
 from __future__ import annotations
 
 import re
+from datetime import date
 from decimal import Decimal
 from typing import Any
 
@@ -48,7 +49,8 @@ def build_member_report(conn: Connection, bioguide: str, congress: int | None = 
     notes = [
         "Votes, money and lobbying are listed side by side. Nothing here shows that one caused another.",
         "Lobbying filings name bills in free text. A client appears because a filing names a bill this member sponsored, not because it contacted them.",
-        "House financial disclosures are not included: the House publishes them with names and no member id.",
+        "Stock trades come from electronically filed House reports only. Scanned paper forms, Senate reports and reports that could not be tied to exactly one member are missing, so no trades listed does not mean none were made.",
+        "Trade amounts are the ranges the House publishes. A trade by a spouse or child is marked as theirs.",
         "Committees are today's assignments only; past assignments are not in the database.",
     ]
     district: list[dict[str, Any]] = []
@@ -73,6 +75,8 @@ def build_member_report(conn: Connection, bioguide: str, congress: int | None = 
         "bill_counts": rows(sql.BILL_COUNTS), "sponsored_bills": rows(sql.SPONSORED), "committees": rows(sql.COMMITTEES),
         "campaign_finance": rows(sql.FINANCE), "top_pacs": rows(sql.PACS), "pac_cycles": key["cycles"], "outside_spending": rows(sql.OUTSIDE),
         "lobbying_on_sponsored_bills": rows(sql.LOBBYING), "district": district, "district_awards": awards, "notes": notes,
+        "trade_years": rows(sql.TRADE_YEARS),
+        "trades": rows(sql.TRADES, start=date(elected + 1, 1, 3), end=date(elected + 3, 1, 3)),
     }
 
 
@@ -132,6 +136,10 @@ def render_markdown(report: dict[str, Any]) -> str:
         *_table(report["top_pacs"], [("committee_name", "PAC", ""), ("connected_org_name", "Connected organization", ""), ("contributed", "Gave", "$")]),
         "### Spending by outside groups", "",
         *_table(report["outside_spending"], [("cycle", "Election", ""), ("spent_supporting", "For the member", "$"), ("spent_opposing", "Against the member", "$")]),
+        "## Stock trades reported to the House", "",
+        *_table(report["trade_years"], [("filing_year", "Year filed", ""), ("trades", "Trades", ""), ("purchases", "Bought", ""), ("sales", "Sold", ""), ("reported_after_45_days", "Filed over 45 days after the trade", "")], "None in the database; see the notes."),
+        f"### Latest trades, Congress {congress}", "",
+        *_table(report["trades"], [("traded_on", "Traded", ""), ("filed_on", "Filed", ""), ("owner", "Owner", ""), ("transaction_type", "Kind", ""), ("asset", "Asset", ""), ("amount_text", "Amount range", "")]),
         f"## Who lobbied on bills this member sponsored, Congress {congress}", "",
         *_table(report["lobbying_on_sponsored_bills"], [("client_name", "Client", ""), ("filings", "Filings", ""), ("bills_named", "Bills named", ""), ("first_year", "From", ""), ("last_year", "To", "")]),
         "## The district", "",

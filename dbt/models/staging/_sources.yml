@@ -29,6 +29,8 @@ sources:
     schema: fact
     tables:
       - name: member_vote
+      - name: house_trade
+      - name: house_trade_report
       - name: measurement
       - name: acs_table_row
       - name: acs_table_row_field
