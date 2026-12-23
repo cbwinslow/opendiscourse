@@ -56,7 +56,8 @@ providers:
           Retains current official ACS PUMS 1-year/5-year housing and person packages,
           dictionaries and release notes, plus current relational AHS public-use CSVs and
           documentation. PUMS is sample microdata at PUMA geography, never identified
-          household or county microdata. The 2020 ACS 1-year absence is recorded.
+          household or county microdata. One-year records from 2000 are typed tables
+          (`load-survey-records`); 2020 comes from the official experimental one-year file.
       - id: census.decennial
         title: Decennial Census
         access: REST API and bulk files

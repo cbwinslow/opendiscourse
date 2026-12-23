@@ -275,7 +275,7 @@ datasets:
     gate: slice_proven
     status: partial
     notes: >-
-      Staging stopped 2026-10-05 (153 M rows). Microdata stays at PUMA. A district
+      Loaded by load-survey-records into fact.acs_pums_person and fact.acs_pums_housing. Microdata stays at PUMA. A district
       number from PUMS is a synthetic estimate: aggregation_method=synthetic_crosswalk,
       store coverage_ratio and standard_error. Prefer a direct ACS table whenever one exists.
   - id: census.ahs
