@@ -648,3 +648,24 @@ models:
           - not_null:
               config:
                 where: "congress = 119 and bill_type = 'hr' and bill_number = '1'"
+
+  - name: mart_member_fec_committees
+    description: >
+      Official FEC candidate-to-committee linkage for Congressional members,
+      joining core.person_identifier (namespace='fec') to stage.fec_row (ccl and cn).
+      Materialized indexed table for sub-10ms cold-tier DuckDB individual donor lookups.
+    columns:
+      - name: person_id
+        tests: [not_null]
+      - name: fec_candidate_id
+        tests: [not_null]
+      - name: committee_id
+        tests: [not_null]
+      - name: reliability_tier
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [established]
+      - name: metric_version
+        tests: [not_null]

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
+from pathlib import Path
+
 import httpx
 
 BASE_URL = "https://www.fec.gov/files/bulk-downloads"
@@ -44,6 +47,32 @@ class FecBulkClient:
         resp = self._client.get(url)
         resp.raise_for_status()
         return url, resp.content
+
+    def download_to_file(
+        self,
+        cycle: int,
+        family: str,
+        dest: Path,
+        *,
+        chunk_bytes: int = 1024 * 1024,
+    ) -> tuple[str, str, int]:
+        """Stream an FEC bulk zip archive directly to ``dest``, returning ``(url, sha256, bytes)``."""
+        url = self.archive_url(cycle, family)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        part = dest.with_suffix(dest.suffix + ".part")
+        hasher = hashlib.sha256()
+        total = 0
+        with self._client.stream("GET", url) as resp:
+            resp.raise_for_status()
+            with part.open("wb") as handle:
+                for chunk in resp.iter_bytes(chunk_size=chunk_bytes):
+                    if not chunk:
+                        continue
+                    handle.write(chunk)
+                    hasher.update(chunk)
+                    total += len(chunk)
+        part.replace(dest)
+        return url, hasher.hexdigest(), total
 
     def close(self) -> None:
         if self._owns_client:

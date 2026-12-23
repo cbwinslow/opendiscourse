@@ -82,6 +82,24 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "get_person_individual_donors",
+        "description": (
+            "Summarize cold-tier FEC Schedule A individual contributions (Parquet/DuckDB) for "
+            "a politician's linked official FEC committees, including cycle totals, top donor "
+            "states, top employers/occupations, and the mandatory 52 U.S.C. 30111(a)(4) notice."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "namespace": {"type": "string", "description": "Identifier namespace, e.g. 'bioguide' or 'fec'."},
+                "external_id": {"type": "string", "description": "Official identifier, e.g. 'P000197'."},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 25},
+            },
+            "required": ["namespace", "external_id"],
+            "additionalProperties": False,
+        },
+    },
+    {
         "name": "get_organization_dossier",
         "description": (
             "Retrieve a complete, identifier-keyed organization dossier (IRS Form 990 history, "
@@ -184,6 +202,13 @@ def call_tool(
                 str(args.get("namespace", "")),
                 str(args.get("external_id", "")),
                 limit=int(args.get("limit", 50)),
+            )
+        if name == "get_person_individual_donors":
+            return queries.get_person_individual_donors(
+                conn,
+                str(args.get("namespace", "")),
+                str(args.get("external_id", "")),
+                limit=int(args.get("limit", 25)),
             )
         if name == "get_organization_dossier":
             return queries.get_organization_dossier(

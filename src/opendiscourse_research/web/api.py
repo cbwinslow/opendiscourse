@@ -145,6 +145,26 @@ def create_app(
             headers={"Content-Disposition": f'attachment; filename="person-{safe_id}.json"'},
         )
 
+    @app.get("/api/person/{namespace}/{external_id:path}/individual-donors")
+    def person_individual_donors(
+        namespace: str,
+        external_id: str,
+        limit: int = Query(25, ge=1, le=100),
+    ) -> dict[str, Any]:
+        try:
+            with open_conn() as conn:
+                result = queries.get_person_individual_donors(
+                    conn, namespace, external_id, limit=limit
+                )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+        if result["status"] == "unresolved":
+            raise HTTPException(
+                status_code=404,
+                detail=f"No person found for {namespace}:{external_id}",
+            )
+        return result
+
     @app.get("/api/person/{namespace}/{external_id:path}")
     def person_dossier(
         namespace: str,
