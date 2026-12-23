@@ -26,6 +26,8 @@ CBP_YEARS = tuple(range(2009, 2024))
 TIGER_YEARS = tuple(range(2016, 2026))
 DHC_2020_URL = "https://www2.census.gov/programs-surveys/decennial/2020/data/demographic-and-housing-characteristics-file/National/us2020.dhc.zip"
 ACS_PUMS_BASE_URL = "https://www2.census.gov/programs-surveys/acs/data/pums"
+ACS_PUMS_DICTIONARY_URL = "https://www2.census.gov/programs-surveys/acs/tech_docs/pums/data_dict/"
+_PUMS_ARCHIVE = re.compile(r"csv_[ph]([a-z]{2})\.zip")
 AHS_BASE_URL = "https://www2.census.gov/programs-surveys/ahs"
 # These are the release directories currently published by Census. AHS was
 # annual through 2005, then moved to odd-year releases; the early odd-year
@@ -79,23 +81,24 @@ def official_housing_archive_indexes() -> tuple[ArchiveIndex, ...]:
     as a hand-edited sample.  Discovery still reads the publisher's directory
     and fails closed if a listed member has no byte count.
     """
-    # The first four standard releases predate Census's product subfolders.
-    # Their PUMS archives sit directly in the release-year directory; 2009
-    # introduced the 1-Year/ and 5-Year/ layout.
+    # Releases before 2007 sit directly in the release-year directory; 2007
+    # introduced the 1-Year/ folder and 2009 the 5-Year/ one. 2000-2004 are the
+    # ACS test years: national samples with state codes but no PUMA.
     indexes = [
         ArchiveIndex(
-            f"{ACS_PUMS_BASE_URL}/{year}/" if year < 2009 else f"{ACS_PUMS_BASE_URL}/{year}/1-Year/",
+            f"{ACS_PUMS_BASE_URL}/{year}/" if year < 2007 else f"{ACS_PUMS_BASE_URL}/{year}/1-Year/",
             "acs_pums_1",
             str(year),
             "all",
         )
-        for year in range(2005, 2025)
+        for year in range(2000, 2025)
         if year != 2020
     ]
     indexes.extend(
         ArchiveIndex(f"{ACS_PUMS_BASE_URL}/{year}/5-Year/", "acs_pums_5", f"{year - 4}-{year}", "all")
         for year in range(2009, 2025)
     )
+    indexes.append(ArchiveIndex(ACS_PUMS_DICTIONARY_URL, "acs_pums_dictionary", "all", "all"))
     indexes.extend(
         ArchiveIndex(f"{AHS_BASE_URL}/{year}/", "ahs", str(year), "all")
         for year in AHS_RELEASE_YEARS
@@ -247,14 +250,19 @@ def discover_archive_index(index: ArchiveIndex) -> list[dict[str, Any]]:
                         raise ValueError(f"AHS PUF has no parseable version: {url}")
                     component = _ahs_component(lowered)
                     ahs_current[component] = max(ahs_current.get(component, version), version)
+        national = any(url.lower().endswith(("/csv_pus.zip", "/csv_hus.zip")) for url in links)
         for url in links:
             name = unquote(url.rsplit("/", 1)[-1]).lower()
             if not name or name.endswith("/"):
                 continue
             if index.product.startswith("acs_pums"):
                 if name.startswith("csv_") and name.endswith(".zip"):
+                    # The national file repeats every state file row for row; Puerto Rico is only in its own.
+                    area = _PUMS_ARCHIVE.fullmatch(name)
+                    if national and area and area[1] not in ("us", "pr"):
+                        continue
                     kind = "data"
-                elif name.endswith((".pdf", ".txt", ".xlsx", ".xls", ".doc", ".docx")):
+                elif index.product == "acs_pums_dictionary" and name.endswith(".csv") or name.endswith((".pdf", ".txt", ".xlsx", ".xls", ".doc", ".docx")):
                     kind = "documentation"
                 else:
                     continue
