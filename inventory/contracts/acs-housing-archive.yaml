@@ -6,7 +6,7 @@ contracts:
     dataset: census.acs_housing_archive
     kind: archive_manifest
     products: [acs_pums_1, acs_pums_5, ahs]
-    target: [fact.acs_pums_person, fact.acs_pums_housing, fact.acs_pums_file, fact.acs_pums_column, fact.acs_pums_control_total, fact.ahs_file, fact.ahs_column, fact.ahs_record, core.housing_archive_release]
+    target: [fact.acs_pums_person, fact.acs_pums_housing, fact.acs_pums_file, fact.acs_pums_column, fact.acs_pums_control_total, fact.ahs_file, fact.ahs_column, fact.ahs_record, fact.acs_test_county_housing, fact.acs_test_county_person, core.housing_archive_release]
     cadence: annual
     enabled: true
     approval: required
@@ -26,7 +26,7 @@ contracts:
         reason: no standard ACS 1-year release; the official experimental one-year file is loaded for the states, and the 2020 records of the 2016-2020 file for Puerto Rico
       - product: acs_pums
         period: 1996-1999
-        reason: test counties only (1996-1998) and no national file; not loaded yet
+        reason: test counties only (1996-1998, loaded into their own tables) and no national file; nothing but a note for 1999
       - product: ahs
         period: '2000'
         reason: no public-use release

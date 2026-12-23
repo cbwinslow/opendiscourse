@@ -85,3 +85,18 @@ def load_housing_survey(
         typer.secho(f"load-housing-survey failed: {exc} (nothing was changed; downloaded files are kept)", err=True, fg=typer.colors.RED)
         raise typer.Exit(1) from exc
     typer.echo(json.dumps(connector.result, default=str))
+
+
+def load_test_counties(reload: bool = typer.Option(False, "--reload", help="Replace the records already loaded.")) -> None:
+    """Load the Census survey's 1996-1998 test counties: seven county areas, never the whole country."""
+    from .ingestion.test_counties import TestCountiesConnector
+
+    try:
+        apply_migrations()
+        with spinner("Loading the 1996-1998 test counties") as update:
+            connector = TestCountiesConnector(reload=reload, report=update)
+            run_connector(connector)
+    except Exception as exc:
+        typer.secho(f"load-test-counties failed: {exc} (nothing was changed; downloaded files are kept)", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from exc
+    typer.echo(json.dumps(connector.result, default=str))

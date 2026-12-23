@@ -17,6 +17,13 @@ fields:
   - name: survey housing columns (serialno and every published variable, 2000 onward)
     status: typed
     where: fact.acs_pums_housing, same rules.
+  - name: survey test counties, 1996-1998 (every published home and person column)
+    status: typed
+    where: >-
+      fact.acs_test_county_housing and fact.acs_test_county_person, apart from the national tables because the columns and codes differ and seven
+      county areas must not be added to national figures. Amounts, ages, counts and weights are numbers; codes stay text. record_number is the line
+      in the published file. The person table's state comes from the person's home. The record type letter and two reserved fields that are always
+      blank are checked but not stored.
   - name: PUMA
     status: typed
     where: puma as printed. In 2000-2002 it holds a state code, so it must not be joined as an area in those years.

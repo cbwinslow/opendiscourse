@@ -1,5 +1,13 @@
 # Project state and handoff
 
+**Survey test counties, 1996-1998 (2026-12-23).** `research-db load-test-counties` loads all 16 published files into `fact.acs_test_county_housing` and
+`fact.acs_test_county_person` (migration `d2b7f4c81e93`), apart from the national tables: other columns, seven county areas. Every line is rebuilt from the
+database and compared before saving. The 1996 New York archive repeats Nebraska's 1997 files byte for byte; they are stored once, as 1997.
+**Old survey table, first proof (2026-12-23).** 2023 homes: all 1,620,290 records of the state files and of the national file, plus Puerto Rico's 16,667, are
+in the new table with equal values; so are its 3,405,809 people in the state and national files. Other years are still to be proved; nothing has been dropped.
+**Survey year 2007 (2026-12-23).** Census prints the insurance cost 10000 (the dictionary's maximum) as `01E4` for 334 homes, which stopped the load. The loader
+now writes such whole numbers out, in number columns only; codes stay as printed.
+
 **American Housing Survey tables (2026-12-23).** `research-db load-housing-survey --year N` loads every record, 1973-2023, national and metropolitan, into
 `fact.ahs_record` (migration `c5a9e2d7f418`), reads each one back and commits only if all match. One file has up to 2,290 columns and the names change
 almost completely between redesigns, over PostgreSQL's limit of 1,600 per table, so codes and numbers sit in two typed lists and `fact.ahs_column` names each

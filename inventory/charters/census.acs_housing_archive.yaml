@@ -2,7 +2,7 @@ source_id: census.acs_housing_archive
 status: loading
 coverage:
   vintages: ["ACS survey records, one-year: 2000-2024", "ACS survey records, five-year: 2005-2009 to 2020-2024 (kept, not loaded: they repeat the one-year records)", "American Housing Survey: 1973-2023 (load-housing-survey)"]
-  publisher_limits: "No standard 2020 one-year file; the official experimental one-year file is used, and it has no Puerto Rico file. Puerto Rico starts in 2005. 1996-1998 files cover a few test counties and are not loaded yet; 1999 has no file. American Housing Survey: none for 2000, 2006 and later even years; some years have only a national or only a metropolitan sample."
+  publisher_limits: "No standard 2020 one-year file; the official experimental one-year file is used, and it has no Puerto Rico file. Puerto Rico starts in 2005. 1996-1998 files cover seven test county areas (load-test-counties; tables of their own); 1999 has no file. American Housing Survey: none for 2000, 2006 and later even years; some years have only a national or only a metropolitan sample."
 grain: one anonymous person or one home per survey year
 keys: {person: "none; never joined to a named person", organisation: none, geography: "state and puma (not puma in 2000-2002, where it holds a state code)", time: survey_year, legislation: none}
 entities: [person record, housing record]

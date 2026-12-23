@@ -12,6 +12,7 @@ states; Puerto Rico's 2020 records exist only in the 2016-2020 file and carry fi
 from __future__ import annotations
 
 import csv
+import io
 import re
 import shutil
 import tempfile
@@ -46,6 +47,8 @@ NO_CONTROL_TOTALS = frozenset({2000, 2001, 2002, 2020})
 #: The person number was called PORDER in 2000.
 RENAMED = {"porder": "sporder"}
 _BLANK = re.compile(rb"(?<=,) +(?=,|\r?\n|$)")
+#: 2007 prints the insurance cost 10000, the highest its dictionary allows, as 01E4 for 334 homes.
+_SHORTHAND = re.compile(rb',"?[0-9]+E[0-9]+"?(?=,|\r?\n|$)')
 _BATCH = 4_000
 
 
@@ -96,7 +99,18 @@ def _published_header(path: Path) -> list[str]:
         return next(csv.reader(source), [])
 
 
-def _lines(path: Path, prefix: bytes, serial_at: int, serial_prefix: bytes, counted: list[int]) -> Iterator[bytes]:
+def _written_out(line: bytes, numbers: frozenset[int]) -> bytes:
+    """The line with whole numbers in shorthand (01E4) written out, in number columns only; codes stay as printed."""
+    cells = next(csv.reader([line.decode("latin-1").rstrip("\r\n")]))
+    for at in numbers:
+        if found := re.fullmatch(r"([0-9]+)E([0-9])", cells[at].strip()):
+            cells[at] = str(int(found[1]) * 10 ** int(found[2]))
+    out = io.StringIO()
+    csv.writer(out, lineterminator="\n").writerow(cells)
+    return out.getvalue().encode("latin-1")
+
+
+def _lines(path: Path, prefix: bytes, serial_at: int, serial_prefix: bytes, counted: list[int], numbers: frozenset[int] = frozenset()) -> Iterator[bytes]:
     """File lines ready for COPY: constants in front, space-filled blanks emptied, other years left out."""
     batch: list[bytes] = []
     with path.open("rb") as source:
@@ -108,6 +122,8 @@ def _lines(path: Path, prefix: bytes, serial_at: int, serial_prefix: bytes, coun
                 continue
             if b" " in line:
                 line = _BLANK.sub(b"", line)
+            if b"E" in line and _SHORTHAND.search(line):
+                line = _written_out(line, numbers)
             batch.append(prefix + (line if line.endswith(b"\n") else line + b"\n"))
             if len(batch) == _BATCH:
                 counted[0] += _BATCH
@@ -128,10 +144,12 @@ def copy_member(conn: Connection[Any], path: Path, source: SourceFile, year: int
         sql.SQL(", ").join(map(sql.Identifier, ["source_artifact_id", "survey_year", *names])),
         sql.SQL(", ").join(map(sql.Identifier, names)),
     )
+    kinds = value_columns(source.record_type)
+    numbers = frozenset(n for n, name in enumerate(names) if kinds.get(name) in ("integer", "smallint"))
     with conn.cursor() as cur:
         with cur.copy(statement) as copy:
             prefix = f"{artifact_id},{year},".encode()
-            for block in _lines(path, prefix, names.index("serialno"), source.serial_prefix.encode(), counted):
+            for block in _lines(path, prefix, names.index("serialno"), source.serial_prefix.encode(), counted, numbers):
                 copy.write(block)
         if cur.rowcount != counted[0]:
             raise DamagedFileError(f"{path.name}: {counted[0]} lines became {cur.rowcount} records")

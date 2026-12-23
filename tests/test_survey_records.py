@@ -87,6 +87,14 @@ def test_a_swapped_or_changed_value_changes_the_fingerprint(tmp_path: Path) -> N
     assert read([["1", "100", "50"], ["2", "00200", "-10"]], names)["puma"] != base["puma"]  # a code lost its zeros
 
 
+def test_shorthand_is_written_out_in_number_columns_only(tmp_path: Path) -> None:
+    path = tmp_path / "x.csv"
+    path.write_text('SERIALNO,NAICSP,INSP\n1,"01E4",01E4\n2,33E1, 900\n')
+    counted = [0]
+    lines = b"".join(sr._lines(path, b"a,", 0, b"", counted, frozenset({2}))).decode().splitlines()
+    assert lines == ["a,1,01E4,10000", "a,2,33E1, 900"] and counted == [2]
+
+
 @pytest.mark.parametrize("size", [None, 10**15])
 def test_unknown_or_too_large_downloads_are_refused(monkeypatch: pytest.MonkeyPatch, size: int | None) -> None:
     monkeypatch.setattr(sr, "current_artifacts", lambda dataset: {})
