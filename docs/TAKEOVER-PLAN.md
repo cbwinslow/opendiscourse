@@ -52,21 +52,16 @@ new accounts or keys; non-government or licensed sources; moving Docker (about 8
 - Commands over two minutes go in the background; long loads run as `systemd-run --user --unit=od-...`.
 - Live database: `postgresql:///opendiscourse?port=5434` (PostgreSQL 17, Alembic head `b3f8d1a6e247`). Use `timeout` and `</dev/null`.
 
-## 0. Pick up here (2026-12-23, 10:50 UTC)
+## 0. Pick up here (2026-12-23, 11:45 UTC)
 
-1. **Survey years are loading** (units `od-survey-a`, `od-survey-b`, from `od-wt-pums`); 2009-2024 are done and every value matches. 2024 down to 2000 in all.
-   **2007 failed** on a number printed as `01E4`; the fix is in the test-counties PR. After it merges run `load-survey-records --year 2007` from a folder that has it.
-   `journalctl --user -u od-survey-a -o cat | grep ^rc`: `rc=2` means loaded as published but a publisher total differs, so look at it. A loaded year is
-   skipped, so rerunning `meta/survey-load.sh YEARS` continues.
-2. **Housing survey years are loading** (unit `od-housing`, from `od-wt-ahs`, `meta/housing-load.sh YEARS`, 2023 down to 1973). Same rules.
-3. **Check** when both end: `research-db check-data --only census.acs_housing_archive --slow`.
-4. **Prove the old table is contained in the new ones** (reads only, hours; run as a service with the Python in `od-wt-pums/.venv`):
-   `meta/pums/prove_old_table.py OUTPUT 2005 2006 2009 ...` for the years the old table holds: 2005, 2006, 2009-2019, 2021-2023, and six state files of 2024.
-   2023 is `PROVEN`, homes and people. 2009-2022 run in unit `od-prove-rest`; then 2005, 2006 and 2024. Every line must say `PROVEN`. Results: `meta/pums/proof/results*.txt`.
+1. **All 25 survey years 2000-2024 and the 1996-1998 test counties are loaded**; every value matches, and every published total (2000-2002 and 2020 have none).
+2. **Housing survey years are loading** (unit `od-housing`, from `od-wt-ahs`, `meta/housing-load.sh YEARS`, 2023 down to 1973). A loaded year is skipped on a rerun.
+3. **Data checks:** unit `od-check-survey` ran `research-db check-data --only census.acs_housing_archive --slow`; repeat it when the housing survey ends.
+4. **Prove the old table is contained in the new ones** (`od-prove-rest`; results in `meta/pums/proof/results*.txt`): 2023 is `PROVEN`; 2022 down to 2009 are running, about
+   an hour a year. Then run `meta/pums/prove_old_table.py OUTPUT 2006 2005 2024` with the Python in `od-wt-pums/.venv`. Every line must say `PROVEN`.
 5. **Test a restore from backup** after the loads: `scripts/ops/restore_drill.sh` with `DRILL_DIR=DATA_ROOT/runtime/drill` (needs about 200 GB; Docker's disk is too
    small). Record all three results in `docs/PROJECT-STATE.md`, then drop `stage.acs_pums_record` (approved, section 2).
-6. **Test counties 1996-1998:** branch `feat/survey-test-counties` in `od-wt-counties`. After it merges: copy migration `d2b7f4c81e93` into the load folders below,
-   then run `research-db load-test-counties`.
+6. **Compression needs the operator's yes** for installing TimescaleDB and restarting PostgreSQL. The area tables (5.1) wait for it.
 
 **Watch:** Census's firewall refuses some pages ("Request Rejected"): poverty and income 2006 and 2008, one-year area tables 2006 (Florida). `od-extra-files` and
 `od-extra-gaps` try again by themselves; name whatever is still missing at the end. Bill text logs only when a year ends (2 to 5 hours each).
@@ -131,6 +126,9 @@ A new migration on the live database must also be copied, untracked, into `od-wt
 - The 5-year files (about 770 GB as CSV) are downloaded and not loaded. They repeat the 1-year records, except
   that Puerto Rico's 2020 records exist only there; the survey loader takes those. Ask before loading more.
 - Then drop the old table once the three checks in section 2 pass. It should go from 286 GB to an estimated 18 GB compressed, plus the added years.
+
+- **Area tables wait for compression (5.3).** Measured 2026-12-23: the 2022 release needs 225 GB in today's `fact.acs_table_row`, 101 GB in the leanest plain layout and
+  28 GB compressed; see "Measured" in the design. Without compression sixteen years do not fit.
 
 ### 5.2 FEC individual donations in PostgreSQL
 - Keep from Phase 10C: `FecBulkClient`, the connector's download and resume code, `mart_member_fec_committees` (6,277 rows, 1,534 members), the
