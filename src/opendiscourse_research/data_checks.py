@@ -1,0 +1,132 @@
+"""Checks on loaded data: gaps, broken joins, impossible values, totals that differ from the publisher's.
+
+``inventory/checks.yaml`` holds each check as one read-only query that returns the *problems* it finds
+(``item``, ``detail``); no rows means it passed. Results are kept in ``ingest.data_check``, so a failing
+check shows up in ``research-db runs anomalies``, the alert file and the status page until it passes.
+
+Checks decide by fixed rules only. A check on a dataset that is not loaded passes: other tools report
+missing datasets.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import psycopg
+import yaml
+from psycopg.types.json import Jsonb
+
+from .command_tracker import current_command_id
+from .config import PROJECT_ROOT
+from .db import connect
+from .spans import span
+from .telemetry import emit, redact
+
+MANIFEST = PROJECT_ROOT / "inventory" / "checks.yaml"
+KEEP = 20  # problems stored per check; the count is always complete
+FAST_LIMIT, SLOW_LIMIT = "60s", "30min"
+
+
+@dataclass(frozen=True)
+class Check:
+    """One rule about the data."""
+
+    id: str
+    dataset: str
+    title: str
+    sql: str
+    severity: str = "error"
+    slow: bool = False
+
+
+def load_checks(path: Path = MANIFEST) -> list[Check]:
+    """Read the checks and refuse a repeated id or unknown severity."""
+    checks = [Check(**raw) for raw in yaml.safe_load(path.read_text(encoding="utf-8"))["checks"]]
+    ids = [c.id for c in checks]
+    if len(set(ids)) != len(ids) or any(c.severity not in ("error", "warning") for c in checks):
+        raise ValueError("a check id is repeated or a severity is not error/warning")
+    return checks
+
+
+def _sampled_files(conn: psycopg.Connection, sample: int = 200) -> list[str]:
+    """Re-read a random sample of kept files and compare them with the checksum recorded at download."""
+    rows = conn.execute(
+        "SELECT artifact_key, local_path, checksum_sha256 FROM ingest.artifact TABLESAMPLE BERNOULLI (1) "
+        "WHERE checksum_sha256 IS NOT NULL AND bytes_downloaded < 50000000 AND status IN ('downloaded', 'loaded', 'validated') LIMIT %s",
+        (sample,),
+    ).fetchall()
+    problems = []
+    for row in rows:
+        path = Path(row["local_path"])
+        if not path.is_file():
+            problems.append(f"{row['artifact_key']}: file is missing")
+        elif hashlib.sha256(path.read_bytes()).hexdigest() != row["checksum_sha256"]:
+            problems.append(f"{row['artifact_key']}: file changed since it was downloaded")
+    return problems
+
+
+BUILT_IN: dict[str, Callable[[psycopg.Connection], list[str]]] = {"kept_files": _sampled_files}
+
+
+def _problems(conn: psycopg.Connection, check: Check) -> list[str]:
+    if check.sql in BUILT_IN:
+        return BUILT_IN[check.sql](conn)
+    return [f"{row['item']}: {row['detail']}" for row in conn.execute(check.sql).fetchall()]
+
+
+def run_checks(
+    checks: list[Check], *, only: set[str] | None = None, slow: bool = False, report: Callable[[str], None] = lambda text: None,
+) -> list[dict[str, Any]]:
+    """Run each chosen check in its own read-only transaction, store and return every result."""
+    unknown = (only or set()) - {c.id for c in checks} - {c.dataset for c in checks}
+    if unknown:
+        raise ValueError(f"unknown check or dataset: {', '.join(sorted(unknown))}")
+    chosen = [c for c in checks if ({c.id, c.dataset} & only if only else (slow or not c.slow))]
+    results = []
+    for number, check in enumerate(chosen, start=1):
+        report(f"check {number} of {len(chosen)}: {check.title}")
+        started, status, problems = time.monotonic(), "pass", []
+        with connect() as conn:
+            conn.read_only = True
+            try:
+                with span("check", check.id):
+                    conn.execute(f"SET LOCAL statement_timeout = '{SLOW_LIMIT if check.slow else FAST_LIMIT}'")
+                    problems = _problems(conn, check)
+                status = "fail" if problems else "pass"
+            except (psycopg.Error, OSError) as exc:
+                status, problems = "could_not_run", [redact(f"{type(exc).__name__}: {exc}")[:300]]
+            conn.rollback()
+        result = {
+            "check_id": check.id, "dataset_id": check.dataset, "title": check.title, "severity": check.severity, "status": status,
+            "problem_count": len(problems), "problems": problems[:KEEP], "seconds": round(time.monotonic() - started, 3),
+        }
+        if status != "pass":
+            emit("data_check", level=check.severity, message=f"{check.id} {status}", check_id=check.id, problem_count=len(problems))
+        results.append(result)
+    with connect() as conn:
+        with conn.cursor() as cur:
+            cur.executemany(
+                "INSERT INTO ingest.data_check (check_id, dataset_id, severity, status, problem_count, problems, seconds, command_id) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+                [(r["check_id"], r["dataset_id"], r["severity"], r["status"], r["problem_count"], Jsonb(r["problems"]), r["seconds"], current_command_id())
+                 for r in results],
+            )
+        conn.commit()
+    return results
+
+
+def render_text(results: list[dict[str, Any]]) -> str:
+    """Plain text: failures first with examples, then the passes."""
+    order = {"fail": 0, "could_not_run": 1, "pass": 2}
+    words = {"fail": "FAILED", "could_not_run": "COULD NOT RUN", "pass": "passed"}
+    lines = []
+    for r in sorted(results, key=lambda r: order[r["status"]]):
+        lines.append(f"{words[r['status']]:<14}{r['title']} [{r['check_id']}]" + (f" - {r['problem_count']} problems" if r["status"] == "fail" else ""))
+        lines += [f"                {text}" for text in (r["problems"][:5] if r["status"] != "pass" else [])]
+    passed = sum(r["status"] == "pass" for r in results)
+    return "\n".join([*lines, f"{passed} of {len(results)} checks passed."])

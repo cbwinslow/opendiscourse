@@ -307,6 +307,25 @@ ingest_command_run = Table(
     schema="ingest",
 )
 
+ingest_data_check = Table(
+    "data_check",
+    SQLModel.metadata,
+    Column("data_check_id", BigInteger, Identity(always=False), primary_key=True),
+    Column("check_id", Text, nullable=False),
+    Column("dataset_id", Text, nullable=False),
+    Column("severity", Text, nullable=False),
+    Column("status", Text, nullable=False),
+    Column("problem_count", Integer, nullable=False, server_default=text("0")),
+    Column("problems", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
+    Column("seconds", Numeric(12, 3), nullable=False),
+    Column("checked_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
+    Column("command_id", Text),
+    CheckConstraint("severity IN ('error', 'warning')", name="data_check_severity_check"),
+    CheckConstraint("status IN ('pass', 'fail', 'could_not_run')", name="data_check_status_check"),
+    Index("data_check_latest_idx", "check_id", text("checked_at DESC")),
+    schema="ingest",
+)
+
 ingest_span = Table(
     "span",
     SQLModel.metadata,

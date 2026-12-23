@@ -1549,6 +1549,26 @@ def load_federal_awards_command(
     typer.echo(json.dumps(results, indent=2, sort_keys=True, default=str))
 
 
+@app.command("check-data")
+def check_data_command(
+    only: list[str] = typer.Option(None, "--only", help="A check id or dataset id; repeat for more."),
+    slow: bool = typer.Option(False, "--slow", help="Also run the checks that read whole tables."),
+    json_output: bool = typer.Option(False, "--json", help="Print JSON."),
+) -> None:
+    """Check loaded data for gaps, broken joins, impossible values and wrong totals. Exit 2 when a check fails."""
+    from .data_checks import load_checks, render_text, run_checks
+
+    try:
+        with render_spinner("Checking the data") as update:
+            results = run_checks(load_checks(), only=set(only or ()), slow=slow, report=update)
+    except ValueError as exc:
+        typer.secho(f"check-data failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(results, indent=2, default=str) if json_output else render_text(results))
+    if any(r["status"] != "pass" for r in results):
+        raise typer.Exit(2)
+
+
 @app.command("load-house-trades")
 def load_house_trades_command(
     year: int = typer.Option(..., "--year", min=2012, help="Filing year; load-house-fd must have loaded its index."),

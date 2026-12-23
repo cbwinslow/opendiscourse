@@ -1,0 +1,77 @@
+"""Data checks: a clean database passes, a broken one is reported, stored and raised as an anomaly."""
+
+from __future__ import annotations
+
+import hashlib
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+from db_cluster import cloned_database
+
+from opendiscourse_research import data_checks as dc
+from opendiscourse_research.catalog import load_inventory, sync_inventory
+from opendiscourse_research.db import connect
+from opendiscourse_research.monitor import failed_checks
+
+
+def test_the_shipped_checks_are_read_only_and_name_real_datasets() -> None:
+    datasets = {d["id"] for p in load_inventory()["providers"] for d in p["datasets"]} | {"all"}
+    for check in dc.load_checks():
+        assert check.dataset in datasets, check.id
+        assert check.sql in dc.BUILT_IN or check.sql.lstrip().upper().startswith(("SELECT", "WITH")), check.id
+
+
+def test_a_repeated_id_is_refused(tmp_path: Path) -> None:
+    path = tmp_path / "checks.yaml"
+    path.write_text("checks:\n" + "  - {id: a, dataset: all, title: t, sql: SELECT 1}\n" * 2)
+    with pytest.raises(ValueError, match="repeated"):
+        dc.load_checks(path)
+    with pytest.raises(ValueError, match="unknown check"):
+        dc.run_checks([], only={"nope"})
+
+
+@pytest.fixture(scope="module")
+def database() -> Iterator[None]:
+    with cloned_database():
+        sync_inventory()
+        yield
+
+
+@pytest.mark.db
+def test_every_shipped_check_runs_and_passes_on_an_empty_database(database: None) -> None:
+    results = dc.run_checks(dc.load_checks(), slow=True)
+    assert {r["check_id"]: r["problems"] for r in results if r["status"] != "pass"} == {}
+
+
+@pytest.mark.db
+def test_a_failure_is_stored_and_raised_until_it_passes_and_a_check_cannot_write(database: None) -> None:
+    def run(sql: str) -> str:
+        return dc.run_checks([dc.Check("demo", "all", "Demo", sql)])[0]["status"]
+
+    assert run("SELECT 'vote ' || n AS item, 'missing' AS detail FROM generate_series(1, 30) n") == "fail"
+    with connect() as conn:
+        found = failed_checks(conn)
+        stored = conn.execute("SELECT problem_count, jsonb_array_length(problems) AS kept FROM ingest.data_check WHERE check_id = 'demo'").fetchone()
+    assert "30 problems, for example vote 1: missing" in found[0]["detail"]
+    assert (stored["problem_count"], stored["kept"]) == (30, dc.KEEP)
+    assert run("DELETE FROM ingest.data_check RETURNING 'x' AS item, 'y' AS detail") == "could_not_run"
+    assert run("SELECT 'x' AS item, 'y' AS detail WHERE false") == "pass"
+    with connect() as conn:
+        assert failed_checks(conn) == []
+
+
+def test_a_changed_or_missing_file_is_found(tmp_path: Path) -> None:
+    good, changed = tmp_path / "good", tmp_path / "changed"
+    good.write_bytes(b"same")
+    changed.write_bytes(b"different")
+    checksum = hashlib.sha256(b"same").hexdigest()
+
+    class Conn:
+        def execute(self, *args: object) -> Conn:
+            return self
+
+        def fetchall(self) -> list[dict[str, str]]:
+            return [{"artifact_key": p.name, "local_path": str(p), "checksum_sha256": checksum} for p in (good, changed, tmp_path / "gone")]
+
+    assert dc._sampled_files(Conn()) == ["changed: file changed since it was downloaded", "gone: file is missing"]

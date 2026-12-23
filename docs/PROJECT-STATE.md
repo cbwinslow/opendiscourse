@@ -1,5 +1,11 @@
 # Project state and handoff
 
+**Data checks (2026-12-23).** `inventory/checks.yaml` + `research-db check-data [--only X] [--slow]`, results in `ingest.data_check`, failures shown by
+`runs anomalies` / `runs alert`. First run found four Senate votes of 2000 and two House votes of 2026 missing. Source files are being copied to the
+operator's Google Drive (`backups/opendiscourse`). Storage measured: `stage.acs_pums_record` is 286 GB as JSONB (key names repeated in every row, rows just
+under the 2 KB size at which PostgreSQL starts compressing); one real file is 111 bytes per row as Parquet, about 16 GB for the table. Moving it needs an
+operator decision, because ADR 0007 says PostgreSQL only.
+
 **House stock trades, and better tracking (2026-12-22).**
 - Operator approved linking House trade reports to members by seat and filing date. Measured on all 7,986 listed reports
   first: seat and date alone would have tied about 60 to the wrong person (former members reporting late, usually to their

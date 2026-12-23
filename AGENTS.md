@@ -84,6 +84,10 @@ together: whatever is in the database can be downloaded, loaded, refreshed, chec
   Join on official identifiers. Before approving a new join rule, measure how often it picks the wrong record.
 - **Schema changes go through Alembic**, and the code, dbt models, field list and `inventory/build.yaml` change in the same PR.
 - **Reuse before writing.** Start a new source from `ingestion.connector.BaseConnector` (write only the stages you need).
+- **Every source gets data checks.** Add at least one completeness check and, where the publisher states a total, one
+  control-total check to `inventory/checks.yaml` (a query that returns the problems). `research-db check-data` runs them,
+  stores results in `ingest.data_check` and raises failures in `runs anomalies` and the alert file. Rules decide pass or
+  fail; an AI may suggest checks or explain a failure, never decide one.
 - **Everything is tracked.** `ingest.command_run` records every command with its error and code version; `ingest.span`
   times each connector stage, download and database step. Decorate a slow or fragile function with `spans.traced`.
 - Extensions, packages and tools may be added when they earn their place; record the choice in `reuse.md`.
