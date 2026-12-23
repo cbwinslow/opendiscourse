@@ -119,6 +119,17 @@ checks:
         JOIN LATERAL fact.ahs_values(f.survey_year, f.sample, f.record_type, 'INTSTATUS') i USING (record_number) GROUP BY 1)
       SELECT p.year || '' AS item, round(h.all_homes) || ' homes and ' || round(h.occupied) || ' occupied held, ' || p.all_homes || ' and ' || p.occupied || ' published' AS detail
       FROM published p JOIN held h USING (year) WHERE abs(h.all_homes - p.all_homes) > 0.51 OR abs(h.occupied - p.occupied) > 0.51 ORDER BY 1
+  - id: survey-test-counties-complete
+    dataset: census.acs_housing_archive
+    title: All 16 test-county files of 1996-1998 are held, and every home has the number of people it states
+    sql: |
+      WITH published (year, state) AS (VALUES (1996,'12'), (1996,'36'), (1996,'41'), (1997,'12'), (1997,'31'), (1997,'36'), (1997,'39'), (1997,'41'), (1997,'48'), (1998,'12'), (1998,'31'), (1998,'36'), (1998,'39'), (1998,'41'), (1998,'45'), (1998,'48')),
+      homes AS (SELECT survey_year, state, sum(coalesce(persons, 0)) AS stated FROM fact.acs_test_county_housing GROUP BY 1, 2),
+      people AS (SELECT survey_year, state, count(*) AS held FROM fact.acs_test_county_person GROUP BY 1, 2)
+      SELECT p.year || ' state ' || p.state AS item, CASE WHEN h.stated IS NULL THEN 'not loaded' ELSE coalesce(q.held, 0) || ' people held, ' || h.stated || ' stated by their homes' END AS detail
+      FROM published p LEFT JOIN homes h ON h.survey_year = p.year AND h.state = p.state LEFT JOIN people q ON q.survey_year = p.year AND q.state = p.state
+      WHERE EXISTS (SELECT 1 FROM homes) AND (h.stated IS NULL OR h.stated IS DISTINCT FROM q.held)
+      UNION ALL SELECT survey_year || ' state ' || state, 'not in the publisher''s list' FROM homes WHERE (survey_year, state) NOT IN (SELECT year, state FROM published) ORDER BY 1
   - id: survey-records-complete
     dataset: census.acs_housing_archive
     title: Census survey records hold every year since 2000, with as many people and homes as the publisher counts (its counts exist for 2017-2024)

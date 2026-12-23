@@ -33,7 +33,12 @@ from .browser import (
 )
 from .capacity import GiB, remote_size, storage_preview
 from .catalog import seed_federal_organizations, sync_inventory, validate_inventory
-from .census_files_cli import download_census, load_housing_survey, load_survey_records
+from .census_files_cli import (
+    download_census,
+    load_housing_survey,
+    load_survey_records,
+    load_test_counties,
+)
 from .censushealth import census_health
 from .congresshealth import congressional_health, recover_stale_congressional_runs
 from .contracts import load_contracts, validate_contracts
@@ -185,6 +190,7 @@ app.add_typer(runs_app, name="runs")
 app.command("download-census")(download_census)
 app.command("load-survey-records")(load_survey_records)
 app.command("load-housing-survey")(load_housing_survey)
+app.command("load-test-counties")(load_test_counties)
 # Compatibility entry point for earlier scripts. The normal operator surface is
 # intentionally just `browse`, `sync`, and `status`.
 app.add_typer(catalog_app, name="catalog", hidden=True)
