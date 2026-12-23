@@ -77,6 +77,21 @@ def test_the_open_ended_band_for_a_spouse_is_read_with_its_wrapped_amount() -> N
     assert parse_text("\n".join([*form[:3], form[4]])).read_status == "count_mismatch", "an amount without its number is noticed"
 
 
+def test_a_lone_over_and_an_amount_under_a_dollar_are_read() -> None:
+    form = [
+        "Name: Hon. Example Person  Status: Member  State/District: CA52 and more words to make a readable form with enough text in it",
+        "         JT   Property Trust Inc s 01/09/2020 01/10/2020 over gfedc",
+        "                                                              $50,000,000",
+        "              Filing Status: New",
+        "         SP   Charles Schwab S  02/22/2019 09/12/2020 $.25   gfedc",
+        "              Filing Status: New",
+    ]
+    report = parse_text("\n".join(form))
+    assert report.read_status == "read"
+    assert [(t["amount_text"], t["amount_low"], t["amount_high"]) for t in report.trades] == [
+        ("Over $50,000,000", Decimal(50000000), None), ("$.25", Decimal("0.25"), Decimal("0.25"))]
+
+
 def test_a_lost_row_or_a_cut_amount_is_noticed_and_a_picture_is_not_guessed_at() -> None:
     assert parse_text(REPORT.replace("Big Fund P ", "Big Fund ? ")).read_status == "count_mismatch"
     assert parse_text(REPORT.replace("$50,000 gfedcb", "")).read_status == "count_mismatch"

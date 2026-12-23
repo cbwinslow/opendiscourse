@@ -18,7 +18,7 @@ from typing import Any
 
 _ROW = re.compile(
     r"^(?P<left>.*?\S)?\s+(?P<type>(?i:P|S \(partial\)|S|E))\s+(?P<traded>\d{1,2}/\d{1,2}/\d{4})\s+(?P<notified>\d{1,2}/\d{1,2}/\d{4})\s+"
-    r"(?P<amount>(?i:Spouse/DC Over)(?: \$[\d,]+)?|(?:Over )?\$[\d,]+(?:\.\d\d)?(?:\s*-\s*(?:\$[\d,]+(?:\.\d\d)?)?)?)(?P<rest>.*)$"
+    r"(?P<amount>(?i:(?:Spouse/DC )?Over)(?: \$[\d,]+)?(?=\s|$)|\$(?:[\d,]+(?:\.\d\d)?|\.\d\d)(?:\s*-\s*(?:\$[\d,]+(?:\.\d\d)?)?)?)(?P<rest>.*)$"
 )
 _LEFT = re.compile(r"(?:(?P<id>\d{6,})\s+)?(?:(?P<owner>(?i:SP|DC|JT))\s+)?(?P<asset>.*)")
 _LABELS = {
@@ -30,7 +30,7 @@ _LABELS = {
 }
 _SKIP = re.compile(r"^\s*(id\s+owner\s+asset|type\s+date|\$200\?|gains\s*>|filing id #|.*Gains >)", re.IGNORECASE)
 _END = re.compile(r"^\s*(\* For the complete|asset class details|investment vehicle details|initial public offerings|I\s+P\s+O\s*$|I\s+V\s+D\s*$|A\s+C\s+D\s*$|comments\s*$|C\s*$)", re.IGNORECASE)
-_MONEY = r"\$[\d,]+(?:\.\d\d)?"
+_MONEY = r"\$(?:[\d,]+(?:\.\d\d)?|\.\d\d)"
 _TAIL = re.compile(rf"^(?P<text>.*?)(?:(?:^|\s+)(?P<amount>{_MONEY}))?\s*$")
 _CHECKBOX = re.compile(r"\s*\b(?:gfedcb?|c d e f g|b c d e f g)\b")
 _TYPES = {"P": "purchase", "S": "sale", "S (partial)": "sale", "E": "exchange"}
@@ -89,7 +89,7 @@ def _finish(raw: dict[str, Any]) -> dict[str, Any]:
     return {
         **{k: raw[k] for k in ("transaction_id", "owner_code", "transaction_type", "is_partial_sale", "traded_on", "notified_on", "gain_over_200")},
         **clean, "asset": asset, "ticker": ticker[-1].upper() if ticker else None, "asset_type_code": kinds[-1].upper() if kinds else None,
-        "amount_text": " ".join(raw["amount_text"].split()).replace(" over", " Over"), "amount_low": low, "amount_high": high,
+        "amount_text": " ".join(raw["amount_text"].split()).replace(" over", " Over").replace("over ", "Over "), "amount_low": low, "amount_high": high,
     }
 
 
