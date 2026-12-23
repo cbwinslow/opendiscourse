@@ -1,5 +1,9 @@
 # Project state and handoff
 
+**Survey records complete; area tables measured (2026-12-23).** All 25 survey years 2000-2024 and the 1996-1998 test counties are in the live database with every value
+equal to the files. The 2022 area release (1,182 tables) would take 225 GB in today's layout and 28 GB compressed, so compression comes first: numbers in
+`docs/superpowers/specs/2026-12-23-census-overhaul-design.md`.
+
 **Survey test counties, 1996-1998 (2026-12-23).** `research-db load-test-counties` loads all 16 published files into `fact.acs_test_county_housing` and
 `fact.acs_test_county_person` (migration `d2b7f4c81e93`), apart from the national tables: other columns, seven county areas. Every line is rebuilt from the
 database and compared before saving. The 1996 New York archive repeats Nebraska's 1997 files byte for byte; they are stored once, as 1997.

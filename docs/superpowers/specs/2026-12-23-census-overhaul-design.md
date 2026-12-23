@@ -76,6 +76,22 @@ looks like beside how its member votes; whether federal awards reach poorer area
 One 2022 release is 28 GB as text, and four sample files shrank to about a third with zstd, so the 16 releases may take 150-250 GB. That is a
 guess until the pilot. Free now: 937 GB, floor 300 GB. Replacing the two old tables would return 391 GB.
 
+### Measured 2026-12-23 (the size pilot)
+The complete 2022 package holds all 1,182 tables: 12.3 GB zipped, 48.4 GB as text. Fifteen tables spread over the list (1.35 percent of the text, 4.6
+million rows, every area) were loaded in a throwaway database. Sizes with indexes, scaled to the whole year:
+
+| Layout | 2022 | 16 years, if alike |
+|---|---|---|
+| Today's `fact.acs_table_row` (long identifiers in every row) | 225 GB | 3,600 GB |
+| Short keys, `double precision` lists | 159 GB | 2,500 GB |
+| Short keys, whole numbers in `integer` lists | 101 GB | 1,600 GB |
+| Short keys, TimescaleDB compression (by table, in place order) | 28 GB | 450 GB |
+
+- **Decision:** only the compressed layout fits (693 GB free, floor 300 GB, and the two old tables return about 390 GB). So compression (plan 5.3) comes **before**
+  the area tables. The scaling is an estimate from 15 tables; load 2022 completely and measure again before the other years.
+- Reading one table for all counties took 0.2 seconds compressed, and all tables of one county 0.03 seconds.
+- Values need `double precision`: some totals exceed an integer and medians have decimals.
+
 ## Order
 1. Person and housing tables, 2000-2024. Proof, then ask before dropping the old table.
 2. American Housing Survey, already downloaded and never loaded.
