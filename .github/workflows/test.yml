@@ -30,13 +30,14 @@ jobs:
         run: bash scripts/ci/check_fast.sh
 
   portable:
-    # Windows and macOS run the same fast lane without bash, so anyone can run the project.
+    # Windows runs the fast lane without bash, so anyone can run the project. macOS runs the same lint and
+    # tests at the end of portable-db: GitHub has few macOS machines, and a second job often never got one.
     name: portable (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: [windows-latest]
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
@@ -102,6 +103,11 @@ jobs:
         run: uv sync --locked --extra ingest --extra spatial
       - name: Database tests
         run: uv run --extra ingest --extra spatial pytest -m "db or integration"
+      - name: Lint and fast tests (macOS)
+        if: runner.os == 'macOS' && !cancelled()
+        run: |
+          uv run ruff check src
+          uv run pytest -m "not db and not slow and not live and not e2e" -n auto --dist worksteal
 
   test:
     runs-on: ubuntu-latest
