@@ -1,5 +1,11 @@
 # Project state and handoff
 
+**PostgreSQL only, with compression (2026-12-23).** The operator settled on one PostgreSQL database plus TimescaleDB compression.
+Samples of the raw Census survey, FEC and business tables shrank 9 to 27 times with every value unchanged. Nothing is built or changed
+live yet; the operator approved the design (`docs/superpowers/specs/2026-12-23-postgres-only-storage-design.md`) the same day. This replaces the note below
+about moving PUMS to Parquet. `AGENTS.md` now has rules for AI sessions working side by side.
+The Parquet store for FEC individual donations (Phase 10C below) was merged under the older plan and has to move to a typed PostgreSQL table.
+
 **Phase 10 — Instant Bill Citations, State-Level OpenStates Dossiers & Cold-Tier FEC Individual Contributions (2026-12-23, PRs #277, #279, and Phase 10C):**
 - **Materialized bill citations & Explorer hardening (PR #277):** Converted `mart.mart_bill_clause_citations` to a materialized indexed table (`post_hook` indexes compatible with `dbt-fusion` and `dbt-core`; **1,992,715** extracted U.S.C., Public Law, and dollar citations live on port `5434`), dropping `get_bill_dossier(119, hr, 1)` from ~14.2 s to **223.6 ms** warm. Replaced slow `count(*)` on 11.4M-row `core.document` in `/api/stats` with `pg_stats` (**36.5 ms**), added HTTP `504` handling for read-only statement timeouts, and polished frontend URL routing (`/bills/...`) and keyboard shortcuts.
 - **State-level OpenStates dossiers in Explorer & MCP (PR #279):** Extended `queries.py`, `api.py` (slash-safe `{external_id:path}` routing for `openstates:ocd-person/...`), `mcp_server.py` (`get_state_bill_dossier`), and `web/src/` (`StateBillDossier.tsx` + state voting profiles and executive terms in `PersonDossier.tsx`). Live-verified on port `5434` (`SD HB 1174` with governor actions, `openstates:ocd-person/5e54c6e7-...` with 6 state sessions).

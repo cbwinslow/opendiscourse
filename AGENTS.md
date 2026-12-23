@@ -64,8 +64,11 @@ Supersedes the story-by-story habit. Plan: `docs/MASTER-PLAN.md`; decision: `doc
   Ask the operator for: non-government or licensed sources (DIME, LegiScan, OpenSecrets, commercial), data-use agreements,
   paid tiers or new keys, anything over 100 GB per source, or anything that would breach the free-space floor.
   Name-matching, secrets, market prices, news product, opaque scores remain forbidden.
-- **Tiered storage.** Hot Postgres, warm stage plus files, cold Parquet/DuckDB for very large append-only bulk. Never delete
-  retained evidence to save space.
+- **One database.** PostgreSQL holds everything (operator, 2026-12-23); no Parquet tier, ClickHouse or DuckDB store. DuckDB may be
+  used inside a loader. Do not add new JSON-per-row stage tables for tabular files: use typed columns. Large yearly tables will use
+  TimescaleDB compression as designed in `docs/superpowers/specs/2026-12-23-postgres-only-storage-design.md`.
+  Never delete retained evidence to save space.
+  This includes FEC individual donations: they load into a typed PostgreSQL table, not a Parquet folder.
 - **Weigh decisions.** Any hard-to-undo design choice gets written options with pros, cons and downstream effects (ADR).
 - **Everything flows through the command center** (Master Plan section 7): commands, spans, errors, durations, anomalies.
 - **A stranger can rebuild it.** Each source ships its connector, charter, tests and a `bootstrap` profile entry with a size preview.
@@ -92,6 +95,16 @@ together: whatever is in the database can be downloaded, loaded, refreshed, chec
   times each connector stage, download and database step. Decorate a slow or fragile function with `spans.traced`.
 - Extensions, packages and tools may be added when they earn their place; record the choice in `reuse.md`.
 
+## Working beside other AI sessions
+
+Several AI sessions (Claude, Gemini/Antigravity) work on this repo at once. Every session:
+
+- Reads the top of `docs/PROJECT-STATE.md` and `gh pr list` before starting, and rebases on `origin/main` before a PR.
+- Works in its own `git worktree` on its own branch. Never switch branches, stash or discard edits in a checkout you did not create.
+- Adds a short dated entry to `docs/PROJECT-STATE.md` for what it changed, and keeps other sessions' entries in a conflict.
+- Does not start a second copy of a running load, or restart PostgreSQL. Check `systemctl --user list-units 'od-*'`.
+- Claude owns the whole project since 2026-12-23. The plan and state are in `docs/TAKEOVER-PLAN.md`.
+
 ## Where things are
 
 - Product contract: `_bmad-output/specs/spec-opendiscourse/SPEC.md`
@@ -109,8 +122,8 @@ together: whatever is in the database can be downloaded, loaded, refreshed, chec
   Alembic baseline `d207df35ca10` onward
 - Upstream clones: `vendor/` (gitignored); refresh `uv run research-db bootstrap-upstream`
 - Planning index: `_bmad-output/README.md`
-- **Current state, decisions, and next steps: `docs/PROJECT-STATE.md`. Read it
-  first when resuming; update it when a decision or story status changes.**
+- **Start with `docs/TAKEOVER-PLAN.md`: goals, decisions, state and ordered work.** `docs/PROJECT-STATE.md` is the dated log (large:
+  read the top, search the rest); add an entry when a decision or status changes.
 - District/GIS programme: `_bmad-output/specs/spec-district-linked-context/SPEC.md`, its `stories.yaml`, `inventory/geography-vintages.yaml`, and `inventory/dataset-roadmap.yaml`. Follow story dependencies; a roadmap row alone is not authorization.
 
 ## Running and verifying
