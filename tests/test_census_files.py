@@ -55,6 +55,13 @@ def test_every_product_rule_applies_to_each_of_its_years() -> None:
             assert not any("{year}" in p or "{yy}" in p for f in folders for p in [*f["include"], *f["expect"], f["state_pattern"] or ""])
 
 
+def test_years_the_publisher_left_out_are_not_requested() -> None:
+    poverty = cf.products()["poverty_and_income"]
+    assert [len(poverty.folders_for(y)) for y in (1993, 1995, 1996, 1997, 1998, 2025)] == [1, 2, 1, 2, 1, 2]
+    assert 1994 not in poverty.years
+    assert 2004 not in cf.products()["government_finances"].years
+
+
 def test_older_and_newer_releases_use_their_own_folders() -> None:
     acs = cf.products()["acs5_areas"]
     assert any("5_year_entire_sf" in f["path"] for f in acs.folders_for(2020))

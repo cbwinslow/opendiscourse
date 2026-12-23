@@ -61,7 +61,7 @@ class Product:
 
     def folders_for(self, year: int) -> list[dict[str, Any]]:
         """Folder rules that apply to ``year``, with the year filled in."""
-        chosen = [f for f in self.folders if f.get("from", 0) <= year <= f.get("to", 9999)]
+        chosen = [f for f in self.folders if f.get("from", 0) <= year <= f.get("to", 9999) and year not in f.get("except", [])]
         fill = {"year": year, "yy": f"{year % 100:02d}"}
         return [{**f, **{k: [self._fill(p, year) for p in f.get(k, [])] for k in ("include", "expect")}, "path": f.get("path", "").format(**fill), "state_pattern": self._fill(f.get("state_pattern"), year), "files": [u.format(**fill) for u in f.get("files", [])]} for f in chosen]
 

@@ -63,6 +63,8 @@ def _kind(path: Path) -> str:
         return "zip"
     if magic[:2] == b"\x1f\x8b":
         return "gzip"
+    if magic[:2] == b"MZ" and zipfile.is_zipfile(path):  # self-opening Windows archive around a normal ZIP
+        return "zip"
     if path.suffix.lower() in (".zip", ".gz"):
         raise DamagedFileError(f"{path.name} is not a {path.suffix[1:]} file")
     return "plain"

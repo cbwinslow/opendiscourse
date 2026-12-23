@@ -1,5 +1,10 @@
 # Project state and handoff
 
+**Census download gaps closed (2026-12-23).** Government finance archives of 1992 and 1994-2000 are self-opening Windows files (`MZ` in front of a
+normal ZIP); `files.py` now reads them. Census has no 2004 finance folder: the 2004 files are in the 2005 folder, already kept. `download-census` also
+gains poverty and income for 1993, 1995, 1996 and 2025 (none published for 1994; the 1989 folder is empty; no school districts for 1996 and 1998; the 1996
+"unrevised" PDFs are left out because Census replaced them), and `government_finances_history`: 25 files, about 4 GB, 1900-2012.
+
 **Extra national datasets, price rule removed, one working folder (2026-12-23).** `research-db download-census` now also keeps poverty and income
 (SAIPE), health insurance (SAHIE), building permits, county population by age and race, state and local government finances, the voting survey, BEA
 regional income and output, and the FHFA house price index. Files only; no loaders yet. The ban on market-price data came from an AI review of

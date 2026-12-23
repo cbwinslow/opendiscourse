@@ -29,6 +29,17 @@ def test_zip_gzip_and_plain_files_give_the_same_rows(tmp_path):
         assert list(files.csv_rows(member)) == expected
 
 
+def test_a_self_opening_windows_archive_is_read_as_a_zip_and_a_plain_program_is_refused(tmp_path):
+    path = _zip(tmp_path / "old.zip", a_csv="id\n7\n")
+    path.write_bytes(b"MZ" + b"\0" * 510 + path.read_bytes())
+    files.verify(path)
+    assert list(files.csv_rows(files.members(path)[0])) == [{"id": "7"}]
+    program = tmp_path / "program.zip"
+    program.write_bytes(b"MZ" + b"\0" * 510)
+    with pytest.raises(files.DamagedFileError, match="not a zip"):
+        files.members(program)
+
+
 def test_a_row_with_the_wrong_number_of_values_is_refused(tmp_path):
     path = tmp_path / "bad.csv"
     path.write_text("a,b\n1,2\n1,2,3\n")
