@@ -382,6 +382,22 @@ def classify_unfinished(
     return crashed, running, unverified
 
 
+def failed_checks(conn: Connection) -> list[dict[str, Any]]:
+    """The newest result of each data check, where it is not a pass."""
+    rows = conn.execute(
+        "SELECT * FROM (SELECT DISTINCT ON (check_id) check_id, dataset_id, severity, status, problem_count, problems, checked_at "
+        "FROM ingest.data_check ORDER BY check_id, checked_at DESC) newest WHERE status <> 'pass'"
+    ).fetchall()
+    return [
+        {
+            "kind": "data_check", "name": row["check_id"], "severity": row["severity"], "checked_at": row["checked_at"].isoformat(),
+            "detail": f"{row['check_id']} ({row['dataset_id']}): "
+            + (f"{row['problem_count']} problems, for example {row['problems'][0]}" if row["status"] == "fail" else "the check could not run"),
+        }
+        for row in rows
+    ]
+
+
 def build_anomalies(conn: Connection, *, days: int = 30, now: datetime | None = None) -> dict[str, Any]:
     """Collect every anomaly kind from the command, run and log ledgers."""
     now = now or datetime.now(UTC)
@@ -409,6 +425,7 @@ def build_anomalies(conn: Connection, *, days: int = 30, now: datetime | None = 
         }
         for row in stuck
     ]
+    anomalies += failed_checks(conn)
     for item in crashed:
         anomalies.append({"kind": "crashed_command", "name": item["command"], **item})
     return {

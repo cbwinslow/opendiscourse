@@ -1,0 +1,90 @@
+# Each check is one read-only query that returns the problems it finds as (item, detail). No rows = passed.
+# A check must stay silent for a dataset that is not loaded. Mark one that reads a whole large table slow: true.
+checks:
+  - id: votes-no-gaps
+    dataset: congress.house_votes
+    title: House and Senate vote numbers have no gaps since 1993
+    sql: |
+      SELECT chamber || ' ' || roll_year || ' session ' || coalesce(congress_session::text, '?') AS item,
+             count(DISTINCT roll_number) || ' votes but the last number is ' || max(roll_number) AS detail
+      FROM core.roll_call WHERE jurisdiction = 'us' AND chamber IN ('house', 'senate') AND roll_year >= 1993
+      GROUP BY chamber, roll_year, congress_session HAVING count(DISTINCT roll_number) <> max(roll_number) ORDER BY 1
+  - id: votes-have-members
+    dataset: congress.house_votes
+    title: Votes since 2001 say how each member voted
+    severity: warning
+    sql: |
+      SELECT v.chamber || ' ' || v.roll_year AS item, count(*) || ' votes without member positions' AS detail
+      FROM core.roll_call v WHERE v.jurisdiction = 'us' AND v.chamber IN ('house', 'senate') AND v.roll_year >= 2001
+        AND v.vote_kind IS DISTINCT FROM 'quorum' AND (SELECT 1 FROM fact.member_vote m WHERE m.roll_call_id = v.roll_call_id LIMIT 1) IS NULL
+      GROUP BY v.chamber, v.roll_year ORDER BY 1
+  - id: current-members
+    dataset: congress.legislators
+    title: Congress has a believable number of sitting members
+    sql: |
+      SELECT role AS item, count(DISTINCT person_id) || ' sitting now' AS detail FROM core.membership
+      WHERE role IN ('representative', 'senator') AND current_date BETWEEN start_date AND end_date GROUP BY role
+      HAVING count(DISTINCT person_id) NOT BETWEEN CASE role WHEN 'senator' THEN 97 ELSE 425 END AND CASE role WHEN 'senator' THEN 100 ELSE 441 END
+  - id: laws-per-congress
+    dataset: congress.congress_gov_bills
+    title: Every finished Congress since the 98th has at least 200 laws
+    sql: |
+      SELECT 'Congress ' || b.legislative_session AS item, count(DISTINCT l.bill_id) || ' bills became law' AS detail
+      FROM core.bill b LEFT JOIN core.bill_law l USING (bill_id)
+      WHERE b.jurisdiction = 'us' AND b.legislative_session ~ '^[0-9]+$' AND b.legislative_session::int BETWEEN 98 AND 118
+      GROUP BY b.legislative_session HAVING count(DISTINCT l.bill_id) < 200 AND count(DISTINCT b.bill_id) > 5000 ORDER BY 1
+  - id: award-districts-complete
+    dataset: usaspending.award_districts
+    title: Federal award totals cover every district and award type each year
+    sql: |
+      SELECT 'fiscal ' || fiscal_year AS item, count(DISTINCT geography_id) || ' districts, ' || count(DISTINCT award_group) || ' award types' AS detail
+      FROM fact.award_district_total GROUP BY fiscal_year HAVING count(DISTINCT geography_id) < 436 OR count(DISTINCT award_group) < 5 ORDER BY 1
+  - id: jobs-every-state
+    dataset: census.lehd_lodes
+    title: Job counts exist for every state once more than half the states are loaded
+    sql: |
+      WITH held AS (SELECT DISTINCT left(g.geoid, 2) AS fips FROM fact.lodes_district_measure m JOIN core.geography g USING (geography_id) WHERE m.measure = 'C000'),
+      wanted AS (SELECT DISTINCT left(geoid, 2) AS fips FROM core.geography WHERE geography_type = 'congressional_district' AND left(geoid, 2)::int <= 56)
+      SELECT 'state ' || fips AS item, 'no job counts in any year' AS detail FROM wanted
+      WHERE fips NOT IN (SELECT fips FROM held) AND (SELECT count(*) FROM held) > 25 ORDER BY 1
+  - id: trades-complete
+    dataset: disclosures.financial
+    title: Each readable trade report has as many trades as it prints
+    sql: |
+      SELECT 'report ' || r.doc_id AS item, count(t.*) || ' trades stored, ' || r.trades_expected || ' printed' AS detail
+      FROM fact.house_trade_report r LEFT JOIN fact.house_trade t USING (document_id) WHERE r.read_status IN ('read', 'count_mismatch', 'no_trades')
+      GROUP BY r.doc_id, r.trades_expected HAVING count(t.*) <> r.trades_expected OR count(t.*) = 0 ORDER BY 1
+  - id: trades-after-filing
+    dataset: disclosures.financial
+    title: No trade is dated after the report that lists it
+    severity: warning
+    sql: |
+      SELECT 'report ' || r.doc_id || ' line ' || t.line_number AS item, 'traded ' || t.traded_on || ', filed ' || r.filed_on AS detail
+      FROM fact.house_trade t JOIN fact.house_trade_report r USING (document_id) WHERE t.traded_on > r.filed_on ORDER BY 1
+  - id: trades-linked-to-seat-holder
+    dataset: disclosures.financial
+    title: Every linked trade report belongs to someone in the House when it was filed
+    sql: |
+      SELECT 'report ' || r.doc_id AS item, 'linked to a person without a House term around ' || r.filed_on AS detail
+      FROM fact.house_trade_report r WHERE r.person_id IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM core.membership m WHERE m.person_id = r.person_id AND m.role = 'representative' AND m.start_date <= r.filed_on AND m.end_date >= r.filed_on - 45)
+  - id: one-person-per-id
+    dataset: congress.legislators
+    title: No official member id belongs to two people
+    sql: |
+      SELECT namespace || ' ' || external_id AS item, count(DISTINCT person_id) || ' people' AS detail FROM core.person_identifier
+      WHERE namespace IN ('bioguide', 'fec', 'icpsr', 'lis') GROUP BY namespace, external_id HAVING count(DISTINCT person_id) > 1
+  - id: kept-files
+    dataset: all
+    title: A random sample of kept source files is unchanged
+    sql: kept_files
+  - id: awards-match-publisher
+    dataset: usaspending.awards
+    title: Yearly award totals are within 1 percent of USAspending's own (read 2026-12-22, billions of dollars)
+    slow: true
+    sql: |
+      WITH published (year, family, billions) AS (VALUES (2012,'contracts',520.26), (2013,'contracts',463.18), (2014,'contracts',445.66), (2015,'contracts',438.56), (2016,'contracts',472.86), (2017,'contracts',506.76), (2018,'contracts',554.12), (2019,'contracts',587.91), (2020,'contracts',669.89), (2021,'contracts',644.27), (2022,'contracts',694.17), (2023,'contracts',760.03), (2024,'contracts',755.7), (2025,'contracts',792.93), (2012,'assistance',3343.08), (2013,'assistance',3510.41), (2014,'assistance',2346.83), (2015,'assistance',2510.22), (2016,'assistance',2677.79), (2017,'assistance',2750.27), (2018,'assistance',2831.19), (2019,'assistance',2970.35), (2022,'assistance',3918.12), (2023,'assistance',4070.98), (2024,'assistance',4191.17), (2025,'assistance',4521.94)),
+      held AS (SELECT fiscal_year AS year, CASE WHEN award_group LIKE 'contract%' THEN 'contracts' ELSE 'assistance' END AS family, sum(obligated_amount) / 1e9 AS billions
+               FROM fact.federal_award_year GROUP BY 1, 2)
+      SELECT p.year || ' ' || p.family AS item, round(h.billions, 2) || ' held, ' || p.billions || ' published' AS detail
+      FROM published p JOIN held h USING (year, family) WHERE abs(h.billions / p.billions - 1) > 0.01 ORDER BY 1

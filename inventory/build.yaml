@@ -57,6 +57,7 @@ steps:
   - {id: vote-kinds, title: Sort votes by kind, group: derived, profile: core, derived: true, needs: [house-votes, senate-votes], run: classify-votes}
   - {id: bill-sections, title: Split bill text into searchable sections, group: derived, profile: standard, derived: true, needs: [bill-text], run: chunk-bills, gb: 10, gaps: true}
   - {id: summaries, title: Summary tables for reports, group: derived, profile: core, derived: true, run: build-marts, gb: 1, gaps: true}
+  - {id: data-checks, title: "Check the data for gaps, broken joins and wrong totals", group: derived, profile: core, derived: true, run: check-data, gaps: true}
 
 # Loaded on the project's own server but not rebuilt by this command yet. Shown by `build --list`.
 not_included:
