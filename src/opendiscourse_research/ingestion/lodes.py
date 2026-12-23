@@ -46,6 +46,10 @@ STATES = frozenset(["al", "ak", "az", "ar", "ca", "co", "ct", "de", "dc", "fl", 
 FILE_KINDS = ("xwalk", "wac", "rac", "od")
 
 
+NO_DISTRICT = "9999"  # the crosswalk's code for a block in no district: open water and a few edge blocks (CT, IL, NH)
+MAX_OUTSIDE = 0.005
+
+
 class LodesError(ValueError):
     """A LODES file does not match its documented shape."""
 
@@ -128,6 +132,7 @@ class LodesConnector:
         self._files: dict[str, tuple[Path, str, int]] = {}
         self._artifacts: dict[str, str] = {}
         self._crosswalk: dict[str, str] = {}
+        self._outside: dict[str, int] = {}
         self._measures: dict[tuple[str, tuple[str, str]], list[int]] = {}
         self._flows: dict[tuple[str, str, str], int] = {}
         self._run: IngestionRun | None = None
@@ -192,7 +197,21 @@ class LodesConnector:
             for (district, measure), value in aggregate_area(self._files[kind][0], key, self._crosswalk).items():
                 self._measures[(side, (district, measure))] = value
         self._flows = aggregate_od(self._files["od"][0], self._crosswalk)
+        self._outside = self._drop_blocks_without_district()
         return ctx
+
+    def _drop_blocks_without_district(self) -> dict[str, int]:
+        """Take out blocks that belong to no district and return the jobs left out; more than a trace is an error."""
+        outside: dict[str, int] = {}
+        for side in ("workplace", "residence"):
+            jobs = {d: v[0] for (s, (d, m)), v in self._measures.items() if s == side and m == "C000"}
+            outside[side] = jobs.get(NO_DISTRICT, 0)
+            if outside[side] > MAX_OUTSIDE * sum(jobs.values()):
+                raise LodesError(f"{outside[side]} of {sum(jobs.values())} jobs by {side} are in no district")
+        self._crosswalk = {b: d for b, d in self._crosswalk.items() if d != NO_DISTRICT}
+        self._measures = {k: v for k, v in self._measures.items() if k[1][0] != NO_DISTRICT}
+        self._flows = {k: v for k, v in self._flows.items() if NO_DISTRICT not in k[:2]}
+        return outside
 
     def validate(self, ctx: ConnectorContext) -> ConnectorContext:
         with connect() as conn:
@@ -225,7 +244,7 @@ class LodesConnector:
         self.result = {
             "state": self.state, "year": self.year, "districts": len(set(self._crosswalk.values())),
             "measure_rows": len(measure_rows), "measure_inserted": inserted_m,
-            "flow_rows": len(flow_rows), "flow_inserted": inserted_f,
+            "flow_rows": len(flow_rows), "flow_inserted": inserted_f, "jobs_in_no_district": self._outside,
             "jobs_workplace": sum(v[0] for (s, (_, m)), v in self._measures.items() if s == "workplace" and m == "C000"),
             "jobs_residence": sum(v[0] for (s, (_, m)), v in self._measures.items() if s == "residence" and m == "C000"),
         }
