@@ -1,6 +1,6 @@
 # Takeover plan: start here
 
-Written 2026-12-23 (about 05:00 UTC) for a Claude session starting with an empty context. It holds the operator's goals and decisions, the
+Updated 2026-12-23 (about 08:30 UTC) for a Claude session starting with an empty context. It holds the operator's goals and decisions, the
 exact state, and the ordered work. Read this file and `AGENTS.md`; that is enough to start. **Do not read `docs/PROJECT-STATE.md` whole
 (212 KB)**: read its first 40 lines and search the rest. Keep section 4 and 5 current as work finishes; delete what is done.
 
@@ -52,18 +52,45 @@ new accounts or keys; non-government or licensed sources; moving Docker (about 8
 - Commands over two minutes go in the background; long loads run as `systemd-run --user --unit=od-...`.
 - Live database: `postgresql:///opendiscourse?port=5434` (PostgreSQL 17, Alembic head `e7a2d5c9b364`). Use `timeout` and `</dev/null`.
 
+## 0. Pick up here (2026-12-23, 08:30 UTC)
+
+The survey loader (5.1) is written and tested in PR #285. **Nothing is in the live survey tables yet.** Do these in order:
+
+1. **Check the merge:** `gh pr view 285`; `journalctl --user -u od-merge-285 -o cat -n 5`. It merges itself when the macOS job passes. If GitHub cancelled that
+   job for lack of a machine, the script reruns it up to five times. If it stopped, read why and rerun `meta/merge-pr.sh 285 COMMIT` as a user service.
+   Make sure `~/workspace/opendiscourse` is on `main` and up to date.
+2. **Give the running loads the new migration** before applying it, or they refuse to start: copy
+   `migrations/versions/b3f8d1a6e247_survey_records_typed.py`, untracked, into `od-wt-loads` and `od-wt-cbp`.
+3. **Load the years**, two jobs side by side, newest first (the first run applies the migration; let its first year begin before starting the second):
+   `systemd-run --user --unit=od-survey-a ~/workspace/data-lake/opendiscourse/meta/survey-load.sh 2024 2022 2020 ...` and `od-survey-b` with the other years.
+   It runs from `~/workspace/od-wt-pums`; keep that folder until the loads end. A loaded year is skipped, so a rerun continues. 2020 took 10 minutes in
+   the trial. `rc=2` means loaded exactly as published, but a publisher total differs: look at it.
+4. **Check:** `research-db check-data --only census.acs_housing_archive --slow`.
+5. **Prove the old table is contained in the new ones** (reads only, hours; run as a service with the Python in `od-wt-pums/.venv`):
+   `meta/pums/prove_old_table.py OUTPUT 2005 2006 2009 ...` for the years the old table holds: 2005, 2006, 2009-2019, 2021-2023, and six state files of 2024.
+   Written but **never run**: try one year first. Every line must say `PROVEN`.
+6. **Test a restore from backup**, record all three results in `docs/PROJECT-STATE.md`, then drop `stage.acs_pums_record` (approved, section 2).
+
+**Small fixes waiting:**
+- `files.py` `_kind()` rejects government finance archives of 1992 and 1994-2000. They start with `MZ` (self-opening Windows archives) but open as ZIP:
+  accept them when `zipfile.is_zipfile` is true, add a test, then rerun those years. `od-extra-files` runs from `od-wt-pac-fix`, which needs the fix too.
+- Government finances 2004: a file answers 404; cause not known. Building permits 1984 and poverty and income 2006 and 2008 failed for
+  passing reasons; `od-extra-files` tries them again by itself. `grep FAILED` in its journal shows what is left.
+- `od-billtext-backfill` had logged nothing since 07:43 UTC: check that it still moves.
+
 ## 4. State on 2026-12-23
 
 ### Code
 - `main` holds everything through #278, including all of Gemini's work: #277 (bill citations as a table, faster explorer), #279 (state
   legislator, governor and state bill pages) and #280 (individual donations, Parquet).
-- #281 to #282 are merged. #284 (whole-country downloads, extra datasets, alert webhook) merges by unit `od-merge-284`.
+- #281, #282 and #284 are merged; #285 (typed survey tables) merges by unit `od-merge-285`. Units `od-merge-283`, `od-merge-284` and `od-merge-queue` show as failed:
+  #284 did merge and only its last step failed; the other two were not looked into.
 - **Folders:** work in `~/workspace/opendiscourse` on a branch, merge by PR, then go back to `main` before stopping, because the scheduled jobs run from it.
   Remaining worktrees only carry running loads; remove each when its load ends: `od-wt-loads` (lobbying, bill text), `od-wt-cbp` (`od-bills-retry`),
-  `od-wt-pac-fix` (Census downloads), `od-wt-govinfo-fix` (its `.venv` runs `od-pums-profile`).
+  `od-wt-pac-fix` (Census downloads), `od-wt-pums` (survey loader). `od-wt-govinfo-fix` ran the survey profile, which is finished: check it for unsaved work, then remove it.
 - Unit `od-extra-files` downloads the extra datasets (`meta/extra-files.sh`); each still needs a loader, checks and a dataset guide.
 - Merge with `meta/merge-pr.sh NUMBER COMMIT` (as a user service). #281 merged while its macOS job was cancelled for lack of a machine; the
-  script now refuses anything but five passed test jobs. Check that the `Test` run on `main` at `cea82a0` passed.
+  script now refuses anything but five passed test jobs.
 - Award totals for 2007-2011 and 2021: unit `od-award-totals` writes `meta/award-totals.txt`; compare with USAspending (contracts plus IDVs) and
   add those years to the `awards-match-publisher` check.
 - A macOS check that "fails" with zero steps means GitHub had no free machine: rerun it.
@@ -72,11 +99,12 @@ new accounts or keys; non-government or licensed sources; moving Docker (about 8
 ### Running loads (user services; `journalctl --user -u NAME -o cat -n 5`)
 | Unit | Doing | Runs from |
 |---|---|---|
-| `od-lda-backfill` | Lobbying filings, 2015 now, back to 1999 | `~/workspace/od-wt-loads` |
+| `od-lda-backfill` | Lobbying filings, 2013 now, back to 1999 | `~/workspace/od-wt-loads` |
 | `od-billtext-backfill` | Bill text 2012 back to 1993 | `~/workspace/od-wt-loads` |
 | `od-bills-retry` | 29 failed Congress.gov records; waits for bill text | `~/workspace/od-wt-cbp` |
 | `od-raw-backup` | Original files to Google Drive; ends with a full check | script in `meta/` |
-| `od-pums-profile` | Measures every survey column (see 5.1) | `~/workspace/od-wt-govinfo-fix/.venv` |
+| `od-census-areas` | Every ACS area release; 5-year 2019-2024 done at 08:20 UTC | `~/workspace/od-wt-pac-fix` |
+| `od-extra-files` | Smaller national datasets | `~/workspace/od-wt-pac-fix` |
 | timers | Congress refresh 05:15 UTC, monitor 06:30 UTC | main checkout |
 
 A new migration on the live database must also be copied, untracked, into `od-wt-loads` and `od-wt-cbp`, or their loads refuse to start.
@@ -103,19 +131,12 @@ A new migration on the live database must also be copied, untracked, into `od-wt
   whole country and every record, never a part or a sample (hard rule in `AGENTS.md`). It widens this item to all Census data: every area level and table, the housing survey (downloaded, never loaded) and the 2000/2010 censuses.
 - Unit `od-census-areas` downloads every ACS area release 2009-2024 (script `meta/census-areas.sh`). After it: load all of 2022 first.
 - **Proven 2026-12-23:** state files hold exactly the same records as the national file in all 34 pairs (every year that has both, 2005-2024). Load the national files plus Puerto Rico.
-- Already downloaded: national and Puerto Rico files for 2000-2024 except 2020, and the dictionaries. Helpers saved in
-  `~/workspace/data-lake/opendiscourse/meta/pums/` (`prof.py`, `typed.py`, `hdr.py`, `dict/`). Profiles are JSON, `{year}_{p|h}.json` in `meta/pums/prof/`:
-  per column non-blank count, not-plain-integer count, not-a-number count, min, max, longest, shortest, example.
-- Build `fact.acs_pums_person` (up to 356 columns) and `fact.acs_pums_housing` (up to 269), one partition per year, as ordinary tables.
-  Two tables, because one 702-column table drew a row-size warning when compressed.
-- Types: dictionary `N` becomes smallint, integer, bigint or numeric by measured range; dictionary `C` stays text as published, because
-  zeros and prefixes matter. Without a dictionary type, use a number only if no value is zero-padded. Record padded numbers in the field list.
-- Traps: 2006 and 2007 archives repeat members across files (`csv_pus`, `csv_pusa`, `csv_pusb`), so load each member name once; header names change case; 2000 uses spaces for blank;
-  in 2000-2002 `PUMA` holds a state code, never join it as an area; `SERIALNO` changes format; person number is `PORDER` in early years.
-  Test whether (year, serial number, person number) is unique before making it the key.
-- Verify: row counts per file; every value rebuilt and compared; weighted population against the publisher's yearly estimate as a data check.
-- The 5-year files (about 770 GB as CSV) are downloaded and not loaded. They mostly repeat the 1-year records; 2020 responses exist only
-  there. Recommend loading the 2020 records only, and ask if more is wanted.
+- **Built (PR #285):** `research-db load-survey-records --year N`, `ingestion/survey_records.py`, guide `docs/datasets/census.acs_housing_archive.md`. Real years
+  2000, 2003 and 2020 loaded in a throwaway database with every value equal; all 1,092 publisher totals of 2003 matched. Next steps are in section 0.
+- **2020 does have a one-year file**, with experimental weights: it is used for the states. Puerto Rico 2020 comes from the 2016-2020 file with five-year weights.
+- Still to do after that: the 1996-1998 test counties, then the American Housing Survey (step 2 of the design), then the area tables starting with 2022.
+- The 5-year files (about 770 GB as CSV) are downloaded and not loaded. They repeat the 1-year records, except
+  that Puerto Rico's 2020 records exist only there; the survey loader takes those. Ask before loading more.
 - Then drop the old table once the three checks in section 2 pass. It should go from 286 GB to an estimated 18 GB compressed, plus the added years.
 
 ### 5.2 FEC individual donations in PostgreSQL
