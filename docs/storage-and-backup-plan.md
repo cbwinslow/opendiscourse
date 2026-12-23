@@ -29,7 +29,7 @@ the array, not against losing the machine.
 
 - **`scripts/ops/backup_opendiscourse.sh`**: dumps the whole schema plus the rows of everything hard to rebuild
   (identities, bills, terms, the artifact registry, the run ledger, small fact tables). It leaves out the rows
-  (not the empty tables) of `stage.*`, `fact.acs_bulk_estimate`, `fact.business_pattern`, `fact.cvap_estimate` (rebuilt by `research-db load-cvap`), `fact.cbp_district_estimate` (rebuilt by `research-db load-cbp-districts`), `fact.irs_soi_district_value` (rebuilt by `research-db load-irs-soi-districts`), `fact.lodes_district_measure` and `fact.lodes_district_flow` (rebuilt by `research-db load-lodes`), `fact.award_district_total` (rebuilt by `research-db load-award-districts`), `fact.acs_table_row*` (packed district facts, rebuilt by
+  (not the empty tables) of `stage.*`, `fact.acs_bulk_estimate`, `fact.business_pattern`, `fact.acs_pums_person`, `fact.acs_pums_housing` (rebuilt by `research-db load-survey-records`), `fact.cvap_estimate` (rebuilt by `research-db load-cvap`), `fact.cbp_district_estimate` (rebuilt by `research-db load-cbp-districts`), `fact.irs_soi_district_value` (rebuilt by `research-db load-irs-soi-districts`), `fact.lodes_district_measure` and `fact.lodes_district_flow` (rebuilt by `research-db load-lodes`), `fact.award_district_total` (rebuilt by `research-db load-award-districts`), `fact.acs_table_row*` (packed district facts, rebuilt by
   `research-db pack-acs-districts`; it points at the boundary rows), `core.geography_boundary` and `core.division_boundary` (which only points at those shapes; added
   2026-11-27), all rebuilt from raw files by their loaders. After reloading the shapes, `research-db ingest link-divisions`
   rebuilds the links. Result: **about 0.75 GB instead of 238 GB**, in about
@@ -45,7 +45,7 @@ the array, not against losing the machine.
   99,368 identifiers, 2,655 artifacts, 301 runs; migration head matches). It is also the recipe for restoring on a
   new machine. **Since 2026-11-27 it also fails on any unexpected restore error**, not only on a count
   mismatch: a run that day passed on counts while the link from `core.division_boundary` to the left-out
-  shapes could not be created.
+  shapes could not be created. The restored database is about 200 GB: set `DRILL_DIR` to a folder on a big disk.
 
 ## Power cuts and restarts (measured 2026-09-19)
 
