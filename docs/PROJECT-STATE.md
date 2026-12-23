@@ -1,5 +1,12 @@
 # Project state and handoff
 
+**American Housing Survey tables (2026-12-23).** `research-db load-housing-survey --year N` loads every record, 1973-2023, national and metropolitan, into
+`fact.ahs_record` (migration `c5a9e2d7f418`), reads each one back and commits only if all match. One file has up to 2,290 columns and the names change
+almost completely between redesigns, over PostgreSQL's limit of 1,600 per table, so codes and numbers sit in two typed lists and `fact.ahs_column` names each
+position (ADR 0009). The 2017-2023 files add up to the publisher's own estimates. Guide: `docs/datasets/census.american_housing_survey.md`.
+**Backup and restore test (2026-12-23).** The nightly backup leaves out the survey records, which a loader rebuilds. `restore_drill.sh` takes `DRILL_DIR`, because a
+full restore is about 200 GB and Docker's disk has 122 GB free. ZIP members Python cannot unpack (Deflate64) are kept and reported as untested.
+
 **Census download gaps closed (2026-12-23).** Government finance archives of 1992 and 1994-2000 are self-opening Windows files (`MZ` in front of a
 normal ZIP); `files.py` now reads them. Census has no 2004 finance folder: the 2004 files are in the 2005 folder, already kept. `download-census` also
 gains poverty and income for 1993, 1995, 1996 and 2025 (none published for 1994; the 1989 folder is empty; no school districts for 1996 and 1998; the 1996

@@ -2,9 +2,9 @@ version: 1
 dataset: census.acs_housing_archive
 audited_on: '2026-12-23'
 origin: https://www2.census.gov/programs-surveys/acs/data/pums/ and https://www.census.gov/programs-surveys/ahs/data.html
-policy: Every published PUMS column has its own typed column; AHS records are kept whole until their typed tables exist.
+policy: Every published PUMS column has its own typed column; every AHS column is kept in a typed list with its name and position.
 capture:
-  whole_record: fact.acs_pums_person and fact.acs_pums_housing (every column); stage.ahs_record.raw
+  whole_record: fact.acs_pums_person and fact.acs_pums_housing (every column); fact.ahs_record (every column)
   notes: >-
     fact.acs_pums_column lists each file's own columns, how many values were filled, and how numbers were printed
     (zero-padded or not, narrowest and widest), so a column not asked that year is told apart from a blank answer.
@@ -24,8 +24,11 @@ fields:
     status: typed
     where: fact.acs_pums_control_total, compared in the view fact.acs_pums_control_comparison (none published for 2000-2002 and 2020).
   - name: American Housing Survey
-    status: whole_record_only
-    reason: files are kept; the typed tables come next in the Census overhaul.
+    status: typed
+    where: >-
+      fact.ahs_record, codes as text and numbers as numbers in two lists; fact.ahs_column names each position, and
+      fact.ahs_values(year, sample, record_type, column) returns one column. National and metropolitan samples, 1973-2023.
+      The publisher's "Flat" and SAS files repeat the same records and are not kept.
   - name: crime
     status: not_stored
     reason: Crime requires a separate official-source contract and is not an ACS or AHS field.
