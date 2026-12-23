@@ -51,17 +51,17 @@ new accounts or keys; non-government or licensed sources; moving Docker (about 8
 ## 4. State on 2026-12-23
 
 ### Code
-- `main` holds everything through #280, including Gemini's #277 (bill citations as a table, faster explorer), #279 (state legislator, governor
-  and state bill pages) and #280 (individual donations, Parquet). The main checkout `~/workspace/opendiscourse` is clean and on `main`.
-- **Unit `od-merge-queue`** merges, in order: #278 (this file, the decision, shared rules, one macOS job per PR), then a PR from
-  `feat/pums-typed` (survey selection fix, seven missing years, `files.py`). Check: `journalctl --user -u od-merge-queue -o cat`.
+- `main` holds everything through #278, including all of Gemini's work: #277 (bill citations as a table, faster explorer), #279 (state
+  legislator, governor and state bill pages) and #280 (individual donations, Parquet).
+- `feat/pums-typed` (survey selection fix, seven missing years, `files.py`) goes in by its own PR.
+- **Folders:** `~/workspace/opendiscourse` stays on `main`, because the scheduled jobs run from it. Edit in one work folder,
+  `~/workspace/od-wt-govinfo-fix`, on a branch, merge by PR, then `git merge --ff-only origin/main` in the main folder.
 - A macOS check that "fails" with zero steps means GitHub had no free machine: rerun it.
 - Older open PRs #107, #123, #128, #129, #258 and many unmerged `origin/archive`, `docs` branches: review, salvage or close.
 
 ### Running loads (user services; `journalctl --user -u NAME -o cat -n 5`)
 | Unit | Doing | Runs from |
 |---|---|---|
-| `od-awards-load2` | Awards: 2020, 2021 and 2010 contracts done; then 2010 assistance, 2009, 2008, 2007 | `/tmp/claude-1000/s/391560188678/scratchpad/wt-awards` (**do not delete**); script in `DATA_ROOT/../meta/awards-load2.sh` |
 | `od-lda-backfill` | Lobbying filings, 2015 now, back to 1999 | `~/workspace/od-wt-loads` |
 | `od-billtext-backfill` | Bill text 2012 back to 1993 | `~/workspace/od-wt-loads` |
 | `od-bills-retry` | 29 failed Congress.gov records; waits for bill text | `~/workspace/od-wt-cbp` |
@@ -72,7 +72,7 @@ new accounts or keys; non-government or licensed sources; moving Docker (about 8
 A new migration on the live database must also be copied, untracked, into `od-wt-loads` and `od-wt-cbp`, or their loads refuse to start.
 
 ### Data
-- Loaded: awards 2011-2026 (every year with a published total is within 1 percent, 2021 assistance not yet compared); votes 1989/1990 to
+- Loaded: awards 2007-2026, all years (2012-2025 compared and within 1 percent; 2021 assistance and 2007-2011 not yet compared); votes 1989/1990 to
   now; House trades 2014-2026 (58,320 trades); survey tables 2009-2024; jobs by district 2002-2024; court case index 2000-2026.
 - Data checks: 12 in `inventory/checks.yaml`. Only open warning: 64 trade dates that members wrote wrongly on their own forms.
 - Space: 920 GB free on the data disk (floor 300), 136 GB on the system disk. Database about 750 GB.
