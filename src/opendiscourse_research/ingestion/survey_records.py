@@ -313,7 +313,9 @@ class SurveyRecordsConnector(BaseConnector):
         for table in ("acs_pums_file", "acs_pums_column", "acs_pums_control_total"):
             conn.execute(sql.SQL("DELETE FROM {} WHERE survey_year = %s").format(sql.Identifier("fact", table)), (self.year,))
         counts = {"housing": 0, "person": 0}
-        work = Path(tempfile.mkdtemp(prefix=f"survey-{self.year}-", dir=settings.data_root))
+        runtime = Path(settings.data_root) / "runtime"  # not part of the kept files, and not backed up
+        runtime.mkdir(parents=True, exist_ok=True)
+        work = Path(tempfile.mkdtemp(prefix=f"survey-{self.year}-", dir=runtime))
         try:
             for source in self.files:
                 counts[source.record_type] += self._load_file(conn, source, work)

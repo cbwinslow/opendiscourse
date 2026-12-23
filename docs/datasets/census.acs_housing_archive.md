@@ -21,7 +21,7 @@ table answers. For totals of a county, district or town use the ACS area tables 
 
 ## Traps
 - `puma` is an area of about 100,000 people, and its boundaries change after each census. In 2000-2002 it holds a state code: do not use it as an area.
-- The state is in `st` until 2022 and in `state` from 2023.
+- The state is in `st` until 2022 and in `state` from 2023. Person files name no state in 2000-2004: join the person's home to get it.
 - Money is in that year's printed dollars. Multiply by `adjinc / 1000000.0` (income) or `adjhsg / 1000000.0` (housing costs); the factor
   was called `adjust` through 2007. That only levels the months within one survey year, not prices between years.
 - 2000-2004 has no Puerto Rico and no people in group quarters such as dormitories and prisons; group quarters start in 2006.

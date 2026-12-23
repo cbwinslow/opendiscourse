@@ -119,14 +119,18 @@ def _register(tmp_path: Path, *, control_population: int = 120) -> None:
     paths = {url: _zip(tmp_path / name, blobs[name]) for f in sr.source_files(2005) for url in [f.url] for name in [url.rsplit("/", 1)[1]]}
     paths[str(sr.control_url(2005))] = control
     for url, path in paths.items():
-        digest = sha256(path.read_bytes()).hexdigest()
-        kept = retained_path(path, digest)
-        shutil.copy(path, kept)
-        register_artifact(sr.SOURCE_ID, url, str(kept), f"test:{path.name}", status="downloaded", checksum_sha256=digest, bytes_downloaded=kept.stat().st_size)
+        _keep(url, path)
 
 
-def _load(**options: bool) -> dict[str, object]:
-    connector = sr.SurveyRecordsConnector(2005, **options)
+def _keep(url: str, path: Path) -> None:
+    digest = sha256(path.read_bytes()).hexdigest()
+    kept = retained_path(path, digest)
+    shutil.copy(path, kept)
+    register_artifact(sr.SOURCE_ID, url, str(kept), f"test:{path.name}", status="downloaded", checksum_sha256=digest, bytes_downloaded=kept.stat().st_size)
+
+
+def _load(year: int = 2005, **options: bool) -> dict[str, object]:
+    connector = sr.SurveyRecordsConnector(year, **options)
     run_connector(connector)
     return connector.result
 
@@ -153,6 +157,20 @@ def test_a_year_loads_exactly_and_a_rerun_changes_nothing(database: None, tmp_pa
 def test_a_total_that_differs_is_reported(database: None, tmp_path: Path) -> None:
     _register(tmp_path, control_population=121)
     assert _load()["totals_that_differ"] == [{"state_fips": "01", "characteristic": "Total population", "published": 121, "held": 120}]
+
+
+@pytest.mark.db
+def test_people_without_a_state_are_counted_in_the_state_of_their_home(database: None, tmp_path: Path) -> None:
+    """Person files carry no state before 2005; their totals must still be compared."""
+    people = _csv([c for c in PERSON_COLUMNS if c != "ST"], [[*row[:3], *row[4:]] for row in PEOPLE])
+    control = tmp_path / "pums_estimates_03.csv"
+    control.write_text("st,state,characteristic,e\n00,United States,Total population,151\n01,Alabama,Total males (SEX=1),100\n02,Alaska,Total housing units (TYPE=1),30\n")
+    homes, persons = (f.url for f in sr.source_files(2003))
+    _keep(homes, _zip(tmp_path / "csv_hus.zip", {"ss03hus.csv": _csv(HOME_COLUMNS, HOMES)}))
+    _keep(persons, _zip(tmp_path / "csv_pus.zip", {"ss03pus.csv": people}))
+    _keep(str(sr.control_url(2003)), control)
+    result = _load(2003)
+    assert (result["published_totals_compared"], result["totals_that_differ"]) == (3, [])
 
 
 @pytest.mark.db

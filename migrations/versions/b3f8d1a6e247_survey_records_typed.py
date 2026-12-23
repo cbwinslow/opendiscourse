@@ -87,18 +87,27 @@ AGES = ((0, 4), (5, 9), (10, 14), (15, 19), (20, 24), (25, 34), (35, 44), (45, 5
 
 
 def _comparison() -> None:
-    """A view beside each published total: the same figure added up from the loaded records."""
+    """A view beside each published total: the same figure added up from the loaded records.
+
+    Person files name no state before 2005, so those people take it from their home.
+    """
     people = [("Total population", "true"), ("Total males", "sex = '1'"), ("Total females", "sex = '2'")]
     people += [(f"Age {a}-{b}" if b else f"Age {a} and over", f"agep BETWEEN {a} AND {b}" if b else f"agep >= {a}") for a, b in AGES]
     homes = [("Total housing units", "true"), ("Owned with a mortgage", "ten = '1'"), ("Owned free and clear", "ten = '2'"),
              ("Rented for cash", "ten = '3'"), ("No cash rent", "ten = '4'")]
 
-    def added(table: str, weight: str, figures: list[tuple[str, str]]) -> str:
+    from_home = (
+        "(SELECT p.*, coalesce(p.state, p.st, h.state, h.st) AS state_fips FROM fact.acs_pums_person p LEFT JOIN fact.acs_pums_housing h "
+        "ON p.state IS NULL AND p.st IS NULL AND h.survey_year = p.survey_year AND h.serialno = p.serialno)"
+    )
+    homes_by_state = "(SELECT h.*, coalesce(h.state, h.st) AS state_fips FROM fact.acs_pums_housing h)"
+
+    def added(records: str, weight: str, figures: list[tuple[str, str]]) -> str:
         sums = ", ".join(f"sum({weight}) FILTER (WHERE {rule}) AS v{n}" for n, (_, rule) in enumerate(figures))
         pairs = ", ".join(f"('{label}', v{n})" for n, (label, _) in enumerate(figures))
         return (
             "SELECT t.survey_year, t.state_fips, figure.label, figure.total FROM "
-            f"(SELECT survey_year, coalesce(state, st) AS state_fips, {sums} FROM fact.{table} GROUP BY 1, 2) t "
+            f"(SELECT survey_year, state_fips, {sums} FROM {records} r GROUP BY 1, 2) t "
             f"CROSS JOIN LATERAL (VALUES {pairs}) figure (label, total)"
         )
 
@@ -107,7 +116,7 @@ def _comparison() -> None:
         CREATE OR REPLACE VIEW fact.acs_pums_control_comparison AS
         SELECT c.survey_year, c.state_fips, c.characteristic, c.estimate AS published, coalesce(sum(h.total), 0)::bigint AS held
         FROM fact.acs_pums_control_total c
-        JOIN ({added("acs_pums_person", "pwgtp", people)} UNION ALL {added("acs_pums_housing", "wgtp", homes)}) h
+        JOIN ({added(from_home, "pwgtp", people)} UNION ALL {added(homes_by_state, "wgtp", homes)}) h
           ON h.survey_year = c.survey_year AND h.label = regexp_replace(c.characteristic, ' [(].*$', '')
          AND (h.state_fips = c.state_fips OR (c.state_fips = '00' AND h.state_fips <> '72'))
         GROUP BY c.survey_year, c.state_fips, c.characteristic, c.estimate

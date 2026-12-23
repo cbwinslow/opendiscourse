@@ -109,4 +109,7 @@ checks:
     slow: true
     sql: |
       SELECT survey_year || ' ' || state_fips || ' ' || characteristic AS item, held || ' held, ' || published || ' published' AS detail
-      FROM fact.acs_pums_control_comparison WHERE held <> published ORDER BY 1
+      FROM fact.acs_pums_control_comparison WHERE held <> published
+      UNION ALL SELECT f.survey_year || '', 'only ' || count(DISTINCT c.characteristic) || ' of 21 kinds of total could be compared'
+      FROM (SELECT DISTINCT survey_year FROM fact.acs_pums_control_total) f LEFT JOIN fact.acs_pums_control_comparison c USING (survey_year)
+      GROUP BY f.survey_year HAVING count(DISTINCT c.characteristic) < 21 ORDER BY 1
