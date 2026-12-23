@@ -18,7 +18,7 @@ from typing import Any
 
 _ROW = re.compile(
     r"^(?P<left>.*?\S)?\s+(?P<type>(?i:P|S \(partial\)|S|E))\s+(?P<traded>\d{1,2}/\d{1,2}/\d{4})\s+(?P<notified>\d{1,2}/\d{1,2}/\d{4})\s+"
-    r"(?P<amount>(?:Over )?\$[\d,]+(?:\.\d\d)?(?:\s*-\s*(?:\$[\d,]+(?:\.\d\d)?)?)?)(?P<rest>.*)$"
+    r"(?P<amount>(?i:Spouse/DC Over)(?: \$[\d,]+)?|(?:Over )?\$[\d,]+(?:\.\d\d)?(?:\s*-\s*(?:\$[\d,]+(?:\.\d\d)?)?)?)(?P<rest>.*)$"
 )
 _LEFT = re.compile(r"(?:(?P<id>\d{6,})\s+)?(?:(?P<owner>(?i:SP|DC|JT))\s+)?(?P<asset>.*)")
 _LABELS = {
@@ -52,7 +52,7 @@ class TradeReport:
     def read_status(self) -> str:
         if not self.readable:
             return "scanned"
-        cut = any("-" in trade["amount_text"] and trade["amount_high"] is None for trade in self.trades)
+        cut = any(t["amount_low"] is None or ("-" in t["amount_text"] and t["amount_high"] is None) for t in self.trades)
         if cut or self.expected != len(self.trades):
             return "count_mismatch"
         return "read" if self.trades else "no_trades"
@@ -68,11 +68,14 @@ def _day(text: str) -> date | None:
 
 
 def amount_range(text: str) -> tuple[Decimal | None, Decimal | None]:
-    """``$1,001 - $15,000`` as two numbers; ``Over $50,000,000`` has no upper limit."""
+    """``$1,001 - $15,000`` as two numbers; ``Over $50,000,000`` has no upper limit.
+
+    ``Spouse/DC Over $1,000,000`` is the form's one open-ended band for what a spouse or dependent child holds.
+    """
     values = [Decimal(v.replace("$", "").replace(",", "")) for v in re.findall(_MONEY, text)]
     if not values:
         return None, None
-    if text.startswith("Over"):
+    if "over" in text.lower():
         return values[0], None
     return values[0], values[1] if len(values) > 1 else (None if "-" in text else values[0])
 
@@ -86,7 +89,7 @@ def _finish(raw: dict[str, Any]) -> dict[str, Any]:
     return {
         **{k: raw[k] for k in ("transaction_id", "owner_code", "transaction_type", "is_partial_sale", "traded_on", "notified_on", "gain_over_200")},
         **clean, "asset": asset, "ticker": ticker[-1].upper() if ticker else None, "asset_type_code": kinds[-1].upper() if kinds else None,
-        "amount_text": " ".join(raw["amount_text"].split()), "amount_low": low, "amount_high": high,
+        "amount_text": " ".join(raw["amount_text"].split()).replace(" over", " Over"), "amount_low": low, "amount_high": high,
     }
 
 
@@ -133,7 +136,7 @@ def parse_text(text: str) -> TradeReport:
         elif current is not None and into:
             tail = _TAIL.match(_CHECKBOX.sub("", line).strip())
             assert tail is not None
-            if into == "asset" and tail["amount"] and current["amount_text"].rstrip().endswith("-"):
+            if into == "asset" and tail["amount"] and current["amount_text"].rstrip().lower().endswith(("-", "over")):
                 current["amount_text"] += " " + tail["amount"]
                 line = tail["text"]
             current[into] = f"{current[into]} {line.strip()}"
