@@ -1,5 +1,16 @@
 # Project state and handoff
 
+**Census survey records were loaded twice, and seven years were missing (2026-12-23).** `stage.acs_pums_record` holds every 1-year PUMS
+record twice: Census publishes a national file and one file per state with the same rows (2005 and 2023 housing counts match exactly). No
+mart or report reads the table. Discovery now takes only the national and Puerto Rico files. It also gains 2000-2004 (listed by mistake as
+"not published"), 2007 and 2008 (they sit in a `1-Year/` folder), and the official data dictionaries. In 2000-2002 the `PUMA` column holds a state code.
+The 5-year files are downloaded but not loaded. Next: typed `fact.acs_pums_person` and `fact.acs_pums_housing` beside the old table.
+`files.py` is the shared way to open ZIP, gzip, CSV and fixed-width files; new loaders use it.
+
+**Voteview is not a replacement for official votes (2026-12-23).** Congresses 102-119: Senate counts are equal in all of them, and the House
+Clerk has the same or more votes than Voteview (it leaves out some quorum calls). Clerk files start in 1990 and Senate files in 1989, so
+earlier votes and the ideology scores come from Voteview.
+
 **PostgreSQL only, with compression (2026-12-23).** The operator settled on one PostgreSQL database plus TimescaleDB compression.
 Samples of the raw Census survey, FEC and business tables shrank 9 to 27 times with every value unchanged. Nothing is built or changed
 live yet; the operator approved the design (`docs/superpowers/specs/2026-12-23-postgres-only-storage-design.md`) the same day. This replaces the note below

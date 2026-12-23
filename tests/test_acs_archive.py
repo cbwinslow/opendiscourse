@@ -49,9 +49,9 @@ def _entry(**overrides):
 
 
 def test_standard_acs_ranges_and_publisher_gaps_are_explicit():
-    assert 2020 not in ACS_1_YEAR and ACS_1_YEAR[0] == 2005
+    assert 2020 not in ACS_1_YEAR and ACS_1_YEAR[0] == 2000
     assert ACS_5_YEAR == tuple(range(2009, 2025))
-    assert {gap["period"] for gap in publisher_gaps()} >= {"2020", "2000-2004", "2000"}
+    assert {gap["period"] for gap in publisher_gaps()} >= {"2020", "1996-1999", "2000"}
 
 
 def test_pums_member_type_handles_current_and_legacy_csv_names():
@@ -108,6 +108,7 @@ def test_official_index_factory_covers_every_available_pums_and_ahs_release():
     identities = {(index.product, index.period) for index in indexes}
     assert ("acs_pums_1", "2005") in identities
     assert ("acs_pums_1", "2020") not in identities
+    assert {("acs_pums_1", str(year)) for year in range(2000, 2009)} <= identities
     assert ("acs_pums_5", "2005-2009") in identities
     assert ("acs_pums_5", "2020-2024") in identities
     assert ("ahs", "2001") in identities and ("ahs", "2023") in identities
@@ -115,14 +116,14 @@ def test_official_index_factory_covers_every_available_pums_and_ahs_release():
     assert ("ahs", "2006") not in identities and ("ahs", "2012") not in identities
 
 
-def test_official_index_factory_uses_census_legacy_pums_layout_before_2009():
+def test_official_index_factory_uses_the_flat_pums_layout_before_2007():
     indexes = {
         (index.product, index.period): index.url
         for index in official_housing_archive_indexes()
     }
     base = "https://www2.census.gov/programs-surveys/acs/data/pums"
     assert indexes[("acs_pums_1", "2005")] == f"{base}/2005/"
-    assert indexes[("acs_pums_1", "2008")] == f"{base}/2008/"
+    assert indexes[("acs_pums_1", "2008")] == f"{base}/2008/1-Year/"
     assert indexes[("acs_pums_1", "2009")] == f"{base}/2009/1-Year/"
     assert indexes[("acs_pums_5", "2005-2009")] == f"{base}/2009/5-Year/"
 
@@ -695,6 +696,19 @@ def test_official_index_discovery_keeps_publisher_bytes_and_documents():
         ("data", 12),
         ("documentation", 34),
     }
+
+
+@respx.mock
+def test_national_survey_file_replaces_the_state_files_that_repeat_it():
+    base = "https://www2.census.gov/archive/"
+    names = ["csv_pus.zip", "csv_ppr.zip", "csv_pal.zip", "csv_put.zip"]
+    respx.get(base).mock(return_value=Response(200, text="".join(f'<a href="{name}">x</a>' for name in names)))
+    for name in names:
+        respx.head(base + name).mock(
+            return_value=Response(200, headers={"content-type": "application/zip", "content-length": "12"})
+        )
+    entries = discover_archive_index(ArchiveIndex(base, "acs_pums_1", "2024", "all"))
+    assert sorted(entry["url"].rsplit("/", 1)[1] for entry in entries) == ["csv_ppr.zip", "csv_pus.zip"]
 
 
 @respx.mock

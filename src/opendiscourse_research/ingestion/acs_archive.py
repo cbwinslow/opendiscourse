@@ -48,7 +48,7 @@ from .bulk import (
 )
 from .connector import ConnectorContext
 
-ACS_1_YEAR = tuple(year for year in range(2005, 2025) if year != 2020)
+ACS_1_YEAR = tuple(year for year in range(2000, 2025) if year != 2020)
 ACS_5_YEAR = tuple(range(2009, 2025))
 
 
@@ -104,7 +104,7 @@ def publisher_gaps() -> list[dict[str, str]]:
     """Return known official absences rather than silently omitting them."""
     return [
         {"product": "acs_pums_1", "period": "2020", "reason": "no standard ACS 1-year release"},
-        {"product": "acs_pums", "period": "2000-2004", "reason": "ACS PUMS not published"},
+        {"product": "acs_pums_1", "period": "1996-1999", "reason": "test sites only; no national file"},
         {"product": "ahs", "period": "2000", "reason": "no public-use release"},
     ]
 

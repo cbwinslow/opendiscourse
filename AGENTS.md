@@ -86,6 +86,8 @@ together: whatever is in the database can be downloaded, loaded, refreshed, chec
 - **Real types and real joins.** Dates, numbers and codes get their own type; keep the printed text only where it says more.
   Join on official identifiers. Before approving a new join rule, measure how often it picks the wrong record.
 - **Schema changes go through Alembic**, and the code, dbt models, field list and `inventory/build.yaml` change in the same PR.
+- **Open files through `files.py`** (ZIP, gzip, CSV, fixed-width). Before loading a set of files, check that none repeats another,
+  such as a national file beside state files.
 - **Reuse before writing.** Start a new source from `ingestion.connector.BaseConnector` (write only the stages you need).
 - **Every source gets data checks.** Add at least one completeness check and, where the publisher states a total, one
   control-total check to `inventory/checks.yaml` (a query that returns the problems). `research-db check-data` runs them,

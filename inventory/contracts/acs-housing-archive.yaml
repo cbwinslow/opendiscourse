@@ -13,7 +13,7 @@ contracts:
     lifecycle_state: preflight_approved_transfer_pending
     endpoint_policy: original_census_url_with_verified_equivalent_census_fallback
     selection:
-      acs_pums_1_years: [2005-2019, 2021-2024]
+      acs_pums_1_years: [2000-2019, 2021-2024]
       acs_pums_5_years: [2009-2024]
       ahs: every_published_release_year_current_relational_csv_only
     storage:
@@ -25,8 +25,8 @@ contracts:
         period: '2020'
         reason: no standard ACS 1-year release
       - product: acs_pums
-        period: 2000-2004
-        reason: ACS PUMS not published
+        period: 1996-1999
+        reason: test sites only; no national file
       - product: ahs
         period: '2000'
         reason: no public-use release
