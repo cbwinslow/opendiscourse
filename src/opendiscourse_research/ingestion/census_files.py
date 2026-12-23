@@ -1,4 +1,4 @@
-"""Download whole national file sets listed in ``inventory/national_files.yaml``.
+"""Download whole national file sets listed in ``inventory/census_files.yaml``.
 
 A product is every file of one publication for one year. The publisher's folder is read first, and the
 download is refused when any part of the country is missing: each ``expect`` pattern must match a file, and a
@@ -29,7 +29,7 @@ from ..providers.census import (
 from .bulk import ArtifactSpec, download_retrying
 from .connector import BaseConnector, ConnectorContext
 
-PRODUCTS_FILE = PROJECT_ROOT / "inventory" / "national_files.yaml"
+PRODUCTS_FILE = PROJECT_ROOT / "inventory" / "census_files.yaml"
 FREE_SPACE_FLOOR = 300 * GiB
 STATE_FIPS = frozenset(f"{n:02d}" for n in range(1, 57) if n not in (3, 7, 14, 43, 52))
 STATE_POSTAL = frozenset({

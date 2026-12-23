@@ -32,8 +32,12 @@ exact state, and the ordered work. Read this file and `AGENTS.md`; that is enoug
 | Original files are kept as published | Under `DATA_ROOT`, with checksums; copied to Google Drive `backups/opendiscourse` |
 | Free hand on code and structure | "Make it yours." Merge own PRs when checks are green |
 
-**Still needs a yes from the operator, each time:** restarting PostgreSQL or installing TimescaleDB on the live server; deleting any old
-table (`stage.acs_pums_record`, `fact.acs_bulk_estimate`, JSON stage tables) or the Parquet folder; deleting their files; spending money;
+**Approved 2026-12-23, no need to ask again:** delete `stage.acs_pums_record` and `fact.acs_bulk_estimate`, each only after (1) its replacement is loaded,
+(2) every row and value it holds is proven present in the replacement, and (3) a test restore from backup works. Record all three results in
+`docs/PROJECT-STATE.md` before the drop. If any check fails or cannot be run, keep the table and tell the operator.
+
+**Still needs a yes from the operator, each time:** restarting PostgreSQL or installing TimescaleDB on the live server; deleting the
+JSON stage tables or the Parquet folder; deleting their files; spending money;
 new accounts or keys; non-government or licensed sources; moving Docker (about 80 GB, needs downtime).
 
 ## 3. Rules that are easy to miss
@@ -53,7 +57,7 @@ new accounts or keys; non-government or licensed sources; moving Docker (about 8
 ### Code
 - `main` holds everything through #278, including all of Gemini's work: #277 (bill citations as a table, faster explorer), #279 (state
   legislator, governor and state bill pages) and #280 (individual donations, Parquet).
-- `feat/pums-typed` (survey selection fix, seven missing years, `files.py`) goes in by its own PR.
+- #281 to #282 are merged. #284 (whole-country downloads, extra datasets, alert webhook) merges by unit `od-merge-284`.
 - **Folders:** work in `~/workspace/opendiscourse` on a branch, merge by PR, then go back to `main` before stopping, because the scheduled jobs run from it.
   Remaining worktrees only carry running loads; remove each when its load ends: `od-wt-loads` (lobbying, bill text), `od-wt-cbp` (`od-bills-retry`),
   `od-wt-pac-fix` (Census downloads), `od-wt-govinfo-fix` (its `.venv` runs `od-pums-profile`).
@@ -63,7 +67,7 @@ new accounts or keys; non-government or licensed sources; moving Docker (about 8
 - Award totals for 2007-2011 and 2021: unit `od-award-totals` writes `meta/award-totals.txt`; compare with USAspending (contracts plus IDVs) and
   add those years to the `awards-match-publisher` check.
 - A macOS check that "fails" with zero steps means GitHub had no free machine: rerun it.
-- Older open PRs #107, #123, #128, #129, #258 and many unmerged `origin/archive`, `docs` branches: review, salvage or close.
+- Older open PRs #107, #129, #258 and many unmerged `origin/archive`, `docs` branches: review, salvage or close.
 
 ### Running loads (user services; `journalctl --user -u NAME -o cat -n 5`)
 | Unit | Doing | Runs from |
@@ -98,7 +102,7 @@ A new migration on the live database must also be copied, untracked, into `od-wt
 - **Read `docs/superpowers/specs/2026-12-23-census-overhaul-design.md` first.** Approved 2026-12-23 with one condition: the
   whole country and every record, never a part or a sample (hard rule in `AGENTS.md`). It widens this item to all Census data: every area level and table, the housing survey (downloaded, never loaded) and the 2000/2010 censuses.
 - Unit `od-census-areas` downloads every ACS area release 2009-2024 (script `meta/census-areas.sh`). After it: load all of 2022 first.
-- Proof that state files repeat the national file: unit `od-pums-dup`, results in `meta/pums/dup-results.txt`.
+- **Proven 2026-12-23:** state files hold exactly the same records as the national file in all 34 pairs (every year that has both, 2005-2024). Load the national files plus Puerto Rico.
 - Already downloaded: national and Puerto Rico files for 2000-2024 except 2020, and the dictionaries. Helpers saved in
   `~/workspace/data-lake/opendiscourse/meta/pums/` (`prof.py`, `typed.py`, `hdr.py`, `dict/`). Profiles are JSON, `{year}_{p|h}.json` in `meta/pums/prof/`:
   per column non-blank count, not-plain-integer count, not-a-number count, min, max, longest, shortest, example.
@@ -112,7 +116,7 @@ A new migration on the live database must also be copied, untracked, into `od-wt
 - Verify: row counts per file; every value rebuilt and compared; weighted population against the publisher's yearly estimate as a data check.
 - The 5-year files (about 770 GB as CSV) are downloaded and not loaded. They mostly repeat the 1-year records; 2020 responses exist only
   there. Recommend loading the 2020 records only, and ask if more is wanted.
-- Then ask before dropping the old table. It should go from 286 GB to an estimated 18 GB compressed, plus the added years.
+- Then drop the old table once the three checks in section 2 pass. It should go from 286 GB to an estimated 18 GB compressed, plus the added years.
 
 ### 5.2 FEC individual donations in PostgreSQL
 - Keep from Phase 10C: `FecBulkClient`, the connector's download and resume code, `mart_member_fec_committees` (6,277 rows, 1,534 members), the

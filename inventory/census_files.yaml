@@ -1,4 +1,4 @@
-# Whole national file sets from official publishers. `research-db download-census PRODUCT --year N` keeps every file.
+# Whole national file sets: the Census Bureau, plus BEA and FHFA figures for the same places. `research-db download-census PRODUCT --year N` keeps every file.
 # expect: patterns that must each match a file, or the download is refused.
 # state_pattern: for sets published one file per state; all fifty states and DC must be listed.
 # files: exact file names when a publisher has no folder page. each_subfolder: read every folder inside, one per state.

@@ -95,5 +95,5 @@ guess until the pilot. Free now: 937 GB, floor 300 GB. Replacing the two old tab
 which replaces the half-complete 2021-2024 set. It refuses a folder that leaves out any part of the country.
 
 ## Needs the operator
-- Dropping `stage.acs_pums_record` and `fact.acs_bulk_estimate`, each only after its proof.
+- Nothing more for dropping `stage.acs_pums_record` and `fact.acs_bulk_estimate`: approved 2026-12-23, each only after its proof and a test restore.
 - A PostgreSQL restart to install compression.
