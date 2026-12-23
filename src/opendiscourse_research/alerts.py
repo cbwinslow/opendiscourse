@@ -1,11 +1,16 @@
-"""Alert hook for command-center anomalies: file and log first, email/webhook later.
+"""Alert hook for command-center anomalies: file, log and optional webhook.
 
 ``run_alerts`` compares the current anomaly list with the set already active in a
 small state file and appends one JSON line per change to the alert file: ``fired``
 when an anomaly first appears and ``resolved`` when it no longer appears. Each change
 is also written to the telemetry log as an ``alert`` event. Writes are serialized with
 a file lock and the state is replaced atomically, so two checks cannot double-alert.
-A file problem is returned in ``error`` and never raised into a monitoring command.
+
+When a webhook URL is given, changed records are also POSTed as JSON. Delivery is
+at-least-once: a failed batch is kept in the state file and retried on the next check.
+A file or webhook problem is returned in ``error`` / ``delivery.error`` and never raised
+into a monitoring command. The webhook URL itself (often a secret token in its path)
+is never stored or logged; only its host is reported.
 """
 
 from __future__ import annotations
@@ -16,8 +21,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import httpx
+
 from .file_lock import lock_exclusive, unlock
 from .telemetry import emit, log_file, redact
+
+WEBHOOK_TIMEOUT = 10.0
+MAX_PENDING = 500
 
 
 def default_alert_file() -> Path:
@@ -50,24 +60,38 @@ def alert_key(anomaly: dict[str, Any]) -> str:
     return f"{kind}:{ident}"
 
 
-def _read_state(path: Path) -> tuple[dict[str, dict[str, Any]], str | None]:
-    """Active anomalies from the state file; a missing file is empty, a bad one is reported."""
+def _read_state(path: Path) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]], str | None]:
+    """Active anomalies and undelivered webhook records; a missing file is empty."""
     if not path.exists():
-        return {}, None
+        return {}, [], None
     try:
         loaded = json.loads(path.read_text(encoding="utf-8"))
         active = loaded.get("active")
         if not isinstance(active, dict):
             raise ValueError("active is not a mapping")
-        return active, None
+        pending_raw = loaded.get("pending", [])
+        if isinstance(pending_raw, list):
+            pending = [dict(item) for item in pending_raw if isinstance(item, dict)]
+            warning = None
+        else:
+            pending = []
+            warning = "alert state pending queue malformed; discarded"
+        return active, pending, warning
     except (OSError, ValueError) as exc:
-        return {}, f"alert state unreadable ({exc}); treating current anomalies as new"
+        return {}, [], f"alert state unreadable ({exc}); treating current anomalies as new"
 
 
-def _write_state(path: Path, active: dict[str, dict[str, Any]]) -> None:
+def _write_state(
+    path: Path,
+    active: dict[str, dict[str, Any]],
+    pending: list[dict[str, Any]],
+) -> None:
     """Replace the state file atomically so a crash cannot leave a half-written file."""
     temp = path.with_name(path.name + ".tmp")
-    temp.write_text(json.dumps({"active": active}, indent=2, sort_keys=True), encoding="utf-8")
+    temp.write_text(
+        json.dumps({"active": active, "pending": pending}, indent=2, sort_keys=True),
+        encoding="utf-8",
+    )
     os.replace(temp, path)
 
 
@@ -86,22 +110,77 @@ def _event(
     }
 
 
-def run_alerts(report: dict[str, Any], alert_file: Path, *, now: datetime | None = None) -> dict[str, Any]:
-    """Compare current anomalies with the active set; record new and resolved alerts.
+def webhook_host(url: str) -> str | None:
+    """Host of a webhook URL for reporting; the path and query are never kept."""
+    try:
+        return httpx.URL(url).host or None
+    except (httpx.InvalidURL, ValueError):
+        return None
+
+
+def webhook_payload(records: list[dict[str, Any]]) -> dict[str, Any]:
+    """JSON body POSTed to the alert webhook: counts plus the redacted records."""
+    return {
+        "source": "opendiscourse",
+        "event": "command-center-alert",
+        "fired": sum(1 for item in records if item.get("action") == "fired"),
+        "resolved": sum(1 for item in records if item.get("action") == "resolved"),
+        "alerts": records,
+    }
+
+
+def _post_webhook(
+    url: str, payload: dict[str, Any], *, timeout: float = WEBHOOK_TIMEOUT
+) -> tuple[bool, int | None, str | None]:
+    """POST one JSON batch; return ``(ok, status, error)`` without exposing the URL."""
+    try:
+        with httpx.Client(timeout=timeout, follow_redirects=False) as client:
+            response = client.post(url, json=payload)
+    except httpx.TimeoutException:
+        return False, None, "webhook timed out"
+    except httpx.HTTPError as exc:
+        return False, None, f"webhook request failed ({type(exc).__name__})"
+    except (httpx.InvalidURL, ValueError):
+        return False, None, "webhook URL is invalid"
+    status = response.status_code
+    if 200 <= status < 300:
+        return True, status, None
+    return False, status, f"webhook returned HTTP {status}"
+
+
+def run_alerts(
+    report: dict[str, Any],
+    alert_file: Path,
+    *,
+    now: datetime | None = None,
+    webhook_url: str | None = None,
+) -> dict[str, Any]:
+    """Compare current anomalies with the active set; record and optionally deliver changes.
 
     Appends one JSON line per change (``action`` is ``fired`` or ``resolved``) to
     ``alert_file`` and emits the same change as an ``alert`` event to the telemetry
-    log. Returns ``file``, ``new``, ``resolved``, ``error`` and ``warning``.
+    log. With ``webhook_url``, changed records are POSTed as JSON; a failed batch is
+    queued in the state file and retried on the next check. Returns ``file``, ``new``,
+    ``resolved``, ``error``, ``warning`` and ``delivery``.
     """
     now = now or datetime.now(UTC)
     stamp = now.isoformat()
     alert_file = Path(alert_file)
+    webhook_url = (webhook_url or "").strip() or None
+    delivery: dict[str, Any] = {
+        "url_host": webhook_host(webhook_url) if webhook_url else None,
+        "sent": 0,
+        "pending": 0,
+        "status": None,
+        "error": None,
+    }
     result: dict[str, Any] = {
         "file": str(alert_file),
         "new": [],
         "resolved": [],
         "error": None,
         "warning": None,
+        "delivery": delivery,
     }
     current: dict[str, dict[str, Any]] = {}
     for anomaly in report.get("anomalies", []):
@@ -113,7 +192,7 @@ def run_alerts(report: dict[str, Any], alert_file: Path, *, now: datetime | None
             lock_exclusive(lock_handle)
             try:
                 state_path = state_file(alert_file)
-                active, warning = _read_state(state_path)
+                active, pending, warning = _read_state(state_path)
                 result["warning"] = warning
                 records: list[dict[str, Any]] = []
                 new_active = dict(active)
@@ -162,7 +241,23 @@ def run_alerts(report: dict[str, Any], alert_file: Path, *, now: datetime | None
                             kind=record["kind"],
                             name=record["name"],
                         )
-                _write_state(state_path, new_active)
+                pending_queue = pending if webhook_url else []
+                to_deliver = [*pending_queue, *records]
+                if webhook_url and to_deliver:
+                    ok, status, error = _post_webhook(webhook_url, webhook_payload(to_deliver))
+                    delivery["status"] = status
+                    if ok:
+                        delivery["sent"] = len(to_deliver)
+                        pending_queue = []
+                    else:
+                        delivery["error"] = error
+                        if len(to_deliver) > MAX_PENDING:
+                            delivery["dropped"] = len(to_deliver) - MAX_PENDING
+                            pending_queue = to_deliver[-MAX_PENDING:]
+                        else:
+                            pending_queue = to_deliver
+                delivery["pending"] = len(pending_queue)
+                _write_state(state_path, new_active, pending_queue)
             finally:
                 unlock(lock_handle)
     except OSError as exc:

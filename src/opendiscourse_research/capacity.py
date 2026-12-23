@@ -47,7 +47,7 @@ def _probe_client() -> httpx.Client:
     return httpx.Client(
         timeout=_PROBE_TIMEOUT,
         follow_redirects=True,
-        headers={"User-Agent": "opendiscourse-research/0.1"},
+        headers={"User-Agent": "research-db/0.1"},
     )
 
 

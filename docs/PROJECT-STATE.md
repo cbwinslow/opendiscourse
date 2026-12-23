@@ -1,5 +1,24 @@
 # Project state and handoff
 
+**Extra national datasets, price rule removed, one working folder (2026-12-23).** `research-db download-census` now also keeps poverty and income
+(SAIPE), health insurance (SAHIE), building permits, county population by age and race, state and local government finances, the voting survey, BEA
+regional income and output, and the FHFA house price index. Files only; no loaders yet. The ban on market-price data came from an AI review of
+2026-09-14, not from the operator, who removed it. Work now happens in the main checkout; finished worktrees and branches were removed.
+
+**Alert webhook delivery added (2026-12-20).**
+- `research-db runs alert` can POST each changed batch as JSON to `ALERT_WEBHOOK_URL` (optional; `.env` or the
+  environment). The body has `source` (`opendiscourse`), `event` (`command-center-alert`), `fired`, `resolved` and
+  `alerts` (the same redacted records written to the alert file). Nothing is sent when no alert changed. The URL
+  (which often holds a secret token) is never stored or logged; output reports only its host.
+- Delivery is at-least-once: a failed POST (non-2xx, timeout, transport error) leaves the batch in
+  `<file>.state.json` under `pending` and retries it on the next check, while the local alert file and active set
+  are still updated. `runs alert` exits nonzero while delivery is failing. Requests time out after 10 seconds; the
+  pending queue keeps the newest 500 changes and reports any dropped older ones.
+- Tests: `tests/test_alerts.py` covers payload/host-only reporting, no POST when nothing changed, resolved
+  delivery, failure queue and retry, transport-error reporting without the URL, and the queue cap. Live smoke
+  with a local HTTP receiver: first run POSTed 8 fired records, second run sent nothing.
+- **Open:** email delivery (optional later). No webhook is configured on this host yet.
+
 **Census survey records were loaded twice, and seven years were missing (2026-12-23).** `stage.acs_pums_record` holds every 1-year PUMS
 record twice: Census publishes a national file and one file per state with the same rows (2005 and 2023 housing counts match exactly). No
 mart or report reads the table. Discovery now takes only the national and Puerto Rico files. It also gains 2000-2004 (listed by mistake as
@@ -266,8 +285,7 @@ index on `bill_id` (79 s as a view), so rebuild it after lobbying loads. `mart_m
 - `research-db runs alert [--days 30] [--file PATH] [--json]` is the file/log alert hook. It keeps the set of
   already-alerted anomalies in `<file>.state.json`, appends a JSON line only when an anomaly fires or resolves, and
   writes an `alert` event to the telemetry log; writes are locked and the state is replaced atomically. A file
-  failure is reported and exits nonzero; it never invents a partial alert. Email/webhook delivery is the later step.
-- **Open:** email/webhook alert delivery.
+  failure is reported and exits nonzero; it never invents a partial alert. Webhook delivery is in the block above.
 
 **Command-center checks scheduled (2026-12-20).**
 - Added Linux systemd user templates `scripts/ops/od-command-monitor.{service,timer}`: daily 06:30 UTC (plus up to

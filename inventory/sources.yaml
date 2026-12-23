@@ -132,6 +132,42 @@ providers:
         identifiers: [GEOID, NAICS, year]
         cadence: annual
         priority: 2
+      - id: census.saipe
+        title: Small Area Income and Poverty Estimates
+        access: Official Census file folders
+        client: httpx
+        grain: state, county and school district × year
+        identifiers: [state_fips, county_fips, school_district_id, year]
+        cadence: annual
+        priority: 1
+        notes: Whole national files kept by `research-db download-census`; not loaded yet.
+      - id: census.sahie
+        title: Small Area Health Insurance Estimates
+        access: Official Census file folders
+        client: httpx
+        grain: state and county × age, sex, race and income group × year
+        identifiers: [state_fips, county_fips, year]
+        cadence: annual
+        priority: 1
+        notes: Whole national files kept by `research-db download-census`; not loaded yet.
+      - id: census.building_permits
+        title: Building Permits Survey
+        access: Official Census file folders
+        client: httpx
+        grain: state, county and permit-issuing place × building size × year
+        identifiers: [state_fips, county_fips, place_fips, year]
+        cadence: annual
+        priority: 1
+        notes: Whole national files kept by `research-db download-census`; not loaded yet.
+      - id: census.cps_voting
+        title: Current Population Survey voting and registration supplement
+        access: Official Census file folders
+        client: httpx
+        grain: surveyed person × November election
+        identifiers: [HRHHID, HRHHID2, PULINENO, year]
+        cadence: annual
+        priority: 1
+        notes: Whole national files kept by `research-db download-census`; not loaded yet.
       - id: census.government_finance
         title: Census Government Finance
         access: API and bulk files
@@ -167,6 +203,20 @@ providers:
         identifiers: [TableName, LineCode, GeoFips, period]
         cadence: quarterly_or_annual
         priority: 1
+  - id: fhfa
+    name: Federal Housing Finance Agency
+    base_url: https://www.fhfa.gov/hpi/download
+    auth: none
+    datasets:
+      - id: fhfa.house_price_index
+        title: FHFA House Price Index
+        access: Official CSV and Excel files
+        client: httpx
+        grain: area × year, for census tracts, ZIP areas, counties, metro areas and states
+        identifiers: [tract, zip5, county_fips, cbsa, state, year]
+        cadence: annual
+        priority: 1
+        notes: Whole national files kept by `research-db download-census house_prices`; not loaded yet.
   - id: bls
     name: Bureau of Labor Statistics
     base_url: https://api.bls.gov/publicAPI/v2

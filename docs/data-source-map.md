@@ -137,4 +137,4 @@ identifier cross-references only.
    committee reports and recorded votes already in the BILLSTATUS record.
 4. FEC linkage files, then CREC, CHRG and CRPT evidence packages.
 
-Not in scope: news, stock and market-price domains, opaque corruption scores (SPEC non-goals).
+Not in scope: news, opaque corruption scores (SPEC non-goals).

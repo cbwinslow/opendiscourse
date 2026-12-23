@@ -33,7 +33,7 @@ older history. See
 `../spec-fec-reproducible-ingest/coverage-and-grains.md` for the source-family
 scope and completion contract.
 
-**Not in grain:** donor-as-`core.person`; stock prices; corruption
+**Not in grain:** donor-as-`core.person`; corruption
 scores. A later disclosure may reference `core.instrument` without FEC
 itemized rows.
 

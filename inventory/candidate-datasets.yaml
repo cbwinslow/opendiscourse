@@ -28,7 +28,7 @@ candidates:
   - {id: legiscan.bulk, domain: states, what: "state bills next to the OpenStates dump", key: legiscan id, verify: [licence, key]}
   - {id: gdelt.statement_evidence, domain: evidence, what: "evidence that a statement was reported (link plus short quote)", key: url, verify: [policy: lower trust, never a news product]}
 excluded:
-  - {id: markets.prices, reason: "AGENTS.md: no market-price data"}
-  - {id: markets.indices, reason: "AGENTS.md: no market-price data"}
+  - {id: markets.prices, reason: "allowed since 2026-12-23; no source with suitable licence terms chosen yet"}
+  - {id: markets.indices, reason: "allowed since 2026-12-23; no source with suitable licence terms chosen yet"}
   - {id: news.articles, reason: "AGENTS.md: no news product"}
   - {id: votesmart_ballotpedia_cspan, reason: "identifier cross-references only, not datasets"}

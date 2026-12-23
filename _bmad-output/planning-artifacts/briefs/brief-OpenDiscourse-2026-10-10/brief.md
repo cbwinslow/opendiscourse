@@ -62,7 +62,7 @@ positions over time with flagged reversals; each with its inputs one click away.
    language-model extraction is added once its accuracy has been measured.
 
 ## Non-goals (for now)
-Market-price data; news as an editorial product; automatic "truth" verdicts; voter-facing app;
+News as an editorial product; automatic "truth" verdicts; voter-facing app;
 claims of intent about a person; local-government officials and courts (until a source is chosen); any ingest of data that cannot be tied to a source.
 
 ## Success signals

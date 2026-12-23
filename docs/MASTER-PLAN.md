@@ -44,7 +44,7 @@ is process: no source was ever planned for its full history up front.
    spans, errors, durations and anomalies.
 7. **Plan, then batch.** Research and charter first (one document per wave), then build the wave's sources in
    parallel where files do not overlap, then verify against the publisher, then record.
-8. **Honesty rules unchanged.** No fabricated data; unverified stays labelled; no market prices or news product;
+8. **Honesty rules unchanged.** No fabricated data; unverified stays labelled; no news product;
    no name-matching of people; no opaque scores or verdict labels.
 
 ## 3. Dataset charter (one per source, written before code)
@@ -126,7 +126,7 @@ licence is read and approved; state campaign finance; local bodies.
 
 **Wave 8, courts.** CourtListener bulk (opinions, dockets, citations, judges), Supreme Court Database, FJC.
 
-Excluded by standing rule: market prices, news product, opaque scores.
+Excluded by standing rule: news product, opaque scores.
 
 ## 7. Command center (observability track, built in Wave 0, used by all)
 
@@ -140,8 +140,8 @@ refresh cadence. Alert hook (file/log first, email/webhook later). Reuses the te
 
 **Status (2026-12-20):** built — `ingest.command_run`/`ingest.span` with `runs list|errors|slowest|show|anomalies|status|alert|prune`,
 `od-command-monitor.timer` installed and enabled on the server running alert, status and prune daily, and automatic
-SQL-batch spans (`executemany`, `COPY`, single statements over 1,000 rows). Still open: alert delivery beyond file/log
-(email/webhook later).
+SQL-batch spans (`executemany`, `COPY`, single statements over 1,000 rows), and optional JSON webhook delivery for
+alert changes. Still open: email alert delivery.
 
 ## 8. Reporting and research tools (after the data, but designed now)
 

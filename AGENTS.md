@@ -38,7 +38,7 @@ Start from `_bmad-output/specs/spec-opendiscourse/SPEC.md` and
   (coverage, licence, size) and a capacity preview. `inventory/dataset-roadmap.yaml`
   still marks rows `slice_proven`/`epic7`; change a row's gate only in the story that
   opens that source.
-- No market-price data and no news product. Members' STOCK Act trades and other
+- No news product. Members' STOCK Act trades and other
   required disclosures are an allowed source domain. GDELT/news is allowed only as
   evidence that a statement was reported (link plus short quote, lower trust).
   Report cards are derived `mart` outputs over evidence-backed `core`/`fact` rows,
@@ -63,7 +63,7 @@ Supersedes the story-by-story habit. Plan: `docs/MASTER-PLAN.md`; decision: `doc
   at least 300 GB free on the data volume after load, licence terms read and noted, resumable download, evidence retained.
   Ask the operator for: non-government or licensed sources (DIME, LegiScan, OpenSecrets, commercial), data-use agreements,
   paid tiers or new keys, anything over 100 GB per source, or anything that would breach the free-space floor.
-  Name-matching, secrets, market prices, news product, opaque scores remain forbidden.
+  Name-matching, secrets, news product, opaque scores remain forbidden.
 - **One database.** PostgreSQL holds everything (operator, 2026-12-23); no Parquet tier, ClickHouse or DuckDB store. DuckDB may be
   used inside a loader. Do not add new JSON-per-row stage tables for tabular files: use typed columns. Large yearly tables will use
   TimescaleDB compression as designed in `docs/superpowers/specs/2026-12-23-postgres-only-storage-design.md`.
@@ -74,6 +74,21 @@ Supersedes the story-by-story habit. Plan: `docs/MASTER-PLAN.md`; decision: `doc
 - **A stranger can rebuild it.** Each source ships its connector, charter, tests and a `bootstrap` profile entry with a size preview.
 - **Use the tools.** Use the project skills and review skills (`code-review`, `pr-gatekeeper`, `silent-failure-hunter`) and search
   GitHub/publisher docs for maintained code before writing acquisition code; record the decision in `reuse.md`.
+
+## Hard rule: full coverage, always (operator, 2026-12-23)
+
+**Load the whole country and every record. Never a part of it, never a sample.** This overrides speed, size and convenience.
+
+- Every source covers all states, DC, the territories the publisher includes, every area at every level it publishes, every person, home,
+  business or filing in the file, every table, every column and every year. Census data means all of the nation's areas.
+- The list is not exhaustive: it applies to whatever a source counts. Nothing is dropped without a stated reason.
+- A sample or a small state is allowed only to test code. It is never loaded as the dataset, and never called done.
+- Do not narrow a source to save time, space or tokens. If something cannot be loaded, stop and tell the operator what and why.
+- Compare what we hold with the publisher's own list of files, areas and rows before calling a source complete, and add that comparison to
+  `inventory/checks.yaml`. Counting only our own files hides what was never fetched: in 2026-12 half of the ACS tables were missing that way.
+- Remove a repeated copy only after proving, record by record, that the kept copy holds everything. If two versions differ, keep the fuller
+  one and load whatever only the other has.
+- Load as published first. Recodes, totals, labels and joins are views or separate tables.
 
 ## What this project is for (operator, 2026-12-22)
 

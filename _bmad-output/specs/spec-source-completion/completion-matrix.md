@@ -49,7 +49,7 @@ This table tracks completion debt across the programme; it is **not** the agent 
 | Epic-7 deferred | Elections, FBI crime, FEC-native expansion | Epic 7 explicitly opened; applicable identity/source prerequisites complete. |
 | Approved strict-gated programme | FEC canonical facts, OpenStates promotion, campaign joins | Follow the FEC/OpenStates specifications: pilot and model gates first; each transfer batch needs capacity approval/reconciliation; joins wait for their reviewed identifier contract. |
 | Catalogued only | Congress.gov amendments/reports/meetings/nominations, GovInfo PLAW/CREC/CHRG/CRPT, CourtListener, regulations | A bounded user research question and source-specific completion spec. |
-| Prohibited now | News, stock prices, opaque corruption scores, mixed Epstein collection | Remain out of product scope or on legal/sensitivity hold; no ingestion from legacy storage. |
+| Prohibited now | News, opaque corruption scores, mixed Epstein collection | Remain out of product scope or on legal/sensitivity hold; no ingestion from legacy storage. |
 
 ## Tracker repair checklist
 

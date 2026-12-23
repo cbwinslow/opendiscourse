@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import re
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from hashlib import sha256
 from html.parser import HTMLParser
@@ -61,6 +63,75 @@ def census_directory_links(index_url: str, html: str) -> list[str]:
             if href not in {"../", "./"} and urljoin(index_url, href).startswith("https://www2.census.gov/")
         }
     )
+
+
+@dataclass(frozen=True)
+class DirectoryEntry:
+    """One file in a publisher folder; ``bytes`` is the listing's rounded size."""
+
+    name: str
+    url: str
+    bytes: int | None
+
+
+_LISTING_ROW = re.compile(r'href="([^"?/][^"]*)"(.*?)(?=<tr|</table|$)', re.DOTALL)
+_LISTING_SIZE = re.compile(r">\s*([\d.]+)\s*([KMG]?)\s*<")
+
+
+def directory_entries(index_url: str, html: str) -> list[DirectoryEntry]:
+    """Files (not folders) in an Apache folder page with their listed sizes."""
+    entries = []
+    for name, rest in _LISTING_ROW.findall(html):
+        url = urljoin(index_url, name)
+        if name.endswith("/") or "/" in name or not url.startswith(index_url):
+            continue
+        size = _LISTING_SIZE.search(rest)
+        scale = {"": 1, "K": 1 << 10, "M": 1 << 20, "G": 1 << 30}
+        entries.append(DirectoryEntry(name, url, int(float(size[1]) * scale[size[2]]) if size else None))
+    return entries
+
+
+PAUSE_SECONDS = 0.5
+BUSY = frozenset({408, 429, 500, 502, 503, 504})
+
+
+def _polite(method: str, url: str, *, tries: int = 7, sleep: Callable[[float], None] = time.sleep) -> httpx.Response:
+    """One request at a gentle pace; when the server says it is busy, wait as long as it asks and try again."""
+    for attempt in range(1, tries + 1):
+        sleep(PAUSE_SECONDS)
+        with client() as http:
+            response = http.request(method, url)
+        if response.status_code not in BUSY or attempt == tries:
+            response.raise_for_status()
+            return response
+        asked = response.headers.get("retry-after", "")
+        sleep(min(float(asked) if asked.isdigit() else 5.0 * 2 ** (attempt - 1), 300.0))
+    raise AssertionError("unreachable")
+
+
+def list_directory(index_url: str) -> list[DirectoryEntry]:
+    """Read one official folder page; an unexpected page is an error, never an empty folder."""
+    response = _polite("GET", index_url)
+    entries = directory_entries(index_url, response.text)
+    if not entries:
+        raise ValueError(f"no files listed at {index_url}")
+    return entries
+
+
+def list_folders(index_url: str) -> list[str]:
+    """Addresses of the folders inside an official folder, for sets published one folder per state."""
+    response = _polite("GET", index_url)
+    found = [urljoin(index_url, n) for n in re.findall(r'href="([^"?/:]+/)"', response.text)]
+    if not found:
+        raise ValueError(f"no folders listed at {index_url}")
+    return found
+
+
+def remote_entry(url: str) -> DirectoryEntry:
+    """One named file with the size its server reports."""
+    response = _polite("HEAD", url)
+    size = response.headers.get("content-length")
+    return DirectoryEntry(url.rsplit("/", 1)[-1], url, int(size) if size else None)
 
 
 @dataclass(frozen=True)

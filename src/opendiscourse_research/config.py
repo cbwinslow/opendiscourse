@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     # downloads. Never required; unset means every source is fetched from its
     # official endpoint into DATA_ROOT. Env var: LEGACY_LAKE_ROOT.
     legacy_lake_root: str | None = None
+    # Optional: POST command-center alert changes as JSON to this webhook URL.
+    # The URL often contains a secret token, so it is never logged or stored.
+    alert_webhook_url: str | None = None
 
     @field_validator("data_root", mode="after")
     @classmethod

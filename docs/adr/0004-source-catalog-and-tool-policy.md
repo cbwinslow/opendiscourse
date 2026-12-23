@@ -49,8 +49,8 @@ build is the **votes Connector**, not a new domain. Additions proposed by the re
 covers yet (lobbying via LDA.gov, federal spending via USAspending, SAM.gov, Federal Register,
 Regulations.gov and eCFR, courts, and the health, education, environment, energy, agriculture,
 disaster and transport outcome sources) enter the catalog as `candidate` with gate `later`; the
-operator ranks them and a SPEC change opens each. SEC Form 4, 13F and market prices stay
-`out_of_scope` (stocks are a non-goal).
+operator ranks them and a SPEC change opens each. SEC Form 4, 13F and market prices
+are allowed candidates since 2026-12-23 (the operator removed the ban).
 
 **5. Tool decisions.**
 
