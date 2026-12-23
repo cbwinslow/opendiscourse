@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from datetime import date
 
 import httpx
@@ -116,10 +117,31 @@ def test_unusable_head_answers_fail_closed(headers: dict[str, str]) -> None:
         _client(_Script({url: [{"headers": headers}]})).roll_info(2005, 100)
 
 
-def test_a_404_means_the_clerk_does_not_publish_it() -> None:
-    url = roll_url(2005, 700)
-    with pytest.raises(ClerkNotFound):
-        _client(_Script({url: [{"status": 404}]})).roll_info(2005, 700)
+OLD, NEW = roll_url(2026, 330), "https://clerk.house.gov/evs/2026/roll330.xml"
+
+
+def _roll_file(number: int, year: int) -> bytes:
+    return f"<v><rollcall-num>{number}</rollcall-num><action-date>1-Dec-{year}</action-date></v>".encode()
+
+
+def test_a_roll_missing_at_the_old_address_is_taken_from_the_current_one() -> None:
+    content = _roll_file(330, 2026)
+    info = _client(_Script({OLD: [{"status": 404}], NEW: [{"content": content}]})).roll_info(2026, 330)
+    assert (info.url, info.size) == (NEW, len(content))
+    assert info.last_modified == "sha256:" + hashlib.sha256(content).hexdigest()
+
+
+def test_an_error_page_or_404_at_both_addresses_means_not_published() -> None:
+    for answer in ({"content": b"<xml>Error sanitizing file</xml>"}, {"status": 404}):
+        with pytest.raises(ClerkNotFound):
+            _client(_Script({OLD: [{"status": 404}], NEW: [answer]})).roll_info(2026, 330)
+
+
+def test_the_wrong_roll_at_the_current_address_is_an_error_not_a_match() -> None:
+    for wrong in (_roll_file(331, 2026), _roll_file(330, 2025)):
+        with pytest.raises(ClerkError, match="not 330 of 2026") as caught:
+            _client(_Script({OLD: [{"status": 404}], NEW: [{"content": wrong}]})).roll_info(2026, 330)
+        assert not isinstance(caught.value, ClerkNotFound)
 
 
 def test_a_server_error_is_retried_once_then_reported() -> None:

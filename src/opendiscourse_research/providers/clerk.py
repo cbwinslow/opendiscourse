@@ -10,11 +10,15 @@ Read-only, unauthenticated lookups against ``clerk.house.gov/evslegacy``:
 The XML itself is downloaded by the Connector through ``ingestion.bulk.download``, so it lands in
 ``DATA_ROOT`` as a retained artifact. Everything is paced and retried once on transport errors, 429
 and 5xx; anything else raises :class:`ClerkError` so a caller never mistakes a failure for "no data".
-A 404 raises :class:`ClerkNotFound`: the Clerk does not publish that file.
+A 404 is looked up once more at the Clerk's current address, ``clerk.house.gov/evs``, which held rolls
+330 and 331 of 2026 while ``evslegacy`` did not. That address answers 200 with an error page for a file
+that does not exist and sends no Last-Modified, so the file counts only when it names the requested roll
+and year, and its checksum stands in for the date. If it is not there either, :class:`ClerkNotFound`.
 """
 
 from __future__ import annotations
 
+import hashlib
 import re
 import time
 from collections.abc import Callable
@@ -30,6 +34,9 @@ USER_AGENT = "opendiscourse-research/0.1 (House votes connector; polite, resumab
 PACE_SECONDS = 0.25
 LIST_URL = HOUSE_ROOT + "/{year}/{page}"
 ROLL_URL = HOUSE_ROOT + "/{year}/roll{number:03d}.xml"
+CURRENT_ROLL_URL = "https://clerk.house.gov/evs/{year}/roll{number:03d}.xml"
+_ROLL_IN_FILE = re.compile(rb"<rollcall-num>\s*(\d+)\s*</rollcall-num>")
+_YEAR_IN_FILE = re.compile(rb"<action-date>[^<]*-(\d{4})\s*</action-date>")
 _LIST_PAGE = re.compile(r'href="(ROLL_\d+\.asp)"', re.IGNORECASE)
 _ROLL_LINK = re.compile(r"year=(\d{4})&(?:amp;)?rollnumber=(\d+)", re.IGNORECASE)
 
@@ -108,7 +115,10 @@ class ClerkHouseVotes:
     def roll_info(self, year: int, number: int) -> RemoteRoll:
         """Size and ``Last-Modified`` of one file. Unknown size fails closed."""
         url = roll_url(year, number)
-        headers = self._client.request("HEAD", url).headers
+        try:
+            headers = self._client.request("HEAD", url).headers
+        except ClerkNotFound:
+            return self._current_roll(year, number)
         length, modified = headers.get("content-length", ""), headers.get("last-modified")
         kind = headers.get("content-type", "")
         if not length.isdigit() or int(length) == 0 or not modified:
@@ -119,3 +129,14 @@ class ClerkHouseVotes:
         if "xml" not in kind.lower():
             raise ClerkError(f"{url}: expected XML, the server sent {kind!r}")
         return RemoteRoll(year, number, url, int(length), modified)
+
+    def _current_roll(self, year: int, number: int) -> RemoteRoll:
+        """The same roll at the Clerk's current address, accepted only if the file says it is that roll."""
+        url = CURRENT_ROLL_URL.format(year=year, number=number)
+        content = self._client.request("GET", url).content
+        roll, held = _ROLL_IN_FILE.search(content), _YEAR_IN_FILE.search(content)
+        if not roll or not held:
+            raise ClerkNotFound(f"{url}: no roll call in the answer, and the older address has no such file")
+        if (int(held[1]), int(roll[1])) != (year, number):
+            raise ClerkError(f"{url}: the file is roll {int(roll[1])} of {int(held[1])}, not {number} of {year}")
+        return RemoteRoll(year, number, url, len(content), f"sha256:{hashlib.sha256(content).hexdigest()}")
