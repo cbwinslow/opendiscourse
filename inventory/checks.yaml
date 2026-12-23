@@ -93,3 +93,20 @@ checks:
                FROM fact.federal_award_year GROUP BY 1, 2)
       SELECT p.year || ' ' || p.family AS item, round(h.billions, 2) || ' held, ' || p.billions || ' published' AS detail
       FROM published p JOIN held h USING (year, family) WHERE abs(h.billions / p.billions - 1) > 0.01 ORDER BY 1
+  - id: survey-records-complete
+    dataset: census.acs_housing_archive
+    title: Census survey records hold every year since 2000, with as many people and homes as the publisher counts (its counts exist for 2017-2024)
+    sql: |
+      WITH held AS (SELECT survey_year, record_type, sum(record_count) AS n FROM fact.acs_pums_file GROUP BY 1, 2),
+      published (year, record_type, n) AS (VALUES (2017,'housing',1536838), (2017,'person',3211012), (2018,'housing',1555095), (2018,'person',3242656), (2019,'housing',1564467), (2019,'person',3267373), (2021,'housing',1576243), (2021,'person',3278508), (2022,'housing',1628762), (2022,'person',3402322), (2023,'housing',1636957), (2023,'person',3433236), (2024,'housing',1648345), (2024,'person',3448793))
+      SELECT y || ' ' || k AS item, 'not loaded' AS detail FROM generate_series(2000, 2024) y CROSS JOIN (VALUES ('housing'), ('person')) t (k)
+      WHERE EXISTS (SELECT 1 FROM held) AND NOT EXISTS (SELECT 1 FROM held WHERE survey_year = y AND record_type = k)
+      UNION ALL SELECT p.year || ' ' || p.record_type, h.n || ' held, ' || p.n || ' published' FROM published p JOIN held h ON h.survey_year = p.year AND h.record_type = p.record_type WHERE h.n <> p.n
+      ORDER BY 1
+  - id: survey-records-match-publisher
+    dataset: census.acs_housing_archive
+    title: People by sex and age, and homes by ownership, add up to the publisher's own totals for every state (none published for 2000-2002 and 2020)
+    slow: true
+    sql: |
+      SELECT survey_year || ' ' || state_fips || ' ' || characteristic AS item, held || ' held, ' || published || ' published' AS detail
+      FROM fact.acs_pums_control_comparison WHERE held <> published ORDER BY 1

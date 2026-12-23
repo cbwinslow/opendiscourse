@@ -1,4 +1,4 @@
-"""``research-db download-census``: list or keep a whole national Census file set."""
+"""``research-db download-census`` and ``load-survey-records``: whole national Census file sets."""
 
 from __future__ import annotations
 
@@ -40,3 +40,28 @@ def download_census(
     except Exception as exc:
         typer.secho(f"download-census failed: {exc} (a rerun continues where it stopped)", err=True, fg=typer.colors.RED)
         raise typer.Exit(1) from exc
+
+
+def load_survey_records(
+    year: int = typer.Option(..., "--year", help="Survey year, 2000-2024."),
+    reload: bool = typer.Option(False, "--reload", help="Replace a year that is already loaded."),
+) -> None:
+    """Load every person and home of one Census survey year, checked against the file and the publisher's totals.
+
+    Exit 2 means the year is loaded exactly as published but some of the publisher's own totals differ.
+    """
+    try:
+        from .ingestion.survey_records import SurveyRecordsConnector
+    except ModuleNotFoundError as exc:
+        typer.secho(f"load-survey-records needs {exc.name}; run `uv sync --extra ingest`", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    try:
+        with spinner(f"Loading survey records {year}") as update:
+            connector = SurveyRecordsConnector(year, reload=reload, report=update)
+            run_connector(connector)
+    except Exception as exc:
+        typer.secho(f"load-survey-records failed: {exc} (nothing was changed; downloaded files are kept)", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from exc
+    typer.echo(json.dumps(connector.result, default=str))
+    if connector.result.get("totals_that_differ"):
+        raise typer.Exit(2)

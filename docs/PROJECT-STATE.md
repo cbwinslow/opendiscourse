@@ -1,5 +1,12 @@
 # Project state and handoff
 
+**Census survey records as typed tables (2026-12-23).** `research-db load-survey-records --year N` loads every person and home of one ACS survey year into
+`fact.acs_pums_person` and `fact.acs_pums_housing` (315 and 283 published columns, one partition per year, migration `b3f8d1a6e247`), reads every value back and
+compares it with the file, and commits only if all match. The publisher's own state totals are loaded beside them (`fact.acs_pums_control_comparison`).
+**The design said 2020 had no one-year file; it does:** the Census Bureau published one with experimental weights. All 349,304 homes compared from the five-year
+file are in it with the same answers, and it has five more columns, so 2020 uses it for the states and the 2016-2020 file only for Puerto Rico.
+Guide: `docs/datasets/census.acs_housing_archive.md`. Not loaded yet: the 1996-1998 test counties and the housing survey. The old table stays until the three checks pass.
+
 **Extra national datasets, price rule removed, one working folder (2026-12-23).** `research-db download-census` now also keeps poverty and income
 (SAIPE), health insurance (SAHIE), building permits, county population by age and race, state and local government finances, the voting survey, BEA
 regional income and output, and the FHFA house price index. Files only; no loaders yet. The ban on market-price data came from an AI review of
