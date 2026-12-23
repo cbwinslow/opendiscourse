@@ -109,14 +109,23 @@ products:
   poverty_and_income:
     dataset: census.saipe
     title: Poverty and median income by state, county and school district
-    years: {from: 1997, to: 2024}
+    # Checked 2026-12-23: no folder for 1994, and the 1989 folder is empty.
+    years: {from: 1993, to: 2025, except: [1994]}
     folders:
-      - path: "programs-surveys/saipe/datasets/{year}/{year}-state-and-county/"
+      - from: 1996                # only one national file (with the states) was published for 1996
+        to: 1996
+        path: "programs-surveys/saipe/datasets/1996/1996-state-and-county/"
+        include: ['.*\.dat']
+        expect: ['est96us\.dat']
+      - except: [1996]
+        path: "programs-surveys/saipe/datasets/{year}/{year}-state-and-county/"
         include: ['.*\.(txt|dat)']
         expect: []
         state_pattern: 'est{yy}-?([a-z]{2})\.'
-      - path: "programs-surveys/saipe/datasets/{year}/{year}-school-districts/"
-        include: ['.*\.(txt|dat)']
+      - from: 1995                # no school district estimates for 1996 and 1998
+        except: [1996, 1998]
+        path: "programs-surveys/saipe/datasets/{year}/{year}-school-districts/"
+        include: ['.*\.(txt|dat)', 'revisions\.xls']
         expect: []
         state_pattern: 'sd{yy}-?([a-z]{2})\.'
   health_insurance:
@@ -151,7 +160,7 @@ products:
   government_finances:
     dataset: census.government_finance
     title: State and local government revenue, spending and debt, by government
-    years: {from: 1992, to: 2024}
+    years: {from: 1992, to: 2024, except: [2004]}   # Census keeps the 2004 files in the 2005 folder
     folders:
       - to: 2016
         path: "programs-surveys/gov-finances/datasets/{year}/public-use-datasets/"
@@ -161,6 +170,28 @@ products:
         path: "programs-surveys/gov-finances/tables/{year}/"
         include: ['.*']
         expect: ['{year}_Individual_Unit_Files?\.zip']
+  government_finances_history:
+    dataset: census.government_finance
+    title: Government finances, jobs and organisation, historical files (1900 to 2012)
+    years: [2012]                 # one undated folder; the newest year inside is 2012. About 4 GB, listed 2026-12-23
+    folders:
+      - path: "programs-surveys/gov-finances/datasets/historical/"
+        include: ['.*\.zip']
+        expect: ['_IndFin_1967-2012\.zip', '1900-1992 City Finance\.zip', '1900-1992 State Government Finance\.zip', 'County_Govt_Fin\.zip']
+  american_housing_survey:
+    dataset: census.acs_housing_archive
+    title: American Housing Survey, one record per home and person, national and metropolitan samples
+    # 2001 onward is kept by the archive download of the same dataset. The "Flat" and SAS files repeat these CSV files.
+    years: {from: 1973, to: 1999}
+    folders:
+      - except: [1982, 1984, 1986, 1988, 1990, 1992, 1994, 1996, 1998]   # metropolitan sample only
+        path: "programs-surveys/ahs/{year}/"
+        include: ['(?!.*Flat).*CSV\.zip', '.*(Labels|Specs|Topcodes|Specifications).*\.zip', '.*\.pdf']
+        expect: ['AHS {year} National PUF v[0-9.]+ CSV\.zip']
+      - except: [1973, 1997, 1999]                                       # national sample only
+        path: "programs-surveys/ahs/{year}/"
+        include: ['(?!.*Flat).*CSV\.zip', '.*(Labels|Specs|Topcodes|Specifications).*\.zip', '.*\.pdf']
+        expect: ['AHS {year} Metropolitan PUF v[0-9.]+ CSV\.zip']
   voting_survey:
     dataset: census.cps_voting
     title: Registration and turnout survey (Current Population Survey, November)

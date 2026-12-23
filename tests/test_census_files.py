@@ -55,6 +55,13 @@ def test_every_product_rule_applies_to_each_of_its_years() -> None:
             assert not any("{year}" in p or "{yy}" in p for f in folders for p in [*f["include"], *f["expect"], f["state_pattern"] or ""])
 
 
+def test_years_the_publisher_left_out_are_not_requested() -> None:
+    poverty = cf.products()["poverty_and_income"]
+    assert [len(poverty.folders_for(y)) for y in (1993, 1995, 1996, 1997, 1998, 2025)] == [1, 2, 1, 2, 1, 2]
+    assert 1994 not in poverty.years
+    assert 2004 not in cf.products()["government_finances"].years
+
+
 def test_older_and_newer_releases_use_their_own_folders() -> None:
     acs = cf.products()["acs5_areas"]
     assert any("5_year_entire_sf" in f["path"] for f in acs.folders_for(2020))
@@ -132,3 +139,33 @@ def test_a_busy_server_is_given_the_time_it_asks_for(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(census, "client", Client)
     assert census._polite("GET", BASE, sleep=waits.append).text == "ok"
     assert [w for w in waits if w != census.PAUSE_SECONDS] == [7.0, 10.0]
+
+
+def test_a_firewall_page_is_retried_and_then_named_as_the_cause(monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx
+
+    from opendiscourse_research.providers import census
+
+    pages = ["<title>Request Rejected</title>", "ok"]
+
+    class Client:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return None
+
+        def request(self, method: str, url: str) -> httpx.Response:
+            return httpx.Response(200, text=pages.pop(0) if len(pages) > 1 else pages[0], request=httpx.Request(method, url))
+
+    monkeypatch.setattr(census, "client", Client)
+    assert census._polite("GET", BASE, sleep=lambda _: None).text == "ok"
+    pages[:] = ["Request Rejected"]
+    with pytest.raises(ValueError, match="firewall rejected"):
+        census._polite("GET", BASE, tries=2, sleep=lambda _: None)
+
+
+def test_housing_survey_samples_follow_the_years_the_publisher_released() -> None:
+    survey = cf.products()["american_housing_survey"]
+    samples = {y: [f["expect"][0].split()[2] for f in survey.folders_for(y)] for y in (1973, 1982, 1995, 1999)}
+    assert samples == {1973: ["National"], 1982: ["Metropolitan"], 1995: ["National", "Metropolitan"], 1999: ["National"]}

@@ -101,8 +101,11 @@ def _polite(method: str, url: str, *, tries: int = 7, sleep: Callable[[float], N
         sleep(PAUSE_SECONDS)
         with client() as http:
             response = http.request(method, url)
-        if response.status_code not in BUSY or attempt == tries:
+        rejected = method == "GET" and "Request Rejected" in response.text[:2000]  # a firewall page sent as HTTP 200
+        if attempt == tries or not (rejected or response.status_code in BUSY):
             response.raise_for_status()
+            if rejected:
+                raise ValueError(f"the publisher's firewall rejected {url}")
             return response
         asked = response.headers.get("retry-after", "")
         sleep(min(float(asked) if asked.isdigit() else 5.0 * 2 ** (attempt - 1), 300.0))

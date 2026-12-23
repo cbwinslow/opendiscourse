@@ -1,5 +1,12 @@
 # Project state and handoff
 
+**Census download gaps closed (2026-12-23).** Government finance archives of 1992 and 1994-2000 are self-opening Windows files (`MZ` in front of a
+normal ZIP); `files.py` now reads them. Census has no 2004 finance folder: the 2004 files are in the 2005 folder, already kept. `download-census` also
+gains poverty and income for 1993, 1995, 1996 and 2025 (none published for 1994; the 1989 folder is empty; no school districts for 1996 and 1998; the 1996
+"unrevised" PDFs are left out because Census replaced them), and `government_finances_history`: 25 files, about 4 GB, 1900-2012.
+Also `american_housing_survey` 1973-1999 (about 370 MB; 2001-2023 were already kept): Census publishes a national or metropolitan sample, or both, every
+year except 2000, 2006 and even years after that. A firewall page ("Request Rejected", sent as a normal answer) is now retried slowly, then named as the cause.
+
 **Census survey records as typed tables (2026-12-23).** `research-db load-survey-records --year N` loads every person and home of one ACS survey year into
 `fact.acs_pums_person` and `fact.acs_pums_housing` (315 and 283 published columns, one partition per year, migration `b3f8d1a6e247`), reads every value back and
 compares it with the file, and commits only if all match. The publisher's own state totals are loaded beside them (`fact.acs_pums_control_comparison`).
