@@ -11,13 +11,15 @@ checks:
       GROUP BY chamber, roll_year, congress_session HAVING count(DISTINCT roll_number) <> max(roll_number) ORDER BY 1
   - id: votes-have-members
     dataset: congress.house_votes
-    title: Votes since 2001 say how each member voted
+    title: Votes since 2001 say how each member voted (not vacated votes, or quorum calls before 2003, which print surnames only)
     severity: warning
     slow: true
     sql: |
       SELECT v.chamber || ' ' || v.roll_year AS item, count(*) || ' votes without member positions' AS detail
       FROM core.roll_call v WHERE v.jurisdiction = 'us' AND v.chamber IN ('house', 'senate') AND v.roll_year >= 2001
-        AND v.vote_kind IS DISTINCT FROM 'quorum' AND (SELECT 1 FROM fact.member_vote m WHERE m.roll_call_id = v.roll_call_id LIMIT 1) IS NULL
+        AND coalesce(v.vote_description, '') NOT ILIKE '%vacated by unanimous consent%'
+        AND NOT (v.roll_year < 2003 AND coalesce(v.vote_type, '') = 'QUORUM')
+        AND (SELECT 1 FROM fact.member_vote m WHERE m.roll_call_id = v.roll_call_id LIMIT 1) IS NULL
       GROUP BY v.chamber, v.roll_year ORDER BY 1
   - id: current-members
     dataset: congress.legislators
@@ -82,11 +84,12 @@ checks:
     sql: kept_files
   - id: awards-match-publisher
     dataset: usaspending.awards
-    title: Yearly award totals are within 1 percent of USAspending's own (read 2026-12-22, billions of dollars)
+    title: Yearly award totals (for loans, their cost to the government) are within 1 percent of USAspending's own (read 2026-12-22, billions of dollars)
     slow: true
     sql: |
-      WITH published (year, family, billions) AS (VALUES (2012,'contracts',520.26), (2013,'contracts',463.18), (2014,'contracts',445.66), (2015,'contracts',438.56), (2016,'contracts',472.86), (2017,'contracts',506.76), (2018,'contracts',554.12), (2019,'contracts',587.91), (2020,'contracts',669.89), (2021,'contracts',644.27), (2022,'contracts',694.17), (2023,'contracts',760.03), (2024,'contracts',755.7), (2025,'contracts',792.93), (2012,'assistance',3343.08), (2013,'assistance',3510.41), (2014,'assistance',2346.83), (2015,'assistance',2510.22), (2016,'assistance',2677.79), (2017,'assistance',2750.27), (2018,'assistance',2831.19), (2019,'assistance',2970.35), (2022,'assistance',3918.12), (2023,'assistance',4070.98), (2024,'assistance',4191.17), (2025,'assistance',4521.94)),
-      held AS (SELECT fiscal_year AS year, CASE WHEN award_group LIKE 'contract%' THEN 'contracts' ELSE 'assistance' END AS family, sum(obligated_amount) / 1e9 AS billions
+      WITH published (year, family, billions) AS (VALUES (2012,'contracts',520.26), (2013,'contracts',463.18), (2014,'contracts',445.66), (2015,'contracts',438.56), (2016,'contracts',472.86), (2017,'contracts',506.76), (2018,'contracts',554.12), (2019,'contracts',587.91), (2020,'contracts',669.89), (2021,'contracts',644.27), (2022,'contracts',694.17), (2023,'contracts',760.03), (2024,'contracts',755.7), (2025,'contracts',792.93), (2012,'assistance',3343.08), (2013,'assistance',3510.41), (2014,'assistance',2346.83), (2015,'assistance',2510.22), (2016,'assistance',2677.79), (2017,'assistance',2750.27), (2018,'assistance',2831.19), (2020,'assistance',4338.33), (2019,'assistance',2970.35), (2022,'assistance',3918.12), (2023,'assistance',4070.98), (2024,'assistance',4191.17), (2025,'assistance',4521.94)),
+      held AS (SELECT fiscal_year AS year, CASE WHEN award_group LIKE 'contract%' THEN 'contracts' ELSE 'assistance' END AS family, sum(
+                 CASE WHEN award_group LIKE 'contract%' THEN obligated_amount ELSE coalesce(generated_pragmatic_obligations, obligated_amount) END) / 1e9 AS billions
                FROM fact.federal_award_year GROUP BY 1, 2)
       SELECT p.year || ' ' || p.family AS item, round(h.billions, 2) || ' held, ' || p.billions || ' published' AS detail
       FROM published p JOIN held h USING (year, family) WHERE abs(h.billions / p.billions - 1) > 0.01 ORDER BY 1
