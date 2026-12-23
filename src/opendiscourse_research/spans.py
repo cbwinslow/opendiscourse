@@ -9,15 +9,19 @@ nothing and a database problem can never break a load.
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from functools import wraps
 from threading import Lock
-from typing import Any
+from typing import Any, ParamSpec, TypeVar
 
 from .telemetry import current_run_id, redact, redact_fields
 
+P = ParamSpec("P")
+R = TypeVar("R")
 MAX_SPANS = 5000  # a runaway loop must not grow memory without bound
 
 
@@ -80,8 +84,9 @@ def span(kind: str, name: str, **fields: Any):
     status = "ok"
     try:
         yield
-    except BaseException:
+    except BaseException as exc:
         status = "error"
+        fields = {**fields, "error": redact(f"{type(exc).__name__}: {exc}")[:300]}
         raise
     finally:
         _parent.reset(token)
@@ -98,6 +103,25 @@ def span(kind: str, name: str, **fields: Any):
                 fields=redact_fields(fields),
             )
         )
+
+
+def traced(kind: str = "function", name: str | None = None) -> Callable[[Callable[P, R]], Callable[P, R]]:
+    """Decorator: time every call of a function and record its failures, inside the running command.
+
+    ``@traced("parse")`` is enough for a slow or fragile function. Arguments are never recorded.
+    """
+
+    def wrap(function: Callable[P, R]) -> Callable[P, R]:
+        label = name or f"{function.__module__.rpartition('.')[2]}.{function.__qualname__}"
+
+        @wraps(function)
+        def call(*args: P.args, **kwargs: P.kwargs) -> R:
+            with span(kind, label):
+                return function(*args, **kwargs)
+
+        return call
+
+    return wrap
 
 
 def record(
@@ -164,12 +188,12 @@ def flush(command: dict[str, Any]) -> bool:
             conn.execute(
                 """
                 INSERT INTO ingest.command_run
-                    (command_id, command, argv, started_at, finished_at, seconds, exit_code, error, os, python)
+                    (command_id, command, argv, started_at, finished_at, seconds, exit_code, error, os, python, code_version)
                 VALUES (%(command_id)s, %(command)s, %(argv)s, %(started_at)s, %(finished_at)s,
-                        %(seconds)s, %(exit_code)s, %(error)s, %(os)s, %(python)s)
+                        %(seconds)s, %(exit_code)s, %(error)s, %(os)s, %(python)s, %(code_version)s)
                 ON CONFLICT (command_id) DO NOTHING
                 """,
-                {**command, "argv": Jsonb(command.get("argv", []))},
+                {"code_version": None, **command, "argv": Jsonb(command.get("argv", []))},
             )
             if items:
                 with conn.cursor() as cursor:

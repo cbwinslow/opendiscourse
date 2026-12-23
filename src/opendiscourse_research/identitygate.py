@@ -3,7 +3,8 @@
 A dataset that carries politicians (FEC, disclosures, elections-as-member) declares
 ``person_join`` in ``inventory/sources.yaml``. It stays ``blocked`` until a reviewed,
 approved contract says how its rows reach a BioGuide person through an identifier we
-hold. Nothing here matches names: ``via`` is a ``core.person_identifier`` namespace.
+hold. Nothing here matches names: ``via`` is a ``core.person_identifier`` namespace, or
+a seat bridge that uses dated terms of office (``SEAT_BRIDGES``).
 
 Code that promotes person-keyed rows into ``core``/``fact`` must call
 :func:`require_person_join` first; ``validate_person_joins`` runs in ``init-db``.
@@ -23,6 +24,8 @@ PERSON_JOIN_DATASETS = (
     "elections.results",
 )
 STATES = ("blocked", "ready")
+# Bridges that are not a ``person_identifier`` namespace: the House seat plus dated terms.
+SEAT_BRIDGES = {"house_seat_term"}
 NAME_LIKE = {"name", "names", "full_name", "display_name", "official_full", "label"}
 
 
@@ -132,7 +135,7 @@ def status(inventory: dict[str, Any] | None = None) -> list[dict[str, Any]]:
                             identifier.c.namespace == namespace
                         )
                     )
-                    if namespace
+                    if namespace and namespace not in SEAT_BRIDGES
                     else None
                 )
         except SQLAlchemyError:

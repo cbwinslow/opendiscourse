@@ -479,14 +479,17 @@ providers:
         priority: 2
         notes: Retain source document URLs and filing amendments; do not infer precise values from disclosed ranges.
         person_join:
-          state: blocked
+          state: ready
           key: bioguide
-          via: null
-          blocked_by: [filer_identifier_bridge, reviewed_join_contract]
+          via: house_seat_term
+          contract: housetrades
           notes: >-
-            Disclosure portals identify filers by name and district, not by an
-            id we hold. A bridge must come from an identifier source; matching
-            display names is not allowed.
+            Approved by the operator on 2026-12-22 for House periodic transaction
+            reports only. The bridge is the House seat plus the member's term dates:
+            linked only when the form says the filer is a member and exactly one
+            person held the seat in the 45 days before filing. A last name can
+            block a link, never create or choose one. Annual reports and the
+            Senate stay unlinked.
       - id: elections.results
         title: Election results and precinct/district crosswalks
         access: State authorities, MIT Election Lab, and VEST where licensing permits

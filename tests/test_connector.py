@@ -193,3 +193,24 @@ class TestConnectorProtocol(unittest.TestCase):
         self.assertNotIn("plans", joined)
         self.assertNotIn("cli", joined)
         self.assertNotIn("registry", joined)
+
+
+def test_the_base_class_needs_only_the_stages_a_source_uses_and_each_stage_is_timed() -> None:
+    import pytest
+
+    from opendiscourse_research import spans
+    from opendiscourse_research.ingestion.connector import BaseConnector
+
+    class Tiny(BaseConnector):
+        source_id = "tiny.source"
+
+        def extract(self, ctx):
+            raise OSError("no network")
+
+    spans.reset()
+    with pytest.raises(OSError, match="no network"):
+        run_connector(Tiny())
+    stages = {s.name: s for s in spans.collected() if s.kind == "stage"}
+    assert stages["tiny.source.plan"].status == "ok" and stages["tiny.source.extract"].fields["error"] == "OSError: no network"
+    assert "tiny.source.publish" not in stages and "tiny.source.checkpoint" in stages
+    spans.reset()

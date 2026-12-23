@@ -1,0 +1,25 @@
+source_id: disclosures.financial
+status: loading
+coverage:
+  vintages: ["filing index 2008 through 2026", "trade reports from the 2012 STOCK Act; the first listed are from 2013"]
+  publisher_limits: Paper forms are scanned pictures without text (9 of 36 sampled). Senate reports are on a separate site, not loaded.
+grain: one row per report and one row per trade
+keys: {person: House seat plus dated terms (reviewed rule), organisation: ticker as printed, geography: House seat, time: trade date and filing date, legislation: none}
+entities: [trade_report, trade]
+size_estimate_gb: "about 0.6 of files and 0.1 in the database (estimate from 36 samples)"
+licence_terms: 5 U.S.C. 13107 forbids commercial use other than by news media for dissemination to the public.
+storage_tier: hot
+ingest:
+  connector: house_trades.HouseTradesConnector (research-db load-house-trades)
+  endpoint: https://disclosures-clerk.house.gov/public_disc/ptr-pdfs/{year}/{doc_id}.pdf
+  resume: every file is registered as it lands; a rerun reads the kept files again
+  retry: four tries with growing waits
+refresh: {cadence: weekly, freshness_check: newest filing date}
+verification:
+  - trades read equal the number of filing-status lines printed on the same report
+  - more than 5 percent disagreeing reports in a year stops the load
+reporting_uses: [a member's trades over time, who traded a company, how late trades were reported]
+risks:
+  - amounts are ranges; never add them up as if exact
+  - a former member who reports late uses the old seat, so a name conflict blocks the link
+  - filers type wrong dates; impossible ones are empty and the printed text is kept

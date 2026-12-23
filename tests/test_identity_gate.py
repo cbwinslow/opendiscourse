@@ -23,6 +23,8 @@ def _inventory(**gate: object) -> dict:
         for dataset in provider["datasets"]:
             if dataset["id"] == "fec.campaign_finance":
                 dataset["person_join"] = {**dataset["person_join"], **gate}
+            elif dataset["id"] == "disclosures.financial":  # ready in the real inventory; its contract is not passed in here
+                dataset["person_join"] = {"state": "blocked", "key": "bioguide", "via": None, "blocked_by": ["test"]}
             elif dataset["id"] not in PERSON_JOIN_DATASETS:
                 dataset.pop("person_join", None)  # optional gates are tested on their own
     return inventory
@@ -32,7 +34,7 @@ def test_shipped_inventory_validates() -> None:
     assert validate_inventory() == []
 
 
-@pytest.mark.parametrize("dataset_id", ("disclosures.financial", "elections.results"))
+@pytest.mark.parametrize("dataset_id", ("elections.results",))
 def test_every_unapproved_politician_source_is_blocked_with_reasons(dataset_id: str) -> None:
     gate = person_join(dataset_id)
     assert gate["state"] == "blocked" and gate["key"] == "bioguide"
@@ -47,6 +49,11 @@ def test_fec_gate_is_ready_via_approved_contract() -> None:
     assert gate["key"] == "bioguide"
     assert gate["via"] == "fec"
     assert gate["contract"] == "fecsummary"
+
+
+def test_house_trades_use_the_seat_bridge_and_an_approved_contract() -> None:
+    gate = require_person_join("disclosures.financial")
+    assert (gate["via"], gate["contract"], gate["key"]) == ("house_seat_term", "housetrades", "bioguide")
 
 
 def test_fec_names_the_identifier_it_would_join_on() -> None:

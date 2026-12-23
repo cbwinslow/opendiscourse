@@ -99,3 +99,28 @@ def test_unfinished_is_shown_even_when_nothing_finished():
     ct.emit("command_started", message="x", command_id="abc", command="x", argv=[])
     text = ct.render_text(ct.build_report(days=1))
     assert "No commands recorded yet" not in text and "abc" in text
+
+
+def test_a_command_that_prints_its_error_and_exits_still_records_the_reason():
+    import typer
+
+    def call():
+        app = typer.Typer()
+
+        @app.command()
+        def load():
+            try:
+                raise RuntimeError("publisher said no")
+            except RuntimeError:
+                raise typer.Exit(1) from None
+
+        app([])
+
+    with pytest.raises(SystemExit) as caught:
+        call()
+    assert ct.failure_reason(caught.value) == "RuntimeError: publisher said no"
+    assert ct.failure_reason(SystemExit(2)) is None
+
+
+def test_the_code_version_is_a_commit_or_the_package_version():
+    assert len(ct.code_version()) >= 5

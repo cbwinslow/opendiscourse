@@ -72,6 +72,22 @@ Supersedes the story-by-story habit. Plan: `docs/MASTER-PLAN.md`; decision: `doc
 - **Use the tools.** Use the project skills and review skills (`code-review`, `pr-gatekeeper`, `silent-failure-hunter`) and search
   GitHub/publisher docs for maintained code before writing acquisition code; record the decision in `reuse.md`.
 
+## What this project is for (operator, 2026-12-22)
+
+A tool that a think tank or non-profit can clone and use to research politicians, businesses, bills, states and
+districts at federal, state, local and country level. The code and the database are one product and must keep working
+together: whatever is in the database can be downloaded, loaded, refreshed, checked and explained by code in this repo.
+
+- **Keep every published field that could be useful.** Give it a typed column, or keep it in the stored record and say so
+  in `inventory/fields/<source>.yaml`. Leaving a field out needs a reason there.
+- **Real types and real joins.** Dates, numbers and codes get their own type; keep the printed text only where it says more.
+  Join on official identifiers. Before approving a new join rule, measure how often it picks the wrong record.
+- **Schema changes go through Alembic**, and the code, dbt models, field list and `inventory/build.yaml` change in the same PR.
+- **Reuse before writing.** Start a new source from `ingestion.connector.BaseConnector` (write only the stages you need).
+- **Everything is tracked.** `ingest.command_run` records every command with its error and code version; `ingest.span`
+  times each connector stage, download and database step. Decorate a slow or fragile function with `spans.traced`.
+- Extensions, packages and tools may be added when they earn their place; record the choice in `reuse.md`.
+
 ## Where things are
 
 - Product contract: `_bmad-output/specs/spec-opendiscourse/SPEC.md`

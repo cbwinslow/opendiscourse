@@ -2351,6 +2351,64 @@ fact_federal_award_code = Table(
 )
 
 
+fact_house_trade_report = Table(
+    "house_trade_report",
+    SQLModel.metadata,
+    Column("document_id", PostgreSQLUUID(as_uuid=True), ForeignKey("core.document.document_id", ondelete="CASCADE"), primary_key=True),
+    Column("doc_id", Text, nullable=False, unique=True),
+    Column("filing_year", SmallInteger, nullable=False),
+    Column("filed_on", Date),
+    Column("source_artifact_id", PostgreSQLUUID(as_uuid=True), ForeignKey("ingest.artifact.artifact_id")),
+    Column("read_status", Text, nullable=False),
+    Column("filer_status", Text),
+    Column("seat", Text),
+    Column("signed_on", Date),
+    Column("trades_expected", SmallInteger, nullable=False, server_default=text("0")),
+    Column("report_text", Text),
+    Column("person_id", PostgreSQLUUID(as_uuid=True), ForeignKey("core.person.person_id")),
+    Column("link_status", Text, nullable=False, server_default=text("'not_checked'::text")),
+    CheckConstraint("read_status IN ('read', 'count_mismatch', 'no_trades', 'scanned', 'not_published')", name="house_trade_report_read_status_check"),
+    CheckConstraint(
+        "link_status IN ('linked', 'not_checked', 'not_a_member_filing', 'seat_differs', 'no_sitting_member', 'several_members', 'name_conflict')",
+        name="house_trade_report_link_status_check",
+    ),
+    CheckConstraint("(person_id IS NOT NULL) = (link_status = 'linked')", name="house_trade_report_check"),
+    Index("house_trade_report_person_idx", "person_id", "filed_on", postgresql_where=text("person_id IS NOT NULL")),
+    schema="fact",
+    comment="One House periodic transaction report. person_id is set only where the reviewed seat rule finds exactly one member; see link_status.",
+)
+
+fact_house_trade = Table(
+    "house_trade",
+    SQLModel.metadata,
+    Column("document_id", PostgreSQLUUID(as_uuid=True), ForeignKey("fact.house_trade_report.document_id", ondelete="CASCADE"), primary_key=True),
+    Column("line_number", SmallInteger, primary_key=True),
+    Column("transaction_id", Text),
+    Column("owner_code", Text),
+    Column("asset", Text, nullable=False),
+    Column("ticker", Text),
+    Column("asset_type_code", Text),
+    Column("transaction_type", Text, nullable=False),
+    Column("is_partial_sale", Boolean, nullable=False),
+    Column("traded_on", Date, comment="Null when the filer typed an impossible date; report_text keeps what was printed."),
+    Column("notified_on", Date),
+    Column("amount_text", Text, nullable=False),
+    Column("amount_low", Numeric(14, 2)),
+    Column("amount_high", Numeric(14, 2), comment="Null when the form gives no upper limit (Over $50,000,000)."),
+    Column("gain_over_200", Boolean, comment="Null where the check box cannot be read from the file."),
+    Column("filing_status", Text),
+    Column("held_in", Text),
+    Column("description", Text),
+    Column("location", Text),
+    Column("comments", Text),
+    CheckConstraint("owner_code IN ('SP', 'DC', 'JT')", name="house_trade_owner_code_check"),
+    CheckConstraint("transaction_type IN ('purchase', 'sale', 'exchange')", name="house_trade_transaction_type_check"),
+    Index("house_trade_ticker_idx", "ticker", "traded_on", postgresql_where=text("ticker IS NOT NULL")),
+    schema="fact",
+    comment="One trade as printed. The House publishes amount ranges, never exact amounts.",
+)
+
+
 def federal_award_tables() -> tuple[Table, Table, Table, Table]:
     """Return the federal award fact table, its agency names, its recipients by year and its code names."""
     return fact_federal_award_year, fact_federal_award_agency, fact_federal_award_recipient_year, fact_federal_award_code
