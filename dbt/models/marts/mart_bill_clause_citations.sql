@@ -7,9 +7,9 @@
 -- Zero name-matching, zero verdict labels, explicit reliability_tier='established'.
 {{ config(
     materialized='table',
-    indexes=[
-        {'columns': ['congress', 'bill_type', 'bill_number']},
-        {'columns': ['citation_type', 'normalized_citation']},
+    post_hook=[
+        "CREATE INDEX IF NOT EXISTS mart_bill_clause_citations_bill_idx ON {{ this }} (congress, lower(bill_type), bill_number)",
+        "CREATE INDEX IF NOT EXISTS mart_bill_clause_citations_type_norm_idx ON {{ this }} (citation_type, normalized_citation)",
     ]
 ) }}
 
