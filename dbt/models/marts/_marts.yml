@@ -276,7 +276,8 @@ models:
   - name: mart_federal_awards_by_district
     description: >
       One row per USAspending.gov award and fiscal year: contracts, contract vehicles, grants, direct
-      payments, loans, other assistance and awards filed without a type (unspecified). award_amount is what was obligated in that year. Key and
+      payments, loans, other assistance and awards filed without a type (unspecified). award_amount is what was
+      obligated in that year, or for loans their cost to the government; loan_face_value is the sum lent. Key and
       not-null rules are enforced by fact.federal_award_year, so they are not tested again here.
 
   - name: mart_nonprofit_organizations
@@ -522,6 +523,7 @@ models:
       Unified canonical organization spine uniting core.organization with official
       identifiers (ocd, ein, uei, senate_lda_registrant, senate_lda_client, fec_cmte)
       and linked IRS 990, Senate LDA lobbying, and USAspending award counts/totals.
+      federal_loan_face_value is money lent, not part of federal_award_total_amount.
       Strictly identifier-joined; zero name-matching and zero verdict labels.
     columns:
       - name: organization_id

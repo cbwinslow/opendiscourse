@@ -4,7 +4,7 @@
 -- senate_lda_registrant, senate_lda_client, fec_cmte) and joins linked metrics from
 -- IRS Form 990 nonprofits, Senate LDA lobbying filings, and USAspending federal awards
 -- strictly by organization_id — never by name matching.
--- Carries explicit reliability_tier='established', metric_version='v1', and zero verdict labels.
+-- Carries explicit reliability_tier='established', metric_version='v2', and zero verdict labels.
 {{ config(materialized='table') }}
 
 with org_ids as (
@@ -56,7 +56,9 @@ award_stats as (
     select
         recipient_organization_id as organization_id,
         count(distinct award_key) as federal_award_count,
-        coalesce(sum(obligated_amount), 0) as federal_award_total_amount,
+        -- USAspending's yearly measure: obligations, and for loans their cost to the government.
+        coalesce(sum(coalesce(generated_pragmatic_obligations, obligated_amount)), 0) as federal_award_total_amount,
+        coalesce(sum(loan_face_value), 0) as federal_loan_face_value,
         count(distinct agency_code) as federal_award_agency_count
     from {{ source('fact', 'federal_award_year') }}
     where recipient_organization_id is not null
@@ -89,6 +91,7 @@ select
     lc.lda_client_latest_year,
     coalesce(aw.federal_award_count, 0) as federal_award_count,
     coalesce(aw.federal_award_total_amount, 0) as federal_award_total_amount,
+    coalesce(aw.federal_loan_face_value, 0) as federal_loan_face_value,
     coalesce(aw.federal_award_agency_count, 0) as federal_award_agency_count,
     (
         coalesce(np.irs_990_filing_count, 0)
@@ -97,7 +100,7 @@ select
         + coalesce(aw.federal_award_count, 0)
     ) as total_linked_evidence_records,
     'established'::text as reliability_tier,
-    'v1'::text as metric_version
+    'v2'::text as metric_version
 from {{ source('core', 'organization') }} o
 left join org_ids oi on oi.organization_id = o.organization_id
 left join nonprofit_stats np on np.organization_id = o.organization_id
