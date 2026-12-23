@@ -24,6 +24,10 @@ class DamagedFileError(ValueError):
     """A retained file that cannot be read as what its name says it is."""
 
 
+class UnsupportedCompressionError(DamagedFileError):
+    """A ZIP member packed with a method Python cannot open, such as Deflate64; the file itself may be fine."""
+
+
 @dataclass(frozen=True)
 class Member:
     """One file inside an archive, or the file itself when it is not an archive."""
@@ -46,6 +50,8 @@ class Member:
             else:
                 with self.archive.open("rb") as raw:
                     yield raw
+        except NotImplementedError as exc:
+            raise UnsupportedCompressionError(f"{self.archive.name}: {self.name}: {exc}") from exc
         except (zipfile.BadZipFile, gzip.BadGzipFile, zlib.error, EOFError) as exc:
             raise DamagedFileError(f"{self.archive.name}: {self.name}: {exc}") from exc
 
@@ -138,9 +144,17 @@ def checksum(path: Path) -> str:
     return digest.hexdigest()
 
 
-def verify(path: Path) -> None:
-    """Read every member to the end so a truncated or altered archive is found before loading."""
+def verify(path: Path) -> list[str]:
+    """Read every member to the end so a truncated or altered archive is found before loading.
+
+    Returns the members that could not be tested because Python lacks their compression method.
+    """
+    untested = []
     for member in members(path):
-        with member.open() as raw:
-            while raw.read(1 << 20):
-                pass
+        try:
+            with member.open() as raw:
+                while raw.read(1 << 20):
+                    pass
+        except UnsupportedCompressionError:
+            untested.append(member.name)
+    return untested
