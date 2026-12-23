@@ -103,8 +103,7 @@ Several AI sessions (Claude, Gemini/Antigravity) work on this repo at once. Ever
 - Works in its own `git worktree` on its own branch. Never switch branches, stash or discard edits in a checkout you did not create.
 - Adds a short dated entry to `docs/PROJECT-STATE.md` for what it changed, and keeps other sessions' entries in a conflict.
 - Does not start a second copy of a running load, or restart PostgreSQL. Check `systemctl --user list-units 'od-*'`.
-- Current owners: FEC individual donations and the bill citation screens: Gemini. Awards, lobbying, trades, older bill text, data
-  checks, storage and compression: Claude.
+- Claude owns the whole project since 2026-12-23. The plan and state are in `docs/TAKEOVER-PLAN.md`.
 
 ## Where things are
 
@@ -123,8 +122,8 @@ Several AI sessions (Claude, Gemini/Antigravity) work on this repo at once. Ever
   Alembic baseline `d207df35ca10` onward
 - Upstream clones: `vendor/` (gitignored); refresh `uv run research-db bootstrap-upstream`
 - Planning index: `_bmad-output/README.md`
-- **Current state, decisions, and next steps: `docs/PROJECT-STATE.md`. Read it
-  first when resuming; update it when a decision or story status changes.**
+- **Start with `docs/TAKEOVER-PLAN.md`: goals, decisions, state and ordered work.** `docs/PROJECT-STATE.md` is the dated log (large:
+  read the top, search the rest); add an entry when a decision or status changes.
 - District/GIS programme: `_bmad-output/specs/spec-district-linked-context/SPEC.md`, its `stories.yaml`, `inventory/geography-vintages.yaml`, and `inventory/dataset-roadmap.yaml`. Follow story dependencies; a roadmap row alone is not authorization.
 
 ## Running and verifying
