@@ -1,11 +1,17 @@
 -- Deterministic statutory citations and dollar appropriations extracted from GovInfo BILLS
--- clause chunks (Phase 8D). Read-only view over mart.mart_bill_clauses extracting:
+-- clause chunks (Phase 8D). Materialized table over mart.mart_bill_clauses (indexed for
+-- sub-second bill dossier lookups in Phase 10A) extracting:
 --   1. U.S. Code citations (citation_type = 'usc')
 --   2. Public Law citations (citation_type = 'public_law')
 --   3. Explicit dollar amounts (citation_type = 'dollar_amount', normalized to amount_usd)
 -- Zero name-matching, zero verdict labels, explicit reliability_tier='established'.
--- Filter by congress (e.g. WHERE congress = 119) for fast interactive queries.
-{{ config(materialized='view') }}
+{{ config(
+    materialized='table',
+    post_hook=[
+        "CREATE INDEX IF NOT EXISTS mart_bill_clause_citations_bill_idx ON {{ this }} (congress, lower(bill_type), bill_number)",
+        "CREATE INDEX IF NOT EXISTS mart_bill_clause_citations_type_norm_idx ON {{ this }} (citation_type, normalized_citation)",
+    ]
+) }}
 
 with usc as (
     select

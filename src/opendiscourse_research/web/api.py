@@ -17,7 +17,8 @@ from pathlib import Path
 from typing import Any, Literal
 
 import httpx
-from fastapi import FastAPI, HTTPException, Query
+import psycopg
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -80,6 +81,18 @@ def create_app(
         ),
         version="0.1.0",
     )
+
+    @app.exception_handler(psycopg.errors.QueryCanceled)
+    def handle_query_timeout(_request: Request, _exc: psycopg.errors.QueryCanceled) -> JSONResponse:
+        return JSONResponse(
+            status_code=504,
+            content={
+                "detail": (
+                    "Query exceeded the 15-second read-only safety timeout while the database "
+                    "was busy. Please narrow your filter or retry."
+                )
+            },
+        )
 
     @app.get("/api/health")
     def health() -> dict[str, Any]:

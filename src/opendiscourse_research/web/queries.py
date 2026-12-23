@@ -25,9 +25,8 @@ from ..config import settings
 ENTITY_TYPES = frozenset({"all", "person", "organization", "bill", "clause"})
 
 COVERAGE_NOTES: tuple[str, ...] = (
-    "court cases (courtlistener.cases) not yet loaded",
-    "floor speeches (govinfo.congressional_record) not yet loaded",
-    "hearings (govinfo.hearings) loaded only as a bounded pilot; witnesses are unresolved strings",
+    "federal court case index (govinfo.uscourts) covers appeals, district, bankruptcy, and special courts (opinion text and Supreme Court not loaded)",
+    "hearings (govinfo.hearings) witnesses are unresolved source strings",
 )
 
 PERSON_COVERAGE_NOTES: tuple[str, ...] = (
@@ -175,7 +174,20 @@ def get_warehouse_stats(conn: ReadOnlyConnection) -> dict[str, Any]:
             (SELECT COALESCE(NULLIF(reltuples, -1)::bigint, 0)
                FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
               WHERE n.nspname = 'mart' AND c.relname = 'mart_nonprofit_organizations') AS nonprofit_organizations_count,
-            (SELECT count(*) FROM mart.mart_lobbying_filings) AS lobbying_filings_count,
+            (SELECT COALESCE(
+                (SELECT round((t.freq * c.reltuples)::numeric)::bigint
+                   FROM pg_stats s
+                   JOIN pg_class c ON c.relname = s.tablename
+                   JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = s.schemaname,
+                        LATERAL unnest(s.most_common_vals::text::text[], s.most_common_freqs) AS t(elem, freq)
+                  WHERE s.schemaname = 'core' AND s.tablename = 'document'
+                    AND s.attname = 'document_type' AND t.elem = 'senate_lda_filing'
+                  LIMIT 1),
+                (SELECT COALESCE(NULLIF(reltuples, -1)::bigint, 0)
+                   FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                  WHERE n.nspname = 'mart' AND c.relname = 'mart_lobbying_bill_links'),
+                0
+            )) AS lobbying_filings_count,
             (SELECT COALESCE(sum(GREATEST(c.reltuples, 0)), 0)::bigint
                FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid
               WHERE i.inhparent = to_regclass('fact.federal_award_year')) AS federal_awards_count,
@@ -197,20 +209,21 @@ def search_bill_clauses(
     *,
     congress: int | None = None,
     limit: int = 25,
+    candidate_cap: int | None = None,
 ) -> dict[str, Any]:
     """Full-text search over GovInfo bill clauses with highlighted excerpts and source URLs."""
     cleaned = (q or "").strip()
     if not cleaned:
         raise ValueError("Search query 'q' must not be empty.")
     clamped = _clamp_limit(limit, default=25, maximum=100)
-    candidate_cap = min(max(clamped * 8, 80), 250)
+    effective_cap = candidate_cap if candidate_cap is not None else min(max(clamped * 8, 80), 250)
 
     params: list[Any] = [cleaned]
     congress_filter = ""
     if congress is not None:
         congress_filter = "AND d.congress = %s"
         params.append(congress)
-    params.extend([candidate_cap, clamped])
+    params.extend([effective_cap, clamped])
 
     rows = _safe_fetchall(
         conn,
@@ -472,7 +485,9 @@ def search_entities(
                 )
 
     if entity_type in {"all", "clause"}:
-        clause_resp = search_bill_clauses(conn, cleaned, limit=min(per_kind, 10))
+        clause_limit = min(per_kind, 10)
+        cap = min(clause_limit * 4, 40) if entity_type == "all" else None
+        clause_resp = search_bill_clauses(conn, cleaned, limit=clause_limit, candidate_cap=cap)
         clauses = clause_resp["results"]
 
     return {

@@ -305,3 +305,21 @@ def test_compiled_frontend_static_assets_and_spa_fallback() -> None:
 
     missing_api = client.get("/api/does-not-exist")
     assert missing_api.status_code == 404
+
+
+@pytest.mark.unit
+def test_query_timeout_returns_504() -> None:
+    import psycopg
+
+    class _TimeoutConn:
+        def execute(self, sql: str, params: tuple[Any, ...] = ()) -> Any:
+            raise psycopg.errors.QueryCanceled("canceling statement due to statement timeout")
+
+    @contextmanager
+    def _timeout_factory():
+        yield _TimeoutConn()
+
+    client = TestClient(api.create_app(conn_factory=_timeout_factory))
+    resp = client.get("/api/stats")
+    assert resp.status_code == 504
+    assert "timeout" in resp.json()["detail"].lower()
