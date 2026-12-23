@@ -1,0 +1,16 @@
+source_id: census.acs_housing_archive
+status: loading
+coverage:
+  vintages: ["ACS survey records, one-year: 2000-2024", "ACS survey records, five-year: 2005-2009 to 2020-2024 (kept, not loaded: they repeat the one-year records)", "American Housing Survey: 2001-2023 (kept, not loaded yet)"]
+  publisher_limits: "No standard 2020 one-year file; the official experimental one-year file is used, and it has no Puerto Rico file. Puerto Rico starts in 2005. 1996-1998 files cover a few test counties and are not loaded yet; 1999 has no file."
+grain: one anonymous person or one home per survey year
+keys: {person: "none; never joined to a named person", organisation: none, geography: "state and puma (not puma in 2000-2002, where it holds a state code)", time: survey_year, legislation: none}
+entities: [person record, housing record]
+size_estimate_gb: 110
+licence_terms: "U.S. government work; terms page not read for this charter (unverified)"
+storage_tier: hot
+ingest: {connector: "survey_records.SurveyRecordsConnector (research-db load-survey-records --year N)", endpoint: "https://www2.census.gov/programs-surveys/acs/data/pums/", resume: "finished files are kept, partial ones continue; a year commits whole or not at all", retry: twelve attempts with growing waits}
+refresh: {cadence: "yearly, usually October", freshness_check: a new year in the publisher folder}
+verification: ["every value read back and compared before commit", "record counts against the publisher's (2017-2024)", "people by sex and age and homes by ownership against the publisher's totals for every state (2003-2024 except 2020)"]
+reporting_uses: [questions no published table covers, "income, rent, commuting, education and health cover by state and PUMA"]
+risks: ["2020 answers were collected in the pandemic; the publisher calls the weights experimental", "Puerto Rico 2020 carries five-year weights; see acs_pums_file.weight_basis", "codes change meaning between years; use that year's dictionary"]

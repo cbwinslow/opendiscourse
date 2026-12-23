@@ -178,6 +178,20 @@ products:
       - path: "programs-surveys/gov-finances/datasets/historical/"
         include: ['.*\.zip']
         expect: ['_IndFin_1967-2012\.zip', '1900-1992 City Finance\.zip', '1900-1992 State Government Finance\.zip', 'County_Govt_Fin\.zip']
+  american_housing_survey:
+    dataset: census.acs_housing_archive
+    title: American Housing Survey, one record per home and person, national and metropolitan samples
+    # 2001 onward is kept by the archive download of the same dataset. The "Flat" and SAS files repeat these CSV files.
+    years: {from: 1973, to: 1999}
+    folders:
+      - except: [1982, 1984, 1986, 1988, 1990, 1992, 1994, 1996, 1998]   # metropolitan sample only
+        path: "programs-surveys/ahs/{year}/"
+        include: ['(?!.*Flat).*CSV\.zip', '.*(Labels|Specs|Topcodes|Specifications).*\.zip', '.*\.pdf']
+        expect: ['AHS {year} National PUF v[0-9.]+ CSV\.zip']
+      - except: [1973, 1997, 1999]                                       # national sample only
+        path: "programs-surveys/ahs/{year}/"
+        include: ['(?!.*Flat).*CSV\.zip', '.*(Labels|Specs|Topcodes|Specifications).*\.zip', '.*\.pdf']
+        expect: ['AHS {year} Metropolitan PUF v[0-9.]+ CSV\.zip']
   voting_survey:
     dataset: census.cps_voting
     title: Registration and turnout survey (Current Population Survey, November)

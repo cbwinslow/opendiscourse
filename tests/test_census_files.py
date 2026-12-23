@@ -139,3 +139,33 @@ def test_a_busy_server_is_given_the_time_it_asks_for(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(census, "client", Client)
     assert census._polite("GET", BASE, sleep=waits.append).text == "ok"
     assert [w for w in waits if w != census.PAUSE_SECONDS] == [7.0, 10.0]
+
+
+def test_a_firewall_page_is_retried_and_then_named_as_the_cause(monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx
+
+    from opendiscourse_research.providers import census
+
+    pages = ["<title>Request Rejected</title>", "ok"]
+
+    class Client:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return None
+
+        def request(self, method: str, url: str) -> httpx.Response:
+            return httpx.Response(200, text=pages.pop(0) if len(pages) > 1 else pages[0], request=httpx.Request(method, url))
+
+    monkeypatch.setattr(census, "client", Client)
+    assert census._polite("GET", BASE, sleep=lambda _: None).text == "ok"
+    pages[:] = ["Request Rejected"]
+    with pytest.raises(ValueError, match="firewall rejected"):
+        census._polite("GET", BASE, tries=2, sleep=lambda _: None)
+
+
+def test_housing_survey_samples_follow_the_years_the_publisher_released() -> None:
+    survey = cf.products()["american_housing_survey"]
+    samples = {y: [f["expect"][0].split()[2] for f in survey.folders_for(y)] for y in (1973, 1982, 1995, 1999)}
+    assert samples == {1973: ["National"], 1982: ["Metropolitan"], 1995: ["National", "Metropolitan"], 1999: ["National"]}

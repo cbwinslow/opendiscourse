@@ -4,6 +4,15 @@
 normal ZIP); `files.py` now reads them. Census has no 2004 finance folder: the 2004 files are in the 2005 folder, already kept. `download-census` also
 gains poverty and income for 1993, 1995, 1996 and 2025 (none published for 1994; the 1989 folder is empty; no school districts for 1996 and 1998; the 1996
 "unrevised" PDFs are left out because Census replaced them), and `government_finances_history`: 25 files, about 4 GB, 1900-2012.
+Also `american_housing_survey` 1973-1999 (about 370 MB; 2001-2023 were already kept): Census publishes a national or metropolitan sample, or both, every
+year except 2000, 2006 and even years after that. A firewall page ("Request Rejected", sent as a normal answer) is now retried slowly, then named as the cause.
+
+**Census survey records as typed tables (2026-12-23).** `research-db load-survey-records --year N` loads every person and home of one ACS survey year into
+`fact.acs_pums_person` and `fact.acs_pums_housing` (315 and 283 published columns, one partition per year, migration `b3f8d1a6e247`), reads every value back and
+compares it with the file, and commits only if all match. The publisher's own state totals are loaded beside them (`fact.acs_pums_control_comparison`).
+**The design said 2020 had no one-year file; it does:** the Census Bureau published one with experimental weights. All 349,304 homes compared from the five-year
+file are in it with the same answers, and it has five more columns, so 2020 uses it for the states and the 2016-2020 file only for Puerto Rico.
+Guide: `docs/datasets/census.acs_housing_archive.md`. Not loaded yet: the 1996-1998 test counties and the housing survey. The old table stays until the three checks pass.
 
 **Extra national datasets, price rule removed, one working folder (2026-12-23).** `research-db download-census` now also keeps poverty and income
 (SAIPE), health insurance (SAHIE), building permits, county population by age and race, state and local government finances, the voting survey, BEA

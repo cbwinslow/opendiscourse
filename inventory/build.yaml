@@ -27,6 +27,7 @@ steps:
   - {id: district-crosswalk, title: How old and new districts overlap, group: geography, profile: standard, needs: [district-maps], run: load-district-crosswalk, gb: 1}
   - {id: population, title: "Population by state and county, 2010-2025", group: economy, profile: standard, needs: [core-maps], run: load-population, gb: 0.1}
   - {id: survey-tables, title: "Income, education, housing and more by county and district, 2009-2024", group: economy, profile: standard, needs: [district-maps, historical-district-maps, core-maps], key: CENSUS_API_KEY, run: "load-acs --year {n}", each: {from: 2024, to: 2009}, gb: 6}
+  - {id: survey-records, title: "Every person and home in the yearly Census survey, 2000-2024", group: economy, profile: full, run: "load-survey-records --year {n}", each: {from: 2024, to: 2000}, gb: 110, gaps: true}
   - {id: prices-and-unemployment, title: Inflation and state unemployment since 2000, group: economy, profile: standard, faster_with: BLS_API_KEY, run: bootstrap bls-core, refresh_days: 30, gb: 0.1}
   - {id: economic-series, title: Federal Reserve economic series, group: economy, profile: standard, key: FRED_API_KEY, run: bootstrap fred-core, refresh_days: 7, gb: 0.3}
   - {id: treasury-rates, title: Treasury interest rates since 2000, group: economy, profile: standard, run: "bootstrap treasury-curve --year {n}", each: {from: this_year, to: 2000}, refresh_days: 7, gb: 0.1}
