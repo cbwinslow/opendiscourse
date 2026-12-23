@@ -108,6 +108,7 @@ from .ingestion.dhc_load import load_dhc, stage_dhc
 from .ingestion.division_boundary import link_division_boundaries
 from .ingestion.executives import ExecutivesConnector
 from .ingestion.fec_bulk import preview_family, register_family, stage_family
+from .ingestion.fec_indiv import FecIndivParquetConnector
 from .ingestion.fec_pas2 import FecPas2Connector
 from .ingestion.fec_summary import FecSummaryConnector
 from .ingestion.fred import ingest_manifest, ingest_series
@@ -1179,6 +1180,39 @@ def load_fec_pas2_command(
         typer.secho(f"load-fec-pas2 failed: {exc}", err=True, fg=typer.colors.RED)
         raise typer.Exit(1) from None
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
+
+
+@app.command("load-fec-indiv")
+def load_fec_indiv_command(
+    cycle: int = typer.Option(
+        2026,
+        "--cycle",
+        help="Even-year FEC election cycle (1980-2026) to stream into cold-tier Zstd Parquet.",
+    ),
+    all_cycles: bool = typer.Option(
+        False,
+        "--all-cycles",
+        help="Load all 24 FEC cycles (1980-2026) sequentially, skipping already-verified partitions.",
+    ),
+    force: bool = typer.Option(
+        False,
+        "--force",
+        help="Re-download and rewrite the Parquet partition even if _manifest.json exists.",
+    ),
+) -> None:
+    """Download FEC indiv bulk zips into DATA_ROOT and write cold-tier Zstd Parquet partitions."""
+    cycles = list(range(2026, 1978, -2)) if all_cycles else [cycle]
+    results: list[dict[str, Any]] = []
+    for cyc in cycles:
+        connector = FecIndivParquetConnector(cycle=cyc, force=force)
+        try:
+            run_connector(connector)
+        except (OSError, RuntimeError, ValueError) as exc:
+            typer.secho(f"load-fec-indiv failed for {cyc}: {exc}", err=True, fg=typer.colors.RED)
+            raise typer.Exit(1) from None
+        results.append(connector.result)
+    output: Any = results if all_cycles else results[0]
+    typer.echo(json.dumps(output, indent=2, sort_keys=True, default=str))
 
 
 @app.command("load-irs-990")

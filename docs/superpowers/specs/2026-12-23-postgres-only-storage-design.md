@@ -1,6 +1,6 @@
 # Design: one PostgreSQL database, compressed, with one file toolkit
 
-Status: **draft, waiting for operator approval**. Decided already (operator, 2026-12-23): PostgreSQL is the only database and
+Status: **approved by the operator, 2026-12-23**. Decided (operator, 2026-12-23): PostgreSQL is the only database and
 TimescaleDB compression is to be used where it helps. Nothing here has been built or applied to the live database.
 
 ## Why

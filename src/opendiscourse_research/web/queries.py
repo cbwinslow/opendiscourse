@@ -15,19 +15,20 @@ import re
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any, Protocol
 
 import psycopg
 from psycopg.rows import dict_row
 
 from ..config import settings
+from . import cold_fec
 
 ENTITY_TYPES = frozenset({"all", "person", "organization", "bill", "clause"})
 
 COVERAGE_NOTES: tuple[str, ...] = (
-    "court cases (courtlistener.cases) not yet loaded",
-    "floor speeches (govinfo.congressional_record) not yet loaded",
-    "hearings (govinfo.hearings) loaded only as a bounded pilot; witnesses are unresolved strings",
+    "federal court case index (govinfo.uscourts) covers appeals, district, bankruptcy, and special courts (opinion text and Supreme Court not loaded)",
+    "hearings (govinfo.hearings) witnesses are unresolved source strings",
 )
 
 PERSON_COVERAGE_NOTES: tuple[str, ...] = (
@@ -43,6 +44,14 @@ _BILL_CITE_RE = re.compile(
     r"(?P<prefix>h\.?\s*r\.?|s\.?|h\.?\s*j\.?\s*res\.?|s\.?\s*j\.?\s*res\.?|"
     r"h\.?\s*con\.?\s*res\.?|s\.?\s*con\.?\s*res\.?|h\.?\s*res\.?|s\.?\s*res\.?)"
     r"\s*(?P<number>\d+)\s*$",
+    re.IGNORECASE,
+)
+
+_STATE_BILL_CITE_RE = re.compile(
+    r"^\s*(?P<jurisdiction>[a-z]{2})\s+"
+    r"(?:(?P<session>\d{4}(?:-\d{4})?)\s+)?"
+    r"(?P<prefix>hb|sb|ab|hjres|sjres|hjr|sjr|hcr|scr|hr|sr|lb|ld|hf|sf)\s*"
+    r"(?P<number>\d+)\s*$",
     re.IGNORECASE,
 )
 
@@ -130,6 +139,20 @@ def parse_bill_query(query: str) -> tuple[int | None, str, str] | None:
     return congress, bill_type, bill_number
 
 
+def parse_state_bill_query(query: str) -> tuple[str, str | None, str, str] | None:
+    """Parse shorthand state bill citations such as ``SD HB 1174`` or ``CA 2024 AB 10``."""
+    match = _STATE_BILL_CITE_RE.match(query or "")
+    if not match:
+        return None
+    jurisdiction = match.group("jurisdiction").lower()
+    if jurisdiction == "us":
+        return None
+    session = match.group("session")
+    bill_type = match.group("prefix").lower()
+    bill_number = match.group("number").lstrip("0") or "0"
+    return jurisdiction, session, bill_type, bill_number
+
+
 def _clamp_limit(limit: int, default: int = 25, maximum: int = 200) -> int:
     if limit < 1:
         return default
@@ -175,7 +198,20 @@ def get_warehouse_stats(conn: ReadOnlyConnection) -> dict[str, Any]:
             (SELECT COALESCE(NULLIF(reltuples, -1)::bigint, 0)
                FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
               WHERE n.nspname = 'mart' AND c.relname = 'mart_nonprofit_organizations') AS nonprofit_organizations_count,
-            (SELECT count(*) FROM mart.mart_lobbying_filings) AS lobbying_filings_count,
+            (SELECT COALESCE(
+                (SELECT round((t.freq * c.reltuples)::numeric)::bigint
+                   FROM pg_stats s
+                   JOIN pg_class c ON c.relname = s.tablename
+                   JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = s.schemaname,
+                        LATERAL unnest(s.most_common_vals::text::text[], s.most_common_freqs) AS t(elem, freq)
+                  WHERE s.schemaname = 'core' AND s.tablename = 'document'
+                    AND s.attname = 'document_type' AND t.elem = 'senate_lda_filing'
+                  LIMIT 1),
+                (SELECT COALESCE(NULLIF(reltuples, -1)::bigint, 0)
+                   FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                  WHERE n.nspname = 'mart' AND c.relname = 'mart_lobbying_bill_links'),
+                0
+            )) AS lobbying_filings_count,
             (SELECT COALESCE(sum(GREATEST(c.reltuples, 0)), 0)::bigint
                FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid
               WHERE i.inhparent = to_regclass('fact.federal_award_year')) AS federal_awards_count,
@@ -197,20 +233,21 @@ def search_bill_clauses(
     *,
     congress: int | None = None,
     limit: int = 25,
+    candidate_cap: int | None = None,
 ) -> dict[str, Any]:
     """Full-text search over GovInfo bill clauses with highlighted excerpts and source URLs."""
     cleaned = (q or "").strip()
     if not cleaned:
         raise ValueError("Search query 'q' must not be empty.")
     clamped = _clamp_limit(limit, default=25, maximum=100)
-    candidate_cap = min(max(clamped * 8, 80), 250)
+    effective_cap = candidate_cap if candidate_cap is not None else min(max(clamped * 8, 80), 250)
 
     params: list[Any] = [cleaned]
     congress_filter = ""
     if congress is not None:
         congress_filter = "AND d.congress = %s"
         params.append(congress)
-    params.extend([candidate_cap, clamped])
+    params.extend([effective_cap, clamped])
 
     rows = _safe_fetchall(
         conn,
@@ -319,12 +356,14 @@ def search_entities(
             SELECT
                 p.person_id,
                 p.full_name,
-                COALESCE(bg.namespace, any_id.namespace) AS primary_namespace,
-                COALESCE(bg.external_id, any_id.external_id) AS primary_external_id,
+                COALESCE(bg.namespace, os_id.namespace, any_id.namespace) AS primary_namespace,
+                COALESCE(bg.external_id, os_id.external_id, any_id.external_id) AS primary_external_id,
                 mo.career_recorded_votes,
                 mo.career_bills_sponsored,
                 mo.fec_total_receipts,
                 mo.fec_cycles_reported,
+                st.state_jurisdiction,
+                st.state_recorded_votes,
                 COALESCE(mo.reliability_tier, 'established') AS reliability_tier
             FROM candidate_ids cid
             JOIN core.person p ON p.person_id = cid.person_id
@@ -338,15 +377,30 @@ def search_entities(
             LEFT JOIN LATERAL (
                 SELECT namespace, external_id
                 FROM core.person_identifier
+                WHERE person_id = p.person_id AND namespace = 'openstates'
+                ORDER BY external_id
+                LIMIT 1
+            ) os_id ON TRUE
+            LEFT JOIN LATERAL (
+                SELECT namespace, external_id
+                FROM core.person_identifier
                 WHERE person_id = p.person_id
                 ORDER BY namespace, external_id
                 LIMIT 1
             ) any_id ON TRUE
             LEFT JOIN mart.mart_member_overview mo ON mo.person_id = p.person_id
-            WHERE COALESCE(bg.external_id, any_id.external_id) IS NOT NULL
+            LEFT JOIN LATERAL (
+                SELECT
+                    min(jurisdiction) AS state_jurisdiction,
+                    sum(total_recorded_votes)::bigint AS state_recorded_votes
+                FROM mart.mart_state_member_voting_profile
+                WHERE person_id = p.person_id
+            ) st ON TRUE
+            WHERE COALESCE(bg.external_id, os_id.external_id, any_id.external_id) IS NOT NULL
             ORDER BY
-                (bg.external_id = %s) DESC NULLS LAST,
+                (COALESCE(bg.external_id, os_id.external_id) = %s) DESC NULLS LAST,
                 (mo.person_id IS NOT NULL) DESC,
+                (st.state_recorded_votes IS NOT NULL) DESC,
                 similarity(p.full_name, %s) DESC,
                 p.full_name ASC
             LIMIT %s
@@ -405,6 +459,7 @@ def search_entities(
 
     if entity_type in {"all", "bill"}:
         parsed_bill = parse_bill_query(cleaned)
+        parsed_state_bill = None if parsed_bill is not None else parse_state_bill_query(cleaned)
         if parsed_bill is not None:
             b_congress, b_type, b_number = parsed_bill
             bill_params: list[Any] = [b_type, b_number]
@@ -436,6 +491,38 @@ def search_entities(
                 LIMIT %s
                 """,
                 tuple(bill_params),
+            )
+        elif parsed_state_bill is not None:
+            s_jur, s_session, s_type, s_number = parsed_state_bill
+            st_params: list[Any] = [s_jur, s_type, s_number]
+            session_sql = ""
+            if s_session is not None:
+                session_sql = "AND b.legislative_session = %s"
+                st_params.append(s_session)
+            st_params.append(per_kind)
+            bills = _safe_fetchall(
+                conn,
+                f"""
+                SELECT
+                    b.bill_id,
+                    b.jurisdiction,
+                    b.legislative_session,
+                    b.bill_type,
+                    b.bill_number,
+                    b.title,
+                    b.introduced_date,
+                    b.latest_action_date,
+                    b.latest_action,
+                    'established'::text AS reliability_tier
+                FROM core.bill b
+                WHERE lower(b.jurisdiction) = %s
+                  AND lower(b.bill_type) = %s
+                  AND b.bill_number = %s
+                  {session_sql}
+                ORDER BY b.legislative_session DESC, b.latest_action_date DESC NULLS LAST
+                LIMIT %s
+                """,
+                tuple(st_params),
             )
         else:
             bills = _safe_fetchall(
@@ -472,7 +559,9 @@ def search_entities(
                 )
 
     if entity_type in {"all", "clause"}:
-        clause_resp = search_bill_clauses(conn, cleaned, limit=min(per_kind, 10))
+        clause_limit = min(per_kind, 10)
+        cap = min(clause_limit * 4, 40) if entity_type == "all" else None
+        clause_resp = search_bill_clauses(conn, cleaned, limit=clause_limit, candidate_cap=cap)
         clauses = clause_resp["results"]
 
     return {
@@ -514,6 +603,8 @@ def get_person_dossier(
             "identifiers": [],
             "overview": None,
             "voting_profiles": [],
+            "state_voting_profiles": [],
+            "executive_terms": [],
             "legislative_profiles": [],
             "campaign_finance": [],
             "pac_summary": None,
@@ -556,6 +647,34 @@ def get_person_dossier(
         SELECT * FROM mart.mart_member_voting_profile
         WHERE person_id = %s
         ORDER BY legislative_session DESC
+        """,
+        (person_id,),
+    )
+    state_voting_profiles = _safe_fetchall(
+        conn,
+        """
+        SELECT
+            person_id, openstates_person_id, full_name, primary_party,
+            jurisdiction, legislative_session, chamber,
+            total_recorded_votes, attended_votes, attendance_rate,
+            yea_votes, nay_votes, not_voting_votes, other_votes,
+            earliest_vote_at, latest_vote_at, metric_version
+        FROM mart.mart_state_member_voting_profile
+        WHERE person_id = %s
+        ORDER BY legislative_session DESC, jurisdiction ASC
+        """,
+        (person_id,),
+    )
+    executive_terms = _safe_fetchall(
+        conn,
+        """
+        SELECT
+            membership_id, person_id, bioguide_id, govtrack_id, full_name,
+            role, start_date, end_date, party, how_took_office,
+            congress_recorded_votes, congress_bills_sponsored, metric_version
+        FROM mart.mart_executive_terms
+        WHERE person_id = %s
+        ORDER BY start_date DESC NULLS LAST
         """,
         (person_id,),
     )
@@ -752,6 +871,8 @@ def get_person_dossier(
         "identifiers": identifiers,
         "overview": overview,
         "voting_profiles": voting_profiles,
+        "state_voting_profiles": state_voting_profiles,
+        "executive_terms": executive_terms,
         "legislative_profiles": legislative_profiles,
         "campaign_finance": campaign_finance,
         "pac_summary": pac_summary,
@@ -1094,4 +1215,198 @@ def get_bill_dossier(
         "clauses": clauses,
         "citations": citations,
         "coverage_notes": list(COVERAGE_NOTES),
+    }
+
+
+def get_state_bill_dossier(
+    conn: ReadOnlyConnection,
+    jurisdiction: str,
+    legislative_session: str,
+    bill_type: str,
+    bill_number: str,
+    *,
+    limit: int = 100,
+) -> dict[str, Any]:
+    """Return a state/territory bill dossier with sponsors, actions, governor actions, and votes."""
+    clean_jur = (jurisdiction or "").strip().lower()
+    clean_session = (legislative_session or "").strip()
+    clean_type = re.sub(r"[^a-z]", "", (bill_type or "").lower())
+    clean_number = str(bill_number or "").strip()
+    if not clean_jur or clean_jur == "us" or not clean_session or not clean_type or not clean_number:
+        raise ValueError(
+            "Non-federal jurisdiction, legislative_session, bill_type, and bill_number are required."
+        )
+    clamped = _clamp_limit(limit, default=100, maximum=250)
+
+    bill = _safe_fetchone(
+        conn,
+        """
+        SELECT
+            b.bill_id,
+            b.jurisdiction,
+            b.legislative_session,
+            b.bill_type,
+            b.bill_number,
+            b.title,
+            b.introduced_date,
+            b.latest_action_date,
+            b.latest_action,
+            (SELECT count(*) FROM core.bill_sponsorship sp
+              WHERE sp.bill_id = b.bill_id AND sp.role = 'sponsor') AS sponsor_count,
+            (SELECT count(*) FROM core.bill_sponsorship sp
+              WHERE sp.bill_id = b.bill_id AND sp.role = 'cosponsor') AS cosponsor_count,
+            (SELECT count(*) FROM core.roll_call rc WHERE rc.bill_id = b.bill_id) AS linked_roll_call_count,
+            'established'::text AS reliability_tier
+        FROM core.bill b
+        WHERE lower(b.jurisdiction) = %s
+          AND b.legislative_session = %s
+          AND lower(b.bill_type) = %s
+          AND b.bill_number = %s
+        LIMIT 1
+        """,
+        (clean_jur, clean_session, clean_type, clean_number),
+    )
+    if bill is None:
+        return {
+            "status": "unresolved",
+            "requested": {
+                "jurisdiction": clean_jur,
+                "legislative_session": clean_session,
+                "bill_type": clean_type,
+                "bill_number": clean_number,
+            },
+            "bill": None,
+            "sponsors": [],
+            "governor_actions": [],
+            "actions": [],
+            "roll_calls": [],
+            "coverage_notes": list(COVERAGE_NOTES),
+        }
+
+    bill_id = bill["bill_id"]
+    sponsors = _safe_fetchall(
+        conn,
+        """
+        SELECT DISTINCT ON (bs.member_namespace, bs.member_external_id, bs.role)
+            bs.person_id,
+            bs.member_namespace,
+            bs.member_external_id,
+            bs.role,
+            p.full_name
+        FROM core.bill_sponsorship bs
+        LEFT JOIN core.person p ON p.person_id = bs.person_id
+        WHERE bs.bill_id = %s
+        ORDER BY bs.member_namespace, bs.member_external_id, bs.role
+        LIMIT %s
+        """,
+        (bill_id, clamped),
+    )
+    sponsors.sort(key=lambda r: (0 if r.get("role") == "sponsor" else 1, r.get("full_name") or ""))
+
+    governor_actions = _safe_fetchall(
+        conn,
+        """
+        SELECT
+            bill_action_id, action_date, action_category, classification,
+            description, source_artifact_id, metric_version
+        FROM mart.mart_governor_bill_actions
+        WHERE bill_id = %s
+        ORDER BY action_date DESC NULLS LAST
+        LIMIT %s
+        """,
+        (bill_id, min(clamped, 50)),
+    )
+    actions = _safe_fetchall(
+        conn,
+        """
+        SELECT bill_action_id, action_date, description, classification
+        FROM core.bill_action
+        WHERE bill_id = %s
+        ORDER BY action_date DESC NULLS LAST, source_ordinal DESC NULLS LAST
+        LIMIT %s
+        """,
+        (bill_id, min(clamped, 100)),
+    )
+    roll_calls = _safe_fetchall(
+        conn,
+        """
+        SELECT roll_call_id, chamber, external_id, occurred_at, question, result
+        FROM core.roll_call
+        WHERE bill_id = %s
+        ORDER BY occurred_at DESC NULLS LAST
+        LIMIT %s
+        """,
+        (bill_id, min(clamped, 50)),
+    )
+
+    return {
+        "status": "resolved",
+        "requested": {
+            "jurisdiction": clean_jur,
+            "legislative_session": clean_session,
+            "bill_type": clean_type,
+            "bill_number": clean_number,
+        },
+        "bill": bill,
+        "sponsors": sponsors,
+        "governor_actions": governor_actions,
+        "actions": actions,
+        "roll_calls": roll_calls,
+        "coverage_notes": list(COVERAGE_NOTES),
+    }
+
+
+def get_person_individual_donors(
+    conn: ReadOnlyConnection,
+    namespace: str,
+    external_id: str,
+    *,
+    cold_root: Path | None = None,
+    limit: int = 25,
+) -> dict[str, Any]:
+    """Summarize cold-tier FEC individual contributions for a politician's linked committees."""
+    ns = (namespace or "").strip().lower()
+    ext_id = (external_id or "").strip()
+    if not ns or not ext_id:
+        raise ValueError("namespace and external_id are required.")
+
+    resolved = _safe_fetchone(
+        conn,
+        "SELECT person_id FROM core.person_identifier WHERE namespace = %s AND external_id = %s",
+        (ns, ext_id),
+    )
+    if resolved is None:
+        return {
+            "status": "unresolved",
+            "requested": {"namespace": ns, "external_id": ext_id},
+            "available": False,
+            "committee_ids": [],
+            "notice": cold_fec.FEC_INDIV_STATUTORY_NOTICE,
+            "summary": None,
+            "by_cycle": [],
+            "top_states": [],
+            "top_employers": [],
+            "top_occupations": [],
+        }
+
+    person_id = resolved["person_id"]
+    rows = _safe_fetchall(
+        conn,
+        """
+        SELECT DISTINCT committee_id
+        FROM mart.mart_member_fec_committees
+        WHERE person_id = %s
+        ORDER BY committee_id
+        """,
+        (person_id,),
+    )
+    committee_ids = [str(r["committee_id"]) for r in rows if r.get("committee_id")]
+    donor_data = cold_fec.get_committee_individual_donors(
+        committee_ids, cold_root=cold_root, limit=limit
+    )
+    return {
+        "status": "resolved",
+        "requested": {"namespace": ns, "external_id": ext_id},
+        "person_id": person_id,
+        **donor_data,
     }

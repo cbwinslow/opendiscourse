@@ -17,7 +17,8 @@ from pathlib import Path
 from typing import Any, Literal
 
 import httpx
-from fastapi import FastAPI, HTTPException, Query
+import psycopg
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -32,10 +33,12 @@ ConnFactory = Callable[[], AbstractContextManager[queries.ReadOnlyConnection]]
 class BriefRequest(BaseModel):
     """Request body for ``POST /api/brief``."""
 
-    kind: Literal["person", "organization", "bill", "search"]
+    kind: Literal["person", "organization", "bill", "state_bill", "search"]
     namespace: str | None = None
     external_id: str | None = None
     congress: int | None = Field(default=None, ge=1)
+    jurisdiction: str | None = None
+    session: str | None = None
     bill_type: str | None = None
     bill_number: str | None = None
     query: str | None = None
@@ -81,6 +84,18 @@ def create_app(
         version="0.1.0",
     )
 
+    @app.exception_handler(psycopg.errors.QueryCanceled)
+    def handle_query_timeout(_request: Request, _exc: psycopg.errors.QueryCanceled) -> JSONResponse:
+        return JSONResponse(
+            status_code=504,
+            content={
+                "detail": (
+                    "Query exceeded the 15-second read-only safety timeout while the database "
+                    "was busy. Please narrow your filter or retry."
+                )
+            },
+        )
+
     @app.get("/api/health")
     def health() -> dict[str, Any]:
         return {"status": "ok", "read_only": True}
@@ -102,25 +117,7 @@ def create_app(
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from None
 
-    @app.get("/api/person/{namespace}/{external_id}")
-    def person_dossier(
-        namespace: str,
-        external_id: str,
-        limit: int = Query(100, ge=1, le=250),
-    ) -> dict[str, Any]:
-        try:
-            with open_conn() as conn:
-                result = queries.get_person_dossier(conn, namespace, external_id, limit=limit)
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from None
-        if result["status"] == "unresolved":
-            raise HTTPException(
-                status_code=404,
-                detail=f"No person found for {namespace}:{external_id}",
-            )
-        return result
-
-    @app.get("/api/person/{namespace}/{external_id}/export")
+    @app.get("/api/person/{namespace}/{external_id:path}/export")
     def person_export(
         namespace: str,
         external_id: str,
@@ -148,25 +145,45 @@ def create_app(
             headers={"Content-Disposition": f'attachment; filename="person-{safe_id}.json"'},
         )
 
-    @app.get("/api/organization/{namespace}/{external_id}")
-    def organization_dossier(
+    @app.get("/api/person/{namespace}/{external_id:path}/individual-donors")
+    def person_individual_donors(
+        namespace: str,
+        external_id: str,
+        limit: int = Query(25, ge=1, le=100),
+    ) -> dict[str, Any]:
+        try:
+            with open_conn() as conn:
+                result = queries.get_person_individual_donors(
+                    conn, namespace, external_id, limit=limit
+                )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+        if result["status"] == "unresolved":
+            raise HTTPException(
+                status_code=404,
+                detail=f"No person found for {namespace}:{external_id}",
+            )
+        return result
+
+    @app.get("/api/person/{namespace}/{external_id:path}")
+    def person_dossier(
         namespace: str,
         external_id: str,
         limit: int = Query(100, ge=1, le=250),
     ) -> dict[str, Any]:
         try:
             with open_conn() as conn:
-                result = queries.get_organization_dossier(conn, namespace, external_id, limit=limit)
+                result = queries.get_person_dossier(conn, namespace, external_id, limit=limit)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from None
         if result["status"] == "unresolved":
             raise HTTPException(
                 status_code=404,
-                detail=f"No organization found for {namespace}:{external_id}",
+                detail=f"No person found for {namespace}:{external_id}",
             )
         return result
 
-    @app.get("/api/organization/{namespace}/{external_id}/export")
+    @app.get("/api/organization/{namespace}/{external_id:path}/export")
     def organization_export(
         namespace: str,
         external_id: str,
@@ -194,6 +211,24 @@ def create_app(
             headers={"Content-Disposition": f'attachment; filename="org-{safe_id}.json"'},
         )
 
+    @app.get("/api/organization/{namespace}/{external_id:path}")
+    def organization_dossier(
+        namespace: str,
+        external_id: str,
+        limit: int = Query(100, ge=1, le=250),
+    ) -> dict[str, Any]:
+        try:
+            with open_conn() as conn:
+                result = queries.get_organization_dossier(conn, namespace, external_id, limit=limit)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+        if result["status"] == "unresolved":
+            raise HTTPException(
+                status_code=404,
+                detail=f"No organization found for {namespace}:{external_id}",
+            )
+        return result
+
     @app.get("/api/bills/{congress}/{bill_type}/{bill_number}")
     def bill_dossier(
         congress: int,
@@ -212,6 +247,28 @@ def create_app(
             raise HTTPException(
                 status_code=404,
                 detail=f"No federal bill found for {congress} {bill_type} {bill_number}",
+            )
+        return result
+
+    @app.get("/api/state-bills/{jurisdiction}/{session}/{bill_type}/{bill_number}")
+    def state_bill_dossier(
+        jurisdiction: str,
+        session: str,
+        bill_type: str,
+        bill_number: str,
+        limit: int = Query(100, ge=1, le=250),
+    ) -> dict[str, Any]:
+        try:
+            with open_conn() as conn:
+                result = queries.get_state_bill_dossier(
+                    conn, jurisdiction, session, bill_type, bill_number, limit=limit
+                )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+        if result["status"] == "unresolved":
+            raise HTTPException(
+                status_code=404,
+                detail=f"No state bill found for {jurisdiction} {session} {bill_type} {bill_number}",
             )
         return result
 
@@ -253,6 +310,25 @@ def create_app(
                     )
                 evidence = queries.get_bill_dossier(
                     conn, payload.congress, payload.bill_type, payload.bill_number, limit=50
+                )
+            elif payload.kind == "state_bill":
+                if (
+                    not payload.jurisdiction
+                    or not payload.session
+                    or not payload.bill_type
+                    or not payload.bill_number
+                ):
+                    raise HTTPException(
+                        status_code=400,
+                        detail="jurisdiction, session, bill_type, and bill_number required",
+                    )
+                evidence = queries.get_state_bill_dossier(
+                    conn,
+                    payload.jurisdiction,
+                    payload.session,
+                    payload.bill_type,
+                    payload.bill_number,
+                    limit=50,
                 )
             else:
                 if not payload.query:

@@ -24,9 +24,9 @@ Then open **http://127.0.0.1:8080** in your browser.
 ### What you can do in the Explorer
 - Press **`/`** anywhere to jump straight to the unified search bar.
 - Filter by **All Records**, **Politicians**, **Organizations**, **Bills**, or **Bill Clauses**.
-- Open any **Politician Dossier** to inspect 1980–2026 campaign finance, separated PAC direct contributions vs. outside spending FOR/AGAINST, sponsored bills, roll-call votes, committees, and a dated evidence timeline.
+- Open any **Politician Dossier** (federal `bioguide:...` or state `openstates:ocd-person/...`) to inspect 1980–2026 campaign finance, separated PAC direct contributions vs. outside spending FOR/AGAINST, optional cold-tier **Individual Donors**, state voting profiles, executive terms, sponsored bills, roll-call votes, committees, and a dated evidence timeline.
 - Open any **Organization Dossier** to inspect IRS Form 990 history, Senate LDA lobbying filings and linked bills (`matched_by_identifier` vs. `ambiguous_congress`), and USAspending federal awards.
-- Open any **Bill Dossier** to inspect CRS summaries, extracted `U.S.C.` / `Pub. L.` / `$` appropriation citations, GovInfo XML bill clauses, sponsors, actions, and roll-call votes.
+- Open any **Federal or State Bill Dossier** (e.g. `119 hr 1` or `SD HB 1174`) to inspect CRS summaries, extracted `U.S.C.` / `Pub. L.` / `$` appropriation citations, GovInfo XML bill clauses, state governor signings/vetoes/overrides, sponsors, actions, and roll-call votes.
 - Click **Print / PDF** for a clean print-formatted dossier report, or **JSON** / **CSV Timeline** to export the verified records.
 - Toggle **Dark / Light** mode in the top bar (defaults to dark investigative newsroom mode).
 
@@ -85,11 +85,29 @@ uv run research-db mcp-serve
 
 ### Allowlisted Read-Only MCP Tools
 1. `get_warehouse_stats` — live warehouse coverage counts across all domains.
-2. `search_entities` — unified search returning canonical official IDs.
-3. `get_person_dossier` — complete politician dossier by official ID (e.g. `bioguide:P000197`).
-4. `get_organization_dossier` — complete organization dossier by official ID (e.g. `ein:...`, `uei:...`, `senate_lda_registrant:...`).
-5. `get_bill_dossier` — federal bill dossier with clauses, citations, sponsors, actions, and votes.
-6. `search_bill_clauses` — full-text search across GovInfo federal bill clauses with highlighted excerpts.
+2. `search_entities` — unified search returning canonical official IDs (federal & state).
+3. `get_person_dossier` — complete federal or state politician dossier by official ID (e.g. `bioguide:P000197` or `openstates:ocd-person/...`).
+4. `get_person_individual_donors` — cold-tier FEC Schedule A individual contributor summary (cycle totals, top states, top employers/occupations, and `52 U.S.C. 30111(a)(4)` notice) via DuckDB over Zstd Parquet.
+5. `get_organization_dossier` — complete organization dossier by official ID (e.g. `ein:...`, `uei:...`, `senate_lda_registrant:...`).
+6. `get_bill_dossier` — federal bill dossier with clauses, citations, sponsors, actions, and votes.
+7. `get_state_bill_dossier` — state/territory bill dossier from OpenStates with governor signings/vetoes/overrides, sponsors, actions, and votes.
+8. `search_bill_clauses` — full-text search across GovInfo federal bill clauses with highlighted excerpts.
+
+---
+
+## 3b. Optional: Cold-Tier FEC Individual Contributions (Parquet + DuckDB)
+
+To explore itemized FEC individual donations without bloating PostgreSQL, install the `analytics` extra and stream one or more election cycles into compressed Zstd Parquet partitions:
+
+```bash
+uv sync --extra analytics
+uv run research-db build-marts --select mart_member_fec_committees
+uv run research-db load-fec-indiv --cycle 2026
+# Or load all 24 cycles (1980-2026), skipping already-verified partitions:
+uv run research-db load-fec-indiv --all-cycles
+```
+
+Once at least one cycle is loaded under `DATA_ROOT/cold/fec_indiv/`, the **Individual Donors (Cold Tier)** tab in every federal Politician Dossier and the `get_person_individual_donors` MCP tool activate automatically. Notice `52 U.S.C. 30111(a)(4)`: FEC contributor names and addresses may never be sold or used for commercial solicitation or fundraising.
 
 ---
 
