@@ -61,6 +61,14 @@ def test_a_failure_is_stored_and_raised_until_it_passes_and_a_check_cannot_write
         assert failed_checks(conn) == []
 
 
+@pytest.mark.db
+def test_a_check_can_run_once_per_listed_value(database: None) -> None:
+    check = dc.Check("parts", "all", "Parts", "SELECT %(each)s::text AS item, 'odd' AS detail WHERE %(each)s % 2 = 1".replace("% 2", "%% 2"),
+                     each="SELECT generate_series(1, 4)")
+    result = dc.run_checks([check])[0]
+    assert (result["status"], result["problems"]) == ("fail", ["1: odd", "3: odd"])
+
+
 def test_a_changed_or_missing_file_is_found(tmp_path: Path) -> None:
     good, changed = tmp_path / "good", tmp_path / "changed"
     good.write_bytes(b"same")

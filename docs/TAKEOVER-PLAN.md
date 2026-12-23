@@ -55,7 +55,7 @@ new accounts or keys; non-government or licensed sources; moving Docker (about 8
 ## 0. Pick up here (2026-12-23, 11:45 UTC)
 
 1. **All 25 survey years 2000-2024 and the 1996-1998 test counties are loaded**; every value matches, and every published total (2000-2002 and 2020 have none).
-2. **Housing survey years are loading** (unit `od-housing`, from `od-wt-ahs`, `meta/housing-load.sh YEARS`, 2023 down to 1973). A loaded year is skipped on a rerun.
+2. **The American Housing Survey is loaded**, all 41 survey years 1973-2023: 7.9 million records, 9.9 GB, every record equal to its file, no sample missing.
 3. **Data checks:** unit `od-check-survey` ran `research-db check-data --only census.acs_housing_archive --slow`; repeat it when the housing survey ends.
 4. **Prove the old table is contained in the new ones** (`od-prove-rest`; results in `meta/pums/proof/results*.txt`): 2023 is `PROVEN`; 2022 down to 2009 are running, about
    an hour a year. Then run `meta/pums/prove_old_table.py OUTPUT 2006 2005 2024` with the Python in `od-wt-pums/.venv`. Every line must say `PROVEN`.
@@ -63,8 +63,9 @@ new accounts or keys; non-government or licensed sources; moving Docker (about 8
    small). Record all three results in `docs/PROJECT-STATE.md`, then drop `stage.acs_pums_record` (approved, section 2).
 6. **Compression needs the operator's yes** for installing TimescaleDB and restarting PostgreSQL. The area tables (5.1) wait for it.
 
-**Watch:** Census's firewall refuses some pages ("Request Rejected"): poverty and income 2006 and 2008, one-year area tables 2006 (Florida). `od-extra-files` and
-`od-extra-gaps` try again by themselves; name whatever is still missing at the end. Bill text logs only when a year ends (2 to 5 hours each).
+**Watch:** Census's website refused five years of small files on 2026-12-23: poverty and income 1997, 2006 and 2008, one-year area tables 2005 and 2006. Unit
+`od-census-refused` (`meta/census-refused.sh`) retries them slowly once `od-census-areas` ends; it prints what is still missing. `od-extra-files` and `od-extra-gaps`
+have ended and everything else they covered is kept. Bill text logs only when a year ends (2 to 5 hours each).
 
 ## 4. State on 2026-12-23
 
