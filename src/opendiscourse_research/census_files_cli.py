@@ -6,6 +6,7 @@ import json
 
 import typer
 
+from .db import apply_migrations
 from .feedback import spinner
 from .ingestion.census_files import CensusFilesConnector, products, select_files
 from .ingestion.connector import run_connector
@@ -56,6 +57,7 @@ def load_survey_records(
         typer.secho(f"load-survey-records needs {exc.name}; run `uv sync --extra ingest`", err=True, fg=typer.colors.RED)
         raise typer.Exit(1) from None
     try:
+        apply_migrations()
         with spinner(f"Loading survey records {year}") as update:
             connector = SurveyRecordsConnector(year, reload=reload, report=update)
             run_connector(connector)
