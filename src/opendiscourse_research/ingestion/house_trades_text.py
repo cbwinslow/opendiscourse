@@ -3,7 +3,8 @@
 The form prints one row per trade followed by labelled lines (filing status, account, description,
 location, comments). Every trade carries exactly one filing-status line, which gives an independent
 count to check the rows against. Some years print headings in a font whose small capitals are lost, so
-``Filing Status:`` can arrive as ``F S:``; both spellings are accepted.
+``Filing Status:`` can arrive as ``F S:``; both spellings are accepted. The 2014 forms print some capitals as
+small letters (a sale is ``s``, a spouse ``sP``), so codes are read in either case.
 """
 
 from __future__ import annotations
@@ -16,10 +17,10 @@ from decimal import Decimal
 from typing import Any
 
 _ROW = re.compile(
-    r"^(?P<left>.*?\S)?\s+(?P<type>P|S \(partial\)|S|E)\s+(?P<traded>\d{1,2}/\d{1,2}/\d{4})\s+(?P<notified>\d{1,2}/\d{1,2}/\d{4})\s+"
+    r"^(?P<left>.*?\S)?\s+(?P<type>(?i:P|S \(partial\)|S|E))\s+(?P<traded>\d{1,2}/\d{1,2}/\d{4})\s+(?P<notified>\d{1,2}/\d{1,2}/\d{4})\s+"
     r"(?P<amount>(?:Over )?\$[\d,]+(?:\.\d\d)?(?:\s*-\s*(?:\$[\d,]+(?:\.\d\d)?)?)?)(?P<rest>.*)$"
 )
-_LEFT = re.compile(r"(?:(?P<id>\d{6,})\s+)?(?:(?P<owner>SP|DC|JT)\s+)?(?P<asset>.*)")
+_LEFT = re.compile(r"(?:(?P<id>\d{6,})\s+)?(?:(?P<owner>(?i:SP|DC|JT))\s+)?(?P<asset>.*)")
 _LABELS = {
     "filing_status": re.compile(r"^\s*(?:filing\s+status|F\s+S)\s*:\s*(.*)$", re.IGNORECASE),
     "held_in": re.compile(r"^\s*(?:subholding\s+of|S\s+O)\s*:\s*(.*)$", re.IGNORECASE),
@@ -121,9 +122,10 @@ def parse_text(text: str) -> TradeReport:
             left = _LEFT.match((row["left"] or "").strip())
             assert left is not None
             rest = row["rest"]
+            kind = row["type"].lower().capitalize()
             current = {
-                "transaction_id": left["id"], "owner_code": left["owner"], "asset": left["asset"], "transaction_type": _TYPES[row["type"]],
-                "is_partial_sale": row["type"] == "S (partial)", "traded_on": _day(row["traded"]), "notified_on": _day(row["notified"]),
+                "transaction_id": left["id"], "owner_code": left["owner"].upper() if left["owner"] else None, "asset": left["asset"], "transaction_type": _TYPES[kind],
+                "is_partial_sale": kind == "S (partial)", "traded_on": _day(row["traded"]), "notified_on": _day(row["notified"]),
                 "amount_text": row["amount"], "gain_over_200": True if "gfedcb" in rest else False if "gfedc" in rest else None,
             }
             raw.append(current)

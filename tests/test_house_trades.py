@@ -57,6 +57,11 @@ def test_every_printed_field_is_read() -> None:
     assert (second["filing_status"], second["location"], second["comments"]) == ("Amended", "Reno, NV, US", "late")
 
 
+def test_the_2014_forms_with_small_letter_codes_are_read_the_same() -> None:
+    old = REPORT.replace(" S (partial) ", " s (partial) ").replace(" JT ", " jT ").replace(" SP ", " sP ")
+    assert parse_text(old).trades == parse_text(REPORT).trades
+
+
 def test_a_lost_row_or_a_cut_amount_is_noticed_and_a_picture_is_not_guessed_at() -> None:
     assert parse_text(REPORT.replace("Big Fund P ", "Big Fund ? ")).read_status == "count_mismatch"
     assert parse_text(REPORT.replace("$50,000 gfedcb", "")).read_status == "count_mismatch"
