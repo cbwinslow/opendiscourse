@@ -1,5 +1,10 @@
 # Project state and handoff
 
+**PostgreSQL only, with compression (2026-12-23).** The operator settled on one PostgreSQL database plus TimescaleDB compression.
+Samples of the raw Census survey, FEC and business tables shrank 9 to 27 times with every value unchanged. Nothing is built or changed
+live yet: the design (`docs/superpowers/specs/2026-12-23-postgres-only-storage-design.md`) awaits approval. This replaces the note below
+about moving PUMS to Parquet. `AGENTS.md` now has rules for AI sessions working side by side.
+
 **Data checks (2026-12-23).** `inventory/checks.yaml` + `research-db check-data [--only X] [--slow]`, results in `ingest.data_check`, failures shown by
 `runs anomalies` / `runs alert`. First run found four Senate votes of 2000 and two House votes of 2026 missing. Source files are being copied to the
 operator's Google Drive (`backups/opendiscourse`). Storage measured: `stage.acs_pums_record` is 286 GB as JSONB (key names repeated in every row, rows just
