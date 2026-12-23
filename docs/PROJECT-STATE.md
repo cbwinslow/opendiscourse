@@ -6,13 +6,11 @@ operator's Google Drive (`backups/opendiscourse`). Storage measured: `stage.acs_
 under the 2 KB size at which PostgreSQL starts compressing); one real file is 111 bytes per row as Parquet, about 16 GB for the table. Moving it needs an
 operator decision, because ADR 0007 says PostgreSQL only.
 
-||||||| 12e8835
 
 **Jobs by district: Connecticut, Illinois and New Hampshire (2026-12-22).** The full LODES load finished with 1,079 state-years and refused
 every year of CT, IL and NH, because the crosswalk marks a few blocks (81, 72 and 3, mostly open water) as district `9999`. Those blocks are now
 left out and the jobs in them are reported as `jobs_in_no_district` (0 for CT and NH in 2022); above 0.5 percent of jobs the load stops.
 
-||||||| e2f99d4
 
 **House stock trades, and better tracking (2026-12-22).**
 - Operator approved linking House trade reports to members by seat and filing date. Measured on all 7,986 listed reports
