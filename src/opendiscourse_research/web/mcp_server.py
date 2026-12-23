@@ -82,6 +82,24 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "get_person_individual_donors",
+        "description": (
+            "Summarize cold-tier FEC Schedule A individual contributions (Parquet/DuckDB) for "
+            "a politician's linked official FEC committees, including cycle totals, top donor "
+            "states, top employers/occupations, and the mandatory 52 U.S.C. 30111(a)(4) notice."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "namespace": {"type": "string", "description": "Identifier namespace, e.g. 'bioguide' or 'fec'."},
+                "external_id": {"type": "string", "description": "Official identifier, e.g. 'P000197'."},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 25},
+            },
+            "required": ["namespace", "external_id"],
+            "additionalProperties": False,
+        },
+    },
+    {
         "name": "get_organization_dossier",
         "description": (
             "Retrieve a complete, identifier-keyed organization dossier (IRS Form 990 history, "
@@ -116,6 +134,25 @@ TOOLS: list[dict[str, Any]] = [
                 "limit": {"type": "integer", "minimum": 1, "maximum": 250, "default": 50},
             },
             "required": ["congress", "bill_type", "bill_number"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "get_state_bill_dossier",
+        "description": (
+            "Retrieve a state/territory bill dossier from OpenStates (metadata, sponsors, "
+            "governor signings/vetoes/overrides, legislative actions, and roll-call votes)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "jurisdiction": {"type": "string", "description": "Two-letter state/territory code, e.g. 'ca', 'tx', 'sd'."},
+                "session": {"type": "string", "description": "Legislative session identifier, e.g. '2022', '20232024'."},
+                "bill_type": {"type": "string", "description": "State bill type, e.g. 'hb', 'sb', 'ab'."},
+                "bill_number": {"type": "string", "description": "Bill number, e.g. '1174'."},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 250, "default": 50},
+            },
+            "required": ["jurisdiction", "session", "bill_type", "bill_number"],
             "additionalProperties": False,
         },
     },
@@ -166,6 +203,13 @@ def call_tool(
                 str(args.get("external_id", "")),
                 limit=int(args.get("limit", 50)),
             )
+        if name == "get_person_individual_donors":
+            return queries.get_person_individual_donors(
+                conn,
+                str(args.get("namespace", "")),
+                str(args.get("external_id", "")),
+                limit=int(args.get("limit", 25)),
+            )
         if name == "get_organization_dossier":
             return queries.get_organization_dossier(
                 conn,
@@ -177,6 +221,15 @@ def call_tool(
             return queries.get_bill_dossier(
                 conn,
                 int(args["congress"]),
+                str(args.get("bill_type", "")),
+                str(args.get("bill_number", "")),
+                limit=int(args.get("limit", 50)),
+            )
+        if name == "get_state_bill_dossier":
+            return queries.get_state_bill_dossier(
+                conn,
+                str(args.get("jurisdiction", "")),
+                str(args.get("session", "")),
                 str(args.get("bill_type", "")),
                 str(args.get("bill_number", "")),
                 limit=int(args.get("limit", 50)),

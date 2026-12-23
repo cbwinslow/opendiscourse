@@ -66,7 +66,7 @@ Supersedes the story-by-story habit. Plan: `docs/MASTER-PLAN.md`; decision: `doc
   Name-matching, secrets, market prices, news product, opaque scores remain forbidden.
 - **One database.** PostgreSQL holds everything (operator, 2026-12-23); no Parquet tier, ClickHouse or DuckDB store. DuckDB may be
   used inside a loader. Do not add new JSON-per-row stage tables for tabular files: use typed columns. Large yearly tables will use
-  TimescaleDB compression once the design in `docs/superpowers/specs/2026-12-23-postgres-only-storage-design.md` is approved.
+  TimescaleDB compression as designed in `docs/superpowers/specs/2026-12-23-postgres-only-storage-design.md`.
   Never delete retained evidence to save space.
   This includes FEC individual donations: they load into a typed PostgreSQL table, not a Parquet folder.
 - **Weigh decisions.** Any hard-to-undo design choice gets written options with pros, cons and downstream effects (ADR).

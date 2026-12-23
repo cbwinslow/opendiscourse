@@ -29,6 +29,8 @@ export interface SearchResponse {
     career_bills_sponsored?: number | null;
     fec_total_receipts?: number | null;
     fec_cycles_reported?: number | null;
+    state_jurisdiction?: string | null;
+    state_recorded_votes?: number | null;
     reliability_tier: string;
   }>;
   organizations: Array<{
@@ -85,6 +87,10 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+function encodePathId(id: string): string {
+  return id.split("/").map(encodeURIComponent).join("/");
+}
+
 export const apiClient = {
   getStats: () => fetchJson<WarehouseStats>("/api/stats"),
   search: (q: string, type = "all", limit = 25) =>
@@ -92,12 +98,20 @@ export const apiClient = {
       `/api/search?q=${encodeURIComponent(q)}&type=${encodeURIComponent(type)}&limit=${limit}`
     ),
   getPerson: (ns: string, id: string) =>
-    fetchJson<any>(`/api/person/${encodeURIComponent(ns)}/${encodeURIComponent(id)}`),
+    fetchJson<any>(`/api/person/${encodeURIComponent(ns)}/${encodePathId(id)}`),
+  getPersonIndividualDonors: (ns: string, id: string, limit = 25) =>
+    fetchJson<any>(
+      `/api/person/${encodeURIComponent(ns)}/${encodePathId(id)}/individual-donors?limit=${limit}`
+    ),
   getOrganization: (ns: string, id: string) =>
-    fetchJson<any>(`/api/organization/${encodeURIComponent(ns)}/${encodeURIComponent(id)}`),
+    fetchJson<any>(`/api/organization/${encodeURIComponent(ns)}/${encodePathId(id)}`),
   getBill: (congress: string | number, billType: string, billNumber: string) =>
     fetchJson<any>(
       `/api/bills/${encodeURIComponent(String(congress))}/${encodeURIComponent(billType)}/${encodeURIComponent(billNumber)}`
+    ),
+  getStateBill: (jurisdiction: string, session: string, billType: string, billNumber: string) =>
+    fetchJson<any>(
+      `/api/state-bills/${encodeURIComponent(jurisdiction)}/${encodeURIComponent(session)}/${encodeURIComponent(billType)}/${encodeURIComponent(billNumber)}`
     ),
   generateBrief: (payload: Record<string, unknown>) =>
     fetchJson<BriefResponse>("/api/brief", {
