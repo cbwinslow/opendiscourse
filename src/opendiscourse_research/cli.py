@@ -176,6 +176,7 @@ from .repositories.votes import (
 )
 from .runs_cli import runs_app
 from .scaffold import ScaffoldError, new_provider
+from .statistics_cli import load_statistics
 from .votereconcile import reconcile_openstates_votes
 
 app = typer.Typer(help="Research database setup and ingestion commands.")
@@ -191,6 +192,7 @@ app.command("download-census")(download_census)
 app.command("load-survey-records")(load_survey_records)
 app.command("load-housing-survey")(load_housing_survey)
 app.command("load-area-tables")(load_area_tables)
+app.command("load-statistics")(load_statistics)
 app.command("load-test-counties")(load_test_counties)
 # Compatibility entry point for earlier scripts. The normal operator surface is
 # intentionally just `browse`, `sync`, and `status`.

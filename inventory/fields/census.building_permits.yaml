@@ -1,10 +1,22 @@
 dataset: census.building_permits
-audited_on: '2026-12-23'
+audited_on: '2026-12-24'
 origin: https://www2.census.gov/econ/bps/
 capture:
   whole_record: null
-  notes: Whole national files are kept unchanged with checksums. Nothing is in a table yet.
+  notes: Whole national files are kept unchanged with checksums; every row names its file and line.
 fields:
-- name: every column of the state, county and place files
+- name: survey year, state, county, permit office, census and FIPS place, MCD, metro area (CMSA, PMSA, CSA, CBSA), region, division
+  status: typed
+  where: fact.building_permit
+- name: footnote, central city, ZIP code, population, months reported
+  status: typed
+  where: fact.building_permit
+- name: "buildings, homes and value for 1, 2, 3-4 and 5+ unit buildings, with and without estimates for missing reports"
+  status: typed
+  where: fact.building_permit
+- name: second unnamed months column, 1980-2003
+  status: typed
+  where: fact.building_permit.months_reported_second
+- name: monthly files
   status: not_stored
-  reason: The loader is not written yet. It must load every published column; list each one here then.
+  reason: Not downloaded; the yearly files hold the final figures

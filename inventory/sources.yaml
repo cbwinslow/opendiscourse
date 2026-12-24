@@ -141,7 +141,7 @@ providers:
         identifiers: [state_fips, county_fips, school_district_id, year]
         cadence: annual
         priority: 1
-        notes: Whole national files kept by `research-db download-census`; not loaded yet.
+        notes: Loaded by `research-db load-statistics poverty_and_income --year N` into fact.poverty_estimate and fact.poverty_school_district.
       - id: census.sahie
         title: Small Area Health Insurance Estimates
         access: Official Census file folders
@@ -150,7 +150,7 @@ providers:
         identifiers: [state_fips, county_fips, year]
         cadence: annual
         priority: 1
-        notes: Whole national files kept by `research-db download-census`; not loaded yet.
+        notes: Loaded by `research-db load-statistics health_insurance --year N` into fact.health_insurance_estimate.
       - id: census.building_permits
         title: Building Permits Survey
         access: Official Census file folders
@@ -159,7 +159,7 @@ providers:
         identifiers: [state_fips, county_fips, place_fips, year]
         cadence: annual
         priority: 1
-        notes: Whole national files kept by `research-db download-census`; not loaded yet.
+        notes: Loaded by `research-db load-statistics building_permits --year N` into fact.building_permit.
       - id: census.cps_voting
         title: Current Population Survey voting and registration supplement
         access: Official Census file folders
@@ -204,6 +204,7 @@ providers:
         identifiers: [TableName, LineCode, GeoFips, period]
         cadence: quarterly_or_annual
         priority: 1
+        notes: Annual regional files loaded by `research-db load-statistics regional_economy --year 2026` into fact.regional_economy, without the API or a key.
   - id: fhfa
     name: Federal Housing Finance Agency
     base_url: https://www.fhfa.gov/hpi/download
@@ -217,7 +218,7 @@ providers:
         identifiers: [tract, zip5, county_fips, cbsa, state, year]
         cadence: annual
         priority: 1
-        notes: Whole national files kept by `research-db download-census house_prices`; not loaded yet.
+        notes: Loaded by `research-db load-statistics house_prices --year 2026` into fact.house_price_year and fact.house_price_period.
   - id: bls
     name: Bureau of Labor Statistics
     base_url: https://api.bls.gov/publicAPI/v2

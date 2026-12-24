@@ -1,0 +1,22 @@
+dataset: bea.regional
+audited_on: '2026-12-24'
+origin: https://apps.bea.gov/regional/downloadzip.htm
+capture:
+  whole_record: null
+  notes: Whole national files are kept unchanged with checksums; every row names its file and line.
+fields:
+- name: GeoFIPS, GeoName, Region, TableName, LineCode, first year and one value per year
+  status: typed
+  where: fact.regional_economy
+- name: "marks for a missing value: (D) withheld, (NA) not available, (L), (T), (NM)"
+  status: typed
+  where: fact.regional_economy.notes
+- name: IndustryClassification, Description, Unit
+  status: typed
+  where: fact.regional_economy_line
+- name: one file per state inside each archive
+  status: not_stored
+  reason: The all-areas file in the same archive holds the same rows
+- name: footnotes and definition files
+  status: not_stored
+  reason: Kept inside the archives; text about the tables
