@@ -342,3 +342,38 @@ fact_cps_voting_weight = _statistics(
     Column("weights", ARRAY(Integer), nullable=False),
     PrimaryKeyConstraint("year", "qstnum", "occurnum"),
 )
+
+
+#: Columns of the BLS yearly jobs and wages file, in file order within each group.
+JOBS_CODES = ("area_fips", "own_code", "industry_code", "agglvl_code", "size_code")
+JOBS_LEVEL = ("annual_avg_estabs", "annual_avg_emplvl", "total_annual_wages", "taxable_annual_wages", "annual_contributions", "annual_avg_wkly_wage", "avg_annual_pay")
+JOBS_QUOTIENT = tuple(f"lq_{name}" for name in JOBS_LEVEL)
+JOBS_CHANGE = tuple(f"oty_{name}_{kind}" for name in JOBS_LEVEL for kind in ("chg", "pct_chg"))
+
+#: One area, industry and ownership in one year, as printed: withheld figures are zero here and NULL in the view
+#: ``fact.jobs_and_wages``. No foreign key and no default: ``repositories.compression`` compresses it where TimescaleDB is installed.
+fact_jobs_and_wages_year = Table(
+    "jobs_and_wages_year",
+    SQLModel.metadata,
+    Column("file_no", Integer, nullable=False),
+    Column("source_line", Integer, nullable=False),
+    *(Column(name, Text, nullable=False) for name in JOBS_CODES),
+    Column("year", Integer, nullable=False),
+    Column("disclosure_code", Text),
+    *(Column(name, BigInteger, nullable=False) for name in JOBS_LEVEL),
+    Column("lq_disclosure_code", Text),
+    *(Column(name, Numeric(14, 2), nullable=False) for name in JOBS_QUOTIENT),
+    Column("oty_disclosure_code", Text),
+    *(Column(name, Numeric(14, 1) if name.endswith("pct_chg") else BigInteger, nullable=False) for name in JOBS_CHANGE),
+    PrimaryKeyConstraint("year", "area_fips", "industry_code", "own_code", "size_code"),
+    schema="fact",
+)
+
+#: What the codes of that table mean: ``kind`` is area, industry, own, agglvl or size.
+fact_jobs_and_wages_code = _statistics(
+    "jobs_and_wages_code",
+    Column("kind", Text, nullable=False),
+    Column("code", Text, nullable=False),
+    Column("title", Text, nullable=False),
+    PrimaryKeyConstraint("kind", "code"),
+)

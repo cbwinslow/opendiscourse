@@ -144,6 +144,23 @@ checks:
       SELECT year || '' AS item, 'states ' || sum(one_unit_homes) FILTER (WHERE state_fips <= '56' AND state_fips NOT IN ('43', '52')) || ', published ' || max(one_unit_homes) FILTER (WHERE state_fips = 'US') AS detail
       FROM fact.building_permit WHERE level = 'state' GROUP BY year
       HAVING abs(sum(one_unit_homes) FILTER (WHERE state_fips <= '56' AND state_fips NOT IN ('43', '52')) - max(one_unit_homes) FILTER (WHERE state_fips = 'US')) > 0 ORDER BY 1
+  - id: jobs-and-wages-add-up
+    dataset: bls.qcew
+    title: Jobs and wages of the 50 states and DC add up to the published national line in every year since 1990, and every loaded row is still there
+    slow: true
+    sql: |
+      WITH files AS (SELECT release_year AS year, row_count FROM fact.statistics_file WHERE product = 'jobs_and_wages'),
+      held AS (
+        SELECT year, count(*) AS n,
+               max(total_annual_wages) FILTER (WHERE agglvl_code = '10') AS nation_wages, max(annual_avg_emplvl) FILTER (WHERE agglvl_code = '10') AS nation_jobs,
+               sum(total_annual_wages) FILTER (WHERE agglvl_code = '50' AND area_fips < '57') AS state_wages,
+               sum(annual_avg_emplvl) FILTER (WHERE agglvl_code = '50' AND area_fips < '57') AS state_jobs
+        FROM fact.jobs_and_wages_year GROUP BY year)
+      SELECT y::text AS item, CASE WHEN f.year IS NULL THEN 'not loaded' WHEN h.n IS DISTINCT FROM f.row_count THEN coalesce(h.n, 0) || ' rows, loaded ' || f.row_count
+               ELSE 'states ' || h.state_wages || ' dollars and ' || h.state_jobs || ' jobs, nation ' || h.nation_wages || ' and ' || h.nation_jobs END AS detail
+      FROM generate_series(1990, 2025) y LEFT JOIN files f ON f.year = y LEFT JOIN held h ON h.year = y
+      WHERE EXISTS (SELECT 1 FROM files) AND (f.year IS NULL OR h.n IS DISTINCT FROM f.row_count
+        OR h.state_wages IS DISTINCT FROM h.nation_wages OR abs(h.state_jobs - h.nation_jobs) > 26 OR h.nation_jobs IS NULL) ORDER BY 1
   - id: voting-survey-turnout
     dataset: census.cps_voting
     title: Weighted adult citizens, registered people and voters equal the Census Bureau's published totals (P20 table 1, in thousands)

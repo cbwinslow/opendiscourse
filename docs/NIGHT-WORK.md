@@ -20,14 +20,14 @@ official government files (anything else is written up as a question); every loa
 
 - [x] 1. Loaders for the national datasets that are downloaded but not loaded: poverty and income (SAIPE), health insurance (SAHIE), building permits,
       voting survey (CPS), government finances, house prices (FHFA), regional economy (BEA), population by age. *All written and checked on a trial database.*
-- [ ] 2. FRED: more official national and state series, full history.
+- [x] 2. FRED: 78 more national series, full history. *State and county series come from the agency that publishes them, not FRED.*
 - [ ] 3. Known gaps: 18,012 lobbying filings, bill text of the 108th Congress, runs marked "running" that ended long ago.
 - [ ] 4. Security warnings: `orjson`, `pillow`.
-- [ ] 5. `check-data` in the daily monitor; award totals for 2007-2011 and 2021 as checks.
+- [x] 5. `check-data` in the daily monitor, slow checks weekly; award totals for 2008-2011 and 2021 as checks. *USAspending's search has no 2007.*
 - [ ] 6. A guide for every loaded dataset, and an index page that links them.
 - [ ] 7. Donors page reads PostgreSQL and shows totals with and without memo rows (switch on after the full load).
 - [ ] 8. Loaders onto `files.py`, one at a time.
-- [ ] 9. New official sources, by value: county jobs and pay (QCEW), IRS county income and migration, school districts, FEC official election results.
+- [ ] 9. New official sources, by value: county jobs and pay (QCEW, *written*), IRS county income and migration, school districts, FEC official election results.
 - [ ] 10. After the restore test passes: record the three results and drop `stage.acs_pums_record` (approved 2026-12-23).
 
 ## Decisions made without asking
@@ -39,6 +39,8 @@ official government files (anything else is written up as a question); every loa
 | Do not store files that repeat others (wide finance tables, state population files) | Every value was compared first; the files are kept | Load them with their own reader |
 | Keep both the first and the revised finance totals of 2012-2015 | They differ, and reports published at the time used the first | Delete `edition = 'first'` |
 | Use the ages the 2000-2010 population files add up to, not those of the layout document | With the document's ages no county adds up | `age_group` keeps the printed code |
+| Leave seven FRED series out | Three are copyrighted; four come from the World Bank or OECD, which are not U.S. government sources | Add them to `inventory/core_fred_series.yaml` |
+| Load yearly jobs and wages before the quarterly files | A quarter of the rows, and they answer most questions | Add a product for the quarterly files |
 
 ## Questions for the operator
 

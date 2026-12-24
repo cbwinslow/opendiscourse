@@ -1,7 +1,7 @@
 """Load the national statistics that ``download-census`` keeps: poverty, health insurance, building permits, house prices,
-the regional accounts, government finances, county population by age and the voting survey.
+the regional accounts, government finances, county population by age, the voting survey, and county jobs and wages.
 
-Each product has one reader that turns its published files into typed rows. Everything else is shared: the files are fetched
+Each product has one reader that turns its published files into typed rows, or for the largest one its own bulk load. Everything else is shared: the files are fetched
 when none are held, the rows go into the database in one transaction, every stored value is compared with the file, and the
 rows of the version being replaced disappear in the same transaction. A file that breaks its published layout stops the load.
 """
@@ -37,6 +37,7 @@ from .connector import BaseConnector, ConnectorContext, run_connector
 from .county_population import check_population, population_file, read_population
 from .cps_voting import check_voting, read_voting, voting_file
 from .government_finance import check_finance, finance_file, read_finance
+from .jobs_and_wages import check_jobs, code_file, jobs_file, load_jobs, read_codes
 
 #: A stored row: table name, then its values after ``file_no`` and ``source_line``.
 Row = tuple[str, tuple[Any, ...]]
@@ -56,10 +57,11 @@ class Statistics:
 
     tables: tuple[str, ...]
     wanted: Callable[[str], bool]
-    read: Callable[[Member, int], Iterator[tuple[int, Row]]]
+    read: Callable[[Member, int], Iterator[tuple[int, Row]]] | None
     whole_history: bool = False
     check: Callable[[Connection[Any], int], None] | None = None
     national_file: bool = False  # one file may hold every state, so the states inside count and not the file names
+    bulk: Callable[[Connection[Any], Member, int, int], dict[str, int]] | None = None  # in place of ``read``: loads and proves one file itself
 
 
 def number(text: str, where: str, *, missing: tuple[str, ...] = ("", ".")) -> Decimal | None:
@@ -328,6 +330,8 @@ STATISTICS: dict[str, Statistics] = {
     "county_population_by_age": Statistics(
         ("county_population_group", "county_population_single_age", "county_population_age_sex"), population_file, read_population, check=check_population),
     "voting_survey": Statistics(("cps_voting_person", "cps_voting_weight"), voting_file, read_voting, check=check_voting, national_file=True),
+    "jobs_and_wages": Statistics(("jobs_and_wages_year",), jobs_file, None, check=check_jobs, national_file=True, bulk=load_jobs),
+    "jobs_and_wages_codes": Statistics(("jobs_and_wages_code",), code_file, read_codes, whole_history=True),
 }
 
 
@@ -386,6 +390,9 @@ def load(conn: Connection[Any], product: str, year: int, sources: list[Source], 
     replaced = "product = %s" if kind.whole_history else "product = %s AND release_year = %s"
     old = [row["file_no"] for row in conn.execute(
         f"SELECT file_no FROM fact.statistics_file WHERE {replaced}", (product,) if kind.whole_history else (product, year)).fetchall()]
+    if kind.bulk:
+        return _load_bulk(conn, product, year, sources, old, report)
+    assert kind.read is not None
     if old:
         for table in kind.tables:
             conn.execute(sql.SQL("DELETE FROM fact.{} WHERE file_no = ANY(%s)").format(sql.Identifier(table)), (old,))
@@ -424,8 +431,30 @@ def load(conn: Connection[Any], product: str, year: int, sources: list[Source], 
         if (found, total) != (counts[table], expected[table]):
             raise RuntimeError(f"{product} {year}: fact.{table} does not hold what the files say; nothing was changed")
     if kind.check:
+        for table in kind.tables:  # new rows have no statistics yet, and a check that joins them would get a very slow plan
+            conn.execute(sql.SQL("ANALYZE fact.{}").format(sql.Identifier(table)))
         kind.check(conn, year)
     return {"product": product, "year": year, "files": len(sources), "rows": counts, "repeated_rows_left_out": keys.repeats, "repeats_that_differ": keys.other_names[:20], "every_value_matches_source": True}
+
+
+def _load_bulk(conn: Connection[Any], product: str, year: int, sources: list[Source], old: list[int], report: Callable[[str], None]) -> dict[str, Any]:
+    """The same for a product that loads and proves its one yearly file itself."""
+    kind = STATISTICS[product]
+    assert kind.bulk is not None
+    if len(sources) != 1:
+        raise IncompleteCoverageError(f"{product} {year}: {len(sources)} files, expected one")
+    source = sources[0]
+    report(f"{product} {year}: {source.member.name}")
+    conn.execute("DELETE FROM fact.statistics_file WHERE file_no = ANY(%s)", (old,))
+    made = conn.execute(
+        "INSERT INTO fact.statistics_file (product, release_year, source_artifact_id, member, row_count) VALUES (%s, %s, %s, %s, 0) RETURNING file_no",
+        (product, year, source.artifact_id, source.member.name)).fetchone()
+    assert made is not None
+    counts = kind.bulk(conn, source.member, year, made["file_no"])
+    conn.execute("UPDATE fact.statistics_file SET row_count = %s WHERE file_no = %s", (sum(counts.values()), made["file_no"]))
+    if kind.check:
+        kind.check(conn, year)
+    return {"product": product, "year": year, "files": 1, "rows": counts, "every_value_matches_source": True}
 
 
 def _batches(member: Member, year: int, read: Callable[[Member, int], Iterator[tuple[int, Row]]], size: int = 20_000) -> Iterator[tuple[str, list[tuple[int, tuple[Any, ...]]]]]:
@@ -497,7 +526,12 @@ class NationalStatisticsConnector(BaseConnector):
         with connect() as conn:
             loaded = {(row["source_artifact_id"], row["member"]) for row in conn.execute(
                 "SELECT source_artifact_id, member FROM fact.statistics_file WHERE product = %s AND release_year = %s", (self.product, self.year)).fetchall()}
-            if not self.reload and loaded == {(source.artifact_id, source.member.name) for source in self.sources}:
+            complete = loaded == {(source.artifact_id, source.member.name) for source in self.sources}
+            if complete and STATISTICS[self.product].bulk:
+                # Compressed rows are not in the backup, so a restored database lists the file but does not hold its rows.
+                [table] = STATISTICS[self.product].tables
+                complete = conn.execute(sql.SQL("SELECT 1 FROM fact.{} WHERE year = %s LIMIT 1").format(sql.Identifier(table)), (self.year,)).fetchone() is not None
+            if complete and not self.reload:
                 self.result = {"product": self.product, "year": self.year, "already_loaded": True}
                 return ctx
             newest = conn.execute("SELECT max(release_year) AS year FROM fact.statistics_file WHERE product = %s", (self.product,)).fetchone()

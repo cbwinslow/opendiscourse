@@ -1,6 +1,6 @@
 # National statistics for places
 
-Eight official datasets that describe states, counties, governments, school districts, ZIP areas and census tracts. They share one loader and
+Nine official datasets that describe states, counties, governments, school districts, ZIP areas and census tracts. They share one loader and
 sit next to votes, awards and survey data through the same FIPS codes. Each covers the whole nation and every year published, except the gaps named below.
 
 | Product (`load-statistics` name) | Years | Tables | One row is |
@@ -21,17 +21,20 @@ sit next to votes, awards and survey data through the same FIPS codes. Each cove
 | | 2020-2025 | `fact.county_population_single_age` | a county, date and year of age |
 | Voting survey (`voting_survey`) | even years 2010-2024 | `fact.cps_voting_person` | a surveyed person: whether they registered and voted, and about 390 more answers |
 | | 2014, 2016, 2022, 2024 | `fact.cps_voting_weight` | the 161 weights of that person, for margins of error |
+| Jobs and wages, BLS QCEW (`jobs_and_wages`) | 1990-2025 | `fact.jobs_and_wages` | an area, industry and kind of owner in a year (a view) |
+| | current | `fact.jobs_and_wages_code` | what an area, industry, ownership, level or size code means |
 
 - **Load:** `research-db load-statistics building_permits --year 2025`. It downloads the files when none are kept, compares every stored value with them, and saves the
   year only if all match. House prices and regional accounts have one release, `--year 2026`, that holds every year. Population has three: `2010`, `2020` and `2025`.
 - **Newer files:** add `--refresh`. A new release replaces the old rows in one step.
 - **Source of a row:** `file_no` points to `fact.statistics_file`, which names the kept file; `source_line` is the line in it.
-- **Checks:** `statistics-years-complete`, `statistics-match-files`, `permits-add-up`, `government-finances-add-up`, `population-ages-add-up` and `voting-survey-turnout` in `inventory/checks.yaml`.
+- **Checks:** `statistics-years-complete`, `statistics-match-files`, `permits-add-up`, `government-finances-add-up`, `population-ages-add-up`, `voting-survey-turnout` and `jobs-and-wages-add-up` in `inventory/checks.yaml`.
 
 ## Joins
 County: `state_fips || county_fips` equals the five-digit code used elsewhere; `county_fips = '000'` is the state, and `state_fips = '00'` in the poverty table is the nation.
 House prices use `area_code`: 11 digits for a tract, 5 for a county, and a two-digit state code at level `cbsa` for the part of a state outside metro areas.
 BEA uses `geo_fips` (`01000` is Alabama, `00000` the nation) and its own codes for some Virginia counties joined with independent cities.
+Jobs and wages use `area_fips`: a county code, `01000` for a state, `C` and four digits for a metro area, `US000` for the nation.
 **Use the boundaries of the row's own year.** Connecticut's counties became planning regions in 2022.
 
 ## Traps
@@ -60,8 +63,14 @@ BEA uses `geo_fips` (`01000` is Alabama, `00000` the nation) and its own codes f
 - **Column names are the publisher's**, listed with their positions in `inventory/cps_voting_layout.csv`. Parents' and earnings columns were renamed in 2020 and 2022.
   `prsjmj` and `prinusyr` replace the misprints `PRSJMS` (2022) and `PRINUYER` (2024).
 - **Weights in `cps_voting_weight` are in ten-thousandths**: divide by 10,000. `weights[1]` is the full weight.
+- **Jobs and wages overlap: always filter `agglvl_code`.** `70` is the county total and `50` the state total; `74`-`78` split a county by ever finer industries. `own_code` `0` is everyone,
+  `1` federal, `2` state and `3` local government, `5` private. Titles are in `fact.jobs_and_wages_code`.
+- **Withheld is not zero.** BLS prints 0 where a figure would reveal an employer (`disclosure_code = 'N'`, most small industries). `fact.jobs_and_wages` shows NULL;
+  `fact.jobs_and_wages_year` keeps the printed zero. In early years taxable wages and contributions are printed as 0 for everyone.
+- **The national line leaves out Puerto Rico and the Virgin Islands.** Some jobs have no known county: they are in codes ending in `999`.
 
 ## Known gaps
+- Jobs and wages: the quarterly files (jobs by month) and the 1975-2000 files with older industry codes are not loaded.
 - Voting survey: files before 2010 are not in the publisher's folder we use. The 2010 civic engagement questions, a second survey of the same people, are kept but not loaded.
 - Government finances: no file of each government for 1993, 1994 and 2007-2011 in these folders. A historical archive holds them and is not loaded yet.
 - Chugach and Copper River, Alaska, have no 2010 census count by age: the areas did not exist. Census prints `X`; the value is empty.
@@ -82,10 +91,15 @@ FROM fact.poverty_estimate p JOIN fact.health_insurance_estimate h USING (year, 
 WHERE p.year = 2024 AND p.county_fips <> '000' AND (h.agecat, h.racecat, h.sexcat, h.iprcat) = (0, 0, 0, 0)
 ORDER BY 3 DESC NULLS LAST LIMIT 10;
 
+-- Counties where the federal government pays the largest share of wages, 2024
+SELECT c.title, round(100.0 * f.total_annual_wages / t.total_annual_wages, 1) AS federal_pct
+FROM fact.jobs_and_wages f JOIN fact.jobs_and_wages t USING (year, area_fips) JOIN fact.jobs_and_wages_code c ON c.kind = 'area' AND c.code = t.area_fips
+WHERE t.year = 2024 AND t.agglvl_code = '70' AND f.agglvl_code = '71' AND f.own_code = '1' ORDER BY 2 DESC NULLS LAST LIMIT 10;
+
 -- What a BEA table measures, then one line of it for one county
 SELECT line_code, description, unit FROM fact.regional_economy_line WHERE table_name = 'CAINC1' ORDER BY 1;
 SELECT year, value FROM fact.regional_economy_value WHERE table_name = 'CAINC1' AND line_code = 3 AND geo_fips = '01001' ORDER BY 1;
 ```
 
 Publishers: [SAIPE](https://www.census.gov/programs-surveys/saipe.html), [SAHIE](https://www.census.gov/programs-surveys/sahie.html),
-[Building Permits](https://www.census.gov/construction/bps/), [FHFA](https://www.fhfa.gov/data/hpi), [BEA](https://www.bea.gov/data/economic-accounts/regional).
+[Building Permits](https://www.census.gov/construction/bps/), [FHFA](https://www.fhfa.gov/data/hpi), [BEA](https://www.bea.gov/data/economic-accounts/regional), [BLS QCEW](https://www.bls.gov/cew/).

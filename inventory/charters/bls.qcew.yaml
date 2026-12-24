@@ -1,0 +1,16 @@
+source_id: bls.qcew
+status: active
+coverage:
+  vintages: ["yearly averages 1990-2025, every published area, industry and ownership"]
+  publisher_limits: "figures that would reveal one employer are withheld (disclosure code N); quarterly files and the 1975-2000 files by older industry codes exist and are not loaded yet"
+grain: area, industry, ownership and year
+keys: {person: none, organisation: none, geography: "five-digit county or state code, C plus four digits for a metro area, US000 for the nation", time: year, legislation: none}
+entities: [geography]
+size_estimate_gb: 15
+licence_terms: "U.S. government work; terms page not read for this charter (unverified)"
+storage_tier: hot
+ingest: {connector: "national_statistics.NationalStatisticsConnector (research-db load-statistics jobs_and_wages)", endpoint: inventory/census_files.yaml, resume: "each year is one transaction; finished years are skipped", retry: waits as long as the server asks}
+refresh: {cadence: yearly, freshness_check: a new year in the publisher folder}
+verification: ["every state has a total and counties in every year", "every stored value is compared with its file", "inventory/checks.yaml: jobs-and-wages-add-up (states equal the published nation)"]
+reporting_uses: [jobs and pay by county and industry, federal employment by place, change over time]
+risks: ["rows overlap by level, so an unfiltered sum counts jobs many times", "withheld figures are printed as zero", "county boundaries follow the row's own year"]

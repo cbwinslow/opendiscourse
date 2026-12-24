@@ -1,5 +1,9 @@
 # Project state and handoff
 
+**Jobs and wages, more FRED series, daily checks (2026-12-24).** `load-statistics jobs_and_wages` loads the BLS census of jobs and wages 1990-2025 for every area and industry
+(migration `c9f4a1e7b538`, compressed, in bulk through DuckDB). 78 national FRED series were added. `check-data` runs in the daily monitor and, with the slow checks, every Sunday
+(`od-check-data.timer`). A bill whose GovInfo record lacks its number is now read from its package name, which stopped the 108th Congress.
+
 **Voting survey in tables (2026-12-24).** `load-statistics voting_survey` loads every person record 2010-2024 with every column (migration `b3e8f6d1a472`). The columns come from the
 publisher's layouts in `inventory/cps_voting_layout.csv`; weighted voters equal Census's published totals (check `voting-survey-turnout`).
 

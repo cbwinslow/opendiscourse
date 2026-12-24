@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Iterator
 from decimal import Decimal
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -20,9 +21,11 @@ from opendiscourse_research.catalog import sync_inventory
 from opendiscourse_research.config import settings
 from opendiscourse_research.db import connect
 from opendiscourse_research.files import DamagedFileError, checksum
+from opendiscourse_research.ingestion import jobs_and_wages as jobs
 from opendiscourse_research.ingestion import national_statistics as ns
 from opendiscourse_research.ingestion.census_files import STATE_FIPS, products
 from opendiscourse_research.ingestion.connector import run_connector
+from opendiscourse_research.repositories.compression import clear_range
 
 
 def rows(product: str, path: Path, name: str, year: int) -> list[tuple[str, dict[str, Any]]]:
@@ -379,5 +382,67 @@ def test_voting_layout_covers_every_character_once() -> None:
 
     for year in range(2010, 2025, 2):
         places = sorted(years[year][:2] for years in layout().values() if year in years)
-        assert all(before[1] < after[0] for before, after in zip(places, places[1:])), year
+        assert all(before[1] < after[0] for before, after in pairwise(places)), year
         assert len(places) > 390
+
+
+JOBS_HEADER = ",".join(f'"{name}"' for name in jobs._TYPES)
+
+
+def job(area: str, year: int, level: str, *, wages: int = 1000, industry: str = "10", withheld: bool = False, qtr: str = "A", quotient: str = "1.25") -> str:
+    mark = "N" if withheld else ""
+    numbers = [3, 0, 0, 0, 0, 0, 0] if withheld else [3, 20, wages, 0, 0, 10, 500]
+    changes = [1, "0.5", *([0, "0.0"] * 6)] if withheld else [-1, "-0.5", *([2, "10.0"] * 6)]
+    return ",".join([f'"{area}"', '"0"', f'"{industry}"', f'"{level}"', '"0"', f'"{year}"', f'"{qtr}"', f'"{mark}"', *map(str, numbers), f'"{mark}"',
+                     *[quotient] * 7, f'"{mark}"', *map(str, changes)])
+
+
+def jobs_text(year: int, *extra: str, states: list[str] | None = None, **values: Any) -> str:
+    places = sorted(STATE_FIPS) if states is None else states
+    return "\n".join([JOBS_HEADER, *(job(f"{s}000", year, "50", **values) for s in places), *(job(f"{s}001", year, "70", **values) for s in places), *extra]) + "\n"
+
+
+@pytest.mark.db
+def test_jobs_load_in_bulk_and_withheld_figures_are_not_zero(keep: Keep) -> None:
+    hidden = job("01001", 1990, "74", industry="11", withheld=True)
+    keep("jobs_and_wages", 1990, "1990.annual.singlefile.csv", jobs_text(1990, hidden))
+    result = load("jobs_and_wages", 1990)
+    assert (result["rows"], result["every_value_matches_source"]) == ({"jobs_and_wages_year": 103}, True)
+    assert load("jobs_and_wages", 1990)["already_loaded"]
+    with connect() as conn:  # what a restored backup looks like: the list of files without the compressed rows
+        clear_range(conn, jobs.LAYOUT, 1990)
+        conn.commit()
+    assert load("jobs_and_wages", 1990)["rows"] == {"jobs_and_wages_year": 103}
+    seen = "SELECT annual_avg_estabs, annual_avg_emplvl, total_annual_wages, lq_total_annual_wages, oty_annual_avg_estabs_chg, oty_annual_avg_emplvl_chg FROM fact.{} WHERE industry_code = '11'"
+    assert query(seen.format("jobs_and_wages")) == [(3, None, None, None, 1, None)]
+    assert query(seen.format("jobs_and_wages_year")) == [(3, 0, 0, Decimal("1.25"), 1, 0)]
+    keep("jobs_and_wages", 1991, "1991.annual.singlefile.csv", jobs_text(1991))
+    load("jobs_and_wages", 1991)
+    keep("jobs_and_wages", 1990, "1990.annual.singlefile.csv", jobs_text(1990, wages=2000))
+    load("jobs_and_wages", 1990)
+    assert query("SELECT year, count(*), max(total_annual_wages) FROM fact.jobs_and_wages GROUP BY 1 ORDER BY 1") == [(1990, 102, 2000), (1991, 102, 1000)]
+    assert query("SELECT release_year, row_count FROM fact.statistics_file ORDER BY 1") == [(1990, 102), (1991, 102)]
+
+
+@pytest.mark.db
+@pytest.mark.parametrize(("text", "message"), [
+    (jobs_text(1990, states=sorted(STATE_FIPS)[1:]), "1 states missing: 01"),
+    (jobs_text(1990, quotient="1.256"), "line 2: a value is not a number"),
+    (jobs_text(1990, qtr="1"), "not a 1990 average"),
+    (jobs_text(1991), "not a 1990 average"),
+    (jobs_text(1990).replace("size_code", "size", 1), "unexpected columns"),
+    (jobs_text(1990, '"01001","0"'), "jobs and wages 1990"),
+])
+def test_a_damaged_jobs_file_leaves_the_loaded_year(keep: Keep, text: str, message: str) -> None:
+    keep("jobs_and_wages", 1990, "1990.annual.singlefile.csv", jobs_text(1990))
+    load("jobs_and_wages", 1990)
+    keep("jobs_and_wages", 1990, "1990.annual.singlefile.csv", text)
+    with pytest.raises(Exception, match=message):
+        load("jobs_and_wages", 1990)
+    assert query("SELECT count(*), sum(total_annual_wages) FROM fact.jobs_and_wages") == [(102, 102000)]
+    assert query("SELECT count(*) FROM fact.statistics_file") == [(1,)]
+
+
+def test_job_codes_keep_their_printed_form(tmp_path: Path) -> None:
+    path = written(tmp_path, "industry_titles.csv", '"industry_code","industry_title"\n"31-33","NAICS 31-33 Manufacturing"\n')
+    assert rows("jobs_and_wages_codes", path, "industry_titles.csv", 2026) == [("jobs_and_wages_code", {"kind": "industry", "code": "31-33", "title": "NAICS 31-33 Manufacturing"})]

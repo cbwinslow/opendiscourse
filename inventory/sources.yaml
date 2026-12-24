@@ -235,12 +235,13 @@ providers:
         priority: 1
       - id: bls.qcew
         title: Quarterly Census of Employment and Wages
-        access: bulk CSV and API
-        client: httpx; polars for bulk files
-        grain: area × industry × ownership × quarter
-        identifiers: [area_fips, industry_code, own_code, quarter]
+        access: one national CSV archive per year
+        client: httpx; DuckDB for the yearly files
+        grain: area × industry × ownership × year
+        identifiers: [area_fips, industry_code, own_code, year]
         cadence: quarterly
         priority: 2
+        notes: Yearly averages since 1990 in `fact.jobs_and_wages` (`research-db load-statistics jobs_and_wages`); the quarterly files are not loaded yet.
       - id: bls.cpi
         title: Consumer Price Index
         access: API plus series metadata downloads

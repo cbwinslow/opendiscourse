@@ -208,6 +208,20 @@ products:
     years: [2026]                 # current release; each file holds every year since 1969 or the series start
     folders:
       - files: [CAINC1.zip, CAINC4.zip, CAINC5N.zip, CAINC5S.zip, CAINC6N.zip, CAINC30.zip, CAINC91.zip, CAGDP1.zip, CAGDP2.zip, CAGDP9.zip, CAGDP11.zip, SAGDP.zip, SAINC.zip, SAPCE.zip, SARPP.zip, MARPP.zip, PARPP.zip]
+  jobs_and_wages:
+    dataset: bls.qcew
+    title: Jobs, wages and workplaces by county, industry and ownership, yearly averages
+    host: "https://data.bls.gov/cew/data/files/"
+    years: {from: 1990, to: 2025}
+    folders:
+      - files: ["{year}/csv/{year}_annual_singlefile.zip"]
+  jobs_and_wages_codes:
+    dataset: bls.qcew
+    title: What the area, industry and ownership codes of the jobs and wages files mean
+    host: "https://data.bls.gov/cew/doc/titles/"
+    years: [2026]                 # current lists
+    folders:
+      - files: [area/area_titles.csv, industry/industry_titles.csv, agglevel/agglevel_titles.csv, ownership/ownership_titles.csv, size/size_titles.csv]
   house_prices:
     dataset: fhfa.house_price_index
     title: House price index by census tract, ZIP area, county, metro area and state

@@ -383,8 +383,8 @@ datasets:
     native: [county, state, cbsa]
     rule: weighted_crosswalk
     gate: slice_proven
-    status: planned
-    notes: Nothing loaded.
+    status: partial
+    notes: Yearly averages 1990-2025 have a loader (load-statistics jobs_and_wages); quarterly files are not loaded.
   - id: bea.regional
     existing: bea.regional
     priority: P1
