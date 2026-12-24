@@ -7,7 +7,9 @@ grain: county, class of adjusted gross income and tax year
 keys: {person: none, organisation: none, geography: state and county FIPS codes, time: tax year, legislation: none}
 entities: [geography]
 size_estimate_gb: 1
-licence_terms: "U.S. government work; terms page not read for this charter (unverified)"
+licence_terms: >-
+  IRS, "Use of content from IRS.gov" (read 2026-12-24): content made by federal employees is not subject to copyright and may be freely copied; credit is
+  requested. https://www.irs.gov/about-irs/use-of-content-from-irsgov
 storage_tier: hot
 ingest: {connector: "national_statistics.NationalStatisticsConnector (research-db load-statistics county_income)", endpoint: "inventory/census_files.yaml (https://www.irs.gov/pub/irs-soi/)", resume: "each year is one transaction; finished years are skipped", retry: waits as long as the server asks}
 refresh: {cadence: yearly, freshness_check: a new year on the IRS county data page}

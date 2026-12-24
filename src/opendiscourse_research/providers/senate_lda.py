@@ -101,7 +101,8 @@ class SenateLdaClient:
         return LdaPages(first_url, json.dumps(filings, sort_keys=True).encode("utf-8"), total, page, complete)
 
     def _posted(self, year: int, first: date, last: date) -> str:
-        return f"{self.base_url}?filing_year={year}&filing_dt_posted_after={first}&filing_dt_posted_before={last}"
+        """Both days whole. The API reads a bare end date as the midnight that starts it, which would leave that day out."""
+        return f"{self.base_url}?filing_year={year}&filing_dt_posted_after={first}&filing_dt_posted_before={last}T23:59:59.999999"
 
     def count_posted(self, *, year: int, first: date, last: date) -> int:
         """How many filings of ``year`` the publisher counts as posted from ``first`` through ``last``."""

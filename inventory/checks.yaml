@@ -164,12 +164,13 @@ checks:
     title: Candidates' general-election votes add up to every total the FEC prints for a district, or for a state's presidential vote (Texas 2020 differs by 460 as published)
     sql: |
       WITH contest AS (
-        SELECT l.year, l.sheet, l.state, l.office, l.district, l.term, sum(v.votes) FILTER (WHERE l.kind = 'candidate') AS candidates,
+        SELECT l.year, l.sheet, l.state, coalesce(l.office, 'H') AS office, CASE WHEN coalesce(l.office, 'H') = 'H' THEN coalesce(l.district, '00') END AS district,
+          coalesce(l.term, 'full') AS term, sum(v.votes) FILTER (WHERE l.kind = 'candidate') AS candidates,
           sum(v.votes) FILTER (WHERE l.kind = 'total' AND l.label NOT LIKE '%%Write-In%%' AND (l.label LIKE '%%District%%' OR l.office = 'P')) AS published
         FROM fact.election_line l JOIN fact.election_vote v USING (year, sheet, entry)
         WHERE v.stage = 'general' AND l.contest IN ('congress', 'president_general') AND l.state IS NOT NULL GROUP BY 1, 2, 3, 4, 5, 6)
-      SELECT year || ' ' || state || ' ' || office || coalesce(district, '') AS item, 'candidates ' || candidates || ', published ' || published AS detail
-      FROM contest WHERE candidates <> published AND (year, state, office) <> (2020, 'TX', 'P') ORDER BY 1
+      SELECT year || ' ' || state || ' ' || office || coalesce(district, '') AS item, 'candidates ' || coalesce(candidates || '', 'none') || ', published ' || published AS detail
+      FROM contest WHERE published IS NOT NULL AND candidates IS DISTINCT FROM published AND (year, state, office) <> (2020, 'TX', 'P') ORDER BY 1
   - id: county-income-adds-up
     dataset: irs.soi_county
     title: Returns and income of a state's counties add up to the state's own line within 0.1 percent, except in the 14 states and years listed here, where the published files differ

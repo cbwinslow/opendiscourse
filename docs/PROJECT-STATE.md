@@ -23,7 +23,8 @@ publisher's layouts in `inventory/cps_voting_layout.csv`; weighted voters equal 
 
 **Why 18,012 lobbying filings were missing (2026-12-24).** Through 2006 thousands of filings share one posting time, and the Senate's pages overlap where the order has ties: 1999
 returned 31,498 rows, but only 28,467 different filings. `load-senate-lda --full-year` now compares each posting day with the publisher's count and reads the short days again
-in other orders until every filing is held.
+in other orders until every filing is held. The Senate's date search reads a bare end date as the midnight that starts it, which hid the last 5 filings of 2008; the
+search now names the end of the day.
 
 **Government finances and county population by age (2026-12-24).** Two more `load-statistics` products (migrations `f4b1c8e6a927`, `a7d2e5b9c316`): `government_finances` 1992-2024 and
 `county_population_by_age` 2000-2025. Traps are in `docs/datasets/national-statistics.md`: thousands of dollars, samples outside census years, government numbers that change in 2017,

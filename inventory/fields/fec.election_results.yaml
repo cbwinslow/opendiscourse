@@ -20,9 +20,12 @@ fields:
 - name: endnotes and explanations
   status: typed
   where: fact.election_line (kind = note)
-- name: summary tables by state and party, primary dates, publication details
+- name: summary tables by state and party
   status: not_stored
   reason: They add up the result sheets; the workbooks are kept
+- name: primary and runoff dates by state, 1992-2020 comparison tables, House seats gained, publication details
+  status: not_stored
+  reason: They are not results and are not in the result sheets either; read them in the kept workbooks
 - name: line number printed in the first column
   status: not_stored
   reason: source_line is the line of the sheet

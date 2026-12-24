@@ -7,7 +7,9 @@ grain: published line (candidate, party part of a candidate, total or note), and
 keys: {person: FEC candidate id as printed, not joined to members, organisation: none, geography: state postal code and district number, time: election year, legislation: none}
 entities: [candidate, contest]
 size_estimate_gb: 0.1
-licence_terms: "U.S. government work; terms page not read for this charter (unverified)"
+licence_terms: >-
+  The FEC's election results page (read 2026-12-24) does not mention copyright or terms. The licence of its website, https://github.com/fecgov/FEC/blob/master/LICENSE.md,
+  puts the FEC's own work in the public domain and restricts only the use of contributor lists, which these files do not hold.
 storage_tier: hot
 ingest: {connector: "national_statistics.NationalStatisticsConnector (research-db load-statistics election_results)", endpoint: "inventory/census_files.yaml (https://www.fec.gov/documents/)", resume: "each year is one transaction; finished years are skipped", retry: waits as long as the server asks}
 refresh: {cadence: every two years, freshness_check: "https://www.fec.gov/introduction-campaign-finance/election-results-and-voting-information/"}
