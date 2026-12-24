@@ -32,6 +32,14 @@ measured:                # from the kept 2020 national file and its table list, 
   parts_of_areas: "urban, rural, in a metro area and so on are printed as extra rows: 1,664 beside 52 states, 6,442 beside 3,221 counties"
   vermont: 34,474 areas, 24,611 of them blocks; blocks appear in 14 of 44 file parts, tracts in 42
   not_measured: how many blocks the country has, and 2010, 2000 and PL 94-171
+census_2010:             # Summary File 1, examined 2026-12-24 on Vermont (28 MB zipped, 358 MB unpacked, 38,692 areas)
+  files: "https://www2.census.gov/census_2010/04-Summary_File_1/<State>/<st>2010.sf1.zip, one per state, and National/us2010.sf1.zip"
+  layout: 47 parts with commas instead of bars; the area list is fixed width, positions in chapter 2 of Census's sf1.pdf
+  tables: "333 in Census's API list, with labels (https://api.census.gov/data/2010/dec/sf1/variables.json); each zip has a packing list with the part and size of every table and the lines of every file"
+  differs_from_2020:
+    - the area list has no GEOID; it has to be put together from the level and its codes, and tested against the API's GEO_ID
+    - size classes, extra school and legislative district years, and no names for areas inside a place
+  not_examined: how the national and state files overlap, and the markers for a missing figure
 layout_options:          # decided in docs/adr/0012-decennial-census-in-table-rows.md: the first one
   - one row per area and table with a list of numbers, compressed (as fact.acs_area_value does). Chosen; same queries as the survey tables, but blocks mean very many rows.
   - one row per area and segment, all its figures in one list. Far fewer rows; a reader has to find the position of a table in the list.

@@ -35,10 +35,10 @@ official government files (anything else is written up as a question); every loa
 
 - [x] 11. A joined view of every county and year (`mart_county_year`), so a report on a place needs one query.
 - [x] 12. The restore test fails when the restore is cut off; its exit code was ignored before.
-- [ ] 13. The complete 2000, 2010 and 2020 censuses. Only two numbers per state and county of 2020 are held. *Planned in `inventory/charters/census.decennial.yaml`. Size trial on Vermont done and
-      layout decided for 2020 (`docs/adr/0012-decennial-census-in-table-rows.md`, about 21 GB); the loader is next.*
+- [ ] 13. The complete 2000, 2010 and 2020 censuses. Only two numbers per state and county of 2020 are held. *Planned in `inventory/charters/census.decennial.yaml`. 2020: loader, checks and guide written, tried on the real national,
+      Vermont and California files ([pull request 304](https://github.com/cbwinslow/opendiscourse/pull/304)). 2010: files and layout examined, notes in the charter; the loader is next.*
 - [ ] 16. State legislature data is five months old: the monthly job never downloads. *Blocked on question 3.*
-- [ ] 14. `core.geography` types the urban, rural and metro parts of a place as whole states and counties (1,664 of 1,772 "states"). *Explained in the census guide; fix it with task 13.*
+- [ ] 14. `core.geography` types the urban, rural and metro parts of a place as whole states and counties (1,664 of 1,772 "states"). *Explained in the census guide; fix it with task 13. Only `fact.decennial_dhc_value` uses the 11,379 rows of this kind, so both can go once the new 2020 tables are live and proved.*
 - [x] 15. Every New York City bill: 200 of 11,622 were held. *Written and checked against the city's count; load it after the merge.*
 
 ## Decisions made without asking
