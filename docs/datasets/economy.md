@@ -18,6 +18,8 @@ County figures for jobs, pay, income, poverty, house prices and more are in [Nat
 - **Business counts: withheld figures are empty**, not zero, and `flags` says so.
 - **Industries overlap.** `naics = '------'` is the county total and longer codes are parts of shorter ones. Never add up all rows. Codes are revised every five years.
 - **Two sources count jobs differently.** Business patterns leave out most government workers and farms; the [jobs and wages table](national-statistics.md) includes them.
+- **Before sharing FRED data, read its terms:** https://fred.stlouisfed.org/legal/ does not allow its content in another database without written permission. Whether the project keeps these series is open
+  ([night work, question 2](../NIGHT-WORK.md#questions-for-the-operator)). This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.
 - FRED is run by the Federal Reserve Bank of St. Louis. Copyrighted and non-government series are left out of our list.
 
 ## Example

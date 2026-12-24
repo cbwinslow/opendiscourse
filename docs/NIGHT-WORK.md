@@ -26,10 +26,10 @@ official government files (anything else is written up as a question); every loa
 - [x] 6. A guide for every loaded dataset, and an index page that links them. *Ten guides added; example queries were run live. Three small sources have none yet.*
 - [x] 7. Donors page reads PostgreSQL and shows totals with and without memo rows. *Merge after the full load.*
 - [ ] 8. Loaders onto `files.py`, one at a time.
-- [ ] 9. New official sources, by value: county jobs and pay (QCEW, *written*), IRS migration and county income (*written*), FEC official election results (*written*), school districts.
+- [ ] 9. New official sources, by value: county jobs and pay (QCEW, *written*), IRS migration and county income (*written*), FEC official election results (*written*), school districts (*written: finances 1992-2024*).
 - [ ] 9a. Presidential nominations (1981 on) and treaties (1949 on) from Congress.gov, linked to the Senate votes by number. *Written and tested; the full load needs about 12 hours of requests.*
 - [ ] 9c. Amendments of 1981-2002: none are held before the 108th Congress, although Congress.gov lists them back to the 97th. *Written and tested; loads after the older bills.*
-- [ ] 9b. Unemployment by state and county (BLS LAUS): only five national series are held, although the build list said "state".
+- [ ] 9b. Unemployment by state and county (BLS LAUS): only five national series are held, although the build list said "state". *Blocked on question 1: BLS's website refuses programs, and FRED's terms do not allow a copy in another database.*
 - [ ] 10. After the restore test passes: record the three results and drop `stage.acs_pums_record` (approved 2026-12-23).
 
 ## Decisions made without asking
@@ -50,8 +50,15 @@ official government files (anything else is written up as a question); every loa
 | Keep misprinted FEC ids as printed instead of correcting them | A guess could point at another candidate | `fec_id_printed` lists them |
 | Test all 34 migration years, not one per file form | A review found that 1997 could not load; now each year was loaded and compared | None needed |
 | Load nominations and treaties next | The Senate's votes already name them by number, so 3,450 votes gain their subject without any name matching | Drop the ten `core.nomination*` and `core.treaty*` tables |
+| Load no more FRED series, the 78 added tonight included | The FRED Services terms (read 2026-12-24) do not allow its content in another database without written permission | Answer question 2, then `bootstrap fred-core` |
+| Read the school finances of 2022 from the workbook | Census's text file stops after 1,729 of 14,105 systems | Remove the 2022 entry in `inventory/census_files.yaml` |
 | Count a backup's rows in the same frozen view as the dump | Counting later made a good backup look incomplete | Revert `backup_opendiscourse.sh` |
 
 ## Questions for the operator
 
-None yet.
+1. **A free BLS key for unemployment by state and county.** BLS offers programs an interface, but without a registered key it allows too few requests for 3,200 counties. Registering needs an email
+   address, so it is the operator's step: https://data.bls.gov/registrationEngine/. Recommended.
+2. **May the project keep FRED series?** The FRED Services terms (https://fred.stlouisfed.org/legal/) say its content may not be "incorporated in any other database or compilation" without prior written
+   permission, and may not be used to develop or train AI. The API's own terms (https://fred.stlouisfed.org/docs/api/terms_of_use.html) allow applications but ask for a notice that the project does not show.
+   Options: (a) ask the Bank for permission; (b) take the same series from the agencies that publish them (BLS, BEA, Census, Treasury, Federal Reserve Board) and drop FRED; (c) keep the national series for
+   private use only. Recommended: (b), and (a) for what no agency publishes in bulk. Nothing already loaded was removed.
