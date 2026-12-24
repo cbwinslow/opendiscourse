@@ -433,6 +433,26 @@ providers:
           earlier Congresses, default 106 and 107 (2000-2002), and saves it
           into the same bill tables. It refuses Congress 108 and later.
           Requires CONGRESS_API_KEY.
+      - id: congress.nominations
+        title: Presidential nominations to the Senate (97th Congress on)
+        access: https://api.congress.gov/v3/nomination/{congress}
+        client: httpx
+        grain: nomination (or one part of a divided nomination)
+        identifiers: [congress, nomination_number, part_number]
+        cadence: daily
+        priority: 1
+        notes: >-
+          `research-db sync-executive-business nomination --congress 119`. A Senate vote names its nomination: `core.roll_call.document_number`
+          is the citation without "PN". Nominees are names as printed, not joined to persons. Requires CONGRESS_API_KEY.
+      - id: congress.treaties
+        title: Treaties submitted to the Senate (81st Congress on)
+        access: https://api.congress.gov/v3/treaty/{congress}
+        client: httpx
+        grain: treaty (or one lettered part)
+        identifiers: [congress_received, treaty_number, suffix]
+        cadence: weekly
+        priority: 2
+        notes: "`research-db sync-executive-business treaty --congress 119`. Requires CONGRESS_API_KEY."
       - id: congress.voteview
         title: Voteview member ideology (DW-NOMINATE) and roll-call index
         access: >-

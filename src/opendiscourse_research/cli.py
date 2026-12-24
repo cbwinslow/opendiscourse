@@ -814,6 +814,36 @@ def sync_congress_bills_command(
         raise typer.Exit(2)
 
 
+@app.command("sync-executive-business")
+def sync_executive_business_command(
+    kind: str = typer.Argument(..., help="nomination or treaty."),
+    congress: list[int] = typer.Option(..., help="Congress to sync (repeatable): nominations from 97, treaties from 81."),
+) -> None:
+    """Load or refresh the nominations or treaties of a Congress from Congress.gov. Records that did not change are skipped.
+
+    Exit code 0: complete. 1: failed; a rerun goes on where it stopped. 2: finished, but a record could not be read or a new field appeared.
+    """
+    from .catalog import sync_inventory
+    from .ingestion.connector import run_connector
+    from .ingestion.executive_business import ExecutiveBusinessConnector
+
+    sync_inventory()
+    incomplete = False
+    for number in congress:
+        try:
+            with render_spinner(f"Syncing {kind} records of Congress {number}") as report:
+                connector = ExecutiveBusinessConnector(kind, number, report=report)
+                run_connector(connector)
+        except (OSError, RuntimeError, ValueError, psycopg.Error, SQLAlchemyError) as exc:
+            typer.secho(f"sync-executive-business failed: {exc}", err=True, fg=typer.colors.RED)
+            typer.echo("Nothing already loaded is lost: rerun the same command to resume.", err=True)
+            raise typer.Exit(1) from None
+        typer.echo(json.dumps(connector.result, sort_keys=True))
+        incomplete |= not connector.result["complete"] or bool(connector.result["unknown_fields"])
+    if incomplete:
+        raise typer.Exit(2)
+
+
 @app.command("recover-congress-bills")
 def recover_congress_bills_command(
     endpoint: list[str] = typer.Option(

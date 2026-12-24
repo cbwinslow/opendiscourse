@@ -1,0 +1,270 @@
+"""Load nominations and treaties from Congress.gov, with their actions, committees, nominees and hearings.
+
+One retained file holds every reply about one record, as sent. A rerun reads the lists again and fetches only the records whose
+update date changed, so the same command backfills and refreshes. Replies are checked against the fields we know: a new field does
+not stop the load, but it is reported and the run is marked partial.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections.abc import Callable, Iterator
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from itertools import islice
+from pathlib import Path
+from typing import Any
+
+from psycopg import Connection, sql
+
+from ..artifact_storage import retain_downloaded_bytes, retained_path
+from ..config import settings
+from ..db import connect
+from ..models.executive_business import NOMINATION, TREATY
+from ..providers.congress_api import CongressServerError
+from ..providers.congress_bills import ORIGIN, CongressBillClient
+from ..repositories.artifacts import current_artifacts
+from ..repositories.legislation import register_artifact
+from .connector import BaseConnector, ConnectorContext
+
+FIRST = {"nomination": 97, "treaty": 81}  # the oldest Congress with a record at Congress.gov
+WINDOW = 24  # records fetched at once; the shared hourly allowance sets the real pace
+Rows = dict[str, list[dict[str, Any]]]
+
+
+class Fields:
+    """Reads published records and remembers every field nobody asked for."""
+
+    def __init__(self) -> None:
+        self.unknown: set[str] = set()
+
+    def take(self, record: dict[str, Any], where: str, *names: str, ignore: tuple[str, ...] = ()) -> list[Any]:
+        self.unknown.update(f"{where}.{name}" for name in record if name not in names and name not in ignore)
+        return [None if record.get(name) == "" else record.get(name) for name in names]
+
+
+def _day(value: str | None) -> str | None:
+    return value[:10] if value else None
+
+
+def _actions(items: list[dict[str, Any]], where: str, fields: Fields) -> list[dict[str, Any]]:
+    rows = []
+    for item in items:
+        day, code, kind, text, one, many = fields.take(item, where, "actionDate", "actionCode", "type", "text", "committee", "committees")
+        codes = [committee.get("systemCode") or committee["name"] for committee in [*([one] if one else []), *(many or [])]]
+        rows.append({"action_date": _day(day), "action_code": code, "action_type": kind, "text": text, "committee_codes": codes or None})
+    return rows
+
+
+def _committees(items: list[dict[str, Any]], where: str, fields: Fields) -> list[dict[str, Any]]:
+    """One row for each thing a committee did, or one row for a committee without any."""
+    rows = []
+    for item in items:
+        code, name, kind, chamber, activities, below = fields.take(item, where, "systemCode", "name", "type", "chamber", "activities", "subcommittees", ignore=("url",))
+        committee = {"committee_code": code, "committee_name": name, "committee_type": kind, "chamber": chamber}
+        for activity in activities or [{}]:
+            what, at = fields.take(activity, f"{where}.activities", "name", "date")
+            rows.append({**committee, "activity": what, "activity_at": at})
+        rows += _committees([{"chamber": chamber, "type": "Subcommittee", **item} for item in below or []], f"{where}.subcommittees", fields)
+    return rows
+
+
+def read_nomination(replies: dict[str, Any], base: str, fields: Fields) -> Rows:
+    """The rows of one nomination from its replies, keyed by address."""
+    item = replies[base]["nomination"]
+    kind, latest, people = item.get("nominationType") or {}, item.get("latestAction") or {}, item.get("nominees") or []
+    citation, description, organization, received, authority, calendar, updated, privileged, is_list = fields.take(
+        item, "nomination", "citation", "description", "organization", "receivedDate", "authorityDate", "executiveCalendarNumber", "updateDate", "isPrivileged", "isList",
+        ignore=("congress", "number", "partNumber", "nominationType", "latestAction", "nominees", "actions", "committees", "hearings"))
+    civilian, military = fields.take(kind, "nomination.nominationType", "isCivilian", "isMilitary")
+    acted, action = fields.take(latest, "nomination.latestAction", "actionDate", "text")
+    rows: Rows = {"nomination": [{
+        "citation": citation, "description": description, "organization": organization, "received_date": _day(received), "authority_date": _day(authority),
+        "executive_calendar_number": None if calendar is None else str(calendar), "is_civilian": bool(civilian), "is_military": bool(military),
+        "is_privileged": bool(privileged), "is_list": bool(is_list), "latest_action_date": _day(acted), "latest_action_text": action, "source_updated_at": updated,
+    }], "nomination_position": [], "nominee": [], "nomination_hearing": []}
+    for entry, position in enumerate(people, start=1):
+        title, office, division, intro, count = fields.take(position, "position", "positionTitle", "organization", "division", "introText", "nomineeCount", ignore=("ordinal", "url"))
+        rows["nomination_position"].append({"position_title": title, "organization": office, "division": division, "intro_text": intro, "nominee_count": count})
+        for person in (replies.get(_address(position.get("url"))) or {}).get("nominees") or []:
+            names = ("ordinal", "prefix", "firstName", "middleName", "lastName", "suffix", "state", "effectiveDate", "predecessorName", "corpsCode")
+            ordinal, prefix, first, middle, last, suffix, state, effective, predecessor, corps = fields.take(person, "nominee", *names)
+            rows["nominee"].append({
+                "position_entry": entry, "ordinal": ordinal, "prefix": prefix, "first_name": first, "middle_name": middle, "last_name": last, "suffix": suffix,
+                "state": state, "effective_date": _day(effective), "predecessor_name": predecessor, "corps_code": corps})
+    for hearing in (replies.get(f"{base}/hearings") or {}).get("hearings") or []:
+        chamber, printed, number, part, day, jacket = fields.take(hearing, "hearing", "chamber", "citation", "number", "partNumber", "date", "jacketNumber")
+        rows["nomination_hearing"].append({
+            "chamber": chamber, "citation": printed, "hearing_number": number, "part_number": None if part is None else str(part), "hearing_date": _day(day), "jacket_number": jacket})
+    rows["nomination_action"] = _actions(_list(replies, f"{base}/actions", "actions"), "nomination.action", fields)
+    rows["nomination_committee"] = _committees(_list(replies, f"{base}/committees", "committees"), "nomination.committee", fields)
+    return rows
+
+
+def read_treaty(replies: dict[str, Any], base: str, fields: Fields) -> Rows:
+    """The rows of one treaty, or of one part of a treaty."""
+    item = replies[base]["treaty"]
+    item = item[0] if isinstance(item, list) else item
+    considered, topic, sent, force, resolution, old, shown, countries, terms, related, titles, updated = fields.take(
+        item, "treaty", "congressConsidered", "topic", "transmittedDate", "inForceDate", "resolutionText", "oldNumber", "oldNumberDisplayName", "countriesParties",
+        "indexTerms", "relatedDocs", "titles", "updateDate", ignore=("congressReceived", "number", "suffix", "actions", "parts"))
+    return {
+        "treaty": [{
+            "congress_considered": considered, "topic": topic, "transmitted_date": _day(sent), "in_force_date": _day(force), "resolution_text": resolution,
+            "old_number": old.strip() if old else None, "old_number_display": shown, "countries": [country["name"] for country in countries or []],
+            "index_terms": [term["name"] for term in terms or []],
+            "related_documents": [document.get("citation") or json.dumps(document) if isinstance(document, dict) else str(document) for document in related or []],
+            "source_updated_at": updated,
+        }],
+        "treaty_title": [dict(zip(("title_type", "title"), fields.take(title, "treaty.title", "titleType", "title"), strict=True)) for title in titles or []],
+        "treaty_action": _actions(_list(replies, f"{base}/actions", "actions"), "treaty.action", fields),
+        "treaty_committee": _committees(_list(replies, f"{base}/committees", "treatyCommittees"), "treaty.committee", fields),
+    }
+
+
+def _list(replies: dict[str, Any], address: str, name: str) -> list[dict[str, Any]]:
+    return (replies.get(address) or {}).get(name) or []
+
+
+def _address(url: str | None) -> str:
+    """``/nomination/118/882/1`` from the full web address of a reply."""
+    return url.split("?", 1)[0].removeprefix(ORIGIN) if url else ""
+
+
+def _merged(bodies: list[bytes]) -> dict[str, Any]:
+    first, *others = (json.loads(body) for body in bodies)
+    for page in others:
+        for name, value in page.items():
+            if isinstance(value, list) and isinstance(first.get(name), list):
+                first[name].extend(value)
+    return first
+
+
+def fetch(client: CongressBillClient, kind: str, base: str) -> tuple[bytes, dict[str, Any]]:
+    """Every reply about one record: the file to keep, and the same content for reading."""
+    kept: dict[str, list[str]] = {}
+    replies: dict[str, Any] = {}
+
+    def read(address: str) -> dict[str, Any]:
+        bodies = client.pages(address)
+        kept[address], replies[address] = [body.decode() for body in bodies], _merged(bodies)
+        return replies[address]
+
+    item = read(base)[kind]
+    item = item[0] if isinstance(item, list) else item
+    for part in ("actions", "committees", "hearings"):
+        if (item.get(part) or {}).get("count") or (kind == "treaty" and part == "committees"):
+            read(f"{base}/{part}")
+    for position in item.get("nominees") or [] if kind == "nomination" else []:
+        if position.get("url"):
+            read(_address(position["url"]))
+    return json.dumps(kept, indent=0).encode(), replies
+
+
+def save(conn: Connection[Any], kind: str, key: dict[str, Any], rows: Rows, artifact_id: str) -> None:
+    """Replace one record and its lines."""
+    match = sql.SQL(" AND ").join(sql.SQL("{} = {}").format(sql.Identifier(name), sql.Placeholder(name)) for name in key)
+    conn.execute(sql.SQL("DELETE FROM core.{} WHERE ").format(sql.Identifier(kind)) + match, key)
+    rows[kind][0]["source_artifact_id"] = artifact_id
+    for table, lines in rows.items():
+        if not lines:
+            continue
+        numbered = [{**key, **({} if table == kind else {"entry": entry}), **line} for entry, line in enumerate(lines, start=1)]
+        names = list(numbered[0])
+        with conn.cursor() as cursor:
+            cursor.executemany(sql.SQL("INSERT INTO core.{} ({}) VALUES ({})").format(
+                sql.Identifier(table), sql.SQL(", ").join(map(sql.Identifier, names)), sql.SQL(", ").join(map(sql.Placeholder, names))), numbered)
+
+
+class ExecutiveBusinessConnector(BaseConnector):
+    """Nominations or treaties of one Congress."""
+
+    def __init__(self, kind: str, congress: int, *, client: CongressBillClient | None = None, report: Callable[[str], None] | None = None) -> None:
+        super().__init__()
+        if kind not in FIRST or congress < FIRST[kind]:
+            raise ValueError(f"Congress.gov has nominations from the 97th Congress and treaties from the 81st, not {kind} {congress}")
+        self.kind, self.congress, self.source_id = kind, congress, f"congress.{'nominations' if kind == 'nomination' else 'treaties'}"
+        self.client, self._owned, self.report = client or CongressBillClient(), client is None, report or (lambda _text: None)
+        self.fields, self.published, self.items = Fields(), 0, {}
+
+    def run_parameters(self) -> dict[str, Any]:
+        return {"congress": self.congress}
+
+    def _base(self, item: dict[str, Any]) -> str:
+        return _address(item["url"])
+
+    def discover(self, ctx: ConnectorContext) -> ConnectorContext:
+        """List the records. Pages can overlap while Congress.gov is being updated, so a short list is read again in another order."""
+        for order in ("", "?sort=updateDate+asc", "?sort=updateDate+desc"):
+            pages = [json.loads(body) for body in self.client.pages(f"/{self.kind}/{self.congress}{order}")]
+            self.published = max(int(page["pagination"]["count"]) for page in pages)
+            self.items.update({self._base(item): item for page in pages for item in page["nominations" if self.kind == "nomination" else "treaties"]})
+            if len(self.items) >= self.published:
+                break
+        return ctx
+
+    def select(self, ctx: ConnectorContext) -> ConnectorContext:
+        """Only what is new or was updated since it was loaded."""
+        held = {key: row["metadata"].get("update_date") for key, row in current_artifacts(self.source_id).items() if row["status"] == "loaded"}
+        ctx.selected_ids = tuple(base for base, item in self.items.items() if held.get(base.strip("/"), "") != item.get("updateDate"))
+        return ctx
+
+    def _fetched(self, bases: tuple[str, ...]) -> Iterator[tuple[str, Future[tuple[bytes, dict[str, Any]]]]]:
+        """Records in the order they arrive, with at most ``WINDOW`` under way."""
+        waiting, running = iter(bases), {}
+        with ThreadPoolExecutor(max_workers=WINDOW) as pool:
+            try:
+                while True:
+                    for base in islice(waiting, WINDOW - len(running)):
+                        running[pool.submit(fetch, self.client, self.kind, base)] = base
+                    if not running:
+                        return
+                    for done in wait(running, return_when=FIRST_COMPLETED).done:
+                        yield running.pop(done), done
+            finally:
+                pool.shutdown(wait=True, cancel_futures=True)
+
+    def _key(self, item: dict[str, Any]) -> dict[str, Any]:
+        if self.kind == "nomination":
+            return dict(zip(NOMINATION, (item["congress"], item["number"], int(item["partNumber"])), strict=True))
+        return dict(zip(TREATY, (item["congressReceived"], item["number"], item["suffix"] or ""), strict=True))
+
+    def publish(self, ctx: ConnectorContext) -> ConnectorContext:
+        """Keep and save each record on its own, so an interrupted run goes on where it stopped."""
+        run, saved, failed = self.start_run(), 0, []
+        folder = Path(settings.data_root) / "congress" / self.source_id.split(".")[1] / str(self.congress)
+        try:
+            with connect() as conn:
+                for base, reply in self._fetched(ctx.selected_ids):
+                    try:
+                        content, replies = reply.result()
+                    except CongressServerError as exc:
+                        failed.append(f"{base}: {exc}")
+                        continue
+                    self._save(conn, base, content, replies, folder)
+                    saved += 1
+                    if saved % 50 == 0:
+                        self.report(f"{self.congress}: {saved:,} of {len(ctx.selected_ids):,} {self.kind} records")
+        finally:
+            if self._owned:
+                self.client.close()
+        unknown = sorted(self.fields.unknown)
+        missing = max(0, self.published - len(self.items))
+        if failed or unknown or missing:
+            run.mark_partial()
+        run.record_count = saved
+        run.record_target(f"core.{self.kind}", f"congress={self.congress}", inserted=saved, skipped=len(self.items) - len(ctx.selected_ids), rejected=len(failed),
+                          status="partial" if failed or missing else "succeeded")
+        self.result = {"congress": self.congress, "kind": self.kind, "published": self.published, "listed": len(self.items), "saved": saved,
+                       "unchanged": len(self.items) - len(ctx.selected_ids), "failed": failed, "unknown_fields": unknown, "complete": not (failed or missing)}
+        return ctx
+
+    def _save(self, conn: Connection[Any], base: str, content: bytes, replies: dict[str, Any], folder: Path) -> None:
+        item, checksum = self.items[base], hashlib.sha256(content).hexdigest()
+        rows = (read_nomination if self.kind == "nomination" else read_treaty)(replies, base, self.fields)
+        path = retained_path(folder / f"{base.strip('/').replace('/', '-')}.json", checksum)
+        retain_downloaded_bytes(content, checksum, path)
+        artifact = register_artifact(self.source_id, f"{ORIGIN}{base}", str(path), base.strip("/"), status="loaded", checksum_sha256=checksum, bytes_downloaded=len(content),
+                                     content_type="application/json", metadata={"congress": self.congress, "update_date": item.get("updateDate")}, conn=conn)
+        save(conn, self.kind, self._key(item), rows, str(artifact["artifact_id"]))
+        conn.commit()

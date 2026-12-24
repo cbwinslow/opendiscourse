@@ -15,6 +15,12 @@ models:
                 to: ref('stg_bills')
                 field: bill_id
 
+  - name: mart_senate_executive_votes
+    description: One row per Senate roll call on a nomination or treaty, with the record it was about.
+    columns:
+      - name: roll_call_id
+        tests: [not_null, unique]
+
   - name: mart_geography_year_measurement
     description: >
       Geography x year panel pivoted from fact.measurement, for joining

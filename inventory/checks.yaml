@@ -36,6 +36,27 @@ checks:
       FROM core.bill b LEFT JOIN core.bill_law l USING (bill_id)
       WHERE b.jurisdiction = 'us' AND b.legislative_session ~ '^[0-9]+$' AND b.legislative_session::int BETWEEN 98 AND 118
       GROUP BY b.legislative_session HAVING count(DISTINCT l.bill_id) < 200 AND count(DISTINCT b.bill_id) > 5000 ORDER BY 1
+  - id: nominations-complete
+    dataset: congress.nominations
+    title: Every Congress since the 97th has nominations, and as many nominees as Congress.gov counts for each, once any are loaded
+    sql: |
+      SELECT 'Congress ' || c AS item, 'no nominations' AS detail FROM generate_series(97, (SELECT max(congress) FROM core.nomination)) c
+      WHERE NOT EXISTS (SELECT 1 FROM core.nomination WHERE congress = c)
+      UNION ALL SELECT n.citation || ' of ' || p.congress, 'counted ' || p.nominee_count || ', held ' || count(m.entry)
+      FROM core.nomination_position p JOIN core.nomination n USING (congress, number, part)
+      LEFT JOIN core.nominee m ON (m.congress, m.number, m.part, m.position_entry) = (p.congress, p.number, p.part, p.entry)
+      GROUP BY n.citation, p.congress, p.number, p.part, p.entry, p.nominee_count HAVING count(m.entry) <> p.nominee_count ORDER BY 1
+  - id: executive-votes-have-their-record
+    dataset: congress.nominations
+    title: Every Senate vote that names a nomination or treaty finds it, once they are loaded
+    sql: |
+      SELECT r.legislative_session || ' vote ' || r.roll_number AS item, r.document_type || ' ' || r.document_number || ' is not loaded' AS detail FROM core.roll_call r
+      WHERE r.jurisdiction = 'us' AND r.document_type = 'PN' AND EXISTS (SELECT 1 FROM core.nomination WHERE congress = r.legislative_session::int)
+        AND NOT EXISTS (SELECT 1 FROM core.nomination n WHERE n.congress = r.legislative_session::int AND n.citation = 'PN' || r.document_number)
+      UNION ALL SELECT r.legislative_session || ' vote ' || r.roll_number, r.document_type || ' ' || r.document_number || ' is not loaded' FROM core.roll_call r
+      WHERE r.jurisdiction = 'us' AND r.document_type = 'Treaty Doc.' AND EXISTS (SELECT 1 FROM core.treaty)
+        AND NOT EXISTS (SELECT 1 FROM core.treaty t WHERE r.document_number = t.congress_received || '-' || t.number || CASE WHEN t.suffix <> '' THEN '(' || t.suffix || ')' ELSE '' END)
+      ORDER BY 1
   - id: award-districts-complete
     dataset: usaspending.award_districts
     title: Federal award totals cover every district and award type each year

@@ -67,6 +67,8 @@ steps:
   - {id: hearings, title: Committee hearings since 1993, group: congress, profile: full, run: "load-govinfo-hearings --year {n} --full-year", each: {from: this_year, to: 1993}, refresh_days: 7, gb: 5, hours: 12.5}
   - {id: floor-debates, title: Congressional Record since 1994, group: congress, profile: full, run: "backfill-govinfo-record --from-year {n} --to-year {n}", each: {from: this_year, to: 1994}, refresh_days: 7, gb: 15, hours: 18}
   - {id: old-bill-text, title: "Bill text, 1993-2012", group: congress, profile: full, needs: [bills], run: "backfill-govinfo-collection --collection BILLS --from-year {n} --to-year {n}", each: {from: 2012, to: 1993}, gb: 8}
+  - {id: nominations, title: "Nominations to the Senate since 1981", group: congress, profile: standard, key: CONGRESS_API_KEY, run: "sync-executive-business nomination --congress {n}", each: {from: this_congress, to: 97}, refresh_days: 1, gb: 1}
+  - {id: treaties, title: "Treaties sent to the Senate since 1949", group: congress, profile: standard, key: CONGRESS_API_KEY, run: "sync-executive-business treaty --congress {n}", each: {from: this_congress, to: 81}, refresh_days: 7, gb: 0.1}
   - {id: old-bills, title: "Bills, 1973-1998", group: congress, profile: full, needs: [members], key: CONGRESS_API_KEY, run: "sync-congress-bills --congress {n}", each: {from: 105, to: 93}, gb: 5, gaps: true}
   - {id: small-area-maps, title: "Tract, block group and place maps, 2020", group: geography, profile: full, run: load-boundaries --package small-areas --year 2020, gb: 8}
 

@@ -1,0 +1,16 @@
+source_id: congress.nominations
+status: active
+coverage:
+  vintages: ["nominations of the 97th Congress (1981) to the current one", "treaties received by the 81st Congress (1949) to the current one (congress.treaties)"]
+  publisher_limits: "Congress.gov has no nominations before the 97th Congress; it lists only a few treaties of the 81st to 89th Congresses and none of the 82nd or 85th"
+grain: nomination or one part of it; its positions, nominees, actions, committee activities and hearings. Treaty or one lettered part; its titles, actions and committee activities
+keys: {person: none (names as printed), organisation: organization as printed, geography: nominee's state where given, time: dates of receipt and action, legislation: Congress and number; the Senate vote's document number}
+entities: [nomination, nominee, treaty, committee]
+size_estimate_gb: 1
+licence_terms: "U.S. government work; https://github.com/LibraryOfCongress/api.congress.gov states the hourly request limit and no licence (terms unverified)"
+storage_tier: hot
+ingest: {connector: "executive_business.ExecutiveBusinessConnector (research-db sync-executive-business)", endpoint: "https://api.congress.gov/v3/nomination and /treaty", resume: "each record is saved on its own; unchanged records are skipped by update date", retry: "the shared hourly allowance and waits of providers/congress_api.py"}
+refresh: {cadence: daily, freshness_check: the update date of each record in the list}
+verification: ["records listed against the count Congress.gov states", "nominees held against the count of each position", "every Senate vote on a nomination or treaty finds its record (inventory/checks.yaml)", "unknown fields are reported"]
+reporting_uses: [how a senator voted on nominees, time from nomination to confirmation, committees' handling of nominees, treaties ratified or pending]
+risks: ["lists of military promotions hold thousands of names", "the same person can be nominated again under a new number", "the reason a treaty waits is not given"]

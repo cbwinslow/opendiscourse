@@ -9,6 +9,9 @@ sources:
       - name: bill_law
       - name: document
       - name: document_chunk
+      - name: nomination
+      - name: treaty
+      - name: treaty_title
       - name: roll_call
       - name: geography
       - name: geography_crosswalk
