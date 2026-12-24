@@ -27,6 +27,8 @@ codes as (
     where estimate_kind = 'estimate'
     union
     select state_fips || county_fips, year::int from {{ source('fact', 'poverty_estimate') }} where county_fips <> '000'
+    union
+    select state_fips || county_fips, year from population where series_end = 2010
 ),
 places as (
     select geoid, left(geoid, 2) as state_fips, right(geoid, 3) as county_fips, year from codes
