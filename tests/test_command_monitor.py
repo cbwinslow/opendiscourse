@@ -148,6 +148,20 @@ class TestPure:
         assert [s["name"] for s in stale] == ["weekly_old"]
         assert [u["dataset_id"] for u in unassessed] == ["odd"]
 
+    def test_a_replaced_dataset_is_as_fresh_as_its_successor(self) -> None:
+        old, new = NOW - timedelta(days=140), NOW - timedelta(days=1)
+        datasets = [
+            {"dataset_id": "congress.legislation", "refresh_cadence": "daily", "last_success": old},
+            {"dataset_id": "congress.govinfo_billstatus", "refresh_cadence": "daily", "last_success": new},
+            {"dataset_id": "openstates.legislation", "refresh_cadence": "daily", "last_success": old},
+        ]
+        stale, _ = monitor.stale_datasets(monitor.follow_successors(datasets), NOW)
+        assert [s["name"] for s in stale] == ["openstates.legislation"]
+
+    def test_loads_that_finish_with_gaps_are_not_failures(self) -> None:
+        assert {"sync-voteview", "refresh-congress"} <= monitor.PARTIAL_COMMANDS
+        assert "load-legislators" not in monitor.PARTIAL_COMMANDS
+
     def test_freshness_and_stale_agree_on_the_unrounded_age(self) -> None:
         just_over = NOW - timedelta(days=3, hours=1)
         exactly = NOW - timedelta(days=3)
