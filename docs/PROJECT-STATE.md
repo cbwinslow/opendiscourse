@@ -1,5 +1,9 @@
 # Project state and handoff
 
+**Worktrees checked, TimescaleDB conversion tested (2026-12-24).** All eight extra worktrees held only work already in `main`; four idle ones are removed, four still run jobs.
+TimescaleDB will not convert a table that is already split by year, so compressing those means copying each into a new table. Lobbying filings reach 1999 but fall 18,012 short
+of the publisher's count (1999-2006 and 2008); not yet explained. Nothing has been dropped.
+
 **American Housing Survey loaded; two checks corrected (2026-12-23).** All 41 survey years 1973-2023 are in `fact.ahs_record` (7,939,751 records in 144 files, 9.9 GB).
 `housing-survey-matches-publisher` could not run because the planner asked every year for a column only recent years have; it now chooses its years first.
 `survey-records-match-publisher` passed its 30-minute limit; a check can now list values in `each` and run once per value, here per year.
