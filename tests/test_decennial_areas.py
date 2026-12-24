@@ -7,6 +7,7 @@ import os
 import shutil
 import zipfile
 from collections.abc import Iterator
+from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
 
@@ -16,7 +17,6 @@ from db_cluster import cloned_database
 pytest.importorskip("duckdb", reason="needs the ingest extra")
 pytest.importorskip("openpyxl", reason="needs the ingest extra")
 import openpyxl
-import yaml
 
 from opendiscourse_research.artifact_storage import retained_path
 from opendiscourse_research.catalog import sync_inventory
@@ -136,8 +136,8 @@ def test_the_table_list(tmp_path: Path) -> None:
 def test_every_state_is_asked_for() -> None:
     names = {name.rsplit("/", 1)[-1] for name in products()[da.CENSUSES[2020].product].folders[0]["files"]}
     assert names == {f"{code}2020.dhc.zip" for code in da.FILES} | {da.MATRIX} and len(da.FILES) == 53
-    with pytest.raises(ValueError, match="censuses of 2010, 2020"):
-        da.DecennialAreasConnector(2000)
+    with pytest.raises(ValueError, match="censuses of 2000, 2010, 2020"):
+        da.DecennialAreasConnector(1990)
 
 
 @pytest.mark.db
@@ -256,7 +256,7 @@ def _package_2010(folder: Path, parts: dict[tuple[str, int], list[str]] | None =
     (folder / "groups.json").write_text(json.dumps({"groups": [{"name": t, "description": f"TITLE  {t}"} for t in fields]}))
     (folder / "variables.json").write_text(json.dumps({"variables": {"for": {"label": "x"}, "NAME": {"label": "x", "group": "P1,P12"}} | {
         f"P{int(t[1:]):03d}{n:03d}": {"label": label, "group": t} for t, labels in fields.items() for n, label in enumerate(labels, 1)}}))
-    widths = [(name.lstrip("-"), int(width)) for name, width in (item.split(":") for item in da._WIDTHS_2010.split())]
+    widths = [(name.lstrip("-"), int(width)) for name, width in (item.split(":") for item in da.facts(2010)["area_list"].split())]
     for code, areas in AREAS_2010.items():
         with zipfile.ZipFile(folder / f"{code}2010.ur1.zip", "w") as out:
             rows = [{"fileid": "SF1ST", "stusab": code.upper(), "geocomp": "00", "logrecno": f"{n:07d}", **area} for n, area in enumerate(areas, 1)]
@@ -283,13 +283,13 @@ def _load_2010() -> dict[str, object]:
 
 
 def test_every_2010_file_and_fact_is_listed() -> None:
-    names = {name.rsplit("/", 1)[-1] for name in products()["decennial_sf1"].folders[0]["files"]}
+    names = {name.rsplit("/", 1)[-1] for name in products()["decennial_sf1"].folders_for(2010)[0]["files"]}
     assert names == {f"{code}2010.ur1.zip" for code in da.FILES} | {"groups.json", "variables.json"}
-    facts = yaml.safe_load(da.FACTS_2010.read_text("utf-8"))
+    facts = da.facts(2010)
     tables = [table for group in facts["universes"].values() for table in group]
     levels = [level for group in facts["area_codes"].values() for level in group]
     assert len(tables) == len(set(tables)) == 333 and len(levels) == len(set(levels))
-    assert sum(int(item.split(":")[1]) for item in da._WIDTHS_2010.split()) == 500  # the documented length of a line
+    assert sum(int(item.split(":")[1]) for item in da.facts(2010)["area_list"].split()) == 500  # the documented length of a line
 
 
 @pytest.mark.db
@@ -311,7 +311,7 @@ def test_the_2010_census_beside_2020(database: bool, tmp_path: Path) -> None:
 
 @pytest.mark.db
 @pytest.mark.parametrize(("parts", "packed", "message"), [
-    ({("vt", 1): ["20,20,9,11"]}, None, "4 lines, but the packing lists promise 5"),
+    ({("vt", 1): ["20,20,9,11"]}, None, "4 lines, but the lists of areas and parts promise 5"),
     ({("vt", 1): ["20,20,9,11", "6,5,5,0"]}, None, "not the area's printed total"),
     (None, {"vt": "p1|1:1|\np12|1:2|\np13|2:2|\n"}, "name other tables than the national one"),
     (None, dict.fromkeys(("us", "vt"), "p1|1:1|\np12|1:4|\np13|2:2|\n"), "disagree about table P12"),
@@ -321,3 +321,90 @@ def test_damaged_2010_files_stop_the_load(database: bool, tmp_path: Path, parts:
     with pytest.raises(DamagedFileError, match=message):
         _load_2010()
     assert _rows("SELECT count(*) FROM fact.decennial_value") == [(0,)]
+
+
+# --- 2000 -------------------------------------------------------------------------------------------------------------
+AREAS_2000 = {
+    "us": [{"sumlev": "010", "name": "United States", "pop100": "30", "hu100": "12"},
+           {"sumlev": "040", "state": "50", "name": "Vermont", "pop100": "20", "hu100": "7", "exi": "9", "intptlat": "+44023032", "intptlon": "-072674848"}],
+    "vt": [{"sumlev": "040", "state": "50", "name": "Vermont", "pop100": "20", "hu100": "7", "exi": "!", "intptlat": "+44023032", "intptlon": "-072674848"},
+           {"sumlev": "101", "state": "50", "county": "001", "tract": "960100", "blkgrp": "1", "block": "1000", "name": "Block 1000", "pop100": "5", "hu100": "0"},
+           {"sumlev": "500", "state": "50", "cd106": "00", "name": "District", "pop100": "20", "hu100": "7"}],
+}
+#: P002 counts urban and rural people in the national file only.
+PARTS_2000 = {("us", 1): ["30,30,18,12", "20,20,8,12"], ("vt", 1): ["20,20,0,0", "5,5,0,0", "20,20,0,0"], ("us", 2): ["35.3", "37.7"], ("vt", 2): ["37.7", "37.7"]}
+
+
+def _package_2000(folder: Path, monkeypatch: pytest.MonkeyPatch, parts: dict[tuple[str, int], list[str]] | None = None) -> None:
+    folder.mkdir(exist_ok=True)
+    known = da.facts(2000) | {"part_sizes": [4, 1], "not_in_states": {"parts": [2], "levels": ["101"]}}
+    monkeypatch.setattr(da, "facts", lambda year: known)
+    monkeypatch.setitem(da.CENSUSES, 2000, replace(da.CENSUSES[2000], zip_per_part=2))
+    fields = {"PCT008": ["Median age"], "P002": ["Total", "Total!!Urban", "Total!!Rural"], "P001": ["Total"]}
+    (folder / "groups.json").write_text(json.dumps({"groups": [{"name": t, "description": f"TITLE {t} [{len(n)}]"} for t, n in fields.items()]}))
+    (folder / "variables.json").write_text(json.dumps({"variables": {
+        f"{t}{n:03d}": {"label": label, "group": t} for t, labels in fields.items() for n, label in enumerate(labels, 1)}}))
+    widths = [(name.lstrip("-"), int(width)) for name, width in (item.split(":") for item in known["area_list"].split())]
+    for code, areas in AREAS_2000.items():
+        rows = [{"fileid": "uSF1", "stusab": code.upper(), "geocomp": "00", "logrecno": f"{n:07d}", **area} for n, area in enumerate(areas, 1)]
+        texts = {"geo": "".join("".join(row.get(name, "").ljust(width) for name, width in widths) + "\n" for row in rows)}
+        for (file, part), figures in PARTS_2000.items():
+            if file == code:
+                numbers = [n for n, area in enumerate(areas, 1) if part == 1 or area["sumlev"] != "101"]
+                lines = (parts or {}).get((file, part), figures)
+                texts[f"{part:05d}"] = "".join(f"uSF1,{code.upper()},000,{part:02d},{n:07d},{text}\n" for n, text in zip(numbers, lines, strict=False))
+        for part, text in texts.items():
+            with zipfile.ZipFile(folder / f"{code}{part}_uf1.zip", "w") as out:
+                out.writestr(f"{code}{part}.uf1", text)
+    for path in sorted(folder.iterdir()):
+        digest = sha256(path.read_bytes()).hexdigest()
+        kept = retained_path(path, digest)
+        shutil.copy(path, kept)
+        register_artifact(da.SOURCE_ID, f"https://www2.census.gov/y/{path.name}", str(kept), f"decennial_sf1:2000:/y/{path.name}", status="downloaded",
+                          checksum_sha256=digest, bytes_downloaded=kept.stat().st_size)
+
+
+def _load_2000() -> dict[str, object]:
+    connector = da.DecennialAreasConnector(2000)
+    run_connector(connector)
+    return connector.result
+
+
+def test_the_tables_of_2000_fill_their_parts() -> None:
+    known = da.facts(2000)
+    tables = [table for group in known["universes"].values() for table in group]
+    levels = [level for group in known["area_codes"].values() for level in group]
+    assert len(tables) == len(set(tables)) == 286 and len(levels) == len(set(levels))
+    assert (len(known["part_sizes"]), sum(known["part_sizes"])) == (39, 8113)
+    assert sum(int(item.split(":")[1]) for item in known["area_list"].split()) == 400  # the documented length of a line
+    assert da.fill_parts(["H001", "PCT012A", "P012A", "P018", "PCT001"], dict.fromkeys(("H001", "PCT012A", "P012A", "P018", "PCT001"), 2), [4, 2, 4]) == {
+        "P018": (1, 2), "P012A": (1, 2), "PCT001": (2, 2), "PCT012A": (3, 2), "H001": (3, 2)}
+    with pytest.raises(DamagedFileError, match="do not fill part 1"):
+        da.fill_parts(["P001"], {"P001": 3}, [2])
+    with pytest.raises(DamagedFileError, match="no part is left for table P002"):
+        da.fill_parts(["P001", "P002"], {"P001": 2, "P002": 1}, [2])
+
+
+@pytest.mark.db
+def test_the_2000_census(database: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _package_2000(tmp_path / "older", monkeypatch)
+    result = _load_2000()
+    assert (result["tables_loaded"], result["areas"], result["areas_printed_twice_and_equal"], result["rows_loaded"]) == (3, 4, 1, 11)
+    assert _rows("SELECT geoid, sumlev, exi, intptlat::text, intptlon::text FROM fact.decennial_area WHERE census_year = 2000 ORDER BY area_no") == [
+        ("0100000US", "010", None, None, None), ("0400000US50", "040", "9", "44.023032", "-72.674848"),
+        ("1000000US500019601001000", "101", None, None, None), ("5000600US5000", "500", None, None, None)]
+    assert _rows("SELECT * FROM fact.decennial_numbers('P001001', 2000, '100', '50')") == [("1000000US500019601001000", "Block 1000", 5)]
+    assert _rows("SELECT table_id, title, figures FROM fact.decennial_profile('0400000US50', 2000) ORDER BY table_key") == [
+        ("P001", "TITLE P001", [20]), ("P002", "TITLE P002", [20, 8, 12]), ("PCT008", "TITLE PCT008", [37.7])]  # the national file knows urban and rural
+    assert _load_2000()["tables_loaded"] == 0
+
+
+@pytest.mark.db
+@pytest.mark.parametrize(("parts", "message"), [
+    ({("vt", 2): ["37.7"]}, "3 lines, but the lists of areas and parts promise 4"),
+    ({("vt", 1): ["21,20,0,0", "5,5,0,0", "20,20,0,0"]}, "1 areas whose figures differ"),
+])
+def test_damaged_2000_files_stop_the_load(database: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, parts: dict[tuple[str, int], list[str]], message: str) -> None:
+    _package_2000(tmp_path / "older", monkeypatch, parts)
+    with pytest.raises(DamagedFileError, match=message):
+        _load_2000()

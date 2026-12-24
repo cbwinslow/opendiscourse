@@ -100,11 +100,22 @@ products:
   # The Urban/Rural Update of 2012 is a complete reissue of the 2011 files, with urban areas and two more tables; the first files are not needed.
   decennial_sf1:
     dataset: census.decennial
-    title: 2010 census, every table of Summary File 1 down to the block, with Census's own list of table names and labels
-    years: [2010]
+    title: 2000 and 2010 censuses, every table of Summary File 1 down to the block, with Census's own list of table names and labels
+    years: [2000, 2010]
     host: "https://"               # two servers: the files, and the API's public description of the tables
     folders:
-      - include: ['.*']
+      - to: 2000                  # forty zips a state: the area list and 39 parts; the final national file replaces the advance one
+        path: "www2.census.gov/census_2000/datasets/Summary_File_1/"
+        each_subfolder: true
+        include: ['[a-z]{2}(geo|000\d\d)_uf1\.zip']
+        expect: ['us00039_uf1\.zip', 'pr00039_uf1\.zip']
+        state_pattern: '^([a-z]{2})geo_uf1\.zip'
+      - to: 2000
+        include: ['.*']
+        expect: ['variables\.json', 'groups\.json']
+        files: ["api.census.gov/data/2000/dec/sf1/variables.json", "api.census.gov/data/2000/dec/sf1/groups.json"]
+      - from: 2010
+        include: ['.*']
         expect: ['us2010\.ur1\.zip', 'pr2010\.ur1\.zip', 'variables\.json', 'groups\.json']
         state_pattern: '^([a-z]{2})2010\.ur1\.zip'
         files:
