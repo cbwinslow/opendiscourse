@@ -1,5 +1,10 @@
 # Project state and handoff
 
+**Complete 2020 census (2026-12-24).** `load-decennial --year 2020` (migration `e2b7f4a9c156`) loads all 249 tables of the Demographic and Housing Characteristics file for every area down to
+the block, from 53 files (`download-census decennial_dhc`, 14.2 GB). Every figure is compared with the files before a table is kept. The older `fact.decennial_dhc_value` (two figures) and the
+11,379 rows for parts of areas in `core.geography` that only it uses can go once the new tables are live. The 2010 files are listed too (`download-census decennial_sf1`); their loader is not
+written, what is known about them is in `inventory/charters/census.decennial.yaml`. Tests now read the newest schema version from the migrations instead of a constant.
+
 **Every New York City bill (2026-12-24).** `load-local-nyc` now loads all bills since 1998 (11,622) instead of the newest 200, checked against the city's own count. Guides were added for these, for
 presidents and for the 2020 census, which is nearly empty: two numbers per state and county, and most of its rows are parts of an area (urban, rural) typed as whole ones in `core.geography`.
 The plan for the full censuses is in `inventory/charters/census.decennial.yaml`.
