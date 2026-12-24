@@ -182,6 +182,7 @@ checks:
         UNION ALL SELECT file_no, count(*) FROM fact.finance_history GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.finance_history_functions GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.finance_history_debt GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.finance_history_government GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.finance_history_id_change GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.school_finance_early GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.election_line GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.election_vote GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.election_party GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.cps_voting_person GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.cps_voting_weight GROUP BY 1)
@@ -223,6 +224,21 @@ checks:
       GROUP BY year, state_fips
       HAVING abs(sum(a00100) FILTER (WHERE county_fips <> '000') / max(a00100) FILTER (WHERE county_fips = '000') - 1) > 0.001
           OR abs(sum(n1) FILTER (WHERE county_fips <> '000') / max(n1) FILTER (WHERE county_fips = '000') - 1) > 0.001 ORDER BY 1
+  - id: finance-history-adds-up
+    dataset: census.government_finance
+    title: In the 1967-2012 archive, the totals of every government equal their parts (before 1977 to within rounding), and each year has the governments its guide counts
+    slow: true
+    sql: |
+      WITH sums AS (
+        SELECT a.year, a.government_id, greatest(
+          abs(total_revenue - general_revenue - total_utility_revenue - liquor_stores_revenue - total_insur_trust_rev),
+          abs(total_taxes - property_tax - tot_sales_and_gr_rec_tax - total_license_taxes - total_income_taxes - death_and_gift_tax - docum_and_stock_tr_tax - severance_tax - taxes_nec),
+          abs(total_ig_revenue - total_fed_ig_revenue - total_state_ig_revenue - tot_local_ig_rev), abs(total_expenditure - total_ig_expenditure - direct_expenditure),
+          CASE WHEN government_type <> 6 THEN abs(total_debt_outstanding - total_long_term_debt_out - st_debt_end_of_year) ELSE 0 END,
+          abs(total_cash_and_securities - insur_trust_cash_and_sec - nonin_trust_cash_and_sec)) AS gap
+        FROM fact.finance_history a JOIN fact.finance_history_debt c USING (government_id, year))
+      SELECT year || ' ' || government_id AS item, 'a total is ' || gap || ' away from its parts' AS detail FROM sums WHERE gap > CASE WHEN year < 1977 THEN 10 ELSE 0 END
+      UNION ALL SELECT 'all years', count(*) || ' governments, the guide counts 1702111' FROM fact.finance_history HAVING count(*) NOT IN (0, 1702111)
   - id: school-finances-match-published-totals
     dataset: census.school_finances
     title: Federal and state revenue of all school systems add up to the national totals in table 1 of Census's yearly report, 2002-2024 (2007, 2019 and 2021 to the totals of Census's own files)

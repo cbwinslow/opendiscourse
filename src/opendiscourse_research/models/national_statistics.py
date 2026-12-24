@@ -35,6 +35,7 @@ from ..ingestion.county_income import columns as income_columns
 from ..ingestion.cps_voting import TEXT_COLUMNS, layout
 from ..ingestion.finance_history import columns as history_columns
 from ..ingestion.school_finance import columns as school_columns
+from ..ingestion.school_finance_early import columns as early_school_columns
 
 fact_statistics_file = Table(
     "statistics_file",
@@ -520,6 +521,23 @@ fact_finance_history_id_change = _statistics(
     Column("reason", SmallInteger, nullable=False),
     Column("note", Text),
     PrimaryKeyConstraint("government_id", "change_number", "previous_id"),
+)
+
+#: Finances of school systems and public colleges, fiscal years 1987-1991; thousands of dollars. ``system_id`` is Census's number then, up to 17
+#: characters; codes and weights are kept as printed. NULL: the figure is not in the file of that year.
+fact_school_finance_early = _statistics(
+    "school_finance_early",
+    Column("year", SmallInteger, nullable=False),
+    Column("state_fips", Text, nullable=False),
+    Column("system_id", Text, nullable=False),
+    Column("name", Text),
+    Column("government_type", Text, nullable=False),
+    *(Column(name, Text) for name in ("school_level", "region", "county_name", "fips_code", "nces_code")),
+    Column("reference_enrollment", Integer),
+    *(Column(name, Text) for name in ("reference_enrollment_year", "sample_weight", "weight_code", "fiscal_year_end", "data_year", "data_year_dependent")),
+    *(Column(name, BigInteger, comment=title) for name, (title, _) in early_school_columns().items()),
+    PrimaryKeyConstraint("system_id", "year"),
+    Index("school_finance_early_year_idx", "year", "state_fips"),
 )
 
 #: FEC official results: every line of the published sheets. ``kind`` is candidate, combined (one candidate's parties together), total, repeat or

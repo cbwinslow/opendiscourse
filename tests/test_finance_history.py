@@ -13,6 +13,7 @@ import pytest
 
 from opendiscourse_research.files import DamagedFileError
 from opendiscourse_research.ingestion import finance_history as history
+from opendiscourse_research.ingestion import school_finance_early as early
 from opendiscourse_research.ingestion.census_files import STATE_FIPS, IncompleteCoverageError
 from opendiscourse_research.ingestion.government_finance import GOVERNMENTS_STATES
 from test_national_statistics import keep, load, query, rows, written  # noqa: F401
@@ -95,6 +96,7 @@ def test_the_two_reference_tables(tmp_path: Path) -> None:
 def test_the_archive_loads_whole_and_a_missing_government_is_refused(keep: Any, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
     states = {code: fips for code, fips in GOVERNMENTS_STATES.items() if fips in STATE_FIPS}
     monkeypatch.setattr(history, "published_counts", lambda: {1983: {"1": len(states)}})
+    monkeypatch.setattr(early, "SYSTEMS", {1987: len(states)})
 
     def archive(short: int = 0) -> str:
         packed = BytesIO()
@@ -102,6 +104,7 @@ def test_the_archive_loads_whole_and_a_missing_government_is_refused(keep: Any, 
             for part in "abc":
                 lines = [record(part, 1983, f"{code}1001001", fips, **({"total_revenue": 5} if part == "a" else {})) for code, fips in states.items()]
                 out.writestr(f"IndFin83{part}.Txt", head(part) + "".join(lines[: len(lines) - (short if part == "b" else 0)]))
+            out.writestr("elsec87.dat", "".join(school(1987, code=f"{code}5001001503") for code in states))
             out.writestr("ALLids.csv", ALL_IDS + "011001001,0,01,1,001,AUTAUGA COUNTY,3,01,A,0,0,43671,1967,2007\r\n")
             out.writestr("IDxWalk.Txt", CHANGES + '1,"021004001","021025025",1,1,1,"BRISTOL BAY BOROUGH","A","0",67,81,"01/19/99","03/25/98",1," " \r\n')
         return packed.getvalue().decode("latin-1")  # ``keep`` writes it back byte for byte
@@ -113,3 +116,45 @@ def test_the_archive_loads_whole_and_a_missing_government_is_refused(keep: Any, 
     with pytest.raises(IncompleteCoverageError, match="1 governments are not in both"):
         load(PRODUCT, 2012)
     assert query("SELECT count(*) AS n FROM fact.finance_history_functions") == [(len(states),)]
+
+
+def school(year: int, code: str = "015001001503", **figures: int) -> str:
+    """One line of the 1987-1991 school files: 200 characters, then a figure every 12."""
+    first = [" "] * 200
+    for start, text in ((1, code), (18, "AUTAUGA CO SCH DIST"), (50, "3"), (51, "AUTAUGA COUNTY"), (81, "01001524000"), (92, "0006829"), (99, "86"), (101, "03"), (104, "0100240"),
+            (111, "10000"), (116, "0930"), (159, "01"), (164, str(year % 100))):
+        first[start - 1 : start - 1 + len(text)] = text
+    names = [name for name, (_, begin) in early.columns().items() if begin <= year]
+    width, places = (200, "{:012d}") if year == 1991 else (150, "{:+012d}")
+    return "".join(first) + "".join(places.format(figures.get(names[i], 0) if i < len(names) else 0) for i in range(width)) + "\r\n"
+
+
+def test_an_early_school_line_and_figures_not_asked_that_year(tmp_path: Path) -> None:
+    [(table, row)] = rows(PRODUCT, written(tmp_path, "elsec87.dat", school(1987, t01=623, e12=11452, _19h=-1)), "elsec87.dat", 2012)
+    assert (table, row["year"], row["state_fips"], row["system_id"], row["name"], row["government_type"]) == ("school_finance_early", 1987, "01", "015001001503", "AUTAUGA CO SCH DIST", "5")
+    assert (row["nces_code"], row["reference_enrollment"], row["fips_code"], row["data_year"]) == ("0100240", 6829, "01001524000", "87")
+    assert (row["t01"], row["e12"], row["_19h"], row["t03"], row["e17"]) == (623, 11452, -1, 0, None)
+
+
+def test_the_file_of_1991_has_four_figures_in_other_places_than_its_guide_says(tmp_path: Path) -> None:
+    [(_, row)] = rows(PRODUCT, written(tmp_path, "elsec91.dat", school(1991, t03=1, t09=2, t40=3, t41=4, e17=5)), "elsec91.DAT", 2012)
+    assert (row["t09"], row["t40"], row["t99"], row["a09"], row["e17"]) == (1, 2, 3, 4, 5)
+    assert (row["t03"], row["t41"], row["a10"], row["c23"]) == (None, None, None, None)
+    with pytest.raises(DamagedFileError, match="empty in the file of 1991"):
+        rows(PRODUCT, written(tmp_path, "elsec91.dat", school(1991, a10=1)), "elsec91.DAT", 2012)
+
+
+@pytest.mark.parametrize(("text", "message"), [
+    (lambda: school(1987)[:-5] + "\r\n", "expected 2000"),
+    (lambda: school(1987, code="995001001503"), "unknown state"),
+    (lambda: school(1987)[:-3] + "7\r\n", "expected 2000|after the last one"),
+    (lambda: school(1987)[:-14] + "+00000000007\r\n", "after the last one"),
+])
+def test_an_early_school_line_that_does_not_fit_is_refused(tmp_path: Path, text: Callable[[], str], message: str) -> None:
+    with pytest.raises(DamagedFileError, match=message):
+        rows(PRODUCT, written(tmp_path, "elsec87.dat", text()), "elsec87.dat", 2012)
+
+
+def test_the_early_school_list_has_the_guides_figures() -> None:
+    assert len(early.columns()) == 102
+    assert list(early.columns())[93:95] == ["v34", "e17"]

@@ -341,7 +341,7 @@ STATISTICS: dict[str, Statistics] = {
     "election_results": Statistics(("election_line", "election_vote", "election_party"), results_file, read_results, check=check_results, national_file=True),
     "school_finances": Statistics(("school_finance", "school_finance_flag"), school_file, read_schools, check=check_schools, national_file=True),
     "government_finances_history": Statistics(
-        ("finance_history", "finance_history_functions", "finance_history_debt", "finance_history_government", "finance_history_id_change"),
+        ("finance_history", "finance_history_functions", "finance_history_debt", "finance_history_government", "finance_history_id_change", "school_finance_early"),
         history_file, read_history, whole_history=True, check=check_history, national_file=True),
     "jobs_and_wages_codes": Statistics(("jobs_and_wages_code",), code_file, read_codes, whole_history=True),
 }

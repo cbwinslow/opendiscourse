@@ -29,6 +29,7 @@ sit next to votes, awards and survey data through the same FIPS codes. Each cove
 | Income on tax returns, IRS (`county_income`) | 1989-2023 | `fact.county_income` | a county or state, tax year and class of income, with up to 163 figures |
 | School finances, Census (`school_finances`) | 1992-2024 | `fact.school_finance` | a public school system and fiscal year, with up to 172 figures |
 | | 1999-2024 | `fact.school_finance_flag` | the figures of that system that the state did not simply report, by kind |
+| (loaded with `government_finances_history`) | 1987-1991 | `fact.school_finance_early` | a school system or public college and fiscal year, with up to 102 figures |
 | Migration, IRS (`county_migration`) | 1991-2024 | `fact.county_migration` | moves from tax returns between a county and another county or group, by direction and year |
 
 - **Load:** `research-db load-statistics building_permits --year 2025`. It downloads the files when none are kept, compares every stored value with them, and saves the
@@ -100,6 +101,12 @@ School finances use `nces_id`, which is the code of the district's boundary (`co
 - **Archive codes:** `BB` means the source field was blank. `data_year` is `DD` for data the government gave, `II` for imputed, `CC` for data of the previous census,
   `NN` for not available; from 1997 a year with `R` was reported and one with `G`, `P` or `Q` imputed. `imputed` = 1 (from 2002)
   means every figure was estimated. `zero_data` = 1 marks 44,746 records in which every figure is 0. Before 1977 highway spending is all under regular highways.
+- **School finances of 1987-1991** (`fact.school_finance_early`) use other codes than 1992 on, and include public colleges (`school_level` = '04'), so filter those out
+  before comparing with `fact.school_finance`. All systems are there in 1987 and 1990; the guides name 15 states with only a sample in 1988 and 1989, and 1991 is a sample.
+  The codes `sample_weight` and `weight_code` are kept as printed. Many figures are parts of others, as the column comments say; in 1987 the parts are often a few thousand off.
+- **1991 is not in the order its guide gives.** The places for tax relief, sales tax, income tax and corporation tax hold sales tax, income tax, other taxes and lunch
+  charges: the same systems have those figures in 1990 and 1992. We store them under what they are. Census's own workbook has the wrong headings. Twelve
+  figures, such as direct state revenue (`c23`), are zero for everyone that year and stored as missing.
 - **School flags:** `S` another source (through 2006: state payments added), `A` adjusted by an analyst, `I` imputed, `M` missing, `N` not applicable. **A missing figure is mostly printed as 0** (44 lines of 2004 print a point, stored as empty), so check for `M` before reading a zero.
   Census does not explain `P` (1999, some New York cities) and `O` (2006).
 - **Migration: `year` is the second of two filing years**, and `direction` says whether `other_*` is where people came from (`in`) or went to (`out`). A return is about a household; `people` counts its exemptions.

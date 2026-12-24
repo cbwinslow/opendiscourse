@@ -3,6 +3,8 @@
 **Finances of each government since 1967 (2026-12-24).** `load-statistics government_finances_history --year 2012` loads Census's historical archive (migration `c7a2e9f4b581`): 1,702,111 yearly
 records of governments, 1967 and 1970-2012, with 529 figures each, in three tables like the three published files, plus the archive's list of governments and of changed numbers. It fills 1993, 1994
 and 2007-2011, which the yearly files lack. It is a restated version, so it is kept apart from `fact.government_finance_item`; no join between the two numbering schemes has been tested.
+The same command loads the school finances of 1987-1991 into `fact.school_finance_early` (81,356 systems and colleges, as many as the guides count). In 1991 four taxes and charges are printed
+in other places than the guide says; they are stored under what they are.
 
 **School finances (2026-12-24).** `load-statistics school_finances` loads Census's survey of every public school system, fiscal years 1992-2024 (migration `b6f1d4c8a392`): up to 172 figures a system and
 the flags of figures the state did not simply report. `nces_id` joins them to district boundaries and child poverty. Census's own text file of 2022 is cut off after 1,729 of 14,105 systems; the

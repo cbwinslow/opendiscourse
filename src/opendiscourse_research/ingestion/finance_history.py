@@ -4,6 +4,7 @@ One ZIP holds three comma-separated files per year (a, b and c) with the same go
 the same headings in every year. ``inventory/finance_history_columns.csv`` lists them with the publisher's code and meaning, and
 ``finance_history_counts.csv`` how many governments of each type a year has; both come from the archive's own user guide. Amounts are
 thousands of dollars. The archive restates earlier files on one classification, so it is kept apart from ``fact.government_finance_item``.
+The same download has the school finance files of 1987-1991; ``school_finance_early`` reads those.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from psycopg import Connection
 from ..files import DamagedFileError, Member
 from .census_files import STATE_FIPS, IncompleteCoverageError
 from .government_finance import GOVERNMENTS_STATES
+from .school_finance_early import check_early, early_file, read_early
 
 Row = tuple[str, tuple[Any, ...]]
 
@@ -64,7 +66,7 @@ def _short(name: str) -> str:
 
 
 def history_file(name: str) -> bool:
-    return _FILE.fullmatch(_short(name)) is not None or _short(name) in ("allids.csv", "idxwalk.txt")
+    return _FILE.fullmatch(_short(name)) is not None or _short(name) in ("allids.csv", "idxwalk.txt") or early_file(name)
 
 
 def _records(member: Member) -> Iterator[tuple[int, list[str]]]:
@@ -95,6 +97,9 @@ def read_history(member: Member, year: int) -> Iterator[tuple[int, Row]]:
         return
     if short == "idxwalk.txt":
         yield from _changes(member)
+        return
+    if early_file(short):
+        yield from read_early(member)
         return
     found = _FILE.fullmatch(short)
     assert found is not None
@@ -214,3 +219,4 @@ def check_history(conn: Connection[Any], year: int) -> None:
         apart = conn.execute(f"SELECT count(*) AS n FROM fact.finance_history a FULL JOIN fact.{table} b USING (year, government_id) WHERE a.file_no IS NULL OR b.file_no IS NULL").fetchone()
         if apart and apart["n"]:
             raise IncompleteCoverageError(f"finance history: {apart['n']} governments are not in both fact.finance_history and fact.{table}")
+    check_early(conn)
