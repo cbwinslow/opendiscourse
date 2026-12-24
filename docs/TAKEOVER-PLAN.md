@@ -55,16 +55,18 @@ new accounts or keys; non-government or licensed sources; moving Docker (about 8
 ## 0. Pick up here (2026-12-24, 06:00 UTC)
 
 1. **Survey records 1996-2024 and the American Housing Survey are loaded**; every value matches its file.
-2. **Old table proof** (`meta/pums/proof/results*.txt`): 2009-2019 and 2021-2023 are `PROVEN`; `od-prove-last` is running 2006, 2005 and 2024. Whether the old table
+2. **Old table proof** (`meta/pums/proof/results*.txt`): 2009-2019 and 2021-2023 are `PROVEN`; `od-prove-last` is running 2006, 2005 and 2024 (restarted). Whether the old table
    holds any other year is answered by step 3.
 3. **`od-census-finish`** (`meta/census-finish-queue.sh`) waits for that and the nightly backup, then one at a time: lists every file and row count of the old table
    (`proof/old-table-files.txt`), runs the slow survey checks, and runs the restore drill. It drops nothing.
 4. Compare `old-table-files.txt` with the `PROVEN` lines: every file must be covered, because the proof picks files by address and year. Then record the
    three results in `docs/PROJECT-STATE.md` and drop `stage.acs_pums_record` (approved, section 2), with a `lock_timeout`.
-5. **Compression needs the operator's yes** for installing TimescaleDB and restarting PostgreSQL (5.3). The area tables (5.1) wait for it.
+5. **TimescaleDB is approved** and waits in `od-install-timescaledb`. It creates the extension in no database; that comes with the first compressed table (5.3).
 
 **Watch:** `od-census-refused` still retries poverty and income 1997, 2006 and 2008 and one-year area tables 2005 and 2006; Census's website keeps refusing.
-The data disk is saturated when the backup, the refresh and a proof run together: start no other large read then.
+**The server hung on 2026-12-24 at 06:22 and its watchdog reset it.** Load rose from about 15 to over 70 while the nightly backup, the refresh, bill loads, a four-reader proof
+and other checks ran together. PostgreSQL recovered; that night's backup did not finish (the one of 2026-12-23 is kept). Start big reads one at a time, and source
+`meta/quiet.sh` and call `wait_calm` first. Jobs started with `systemd-run` do not come back after a restart: rerun the scripts named below.
 
 ## 4. State on 2026-12-23
 
@@ -74,8 +76,7 @@ The data disk is saturated when the backup, the refresh and a proof run together
 - #281, #282, #284, #285 (typed survey tables) and #286 are merged. Units `od-merge-283`, `od-merge-284` and `od-merge-queue` show as failed:
   #284 did merge and only its last step failed; the other two were not looked into.
 - **Folders:** work in `~/workspace/opendiscourse` or a worktree, merge by PR, and leave the main folder on `main`, because the scheduled jobs run from it.
-  Every worktree's work is in `main` (checked 2026-12-24). Four remain only because a job runs from them; remove each when it ends: `od-wt-loads` (`od-billtext-backfill`),
-  `od-wt-cbp` (`od-bills-retry`), `od-wt-ahs` (`od-census-refused`), `od-wt-pums` (`od-prove-last`). Logs of removed ones: `meta/worktree-logs`.
+  No extra worktree is left; all jobs run from the main folder. Logs of the removed ones are in `meta/worktree-logs`.
 - Unit `od-extra-files` downloads the extra datasets (`meta/extra-files.sh`); each still needs a loader, checks and a dataset guide.
 - Merge with `meta/merge-pr.sh NUMBER COMMIT` (as a user service). #281 merged while its macOS job was cancelled for lack of a machine; the
   script now refuses anything but five passed test jobs.
@@ -87,19 +88,20 @@ The data disk is saturated when the backup, the refresh and a proof run together
 ### Running loads (user services; `journalctl --user -u NAME -o cat -n 5`)
 | Unit | Doing | Runs from |
 |---|---|---|
-| `od-billtext-backfill` | Bill text 2012 back to 1993 | `~/workspace/od-wt-loads` |
-| `od-bills-retry` | 29 failed Congress.gov records; waits for bill text | `~/workspace/od-wt-cbp` |
-| `od-census-refused` | Five sets Census refused | `~/workspace/od-wt-ahs` |
-| `od-prove-last`, then `od-census-finish` | Old survey table: proof, checks, restore test | `~/workspace/od-wt-pums`, main checkout |
+| `od-prove-last` | Old survey table proof, 2006, 2005, 2024 (`meta/prove-last.sh`) | main checkout |
+| `od-census-finish` | Then file list, slow checks, restore test (`meta/census-finish-queue.sh`) | main checkout |
+| `od-billtext-backfill` | Refresh, bill text 1999-1993, bills 105th-93rd, failed parts (`meta/bills-resume.sh`) | main checkout |
+| `od-install-timescaledb` | Approved 2026-12-24: after all of these, installs TimescaleDB, restarts only PostgreSQL 17, undoes it if unhealthy (`meta/install-timescaledb.sh`) | - |
 | timers | Congress refresh 05:15 UTC, monitor 06:30 UTC | main checkout |
 
-A new migration on the live database must also be copied, untracked, into each remaining `od-wt-*` folder that still runs a load, or their loads refuse to start.
+A new migration on the live database must also reach any other checkout that runs loads, or its loads refuse to start.
 
 ### Data
 - Loaded: awards 2007-2026, all years (2012-2025 compared and within 1 percent; 2021 assistance and 2007-2011 not yet compared); votes 1989/1990 to
   now; House trades 2014-2026 (58,320 trades); survey tables 2009-2024; jobs by district 2002-2024; court case index 2000-2026.
 - Data checks: 12 in `inventory/checks.yaml`. Only open warning: 64 trade dates that members wrote wrongly on their own forms.
 - Space (2026-12-24): 674 GB free on the data disk (floor 300), 110 GB on the system disk. Database 831 GB.
+- Bill text: the load gave up on one year of the 108th Congress because `BILLS-108hr10v1rh` lacks bill details in the publisher's record; find that year and finish it.
 - Lobbying is loaded back to 1999, but its own count falls 18,012 filings short of the publisher's for 1999-2006 and 2008; not yet explained.
 
 ### Findings not yet fixed
