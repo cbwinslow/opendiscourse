@@ -500,7 +500,7 @@ class NationalStatisticsConnector(BaseConnector):
         self.source_id = catalog[product].dataset
         self.product, self.year, self.reload, self.refresh = product, year, reload, refresh
         self._report = report or (lambda text: None)
-        self._fetch = fetch or (lambda name, when: run_connector(CensusFilesConnector(catalog[name], when, report=self._report)) and None)
+        self._fetch = fetch or (lambda name, when: run_connector(CensusFilesConnector(catalog[name], when, report=self._report, refresh=refresh)) and None)
         self.sources: list[Source] = []
         self._incomplete: IncompleteCoverageError | None = None
 

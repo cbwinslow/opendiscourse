@@ -13,6 +13,7 @@ from db_cluster import cloned_database
 
 from opendiscourse_research.catalog import sync_inventory
 from opendiscourse_research.config import settings
+from opendiscourse_research.data_checks import load_checks
 from opendiscourse_research.db import connect
 from opendiscourse_research.ingestion.connector import run_connector
 from opendiscourse_research.ingestion.executive_business import (
@@ -124,6 +125,24 @@ def test_a_rerun_fetches_only_what_changed_and_replaces_it(congress: _Congress) 
     congress.replies["/nomination/117/882/1"]["nominees"].pop()
     assert congress.load()["saved"] == 1
     assert _query("SELECT count(*) FROM core.nominee WHERE number = 882") == [(2,)]
+
+
+@pytest.mark.db
+def test_a_lost_row_is_loaded_again_and_noticed_by_the_check(congress: _Congress) -> None:
+    [check] = [item for item in load_checks() if item.id == "executive-business-complete"]
+
+    def problems() -> list[Any]:
+        return [detail for item, detail in _query(check.sql) if item == "nominations of Congress 117"]
+
+    assert _query(check.sql) == [], "nothing is asked of a database without these records"
+    congress.load()
+    assert problems() == []
+    with connect() as conn:
+        conn.execute("DELETE FROM core.nomination WHERE number = 882")
+        conn.commit()
+    assert problems() == ["Congress.gov listed 2, held 1"]
+    assert congress.load()["saved"] == 1
+    assert problems() == []
 
 
 @pytest.mark.db

@@ -106,6 +106,8 @@ def test_a_year_loads_whole_or_not_at_all(keep: Callable[..., None]) -> None:  #
 
     flags = ",".join([*SYSTEM[2024], "FL_V33"]) + "\n" + ",".join([*(VERMONT.get(name, "") for name in SYSTEM[2024]), "S"]) + "\n"
     keep("school_finances", 2024, "elsec24.txt", systems(sorted(STATE_FIPS)))
+    with pytest.raises(IncompleteCoverageError, match="no flags"):
+        load("school_finances", 2024)
     keep("school_finances", 2024, "elsec24f.txt", flags)
     assert load("school_finances", 2024)["rows"] == {"school_finance": 51, "school_finance_flag": 1}
     assert load("school_finances", 2024)

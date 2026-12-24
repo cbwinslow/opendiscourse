@@ -219,4 +219,7 @@ def check_history(conn: Connection[Any], year: int) -> None:
         apart = conn.execute(f"SELECT count(*) AS n FROM fact.finance_history a FULL JOIN fact.{table} b USING (year, government_id) WHERE a.file_no IS NULL OR b.file_no IS NULL").fetchone()
         if apart and apart["n"]:
             raise IncompleteCoverageError(f"finance history: {apart['n']} governments are not in both fact.finance_history and fact.{table}")
+    for table in ("finance_history_government", "finance_history_id_change"):
+        if not conn.execute(f"SELECT 1 FROM fact.{table} LIMIT 1").fetchone():
+            raise IncompleteCoverageError(f"finance history: no rows for fact.{table}; the archive may name the file differently")
     check_early(conn)

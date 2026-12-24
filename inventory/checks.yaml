@@ -46,6 +46,24 @@ checks:
       FROM core.nomination_position p JOIN core.nomination n USING (congress, number, part)
       LEFT JOIN core.nominee m ON (m.congress, m.number, m.part, m.position_entry) = (p.congress, p.number, p.part, p.entry)
       GROUP BY n.citation, p.congress, p.number, p.part, p.entry, p.nominee_count HAVING count(m.entry) <> p.nominee_count ORDER BY 1
+  - id: executive-business-complete
+    dataset: congress.nominations
+    title: Nominations since the 97th, treaties since the 81st and amendments of the 97th-107th Congress are all held, as many as Congress.gov listed
+    sql: |
+      WITH kinds(kind, target, first, last) AS (VALUES ('nominations', 'core.nomination', 97, 9999), ('treaties', 'core.treaty', 81, 9999), ('amendments', 'core.bill_amendment', 97, 107)),
+      held AS (
+        SELECT 'core.nomination' AS target, congress, count(*) AS n FROM core.nomination GROUP BY 2
+        UNION ALL SELECT 'core.treaty', congress_received, count(*) FROM core.treaty GROUP BY 2
+        UNION ALL SELECT 'core.bill_amendment', amendment_congress, count(*) FROM core.bill_amendment WHERE amendment_congress BETWEEN 97 AND 107 GROUP BY 2),
+      listed AS (
+        SELECT DISTINCT ON (t.target, t.coverage_key) t.target, substring(t.coverage_key FROM '^congress=([0-9]+)$')::int AS congress, t.rows_parsed AS n
+        FROM ingest.run_target t JOIN ingest.run r USING (run_id)
+        WHERE r.dataset_id IN ('congress.nominations', 'congress.treaties', 'congress.congress_gov_amendments') AND t.coverage_key ~ '^congress=[0-9]+$' AND t.status <> 'failed'
+        ORDER BY t.target, t.coverage_key, t.recorded_at DESC)
+      SELECT k.kind || ' of Congress ' || c AS item, CASE WHEN l.n IS NULL THEN 'never loaded' ELSE 'Congress.gov listed ' || l.n || ', held ' || coalesce(h.n, 0) END AS detail
+      FROM kinds k CROSS JOIN generate_series(k.first, least(k.last, (extract(year FROM now() - interval '14 days')::int - 1789) / 2 + 1)) c
+      LEFT JOIN held h ON h.target = k.target AND h.congress = c LEFT JOIN listed l ON l.target = k.target AND l.congress = c
+      WHERE EXISTS (SELECT 1 FROM listed x WHERE x.target = k.target) AND (l.n IS NULL OR coalesce(h.n, 0) < l.n) ORDER BY k.kind, c
   - id: amendments-every-congress
     dataset: congress.congress_gov_amendments
     title: Every Congress since the 97th has amendments, once any before the 108th are loaded

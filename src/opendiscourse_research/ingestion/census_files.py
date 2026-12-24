@@ -125,16 +125,20 @@ def select_files(
 
 
 class CensusFilesConnector(BaseConnector):
-    """Retain every file of one product and year; a rerun keeps finished files and resumes partial ones."""
+    """Retain every file of one product and year; a rerun keeps finished files and resumes partial ones.
+
+    With ``refresh`` every file is fetched again, because a publisher can correct a file under the same address. The older file stays.
+    """
 
     def __init__(
         self, product: Product, year: int, *, listing: Callable[[str], list[DirectoryEntry]] = list_directory,
-        fetch: Callable[..., Path] = download_retrying, report: Callable[[str], None] | None = None,
+        fetch: Callable[..., Path] = download_retrying, report: Callable[[str], None] | None = None, refresh: bool = False,
     ) -> None:
         super().__init__()
         self.source_id = product.dataset
         self.product, self.year = product, year
         self._listing, self._fetch = listing, fetch
+        self._again = {"overwrite": True} if refresh else {}
         self._report = report or (lambda text: None)
         self.files: list[DirectoryEntry] = []
 
@@ -167,7 +171,7 @@ class CensusFilesConnector(BaseConnector):
                     self.source_id, f"{self.product.name}:{self.year}:{unquote(urlparse(entry.url).path)}", entry.url,
                     f"{self.product.name}/{self.year}/{name}", metadata={"product": self.product.name, "year": self.year},
                 ),
-                attempts=12, backoff_seconds=10,
+                attempts=12, backoff_seconds=10, **self._again,
             )
             untested += verify(path)
             total += path.stat().st_size

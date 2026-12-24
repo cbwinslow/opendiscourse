@@ -272,8 +272,13 @@ class ExecutiveBusinessConnector(BaseConnector):
         return ctx
 
     def select(self, ctx: ConnectorContext) -> ConnectorContext:
-        """Only what is new or was updated since it was loaded."""
-        held = {key: row["metadata"].get("update_date") for key, row in current_artifacts(self.source_id).items() if row["status"] == "loaded"}
+        """Only what is new, was updated since it was loaded, or has lost its row (a wiped table is filled again)."""
+        table, column = ("bill_amendment", "amendment_congress") if self.kind == "amendment" else (self.kind, "congress_received" if self.kind == "treaty" else "congress")
+        with connect() as conn:
+            stored = {str(row["source_artifact_id"]) for row in conn.execute(sql.SQL("SELECT source_artifact_id FROM core.{} WHERE {} = %s").format(
+                sql.Identifier(table), sql.Identifier(column)), (self.congress,)).fetchall()}
+        held = {key: row["metadata"].get("update_date") for key, row in current_artifacts(self.source_id).items()
+                if row["status"] == "loaded" and str(row["artifact_id"]) in stored}
         ctx.selected_ids = tuple(base for base, item in self.items.items() if held.get(base.strip("/"), "") != item.get("updateDate"))
         return ctx
 
@@ -325,8 +330,8 @@ class ExecutiveBusinessConnector(BaseConnector):
         if failed or unknown or missing:
             run.mark_partial()
         run.record_count = saved
-        run.record_target(f"core.{'bill_amendment' if self.kind == 'amendment' else self.kind}", f"congress={self.congress}", inserted=saved, skipped=len(self.items) - len(ctx.selected_ids), rejected=len(failed),
-                          status="partial" if failed or missing else "succeeded")
+        run.record_target(f"core.{'bill_amendment' if self.kind == 'amendment' else self.kind}", f"congress={self.congress}", inserted=saved, skipped=len(self.items) - len(ctx.selected_ids),
+                          parsed=max(self.published, len(self.items)), rejected=len(failed), status="partial" if failed or missing else "succeeded")
         self.result = {"congress": self.congress, "kind": self.kind, "published": self.published, "listed": len(self.items), "saved": saved,
                        "unchanged": len(self.items) - len(ctx.selected_ids), "failed": failed, "unknown_fields": unknown, "complete": not (failed or missing)}
         return ctx

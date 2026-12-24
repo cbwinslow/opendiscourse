@@ -27,6 +27,8 @@ Row = tuple[str, tuple[Any, ...]]
 COLUMNS_FILE = Path(__file__).resolve().parents[3] / "inventory" / "school_finance_columns.csv"
 #: What describes a system; every other column is a figure or a flag.
 KEYS = {"STATE", "ID", "SUPID", "IDCENSUS", "PID6", "UNIT_TYPE", "FIPST", "NAME", "FIPS", "CONUM", "CSA", "CBSA", "SCHLEV", "NCESID", "YRDATA", "YRDAT", "YRDATIND", "YRDATDEP", "WEIGHT"}
+#: The first year with flags.
+FLAGS_SINCE = 1999
 FLAGS = {"S", "A", "I", "M", "N", "O", "P"}  # "R", reported by the state, is not stored; the publisher does not explain "P" (1999) and "O" (2006)
 _FILE = re.compile(r"elsec(\d\d)(f?)\.(txt|xlsx)")
 
@@ -147,9 +149,12 @@ def check_schools(conn: Connection[Any], year: int) -> None:
     if missing := sorted(STATE_FIPS - found):
         raise IncompleteCoverageError(f"school finances {year}: {len(missing)} states missing: {', '.join(missing)}")
     off = conn.execute("SELECT count(*) AS n FROM fact.school_finance WHERE year = %s AND totalrev <> tfedrev + tstrev + tlocrev", (year,)).fetchone()
-    if off and off["n"] and year != 2000:  # 102 systems of 2000 are published this way
+    if off and off["n"] > (102 if year == 2000 else 0):  # 102 systems of 2000 are published this way
         raise DamagedFileError(f"school finances {year}: revenue does not add up in {off['n']} systems")
     lost = conn.execute("""SELECT count(DISTINCT (state_fips, system_id)) AS n FROM fact.school_finance_flag f WHERE year = %s AND NOT EXISTS (
         SELECT 1 FROM fact.school_finance s WHERE (s.year, s.state_fips, s.system_id) = (f.year, f.state_fips, f.system_id))""", (year,)).fetchone()
+    flagged = conn.execute("SELECT 1 FROM fact.school_finance_flag WHERE year = %s LIMIT 1", (year,)).fetchone()
+    if year >= FLAGS_SINCE and not flagged:  # a file of its own, so a download that stopped halfway can lack it
+        raise IncompleteCoverageError(f"school finances {year}: no flags; is the flag file held?")
     if lost and lost["n"]:
         raise IncompleteCoverageError(f"school finances {year}: flags of {lost['n']} systems without figures")
