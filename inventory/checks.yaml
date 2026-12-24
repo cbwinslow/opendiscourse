@@ -110,12 +110,14 @@ checks:
         UNION ALL SELECT 'building_permits', generate_series(1980, 2025)
         UNION ALL SELECT 'government_finances', y FROM generate_series(1992, 2024) y WHERE y NOT IN (2001, 2003)
         UNION ALL SELECT 'county_migration', generate_series(1991, 2024)
+        UNION ALL SELECT 'county_income', generate_series(1989, 2023)
         UNION ALL SELECT 'county_population_by_age', unnest(ARRAY[2010, 2020, 2025])),
       states AS (
         SELECT 'poverty_and_income' AS product, year, count(DISTINCT state_fips) AS n FROM fact.poverty_estimate WHERE state_fips <> '00' GROUP BY year
         UNION ALL SELECT 'health_insurance', year, count(DISTINCT state_fips) FROM fact.health_insurance_estimate GROUP BY year
         UNION ALL SELECT 'building_permits', year, count(DISTINCT state_fips) FROM fact.building_permit WHERE level = 'state' AND state_fips <= '56' AND state_fips NOT IN ('43', '52') GROUP BY year
         UNION ALL SELECT 'government_finances', year, count(DISTINCT state_fips) FROM fact.government_finance_total WHERE state_fips <> '00' GROUP BY year
+        UNION ALL SELECT 'county_income', year, count(DISTINCT state_fips) FROM fact.county_income WHERE county_fips <> '000' GROUP BY year
         UNION ALL SELECT 'county_migration', year, count(DISTINCT state_fips) FROM fact.county_migration WHERE state_fips <> '00' GROUP BY year
         UNION ALL SELECT 'county_population_by_age', series_end, count(DISTINCT state_fips) FROM fact.county_population_group GROUP BY series_end)
       SELECT e.product || ' ' || e.y AS item, CASE WHEN s.n IS NULL THEN 'not loaded' ELSE s.n || ' states' END AS detail
@@ -136,7 +138,7 @@ checks:
         UNION ALL SELECT file_no, count(*) FROM fact.government_finance_county_area GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.county_population_group GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.county_population_single_age GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.county_population_age_sex GROUP BY 1
-        UNION ALL SELECT file_no, count(*) FROM fact.county_migration GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.county_migration GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.county_income GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.cps_voting_person GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.cps_voting_weight GROUP BY 1)
       SELECT f.product || ' ' || f.member AS item, coalesce(sum(h.n), 0) || ' rows held, ' || f.row_count || ' compared' AS detail
       FROM fact.statistics_file f LEFT JOIN held h USING (file_no) GROUP BY f.file_no HAVING coalesce(sum(h.n), 0) <> f.row_count
@@ -147,6 +149,16 @@ checks:
       SELECT year || '' AS item, 'states ' || sum(one_unit_homes) FILTER (WHERE state_fips <= '56' AND state_fips NOT IN ('43', '52')) || ', published ' || max(one_unit_homes) FILTER (WHERE state_fips = 'US') AS detail
       FROM fact.building_permit WHERE level = 'state' GROUP BY year
       HAVING abs(sum(one_unit_homes) FILTER (WHERE state_fips <= '56' AND state_fips NOT IN ('43', '52')) - max(one_unit_homes) FILTER (WHERE state_fips = 'US')) > 0 ORDER BY 1
+  - id: county-income-adds-up
+    dataset: irs.soi_county
+    title: Returns and income of a state's counties add up to the state's own line within 0.1 percent, except in the 14 states and years listed here, where the published files differ
+    sql: |
+      SELECT year || ' ' || state_fips AS item, 'counties ' || sum(a00100) FILTER (WHERE county_fips <> '000') || ', state ' || max(a00100) FILTER (WHERE county_fips = '000') AS detail
+      FROM fact.county_income WHERE agi_class = 0
+        AND year || ' ' || state_fips <> ALL (ARRAY['1989 01', '1993 02', '1993 08', '1994 02', '2003 55', '2011 06', '2011 08', '2011 16', '2011 28', '2011 30', '2011 31', '2011 35', '2011 37', '2011 50'])
+      GROUP BY year, state_fips
+      HAVING abs(sum(a00100) FILTER (WHERE county_fips <> '000') / max(a00100) FILTER (WHERE county_fips = '000') - 1) > 0.001
+          OR abs(sum(n1) FILTER (WHERE county_fips <> '000') / max(n1) FILTER (WHERE county_fips = '000') - 1) > 0.001 ORDER BY 1
   - id: migration-both-ways
     dataset: irs.migration
     title: A move between two counties is the same in the IRS inflow file and its outflow file, in every year (2015 differs in 95 of 36,000 pairs as published)

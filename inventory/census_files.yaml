@@ -231,6 +231,16 @@ products:
       - {to: 2004, files: ["{before}to{year}countymigration.zip"]}
       - {from: 2005, to: 2011, files: ["county{bb}{yy}.zip"]}
       - {from: 2012, files: ["countyinflow{bb}{yy}.csv", "countyoutflow{bb}{yy}.csv"]}
+  county_income:
+    dataset: irs.soi_county
+    title: Income, deductions, credits and taxes on tax returns by county and size of income, by tax year
+    host: "https://www.irs.gov/pub/irs-soi/"
+    years: {from: 1989, to: 2023}
+    folders:
+      - {to: 2009, files: ["{year}countyincome.zip"]}
+      - {from: 2010, to: 2010, files: ["2010countydata.zip"]}
+      - {from: 2012, to: 2012, files: [12cyallagi.csv, 12cyallnoagi.csv]}
+      - {from: 2011, except: [2012], files: ["{yy}incyallagi.csv", "{yy}incyallnoagi.csv"]}
   house_prices:
     dataset: fhfa.house_price_index
     title: House price index by census tract, ZIP area, county, metro area and state

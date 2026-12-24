@@ -1,0 +1,202 @@
+name,title,years
+n1,Number of returns,1989-2023
+mars1,Number of single returns,2012-2023
+mars2,Number of joint returns,2010-2023
+mars4,Number of head of household returns,2012-2023
+elf,Number of electronically filed returns,2017-2023
+cprep,Number of computer prepared paper returns,2017-2023
+prep,Number of returns with paid preparer's signature,2010-2023
+dir_dep,Number of returns with direct deposit,2017-2023
+vrtcrind,Number of returns with virtual currency indicator,2020-2023
+n2,Number of individuals; before 2018 the number of exemptions,1989-2023
+numdep,Number of dependents,2010-2018
+total_vita,Total number of volunteer prepared returns,2014-2023
+vita,Number of volunteer income tax assistance (VITA) prepared returns,2014-2023
+tce,Number of tax counseling for the elderly (TCE) prepared returns,2014-2023
+vita_eic,Number of volunteer prepared returns with Earned Income Credit,2015-2023
+ral,Number of refund anticipation loan returns,2015-2016
+rac,Number of refund anticipation check returns,2015-2023
+elderly,Number of elderly returns,2015-2023
+a00100,Adjusted gross income (AGI) amount,1989-2023
+n02650,Number of returns with total income,2013-2023
+a02650,Total income amount,2013-2023
+n00200,Number of returns with salaries and wages,2010-2023
+a00200,Salaries and wages amount,1989-2023
+n00300,Number of returns with taxable interest,2010-2023
+a00300,Taxable interest amount,2010-2023
+n00400,Number of returns with tax-exempt interest,2022-2023
+a00400,Tax-exempt interest amount,2022-2023
+n00600,Number of returns with ordinary dividends,2010-2023
+a00600,Ordinary dividends amount,1989-2023
+n00650,Number of returns with qualified dividends,2010-2023
+a00650,Qualified dividends amount,2010-2023
+n00700,Number of returns with state and local income tax refunds,2013-2023
+a00700,State and local income tax refunds amount,2013-2023
+n00900,Number of returns with business or professional net income (less loss),2010-2023
+a00900,Business or professional net income (less loss) amount,2010-2023
+schf,Number of farm returns,2010-2023
+n01000,Number of returns with net capital gain (less loss),2010-2023
+a01000,Net capital gain (less loss) amount,2010-2023
+n01750,"Number of returns with taxable individual retirement arrangements (IRA), pensions and annuities",2018
+a01750,"Taxable IRA, pensions and annuities amount",2018
+n01400,Number of returns with taxable individual retirement arrangements distributions,2010-2017 2019-2023
+a01400,Taxable individual retirement arrangements distributions amount,2010-2017 2019-2023
+n01700,Number of returns with taxable pensions and annuities,2010-2017 2019-2023
+a01700,Taxable pensions and annuities amount,2010-2017 2019-2023
+n02300,Number of returns with unemployment compensation,2010-2023
+a02300,Unemployment compensation amount,2010-2023
+n02500,Number of returns with taxable Social Security benefits,2010-2023
+a02500,Taxable Social Security benefits amount,2010-2023
+n26270,Number of returns with partnership/S-corp net income (less loss),2013-2023
+a26270,Partnership/S-corp net income (less loss) amount,2013-2023
+n25870,Number of returns with total rental and royalty net income (less loss),2022-2023
+a25870,Total rental and royalty net income (less loss),2022-2023
+n02900,Number of returns with total statutory adjustments,2013-2023
+a02900,Total statutory adjustments amount,2013-2023
+n03220,Number of returns with educator expenses,2013-2023
+a03220,Educator expenses amount,2013-2023
+n03300,Number of returns with self-employment retirement plans,2010-2023
+a03300,Self-employment retirement plans amount,2010-2023
+n03270,Number of returns with self-employment health insurance deduction,2013-2023
+a03270,Self-employment health insurance deduction amount,2013-2023
+n03150,Number of returns with IRA payments,2013-2023
+a03150,IRA payments amount,2013-2023
+n03210,Number of returns with student loan interest deduction,2013-2023
+a03210,Student loan interest deduction amount,2013-2023
+n02910,Number of returns with charitable contributions if took standard deduction,2020-2021
+a02910,Charitable contributions if took standard deduction,2020-2021
+n04450,Number of returns with total standard deduction,2018-2023
+a04450,Total standard deduction amount,2018-2023
+n04100,Number of returns with basic standard deduction,2018-2023
+a04100,Basic standard deduction amount,2018-2023
+n04200,Number of returns with additional standard deduction,2018-2023
+a04200,Additional standard deduction amount,2018-2023
+n03230,Number of returns with tuition and fees deduction,2013-2017
+a03230,Tuition and fees deduction amount,2013-2017
+n03240,Returns with domestic production activities deduction,2013-2017
+a03240,Domestic production activities deduction amount,2013-2017
+n04470,Number of returns with itemized deductions,2010-2023
+a00101,Amount of AGI for itemized returns,2012-2023
+n17000,Number of returns with Total medical and dental expense deduction,2016-2023
+a17000,Total medical and dental expense deduction amount,2016-2023
+a04470,Total itemized deductions amount,2010-2023
+n18425,Number of returns with State and local income taxes,2010-2023
+a18425,State and local income taxes amount,2010-2023
+n18450,Number of returns with State and local general sales tax,2010-2023
+a18450,State and local general sales tax amount,2010-2023
+n18500,Number of returns with real estate taxes,2010-2023
+a18500,Real estate taxes amount,2010-2023
+n18800,Number of returns with Personal property taxes,2016-2023
+a18800,Personal property taxes amount,2016-2023
+n18460,Number of returns with Limited state and local taxes,2018-2023
+a18460,Limited state and local taxes,2018-2023
+n18300,Number of returns with taxes paid,2010-2023
+a18300,Taxes paid amount,2010-2023
+n19300,Number of returns with mortgage interest paid,2010-2023
+a19300,Mortgage interest paid amount,2010-2023
+n19500,Number of returns with Home mortgage from personal seller,2016-2023
+a19500,Home mortgage from personal seller amount,2016-2023
+n19530,Number of returns with Deductible points,2016-2023
+a19530,Deductible points amount,2016-2023
+n19550,Number of returns with Qualified mortgage insurance premiums,2016-2017 2020-2021
+a19550,Qualified mortgage insurance premiums amount,2016-2017 2020-2021
+n19570,Number of returns with Investment interest paid,2016-2023
+a19570,Investment interest paid amount,2016-2023
+n19700,Number of returns with Total charitable contributions,2010-2023
+a19700,Total charitable contributions amount,2010-2023
+n20800,Number of returns with Net limited miscellaneous deduction,2016-2017
+a20800,Net limited miscellaneous deduction amount,2016-2017
+n20950,Number of returns with Other non-limited miscellaneous deductions,2017-2023
+a20950,Other non-limited miscellaneous deductions amount,2017-2023
+n04475,Number of returns with Qualified business income deduction,2018-2023
+a04475,Qualified business income deduction amount,2018-2023
+n21020,Number of returns with Other non-limited miscellaneous deduction,2016
+a21020,Other non-limited miscellaneous deduction amount,2016
+n04800,Number of returns with taxable income,2010-2023
+a04800,Taxable income amount,2010-2023
+n05800,Number of returns with income tax before credits,2013-2023
+a05800,Income tax before credits amount,2013-2023
+n07100,Number of returns with total tax credits,2010-2023
+a07100,Total tax credits amount,2010-2023
+n07300,Number of returns with foreign tax credit,2013-2023
+a07300,Foreign tax credit amount,2013-2023
+n07220,Number of returns with child tax credit,2010-2017
+a07220,Child tax credit amount,2010-2017
+n07180,Number of returns with child and dependent care credit,2010-2023
+a07180,Child and dependent care credit amount,2010-2023
+n07230,Number of returns with nonrefundable education credit,2013-2023
+a07230,Nonrefundable education credit amount,2013-2023
+n07240,Number of returns with retirement savings contribution credit,2013-2023
+a07240,Retirement savings contribution credit amount,2013-2023
+n07225,Number of returns with nonrefundable child and other dependent tax credit,2018-2023
+a07225,Nonrefundable child and other dependent tax credit amount,2018-2023
+n07262,Number of returns with residential clean energy tax credit,2023
+a07262,Residential clean energy tax credit amount,2023
+n07265,Number of returns with energy efficient home improvement tax credit,2023
+a07265,Energy efficient home improvement tax credit amount,2023
+n07260,Number of returns with residential energy tax credit,2010-2022
+a07260,Residential energy tax credit amount,2010-2022
+n09400,Number of returns with self-employment tax,2013-2023
+a09400,Self-employment tax amount,2013-2023
+n85770,Number of returns with total premium tax credit,2014-2023
+a85770,Total premium tax credit amount,2014-2023
+n85775,Number of returns with advance premium tax credit,2014-2023
+a85775,Advance premium tax credit amount,2014-2023
+n09750,Number of returns with health care individual responsibility payment,2014-2018
+a09750,Health care individual responsibility payment amount,2014-2018
+n10600,Number of returns with total tax payments,2013-2023
+a10600,Total tax payments amount,2013-2023
+n59660,Number of returns with earned income credit,2010-2023
+a59660,Earned income credit amount,2010-2023
+n59661,Number of returns with earned income credit with no qualifying children,2022-2023
+a59661,Earned income credit with no qualifying children amount,2022-2023
+n59662,Number of returns with earned income credit with one qualifying child,2022-2023
+a59662,Earned income credit with one qualifying child amount,2022-2023
+n59663,Number of returns with earned income credit with two qualifying children,2022-2023
+a59663,Earned income credit with two qualifying children amount,2022-2023
+n59664,Number of returns with earned income credit with three qualifying children,2022-2023
+a59664,Earned income credit with three qualifying children amount,2022-2023
+n59720,Number of returns with excess earned income credit,2010-2023
+a59720,Excess earned income credit (refundable) amount,2010-2023
+n11070,Number of returns with additional child tax credit; in 2021 the refundable child tax credit,2010-2023
+a11070,Additional child tax credit amount; in 2021 the refundable child tax credit,2010-2023
+n10960,Number of returns with refundable education credit,2013-2023
+a10960,Refundable education credit amount,2013-2023
+n11560,Number of returns with net premium tax credit,2014-2023
+a11560,Net premium tax credit amount,2014-2023
+n11450,"Number of returns with qualified sick and family leave credit for leave taken before April 1, 2021",2020-2021
+a11450,"Qualified sick and family leave credit for leave taken before April 1, 2021 amount",2020-2021
+n11520,Number of returns with refundable child and dependent care credit,2021
+a11520,Refundable child and dependent care credit,2021
+n11530,"Number of returns with qualified sick and family leave credit for leave taken after March 31, 2021",2021
+a11530,"Qualified sick and family leave credit for leave taken after March 31, 2021",2021
+n10970,Number of returns with recovery rebate credit,2020-2021
+a10970,Recovery rebate credit amount,2020-2021
+n10971,"Number of returns with economic impact payment: first round in 2020, third round in 2021",2020-2021
+a10971,"Economic impact payment amount: first round in 2020, third round in 2021",2020-2021
+n10973,Number of returns with economic impact payment second round,2020
+a10973,Economic impact payment second round amount,2020
+n09600,Number of returns with alternative minimum tax,2010-2023
+a09600,Alternative minimum tax amount,2010-2023
+n05780,Number of returns with excess advance premium tax credit repayment,2014-2023
+a05780,Excess advance premium tax credit repayment amount,2014-2023
+n06500,Number of returns with income tax after credits,2010-2023
+a06500,Income tax after credits amount,2010-2023
+n10300,Number of returns with tax liability,2010-2023
+a10300,Total tax liability amount,2010-2023
+n85530,Number of returns with additional Medicare tax,2014-2023
+a85530,Additional Medicare tax,2014-2023
+n85330,Number of returns with additional Medicare tax,2013
+a85330,Additional Medicare tax amount,2013
+n85300,Number of returns with net investment income tax,2013-2023
+a85300,Net investment income tax,2013-2023
+n11901,Number of returns with tax due at time of filing,2010-2023
+a11901,Tax due at time of filing amount,2010-2023
+n11900,Number of returns with total overpayments,2017-2023
+a11900,Total overpayments amount,2017-2023
+n11902,Number of returns with overpayments refunded,2010-2023
+a11902,Overpayments refunded amount,2010-2023
+n12000,Number of returns with credit to next year's estimated tax,2017-2023
+a12000,Credited to next year's estimated tax amount,2017-2023
+interest_all,"Interest received, taxable and tax-exempt together",1989-2009
+gross_rents,"Gross rents and royalties received, printed for Alaska only",1997

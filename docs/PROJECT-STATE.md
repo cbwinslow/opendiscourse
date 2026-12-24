@@ -1,5 +1,12 @@
 # Project state and handoff
 
+**Restore test of the December 23 backup (2026-12-24).** The backup restored without an unexpected error, but the test reported fewer bills, actions, artifacts and runs than the backup's
+list. The list was counted after the three-hour dump while loaders kept writing: the restored 4,931 runs are exactly those that existed when the dump began. The backup script now
+takes the counts and the dump from one frozen view, and the test server skips crash safety to restore faster. `stage.acs_pums_record` stays until a test passes with the new script.
+
+**Income on tax returns by county (2026-12-24).** `load-statistics county_income` loads the IRS county data of tax years 1989-2023 (migration `e4b7d2a9c581`): six figures a county
+through 2009, up to 163 by class of income since. Meanings come from each year's guide and are column comments. A file whose columns differ from the list for its year is refused.
+
 **Moves between counties (2026-12-24).** `load-statistics county_migration` loads the IRS county-to-county flows 1991-2024 in both directions (migration `d1a6c3f8b249`).
 All 34 years were read, and seven, one per file form, loaded on a trial database with every value equal. Inflow and outflow files agree on returns and people except in 95 pairs
 of 2015. A few printed state codes of 1994 and 2002 are misprints and are replaced by the state the file covers.

@@ -1,6 +1,6 @@
 # National statistics for places
 
-Ten official datasets that describe states, counties, governments, school districts, ZIP areas and census tracts. They share one loader and
+Eleven official datasets that describe states, counties, governments, school districts, ZIP areas and census tracts. They share one loader and
 sit next to votes, awards and survey data through the same FIPS codes. Each covers the whole nation and every year published, except the gaps named below.
 
 | Product (`load-statistics` name) | Years | Tables | One row is |
@@ -23,13 +23,14 @@ sit next to votes, awards and survey data through the same FIPS codes. Each cove
 | | 2014, 2016, 2022, 2024 | `fact.cps_voting_weight` | the 161 weights of that person, for margins of error |
 | Jobs and wages, BLS QCEW (`jobs_and_wages`) | 1990-2025 | `fact.jobs_and_wages` | an area, industry and kind of owner in a year (a view) |
 | | current | `fact.jobs_and_wages_code` | what an area, industry, ownership, level or size code means |
+| Income on tax returns, IRS (`county_income`) | 1989-2023 | `fact.county_income` | a county or state, tax year and class of income, with up to 163 figures |
 | Migration, IRS (`county_migration`) | 1991-2024 | `fact.county_migration` | moves from tax returns between a county and another county or group, by direction and year |
 
 - **Load:** `research-db load-statistics building_permits --year 2025`. It downloads the files when none are kept, compares every stored value with them, and saves the
   year only if all match. House prices and regional accounts have one release, `--year 2026`, that holds every year. Population has three: `2010`, `2020` and `2025`.
 - **Newer files:** add `--refresh`. A new release replaces the old rows in one step.
 - **Source of a row:** `file_no` points to `fact.statistics_file`, which names the kept file; `source_line` is the line in it.
-- **Checks:** `statistics-years-complete`, `statistics-match-files`, `permits-add-up`, `government-finances-add-up`, `population-ages-add-up`, `voting-survey-turnout`, `migration-both-ways` and `jobs-and-wages-add-up` in `inventory/checks.yaml`.
+- **Checks:** `statistics-years-complete`, `statistics-match-files`, `permits-add-up`, `government-finances-add-up`, `population-ages-add-up`, `voting-survey-turnout`, `migration-both-ways`, `county-income-adds-up` and `jobs-and-wages-add-up` in `inventory/checks.yaml`.
 
 ## Joins
 County: `state_fips || county_fips` equals the five-digit code used elsewhere; `county_fips = '000'` is the state, and `state_fips = '00'` in the poverty table is the nation.
@@ -69,6 +70,13 @@ Jobs and wages use `area_fips`: a county code, `01000` for a state, `C` and four
 - **Withheld is not zero.** BLS prints 0 where a figure would reveal an employer (`disclosure_code = 'N'`, most small industries). `fact.jobs_and_wages` shows NULL;
   `fact.jobs_and_wages_year` keeps the printed zero. In early years taxable wages and contributions are printed as 0 for everyone.
 - **The national line leaves out Puerto Rico and the Virgin Islands.** Some jobs have no known county: they are in codes ending in `999`.
+- **County income: choose one `agi_class`.** `0` is every return; the others split it by income. The classes changed in 2012, so use `agi_from` and `agi_below` (dollars), not the number.
+  Classes exist only since 2010. `county_fips = '000'` is the state.
+- **County income column names are the publisher's:** `n00200` counts returns with wages, `a00200` is their amount in thousands of dollars. `\d+ fact.county_income` shows every meaning, and
+  `inventory/irs_county_income_columns.csv` also the years. `n1` is returns, `n2` people (exemptions before 2018), `a00100` adjusted gross income.
+- **County income before 2010** has six figures. Its interest is in `interest_all`, which includes tax-exempt interest; `a00300` does not.
+- **Withheld county figures** are empty before 2010 and were added to a neighbouring county. From 2010 they moved to another class (`0.0001` in 2010 and 2011) or were left out (`0`).
+- **`n10971` changes meaning:** the first round of pandemic payments in 2020, the third in 2021.
 - **Migration: `year` is the second of two filing years**, and `direction` says whether `other_*` is where people came from (`in`) or went to (`out`). A return is about a household; `people` counts its exemptions.
 - **Migration rows overlap: always filter `other_state_fips`.** `01`-`56` are counties, and the county itself means people who stayed. Other codes are groups:
   from 1996 `96 000` all movers, `97 000` within the U.S., `97 001` same state, `97 003` other states, `98 000` abroad, `57` foreign, `58` and `59` flows too small to list.
@@ -77,6 +85,8 @@ Jobs and wages use `area_fips`: a county code, `01000` for a state, `C` and four
 - **Migration income** is in thousands of dollars and is missing for 1991 and 1992. `part = 2` marks a second, different line for the same group in 2012 and 2013; add both.
 
 ## Known gaps
+- County income: two state totals of 2001 have a word in place of a figure (returns of Massachusetts, interest of Kentucky). The 1989 file numbers California 90; it is stored as `06`. In 14 states and years the published counties do not add up to the state, by up to 14 percent
+  (New Mexico and Idaho, 2011); the check `county-income-adds-up` lists them. Use the state's own line for a state.
 - Migration: the state-to-state files and the files by age and income are not loaded. For 2004 the archive has no national rows, and in 2015 the two directions differ in 95 of 36,000 pairs.
 - Jobs and wages: the quarterly files (jobs by month) and the 1975-2000 files with older industry codes are not loaded.
 - Voting survey: files before 2010 are not in the publisher's folder we use. The 2010 civic engagement questions, a second survey of the same people, are kept but not loaded.
@@ -103,6 +113,10 @@ ORDER BY 3 DESC NULLS LAST LIMIT 10;
 SELECT c.title, round(100.0 * f.total_annual_wages / t.total_annual_wages, 1) AS federal_pct
 FROM fact.jobs_and_wages f JOIN fact.jobs_and_wages t USING (year, area_fips) JOIN fact.jobs_and_wages_code c ON c.kind = 'area' AND c.code = t.area_fips
 WHERE t.year = 2024 AND t.agglvl_code = '70' AND f.agglvl_code = '71' AND f.own_code = '1' ORDER BY 2 DESC NULLS LAST LIMIT 10;
+
+-- Share of returns with the Earned Income Credit, by county, 2023
+SELECT name, postal, round(100 * n59660 / n1, 1) AS pct FROM fact.county_income
+WHERE year = 2023 AND agi_class = 0 AND county_fips <> '000' AND n1 > 0 ORDER BY 3 DESC LIMIT 10;
 
 -- Where new residents of Travis County, Texas, came from, 2024
 SELECT name, postal, returns, people, income_thousands FROM fact.county_migration

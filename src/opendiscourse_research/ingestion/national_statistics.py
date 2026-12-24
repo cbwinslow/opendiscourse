@@ -34,6 +34,7 @@ from .census_files import (
     require_whole_country,
 )
 from .connector import BaseConnector, ConnectorContext, run_connector
+from .county_income import check_income, income_file, read_income
 from .county_migration import check_migration, migration_file, read_migration
 from .county_population import check_population, population_file, read_population
 from .cps_voting import check_voting, read_voting, voting_file
@@ -333,6 +334,7 @@ STATISTICS: dict[str, Statistics] = {
     "voting_survey": Statistics(("cps_voting_person", "cps_voting_weight"), voting_file, read_voting, check=check_voting, national_file=True),
     "jobs_and_wages": Statistics(("jobs_and_wages_year",), jobs_file, None, check=check_jobs, national_file=True, bulk=load_jobs),
     "county_migration": Statistics(("county_migration",), migration_file, read_migration, check=check_migration, national_file=True),
+    "county_income": Statistics(("county_income",), income_file, read_income, check=check_income, national_file=True),
     "jobs_and_wages_codes": Statistics(("jobs_and_wages_code",), code_file, read_codes, whole_history=True),
 }
 

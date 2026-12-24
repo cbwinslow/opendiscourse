@@ -21,6 +21,7 @@ from opendiscourse_research.catalog import sync_inventory
 from opendiscourse_research.config import settings
 from opendiscourse_research.db import connect
 from opendiscourse_research.files import DamagedFileError, Member, checksum
+from opendiscourse_research.ingestion import county_income as income
 from opendiscourse_research.ingestion import county_migration as migration
 from opendiscourse_research.ingestion import jobs_and_wages as jobs
 from opendiscourse_research.ingestion import national_statistics as ns
@@ -544,3 +545,70 @@ def test_migration_loads_and_a_missing_state_leaves_it(keep: Keep) -> None:
     with pytest.raises(Exception, match="1 states missing: 01"):
         load("county_migration", 2024)
     assert query("SELECT count(*), min(income_thousands) FROM fact.county_migration") == [(102, -5)]
+
+
+INCOME_TOP = [["", "", "", "", "", "", "", "", "", ""]] * 4 + [
+    ["", "", "", "", "", "", "", "", "DIVIDENDS", ""], ["", "", "", "", "NUMBER OF", "NUMBER OF", "ADJUSTED", "WAGES &", "BEFORE", "INTEREST"],
+    ["", "CODES", "", "COUNTY", "RETURNS", "EXEMPTIONS", "GROSS INCOME", "SALARIES", "EXCLUSION", "RECEIVED *"]]
+
+
+def old_income(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, year: int, lines: list[list[Any]]) -> list[dict[str, Any]]:
+    import xlrd
+
+    book = _Book(INCOME_TOP + lines)
+    book.ncols, book.cell_value = 10, lambda row, column: book.lines[row][column]  # type: ignore[attr-defined]
+    monkeypatch.setattr(xlrd, "open_workbook", lambda file_contents: book)
+    path = written(tmp_path, "state.xls", "not opened")
+    names = ns._columns("county_income")[2:]
+    return [dict(zip(names, row, strict=True)) for _, (_, row) in income.read_income(Member(path, "state.xls", None), year)]
+
+
+def test_old_county_income_keeps_withheld_and_misprinted_figures_apart(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    total = ["", "", "", "", 30.0, 60.0, 900.0, 700.0, 10.0, 20.0]  # 1990 prints no codes for the state
+    lines = [total, ["", 2.0, 90.0, "Fairbanks North Star Borou", "gh            20", 40.0, 600.0, 500.0, "d", 12.0],
+             ["", 2.0, 100.0, "Haines", 10.0, 20.0, 300.0, 200.0, 4.0, 8.0], ["", 2.0, 105.0, "Kalawao", *[-1.0] * 6]]
+    state, fairbanks, haines, withheld = old_income(tmp_path, monkeypatch, 1990, lines)
+    assert (state["state_fips"], state["county_fips"], state["n1"], state["a00100"]) == ("02", "000", 30, 900)
+    assert (fairbanks["name"], fairbanks["n1"], fairbanks["a00600"], fairbanks["interest_all"]) == ("Fairbanks North Star Borough", 20, None, 12)
+    assert (haines["agi_class"], haines["a00300"], haines["n1"]) == (0, None, 10)
+    assert (withheld["n1"], withheld["a00100"], withheld["interest_all"]) == (None, None, None)
+    [california] = old_income(tmp_path, monkeypatch, 1989, [["", "90", "001", "Alameda", 5.0, 9.0, 40.0, 30.0, 2.0, 1.0]])
+    assert california["state_fips"] == "06"
+
+
+def test_old_county_income_without_a_county_stops_unless_it_is_the_sum(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    lines = [["", 46.0, 0.0, "TOTAL", 5.0, 9.0, 40.0, 30.0, 2.0, 1.0], ["", 46.0, 3.0, "AURORA", 5.0, 9.0, 40.0, 30.0, 2.0, 1.0]]
+    assert len(old_income(tmp_path, monkeypatch, 1991, [*lines, ["", "", "", "", 10.0, 18.0, 80.0, 60.0, 4.0, 2.0]])) == 2
+    with pytest.raises(DamagedFileError, match="figures without a county"):
+        old_income(tmp_path, monkeypatch, 1991, [*lines, ["", "", "", "", 11.0, 18.0, 80.0, 60.0, 4.0, 2.0]])
+
+
+def income_csv(year: int, lines: list[tuple[str, str, str]]) -> str:
+    names = [name for name, (_, years) in income.columns().items() if year in years]
+    figures = "".join(f",{7 if name == 'n1' else 0.0001}" for name in names)
+    return ",".join(["STATEFIPS", "STATE", "COUNTYFIPS", "COUNTYNAME", "agi_stub", *names]) + "\n" + "".join(f"{s},XX,{c},Place,{k}{figures}\n" for s, c, k in lines)
+
+
+def test_county_income_classes_have_the_bounds_of_their_year_and_new_columns_stop(tmp_path: Path) -> None:
+    for year, below in ((2011, 25_000), (2023, 10_000)):
+        path = written(tmp_path, f"{year - 2000}incyallagi.csv", income_csv(year, [("1", "3", "2")]))
+        [(_, row)] = rows("county_income", path, path.name, year)
+        assert (row["state_fips"], row["county_fips"], row["agi_from"], row["agi_below"], row["n1"], str(row["a00100"])) == ("01", "003", 1, below, 7, "0.0001")
+        assert row["interest_all"] is None
+    path = written(tmp_path, "23incyallagi.csv", income_csv(2022, [("1", "3", "2")]))
+    with pytest.raises(DamagedFileError, match="columns differ from the list for 2023"):
+        rows("county_income", path, path.name, 2023)
+    assert [name for name in ("10incyal.xls", "89incyallnoagi.csv", "10incbsa.csv", "ALASKA97ci.xls", "12cyallagi.csv") if income.income_file(name)] == ["ALASKA97ci.xls", "12cyallagi.csv"]
+
+
+@pytest.mark.db
+def test_county_income_loads_only_when_classes_add_up(keep: Keep) -> None:
+    states = sorted(STATE_FIPS)
+    keep("county_income", 2023, "23incyallnoagi.csv", income_csv(2023, [(s, c, "0") for s in states for c in ("000", "001")]))
+    keep("county_income", 2023, "23incyallagi.csv", income_csv(2023, [(s, c, "2") for s in states for c in ("000", "001")]))
+    assert load("county_income", 2023)["rows"] == {"county_income": 204}
+    keep("county_income", 2023, "23incyallagi.csv", income_csv(2023, [(s, c, "2") for s in states for c in ("000", "001")][1:]))
+    with pytest.raises(Exception, match="do not add up to the total in 1 areas, first 01000"):
+        load("county_income", 2023)
+    assert query("SELECT count(*) FROM fact.county_income") == [(204,)]
+    assert query("SELECT col_description('fact.county_income'::regclass, attnum) FROM pg_attribute WHERE attrelid = 'fact.county_income'::regclass AND attname = 'n1'") == [("Number of returns",)]

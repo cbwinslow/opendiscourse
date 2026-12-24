@@ -31,6 +31,7 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import UUID as PostgreSQLUUID
 from sqlmodel import SQLModel
 
+from ..ingestion.county_income import columns as income_columns
 from ..ingestion.cps_voting import TEXT_COLUMNS, layout
 
 fact_statistics_file = Table(
@@ -397,4 +398,20 @@ fact_county_migration = _statistics(
     Column("median_income", Integer),
     PrimaryKeyConstraint("state_fips", "county_fips", "year", "direction", "other_state_fips", "other_county_fips", "part"),
     CheckConstraint("direction IN ('in', 'out')", name="county_migration_direction_check"),
+)
+
+#: IRS income by county and tax year. Figures keep the publisher's names (``n`` counts returns, ``a`` is thousands of dollars); each has its
+#: meaning as a comment. ``agi_class`` 0 is every return; the bounds of the others changed in 2012, so they are stored in dollars.
+fact_county_income = _statistics(
+    "county_income",
+    Column("year", SmallInteger, nullable=False),
+    Column("state_fips", Text, nullable=False),
+    Column("county_fips", Text, nullable=False),
+    Column("agi_class", SmallInteger, nullable=False),
+    Column("agi_from", Integer),
+    Column("agi_below", Integer),
+    Column("postal", Text),
+    Column("name", Text),
+    *(Column(name, Numeric, comment=title) for name, (title, _) in income_columns().items()),
+    PrimaryKeyConstraint("state_fips", "county_fips", "year", "agi_class"),
 )
