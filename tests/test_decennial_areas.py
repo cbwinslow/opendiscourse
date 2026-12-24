@@ -231,7 +231,7 @@ AREAS_2010 = {
     "us": [{"sumlev": "010", "name": "United States", "pop100": "30", "hu100": "12"}, {"sumlev": "040", "state": "50", "name": "Vermont", "pop100": "20", "hu100": "7"},
            {"sumlev": "610", "state": "50", "sldu10": "ADD", "name": "Addison", "pop100": "20", "hu100": "7"}],
     "vt": [{"sumlev": "040", "state": "50", "name": "Vermont", "pop100": "20", "hu100": "7"},
-           {"sumlev": "101", "state": "50", "county": "001", "tract": "960100", "blkgrp": "1", "block": "1000", "name": "Block 1000", "pop100": "5", "hu100": "0"}],
+           {"sumlev": "100", "state": "50", "county": "001", "tract": "960100", "blkgrp": "1", "block": "1000", "name": "Block 1000", "pop100": "5", "hu100": "0"}],
 }
 PARTS_2010 = {("us", 1): ["30,30,14,16", "20,20,9,11", "20,20,9,11"], ("vt", 1): ["20,20,9,11", "5,5,5,0"],
               ("us", 2): ["37.2,35.8", "41.5,40.4", "41.5,40.4"], ("vt", 2): ["41.5,40.4"]}
@@ -246,15 +246,15 @@ def _package_2010(folder: Path, parts: dict[tuple[str, int], list[str]] | None =
         f"P{int(t[1:]):03d}{n:03d}": {"label": label, "group": t} for t, labels in fields.items() for n, label in enumerate(labels, 1)}}))
     widths = [(name.lstrip("-"), int(width)) for name, width in (item.split(":") for item in da._WIDTHS_2010.split())]
     for code, areas in AREAS_2010.items():
-        with zipfile.ZipFile(folder / f"{code}2010.sf1.zip", "w") as out:
+        with zipfile.ZipFile(folder / f"{code}2010.ur1.zip", "w") as out:
             rows = [{"fileid": "SF1ST", "stusab": code.upper(), "geocomp": "00", "logrecno": f"{n:07d}", **area} for n, area in enumerate(areas, 1)]
-            out.writestr(f"{code}geo2010.sf1", "".join("".join(row.get(name, "").ljust(width) for name, width in widths) + "\n" for row in rows))
+            out.writestr(f"{code}geo2010.ur1", "".join("".join(row.get(name, "").ljust(width) for name, width in widths) + "\n" for row in rows))
             for (file, part), figures in PARTS_2010.items():
                 if file == code:
                     lines = (parts or {}).get((file, part), figures)
-                    out.writestr(f"{code}{part:05d}2010.sf1", "".join(f"SF1ST,{code.upper()},000,{part:02d},{n:07d},{text}\n" for n, text in enumerate(lines, 1)))
-            counts = "".join(f"{code}{part:05d}2010.sf1|2011-06-13 11:57:57|1|{len(lines)}|\n" for (file, part), lines in PARTS_2010.items() if file == code)
-            out.writestr(f"{code}2010.sf1.prd.packinglist.txt", (packed or {}).get(code, PACKED) + counts)
+                    out.writestr(f"{code}{part:05d}2010.ur1", "".join(f"SF1ST,{code.upper()},000,{part:02d},{n:07d},{text}\n" for n, text in enumerate(lines, 1)))
+            counts = "".join(f"{code}{part:05d}2010.ur1|2011-06-13 11:57:57|1|{len(lines)}|\n" for (file, part), lines in PARTS_2010.items() if file == code)
+            out.writestr(f"{code}2010.ur1.prd.packinglist.txt", (packed or {}).get(code, PACKED) + counts)
     for path in sorted(folder.iterdir()):
         digest = sha256(path.read_bytes()).hexdigest()
         kept = retained_path(path, digest)
@@ -272,7 +272,7 @@ def _load_2010() -> dict[str, object]:
 
 def test_every_2010_file_and_fact_is_listed() -> None:
     names = {name.rsplit("/", 1)[-1] for name in products()["decennial_sf1"].folders[0]["files"]}
-    assert names == {f"{code}2010.sf1.zip" for code in da.FILES} | {"groups.json", "variables.json"}
+    assert names == {f"{code}2010.ur1.zip" for code in da.FILES} | {"groups.json", "variables.json"}
     facts = yaml.safe_load(da.FACTS_2010.read_text("utf-8"))
     tables = [table for group in facts["universes"].values() for table in group]
     levels = [level for group in facts["area_codes"].values() for level in group]
@@ -288,7 +288,7 @@ def test_the_2010_census_beside_2020(database: bool, tmp_path: Path) -> None:
     result = _load_2010()
     assert (result["tables_loaded"], result["areas"], result["areas_printed_twice_and_equal"], result["rows_loaded"]) == (3, 4, 1, 11)  # the block has no median
     assert _rows("SELECT geoid, sumlev FROM fact.decennial_area WHERE census_year = 2010 ORDER BY area_no") == [
-        ("0100000US", "010"), ("0400000US50", "040"), ("610U200US50ADD", "610"), ("1000000US500019601001000", "101")]
+        ("0100000US", "010"), ("0400000US50", "040"), ("610U200US50ADD", "610"), ("1000000US500019601001000", "100")]
     assert _rows("SELECT * FROM fact.decennial_numbers('P012002', 2010, '100', '50')") == [("1000000US500019601001000", "Block 1000", 5)]
     assert _rows("SELECT * FROM fact.decennial_numbers('P012AA02', 2020, '100', '50')") == [("1000000US500010001001000", "Block 1000", 5)]
     assert _rows("SELECT table_id, title, figures FROM fact.decennial_profile('0400000US50', 2010) ORDER BY table_key") == [

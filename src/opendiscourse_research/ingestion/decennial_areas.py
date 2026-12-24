@@ -110,7 +110,7 @@ class Census:
 
 
 CENSUSES = {
-    2010: Census("decennial_sf1", "2010.sf1", "2010.sf1.zip", ("groups.json", "variables.json"), ","),
+    2010: Census("decennial_sf1", "2010.ur1", "2010.ur1.zip", ("groups.json", "variables.json"), ","),
     2020: Census("decennial_dhc", "2020.dhc", "2020.dhc.zip", (MATRIX,), "|"),
 }
 #: Columns and widths of the 2010 area list, from chapter 2 of its documentation; ``-`` marks columns that are blank in every file.
@@ -118,10 +118,10 @@ _WIDTHS_2010 = """
     fileid:6 stusab:2 sumlev:3 geocomp:2 chariter:3 -cifsn:2 logrecno:7 region:1 division:1 state:2 county:3 countycc:2 countysc:2 cousub:5
     cousubcc:2 cousubsc:2 place:5 placecc:2 placesc:2 tract:6 blkgrp:1 block:4 -iuc:2 concit:5 concitcc:2 concitsc:2 aianhh:4 aianhhfp:5
     aianhhcc:2 aihhtli:1 aitsce:3 aitsfp:5 aitscc:2 ttract:6 btbg:1 anrc:5 anrccc:2 cbsa:5 cbsasc:2 metdiv:5 csa:3 necta:5 nectasc:2 nectadiv:5
-    cnecta:3 cbsapci:1 nectapci:1 ua:5 -uasc:2 uatype:1 ur:1 cd111:2 sldu10:3 sldl10:3 vtd:6 vtdi:1 -reserve2:3 zcta:5 submcd:5 submcdcc:2
+    cnecta:3 cbsapci:1 nectapci:1 ua:5 uasc:2 uatype:1 ur:1 cd111:2 sldu10:3 sldl10:3 vtd:6 vtdi:1 -reserve2:3 zcta:5 submcd:5 submcdcc:2
     sdelm:5 sdsec:5 sduni:5 arealand:14 areawatr:14 name:90 funcstat:1 gcuni:1 pop100:9 hu100:9 intptlat:11 intptlon:12 lsadc:2 partflag:1
     -reserve3:6 uga:5 statens:8 countyns:8 cousubns:8 placens:8 concitns:8 aianhhns:8 aitsns:8 anrcns:8 submcdns:8 -cd113:2 -cd114:2 -cd115:2
-    -sldu2:3 -sldu3:3 -sldu4:3 -sldl2:3 -sldl3:3 -sldl4:3 aianhhsc:2 csasc:2 cnectasc:2 memi:1 nmemi:1 -puma:5 -reserved:18
+    -sldu2:3 -sldu3:3 -sldu4:3 -sldl2:3 -sldl3:3 -sldl4:3 aianhhsc:2 csasc:2 cnectasc:2 memi:1 nmemi:1 puma:5 -reserved:18
 """
 
 
@@ -138,7 +138,7 @@ def packing_list(archive: Path) -> tuple[dict[str, tuple[int, int]], dict[int, i
     with note.open() as handle:
         text = handle.read().decode("latin-1")
     tables = {name.upper(): (int(part), int(size)) for name, part, size in re.findall(r"^([a-z]+\d+[a-z]*)\|(\d+):(\d+)\|\s*$", text, re.MULTILINE)}
-    lines = {int(part): int(count) for part, count in re.findall(r"^[a-z]{2}(\d{5})2010\.sf1\|[^|]*\|\d+\|(\d+)\|\s*$", text, re.MULTILINE)}
+    lines = {int(part): int(count) for part, count in re.findall(r"^[a-z]{2}(\d{5})2010\.ur1\|[^|]*\|\d+\|(\d+)\|\s*$", text, re.MULTILINE)}
     if not tables or lines.keys() != {part for part, _ in tables.values()}:
         raise DamagedFileError(f"{archive.name}: its packing list is not in the known form")
     return tables, lines
@@ -176,10 +176,10 @@ def _areas_2010(path_list: str) -> str:
     codes = " ".join(
         f"WHEN sumlev IN ({', '.join(repr(level) for level in levels)}) THEN {' || '.join(parts.split()) if parts != 'nation' else repr('')}"
         for parts, levels in yaml.safe_load(FACTS_2010.read_text("utf-8"))["area_codes"].items())
-    version = ("CASE WHEN left(sumlev, 1) = '3' THEN 'M1' WHEN left(sumlev, 1) = '4' THEN 'C1' WHEN left(sumlev, 1) = '5' THEN '11' "
+    version = ("CASE WHEN left(sumlev, 1) = '3' THEN 'M1' WHEN left(sumlev, 1) = '4' OR sumlev IN ('085', '090') OR geocomp IN ('01', '43') THEN 'C1' WHEN left(sumlev, 1) = '5' THEN '11' "
                "WHEN sldu10 IS NOT NULL AND left(sumlev, 1) = '6' THEN 'U2' WHEN sldl10 IS NOT NULL AND left(sumlev, 1) = '6' THEN 'L2' ELSE '00' END")
     blanks = ", ".join(f"blank_{item[1:].split(':')[0]}" for item in _WIDTHS_2010.split() if item[0] == "-")
-    return (f"(SELECT CASE WHEN sumlev = '101' THEN '100' ELSE sumlev END || {version} || geocomp || 'US' || CASE {codes} END AS geoid, "
+    return (f"(SELECT sumlev || {version} || geocomp || 'US' || CASE {codes} END AS geoid, "
             f"* EXCLUDE ({blanks}), concat_ws('', length(line) - {start - 1}, {blanks}) <> '0' AS odd "
             f"FROM (SELECT line, {', '.join(columns)} FROM read_csv([{path_list}], auto_detect = false, header = false, delim = '\x01', quote = '', "
             "escape = '', ignore_errors = false, encoding = 'latin-1', columns = {'line': 'VARCHAR'})))")

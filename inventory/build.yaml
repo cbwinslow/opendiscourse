@@ -49,7 +49,9 @@ steps:
   - {id: survey-area-files, title: "Census survey tables for every area, files, 2021-2024", group: economy, profile: full, run: "download-census acs5_areas --year {n}", each: {from: 2024, to: 2021}, gb: 50}
   - {id: survey-areas, title: "Every Census survey table for every area down to block groups, 2021-2024", group: economy, profile: full, needs: [survey-area-files], run: "load-area-tables --year {n}", each: {from: 2024, to: 2021}, gb: 120}
   - {id: census-files, title: "2020 census files of the nation and every state", group: economy, profile: full, run: "download-census decennial_dhc --year 2020", gb: 14.3}
+  - {id: census-files-2010, title: "2010 census files of the nation and every state", group: economy, profile: full, run: "download-census decennial_sf1 --year 2010", gb: 16}
   - {id: census-2020, title: "Every 2020 census table for every area down to the block", group: economy, profile: full, needs: [census-files], run: "load-decennial --year 2020", gb: 30}
+  - {id: census-2010, title: "Every 2010 census table for every area down to the block", group: economy, profile: full, needs: [census-files-2010], run: "load-decennial --year 2010", gb: 40}
   - {id: survey-test-counties, title: "Census survey test counties, 1996-1998 (seven county areas, not the nation)", group: economy, profile: full, run: load-test-counties, gb: 0.2}
   - {id: prices-and-unemployment, title: Consumer prices and national employment since 2000, group: economy, profile: standard, faster_with: BLS_API_KEY, run: bootstrap bls-core, refresh_days: 30, gb: 0.1}
   - {id: economic-series, title: Federal Reserve economic series, group: economy, profile: standard, key: FRED_API_KEY, run: bootstrap fred-core, refresh_days: 7, gb: 0.3}
@@ -93,4 +95,4 @@ not_included:
   - The full set of Census survey tables for 2009-2020 (the chosen 65 load) - an older file format without a reader yet
   - State legislatures (OpenStates) - restored from a monthly database dump, see docs/runbook.md
   - The text of court opinions and Supreme Court cases - small samples only
-  - The 2000 and 2010 censuses and the redistricting, tribal and island files of 2020 - no reader yet
+  - The 2000 census and the redistricting, tribal and island files of 2020 - no reader yet

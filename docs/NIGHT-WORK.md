@@ -35,8 +35,8 @@ official government files (anything else is written up as a question); every loa
 
 - [x] 11. A joined view of every county and year (`mart_county_year`), so a report on a place needs one query.
 - [x] 12. The restore test fails when the restore is cut off; its exit code was ignored before.
-- [ ] 13. The complete 2000, 2010 and 2020 censuses. Only two numbers per state and county of 2020 are held. *Planned in `inventory/charters/census.decennial.yaml`. 2020: loader, checks and guide written, tried on the real national,
-      Vermont and California files ([pull request 304](https://github.com/cbwinslow/opendiscourse/pull/304)). 2010: files and layout examined, notes in the charter; the loader is next.*
+- [ ] 13. The complete 2000, 2010 and 2020 censuses. Only two numbers per state and county of 2020 are held. *Planned in `inventory/charters/census.decennial.yaml`. 2020 and 2010: loader, checks and guide written ([pull request 304](https://github.com/cbwinslow/opendiscourse/pull/304)); the live load of 2020 follows
+      the donations. 2000 is next: not examined.*
 - [ ] 16. State legislature data is five months old: the monthly job never downloads. *Blocked on question 3.*
 - [ ] 14. `core.geography` types the urban, rural and metro parts of a place as whole states and counties (1,664 of 1,772 "states"). *Explained in the census guide; fix it with task 13. Only `fact.decennial_dhc_value` uses the 11,379 rows of this kind, so both can go once the new 2020 tables are live and proved.*
 - [x] 15. Every New York City bill: 200 of 11,622 were held. *Written and checked against the city's count; load it after the merge.*
@@ -57,6 +57,9 @@ official government files (anything else is written up as a question); every loa
 | One wide table for county income, with the IRS's own column names and meanings as comments | 200 figures by 740,000 rows; one row per figure would be about 60 million rows | Unpivot in a view |
 | Load election results although the roadmap keeps elections for Epic 7 | The rows are results, not people, and nothing is joined to members | Remove the roadmap row and the product |
 | Keep misprinted FEC ids as printed instead of correcting them | A guess could point at another candidate | `fec_id_printed` lists them |
+| Load the full 2020 census (14.2 GB of files) without asking | It is an official source below 100 GB, and the operator asked for the census work; it starts only after a trial with California | Empty the four `fact.decennial_` tables |
+| Use the 2012 reissue of the 2010 census, not the files of 2011 | It has every table and area of the first files and more | Change the folder in `inventory/census_files.yaml` |
+| Build the 2010 area codes, which Census does not print | All codes its API gave were equal; without them 2010 and 2020 cannot be joined | None: the printed parts are stored beside them |
 | Test all 34 migration years, not one per file form | A review found that 1997 could not load; now each year was loaded and compared | None needed |
 | Load nominations and treaties next | The Senate's votes already name them by number, so 3,450 votes gain their subject without any name matching | Drop the ten `core.nomination*` and `core.treaty*` tables |
 | Load no more FRED series, the 78 added tonight included | The FRED Services terms (read 2026-12-24) do not allow its content in another database without written permission | Answer question 2, then `bootstrap fred-core` |

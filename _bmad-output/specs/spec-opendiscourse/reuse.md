@@ -33,6 +33,7 @@ search, or export code. Wrap behind provenance.
 | `censusdis` | Optional convenience; not required (license) |
 | Serena, Context7, GitHub MCP | Agent retrieval; not authority |
 | `pygris`, `datamade/census` | EVALUATE in Epic 10 before custom TIGER/Census API convenience code. `pygris` directly supports CD/SLD/PUMA/tract/block/BG TIGER access through 2024; it may assist discovery/parsing but cannot hide the official ZIP URL/bytes. `datamade/census` is an optional API client, not a reason to replace retained ACS bulk files. |
+| Loaders for the 2010 and 2020 census summary files | None found: four searches of GitHub on 2026-12-24 ("census dhc 2020 postgres", "decennial census summary file 1 loader" and two more) returned nothing. Own reader (`ingestion/decennial_areas.py`) on DuckDB for the text files; table names, sizes and labels come from Census's own lists. |
 | `fredapi` | Optional extra `fred`; our FRED client stays |
 | LDA.gov API (lobbying) | Candidate, gate `later`: official REST API; verify limits and licence before use |
 | USAspending, SAM.gov, Federal Register, Regulations.gov, eCFR, CourtListener | Candidates, gate `later`: use the publisher's own bulk files or API; not scheduled |
