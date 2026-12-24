@@ -253,7 +253,7 @@ class ExecutiveBusinessConnector(BaseConnector):
                              f"because GovInfo's bill files hold the later ones; not {kind} {congress}")
         self.kind, self.congress, self.source_id = kind, congress, SOURCES[kind]
         self.client, self._owned, self.report = client or CongressBillClient(), client is None, report or (lambda _text: None)
-        self.fields, self.published, self.items = Fields(), 0, {}
+        self.fields, self.published, self.entries, self.items = Fields(), 0, 0, {}
 
     def run_parameters(self) -> dict[str, Any]:
         return {"congress": self.congress}
@@ -262,12 +262,18 @@ class ExecutiveBusinessConnector(BaseConnector):
         return _address(item["url"])
 
     def discover(self, ctx: ConnectorContext) -> ConnectorContext:
-        """List the records. Pages can overlap while Congress.gov is being updated, so a short list is read again in another order."""
+        """List the records. Pages can overlap while Congress.gov is being updated, so a short list is read again in another order.
+
+        Congress.gov lists a few treaties twice, once with nothing but their number; its total counts both. The two entries have different dates,
+        unlike an entry that two pages repeat, so they are counted as two and read once.
+        """
         for order in ("", "?sort=updateDate+asc", "?sort=updateDate+desc"):
             pages = [json.loads(body) for body in self.client.pages(f"/{self.kind}/{self.congress}{order}")]
             self.published = max(int(page["pagination"]["count"]) for page in pages)
-            self.items.update({self._base(item): item for page in pages for item in page[LISTS[self.kind]]})
-            if len(self.items) >= self.published:
+            listing = sorted((item for page in pages for item in page[LISTS[self.kind]]), key=lambda item: item.get("updateDate") or "")
+            self.items.update({self._base(item): item for item in listing})  # the newest entry stands
+            self.entries = max(self.entries, len(self.items), len({(self._base(item), item.get("updateDate")) for item in listing}))
+            if self.entries >= self.published:
                 break
         return ctx
 
@@ -326,7 +332,7 @@ class ExecutiveBusinessConnector(BaseConnector):
             if self._owned:
                 self.client.close()
         unknown = sorted(self.fields.unknown)
-        missing = max(0, self.published - len(self.items))
+        missing = max(0, self.published - self.entries)
         if failed or unknown or missing:
             run.mark_partial()
         run.record_count = saved
