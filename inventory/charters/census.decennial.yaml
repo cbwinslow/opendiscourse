@@ -18,6 +18,16 @@ verification:
   - 331,449,281 people in the 50 states and DC in 2020
   - counties, tracts and blocks of a state add up to the state
   - every table of the published matrix is held for every area
+measured:                # from the kept 2020 national file and its table list, 2026-12-24
+  tables: 249            # P 86, H 55, PCT 95, PCO 10, HCT 3
+  figures_per_area: 9067 # P 2472, H 622, PCT 5588, PCO 324, HCT 61
+  national_areas: 603898 # of these 3,221 counties, 36,568 county subdivisions, 31,909 places and 440 congressional districts are whole areas
+  parts_of_areas: "urban, rural, in a metro area and so on are printed as extra rows: 1,664 beside 52 states, 6,442 beside 3,221 counties"
+  not_measured: how many blocks there are, which tables stop above the block, and the size in PostgreSQL
+layout_options:          # decide in an ADR after a trial of one state file
+  - one row per area and table with a list of whole numbers, compressed (as fact.acs_area_value does). Recommended; same queries as the survey tables, but blocks mean very many rows.
+  - one row per area and segment, all its figures in one list. Far fewer rows; a reader has to find the position of a table in the list.
+  - blocks in a table of their own with only the tables printed for blocks. Keeps the common queries small; two places to look.
 reporting_uses: [exact counts for small areas, district populations, change since 2000]
 risks:
   - National and state files overlap; the repeated areas must be proven equal before one copy is left out.
