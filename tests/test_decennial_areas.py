@@ -12,6 +12,7 @@ from hashlib import sha256
 from pathlib import Path
 
 import pytest
+from alembic import command
 from db_cluster import cloned_database
 
 pytest.importorskip("duckdb", reason="needs the ingest extra")
@@ -21,7 +22,7 @@ import openpyxl
 from opendiscourse_research.artifact_storage import retained_path
 from opendiscourse_research.catalog import sync_inventory
 from opendiscourse_research.config import settings
-from opendiscourse_research.db import connect
+from opendiscourse_research.db import _alembic_config, connect
 from opendiscourse_research.files import DamagedFileError
 from opendiscourse_research.ingestion import decennial_areas as da
 from opendiscourse_research.ingestion.census_files import products
@@ -408,3 +409,44 @@ def test_damaged_2000_files_stop_the_load(database: bool, tmp_path: Path, monkey
     _package_2000(tmp_path / "older", monkeypatch, parts)
     with pytest.raises(DamagedFileError, match=message):
         _load_2000()
+
+
+@pytest.mark.db
+def test_the_older_2020_figures_go_only_when_the_complete_tables_hold_them(database: bool, tmp_path: Path) -> None:
+    config = _alembic_config()
+    whole, part = "0400000US50", "0400001US50"
+    sync_inventory()
+    kept = retained_path(tmp_path / "x.zip", sha256(b"x").hexdigest())
+    kept.write_bytes(b"x")
+    register_artifact(da.SOURCE_ID, "https://www2.census.gov/x", str(kept), "older-dhc", status="downloaded", checksum_sha256=sha256(b"x").hexdigest(), bytes_downloaded=1)
+    command.downgrade(config, "a4c9e1f7b382")
+    try:
+        with connect() as conn:
+            conn.execute("INSERT INTO core.geography (geography_type, geoid) VALUES ('state', %s), ('state', %s) ON CONFLICT DO NOTHING", (whole, part))
+            conn.execute(
+                "INSERT INTO fact.decennial_dhc_value (release_year, geography_id, table_id, variable_id, value, source_artifact_id, source_member, source_ordinal) "
+                "SELECT 2020, geography_id, 'P1', 'P0010001', 7, (SELECT artifact_id FROM ingest.artifact WHERE artifact_key = 'older-dhc'), 'x', 1 "
+                "FROM core.geography WHERE geoid = %s", (whole,))
+            conn.commit()
+        with pytest.raises(Exception, match="1 older census figures are not in the complete tables"):
+            command.upgrade(config, "head")
+        assert _rows("SELECT count(*) FROM fact.decennial_dhc_value") == [(1,)]
+        with connect() as conn:
+            conn.execute("INSERT INTO fact.decennial_area (area_no, census_year, geoid, sumlev, geocomp, name, source_artifact_id) "
+                         "SELECT 1, 2020, %s, '040', '00', 'Vermont', artifact_id FROM ingest.artifact WHERE artifact_key = 'older-dhc'", (whole,))
+            conn.execute("INSERT INTO fact.decennial_table (table_key, census_year, product, table_id, title, universe, file_part, field_count, source_digest, area_count, source_artifact_id) "
+                         "SELECT 2020005001, 2020, 'x', 'P1', 't', 'u', 5, 1, 'd', 1, artifact_id FROM ingest.artifact WHERE artifact_key = 'older-dhc'")
+            conn.execute("INSERT INTO fact.decennial_field (table_key, position, field_id, label) VALUES (2020005001, 1, 'P0010001', 'Total')")
+            conn.execute("INSERT INTO fact.decennial_value (table_key, area_no, figures) VALUES (2020005001, 1, '{7}')")
+            conn.commit()
+    finally:
+        with connect() as conn:
+            if not conn.execute("SELECT 1 FROM fact.decennial_value WHERE table_key = 2020005001").fetchone():
+                conn.execute("DELETE FROM fact.decennial_dhc_value")
+                conn.commit()
+        command.upgrade(config, "head")
+    assert _rows("SELECT to_regclass('fact.decennial_dhc_value')") == [(None,)]
+    assert _rows(f"SELECT geoid, geography_type FROM core.geography WHERE geoid IN ('{whole}', '{part}') ORDER BY 1") == [(whole, "state"), (part, "state_part")]
+    with connect() as conn:
+        conn.execute("DELETE FROM core.geography WHERE geoid IN (%s, %s)", (whole, part))
+        conn.commit()

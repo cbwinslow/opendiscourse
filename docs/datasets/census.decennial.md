@@ -33,7 +33,7 @@ block groups and single blocks. Use it for exact counts of people by age, sex, r
 - **Puerto Rico is included**, and the national totals (281,421,906 in 2000, 308,745,538 in 2010, 331,449,281 in 2020) are without it.
 - **Medians do not add up** (table `P13`). A median of an area without people is NULL.
 - Look the keys up first when writing your own query, as the two functions do; joining the value table by name reads all of it.
-- `fact.decennial_dhc_value` is an older copy of two figures for states and counties. Do not use it: most of its rows are parts of areas.
+- `core.geography` keeps the urban, rural and metro parts of states and counties under the types `state_part` and `county_part`. Published figures for them are here, not there.
 
 ## Example: the ten counties with the largest share of people aged 85 and over
 ```sql

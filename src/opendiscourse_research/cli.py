@@ -111,8 +111,6 @@ from .ingestion.committee_membership import CommitteeMembershipConnector
 from .ingestion.congress import ingest_bill
 from .ingestion.connector import run_connector
 from .ingestion.courtlistener import CourtListenerConnector
-from .ingestion.dhc_bulk import preview_dhc_bulk_plan, write_dhc_bulk_plan
-from .ingestion.dhc_load import load_dhc, stage_dhc
 from .ingestion.division_boundary import link_division_boundaries
 from .ingestion.executives import ExecutivesConnector
 from .ingestion.fec_bulk import preview_family, register_family, stage_family
@@ -2669,81 +2667,6 @@ def pep_bulk_load(plan: Path = typer.Option(..., exists=True, dir_okay=False)) -
         count = load_pep(payload, update)
     advance_plan(plan, "staged", "loaded", "load", {"fact_count": count})
     typer.echo(f"Loaded {count} PEP population estimates.")
-
-
-@ingest_app.command("dhc-bulk-plan")
-def dhc_bulk_plan(
-    basket: str = typer.Option(
-        "default", help="Catalog selection containing the complete 2020 DHC archive."
-    ),
-) -> None:
-    """Write a disabled 2020 Decennial DHC archive plan."""
-    typer.echo(write_dhc_bulk_plan(basket, catalog_basket(basket)))
-
-
-@ingest_app.command("dhc-bulk-preview")
-def dhc_bulk_preview(
-    plan: Path = typer.Option(..., exists=True, dir_okay=False),
-) -> None:
-    """Measure the DHC archive; never download its contents."""
-    payload = yaml.safe_load(plan.read_text()) or {}
-    with render_progress(
-        "Measuring DHC bulk archive", len(payload.get("artifacts", []))
-    ) as update:
-        report = preview_dhc_bulk_plan(plan, update)
-    typer.echo(json.dumps(report, indent=2, sort_keys=True))
-
-
-@ingest_app.command("dhc-bulk-approve")
-def dhc_bulk_approve(
-    plan: Path = typer.Option(..., exists=True, dir_okay=False),
-    summary_level: list[str] = typer.Option(
-        ..., help="DHC summary levels to load; repeat."
-    ),
-    table: list[str] = typer.Option(..., help="DHC table IDs to load; repeat."),
-) -> None:
-    """Approve DHC summary levels and tables before downloading the archive."""
-    typer.echo(
-        json.dumps(
-            approve_plan(plan, {"summary_levels": summary_level, "tables": table}),
-            indent=2,
-            sort_keys=True,
-        )
-    )
-
-
-@ingest_app.command("dhc-bulk-download")
-def dhc_bulk_download(
-    plan: Path = typer.Option(..., exists=True, dir_okay=False),
-) -> None:
-    """Resumably download approved DHC artifacts and register checksums."""
-    payload = yaml.safe_load(plan.read_text()) or {}
-    with render_progress(
-        "Downloading DHC bulk artifacts", len(payload.get("artifacts", []))
-    ) as update:
-        typer.echo(json.dumps(download_plan(plan, update), indent=2, sort_keys=True))
-
-
-@ingest_app.command("dhc-bulk-stage")
-def dhc_bulk_stage(plan: Path = typer.Option(..., exists=True, dir_okay=False)) -> None:
-    """Stage selected DHC GEO records without changing canonical facts."""
-    apply_migrations()
-    payload = yaml.safe_load(plan.read_text()) or {}
-    with render_spinner("Staging DHC GEO records") as update:
-        count = stage_dhc(payload, update)
-    advance_plan(plan, "downloaded", "staged", "staging", {"geo_row_count": count})
-    typer.echo(f"Staged {count} DHC GEO records.")
-
-
-@ingest_app.command("dhc-bulk-load")
-def dhc_bulk_load(plan: Path = typer.Option(..., exists=True, dir_okay=False)) -> None:
-    """Load approved DHC table cells with GEO/LOGRECNO and artifact lineage."""
-    apply_migrations()
-    payload = yaml.safe_load(plan.read_text()) or {}
-    with render_spinner("Loading DHC table values") as update:
-        count = load_dhc(payload, update)
-    advance_plan(plan, "staged", "loaded", "load", {"value_count": count})
-    typer.echo(f"Loaded {count} DHC table values.")
 
 
 @ingest_app.command("tiger-bulk-plan")

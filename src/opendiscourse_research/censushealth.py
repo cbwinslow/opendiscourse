@@ -16,7 +16,6 @@ from .models.catalog import Resource
 from .models.core import (
     acs_bulk_estimate_table,
     business_pattern_table,
-    decennial_dhc_value_table,
     geography_boundary_table,
     population_estimate_table,
 )
@@ -35,10 +34,6 @@ FAMILIES = {
         "name": "Population Estimates Program",
         "fact_table": "fact.population_estimate",
     },
-    "census.decennial": {
-        "name": "2020 Decennial DHC",
-        "fact_table": "fact.decennial_dhc_value",
-    },
     "census.tiger": {"name": "TIGER/Line", "fact_table": "core.geography_boundary"},
 }
 
@@ -46,7 +41,6 @@ FACT_TABLES = {
     "census.acs_5_bulk": acs_bulk_estimate_table(),
     "census.business_patterns": business_pattern_table(),
     "census.population_estimates": population_estimate_table(),
-    "census.decennial": decennial_dhc_value_table(),
     "census.tiger": geography_boundary_table(),
 }
 

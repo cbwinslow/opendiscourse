@@ -228,14 +228,12 @@ def test_loaders_and_acs_snapshot_select_latest_version(catalog_database: None) 
     """Every bulk consumer deliberately resolves v2 rather than an arbitrary row."""
     from opendiscourse_research.ingestion.acs_load import _artifact as acs_artifact
     from opendiscourse_research.ingestion.cbp_load import _artifact as cbp_artifact
-    from opendiscourse_research.ingestion.dhc_load import _artifact as dhc_artifact
     from opendiscourse_research.ingestion.pep_load import _artifact as pep_artifact
     from opendiscourse_research.ingestion.tiger_load import _artifact as tiger_artifact
 
     consumers = [
         ("census.acs_5", lambda key: acs_artifact("census.acs_5", key)),
         ("census.business_patterns", cbp_artifact),
-        ("census.decennial", dhc_artifact),
         ("census.population_estimates", pep_artifact),
         ("census.tiger", tiger_artifact),
     ]
@@ -639,14 +637,12 @@ def _bulk_consumers():
     """Every loader that resolves an artifact by key, with its dataset."""
     from opendiscourse_research.ingestion.acs_load import _artifact as acs_artifact
     from opendiscourse_research.ingestion.cbp_load import _artifact as cbp_artifact
-    from opendiscourse_research.ingestion.dhc_load import _artifact as dhc_artifact
     from opendiscourse_research.ingestion.pep_load import _artifact as pep_artifact
     from opendiscourse_research.ingestion.tiger_load import _artifact as tiger_artifact
 
     return [
         ("census.acs_5", lambda key: acs_artifact("census.acs_5", key)),
         ("census.business_patterns", cbp_artifact),
-        ("census.decennial", dhc_artifact),
         ("census.population_estimates", pep_artifact),
         ("census.tiger", tiger_artifact),
     ]

@@ -1208,7 +1208,6 @@ def launch(
                 return
             from .ingestion.acs_bulk import write_acs5_bulk_plan
             from .ingestion.cbp_bulk import write_cbp_bulk_plan
-            from .ingestion.dhc_bulk import write_dhc_bulk_plan
             from .ingestion.pep_bulk import write_pep_bulk_plan
             from .ingestion.tiger_bulk import write_tiger_bulk_plan
 
@@ -1222,8 +1221,7 @@ def launch(
                     path = write_pep_bulk_plan(basket_name, selected)
                     command = "pep-bulk-preview"
                 elif datasets == {"census.decennial"}:
-                    path = write_dhc_bulk_plan(basket_name, selected)
-                    command = "dhc-bulk-preview"
+                    raise ValueError("load a complete census with `research-db download-census` and `research-db load-decennial`")
                 elif datasets == {"census.tiger"}:
                     path = write_tiger_bulk_plan(basket_name, selected)
                     command = "tiger-bulk-preview"

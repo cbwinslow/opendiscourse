@@ -26,7 +26,6 @@ ACS_TABLE_BASED_YEARS = (2021, 2022, 2023, 2024)
 # Verified directly against the real Census directory listings.
 CBP_YEARS = tuple(range(2009, 2024))
 TIGER_YEARS = tuple(range(2016, 2026))
-DHC_2020_URL = "https://www2.census.gov/programs-surveys/decennial/2020/data/demographic-and-housing-characteristics-file/National/us2020.dhc.zip"
 ACS_PUMS_BASE_URL = "https://www2.census.gov/programs-surveys/acs/data/pums"
 ACS_PUMS_DICTIONARY_URL = "https://www2.census.gov/programs-surveys/acs/tech_docs/pums/data_dict/"
 _PUMS_ARCHIVE = re.compile(r"csv_[ph]([a-z]{2})\.zip")
@@ -564,20 +563,6 @@ def sync_pep_bulk_packages() -> int:
             {"package": "national_state_county_totals", "vintage": series},
         )
     return len(PEP_VINTAGE_SERIES)
-
-
-def sync_dhc_bulk_packages() -> int:
-    """Publish the one complete 2020 DHC archive without disguising segments as tables."""
-    upsert_resource(
-        "census.decennial",
-        "dhc:2020:national",
-        "Complete DHC national archive",
-        "2020 Decennial DHC — complete national archive",
-        "Official 2020 Demographic and Housing Characteristics archive. Geographic headers and segmented records remain source-shaped until an explicit LOGRECNO-aware loader is approved.",
-        2020,
-        {"package": "complete_national_dhc", "url": DHC_2020_URL},
-    )
-    return 1
 
 
 def sync_tiger_bulk_packages() -> int:

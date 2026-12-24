@@ -37,7 +37,7 @@ Alembic-adopted.
 `fact.population_estimate` is also Alembic-adopted.
 `fact.business_pattern` is also Alembic-adopted.
 `fact.acs_bulk_estimate` is also Alembic-adopted.
-`fact.decennial_dhc_value` is also Alembic-adopted.
+`fact.decennial_dhc_value` was adopted too, and dropped when the complete census tables replaced it (`b7d3f0c8e514`).
 `core.instrument`, `core.instrument_symbol`, and `fact.market_bar` are also
 Alembic-adopted as **empty compatibility tables**. They are not v1 product
 scope; do not add market-bar ingest. `stage.fec_row` is Alembic-adopted

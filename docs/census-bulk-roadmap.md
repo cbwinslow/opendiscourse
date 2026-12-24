@@ -242,14 +242,7 @@ source segment/member and source row ordinal for every canonical value. The
 Alabama state totals validate directly against the published segments:
 `H0010001 = 2,288,330` and `P0010001 = 5,024,279`.
 
-```sql
-SELECT geography.geoid, value.table_id, value.variable_id, value.value
-FROM fact.decennial_dhc_value AS value
-JOIN core.geography AS geography ON geography.geography_id = value.geography_id
-WHERE geography.geography_type = 'county'
-  AND value.table_id IN ('H1', 'P1')
-ORDER BY geography.geoid, value.table_id;
-```
+The two figures were replaced on 2026-12-24 by every table and area of the census: see [census counts](datasets/census.decennial.md).
 
 ## Design constraints
 
@@ -331,9 +324,6 @@ FROM fact.business_pattern
 UNION ALL
 SELECT 'pep', count(*), count(source_artifact_id)
 FROM fact.population_estimate
-UNION ALL
-SELECT 'dhc', count(*), count(source_artifact_id)
-FROM fact.decennial_dhc_value
 UNION ALL
 SELECT 'tiger', count(*), count(source_artifact_id)
 FROM core.geography_boundary;

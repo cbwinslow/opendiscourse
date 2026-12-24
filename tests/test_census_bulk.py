@@ -24,9 +24,6 @@ from opendiscourse_research.ingestion.acs_load import _table_id_partitions
 from opendiscourse_research.ingestion.bulk import advance_plan, approve_plan
 from opendiscourse_research.ingestion.cbp_bulk import build_cbp_bulk_plan
 from opendiscourse_research.ingestion.census import relevant_acs_tables
-from opendiscourse_research.ingestion.dhc_bulk import build_dhc_bulk_plan
-from opendiscourse_research.ingestion.dhc_load import _matrix
-from opendiscourse_research.ingestion.dhc_load import _scope as dhc_scope
 from opendiscourse_research.ingestion.pep_bulk import build_pep_bulk_plan
 from opendiscourse_research.ingestion.pep_load import _scope as pep_scope
 from opendiscourse_research.ingestion.tiger_bulk import (
@@ -168,22 +165,6 @@ class TestCensusBulkPlans(unittest.TestCase):
         )
         self.assertTrue(
             legacy["artifacts"][0]["url"].endswith("nst-est2020-alldata.csv")
-        )
-
-    def test_dhc_plan_includes_official_table_matrix(self) -> None:
-        plan = build_dhc_bulk_plan(
-            "test",
-            [
-                resource(
-                    "census.decennial",
-                    "dhc:2020:national",
-                    "Complete DHC national archive",
-                )
-            ],
-        )
-        self.assertEqual(
-            [item["artifact_key"] for item in plan["artifacts"]],
-            ["dhc-2020-national", "dhc-2020-table-matrix"],
         )
 
     def test_tiger_plan_requires_exact_package(self) -> None:
@@ -545,8 +526,6 @@ class TestBulkLifecycle(unittest.TestCase):
 
 class TestCensusScopesAndMatrix(unittest.TestCase):
     def test_scopes_reject_empty_or_unsupported_values(self) -> None:
-        with self.assertRaisesRegex(ValueError, "DHC approval"):
-            dhc_scope({"canonical_load_scope": {}})
         with self.assertRaisesRegex(ValueError, "supported PEP"):
             pep_scope({"canonical_load_scope": {"geography_levels": ["zip"]}})
         with self.assertRaisesRegex(ValueError, "supported TIGER"):
@@ -595,22 +574,3 @@ class TestCensusScopesAndMatrix(unittest.TestCase):
             self.assertIsNone(acs_numeric(value))
         with self.assertRaisesRegex(ValueError, "Invalid ACS numeric"):
             acs_numeric("not-a-number")
-
-    def test_dhc_matrix_preserves_column_offsets_for_skipped_tables(self) -> None:
-        try:
-            import openpyxl
-        except ImportError:
-            self.skipTest("openpyxl requires `uv sync --extra ingest`")
-
-        with TemporaryDirectory() as directory:
-            path = Path(directory) / "matrix.xlsx"
-            book = openpyxl.Workbook()
-            sheet = book.active
-            sheet.title = "DHC Table Matrix"
-            sheet.append(["title"] * 4)
-            sheet.append(["headers"] * 4)
-            sheet.append([None, "P1", "P0010001", 5])
-            sheet.append([None, "P1", "P0010002", 5])
-            sheet.append([None, "H1", "H0010001", 5])
-            book.save(path)
-            self.assertEqual(_matrix(path, {"H1"}), {5: [("H1", "H0010001", 7)]})

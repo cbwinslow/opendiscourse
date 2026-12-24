@@ -5,7 +5,7 @@ capture:
   whole_record: fact.decennial_value (every figure of every table and area), fact.decennial_area (every column of the area list)
   notes: >-
     Loaded by load-decennial. An area printed in both the national and a state file is kept once, after its figures and its description
-    were found equal. fact.decennial_dhc_value holds two figures for states and counties and stays until the new tables cover them.
+    were found equal.
 fields:
 - name: 2010 area list (90 used columns)
   status: typed

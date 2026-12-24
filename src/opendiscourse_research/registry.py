@@ -14,7 +14,6 @@ from .models.catalog import CatalogSnapshot, Dataset, Provider, Resource
 from .providers.census import (
     sync_acs_bulk_packages,
     sync_cbp_bulk_packages,
-    sync_dhc_bulk_packages,
     sync_pep_bulk_packages,
     sync_tiger_bulk_packages,
 )
@@ -50,7 +49,6 @@ def sync(
             "acs_bulk_packages": sync_acs_bulk_packages(),
             "cbp_bulk_packages": sync_cbp_bulk_packages(),
             "pep_bulk_packages": sync_pep_bulk_packages(),
-            "dhc_bulk_packages": sync_dhc_bulk_packages(),
             "tiger_bulk_packages": sync_tiger_bulk_packages(),
         }
     if "acs" in requested:
