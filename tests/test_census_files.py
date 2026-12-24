@@ -172,3 +172,16 @@ def test_housing_survey_samples_follow_the_years_the_publisher_released() -> Non
     survey = cf.products()["american_housing_survey"]
     samples = {y: [f["expect"][0].split()[2] for f in survey.folders_for(y)] for y in (1973, 1982, 1995, 1999)}
     assert samples == {1973: ["National"], 1982: ["Metropolitan"], 1995: ["National", "Metropolitan"], 1999: ["National"]}
+
+
+def test_a_description_without_a_stated_size_is_measured(monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx
+
+    from opendiscourse_research.providers import census
+
+    def answer(method: str, url: str) -> httpx.Response:
+        return httpx.Response(200, content=b'{"a": 1}' if method == "GET" else b"", headers={} if method == "GET" else {"transfer-encoding": "chunked"})
+
+    monkeypatch.setattr(census, "_polite", answer)
+    assert census.remote_entry("https://api.census.gov/data/x/groups.json").bytes == 8
+    assert census.remote_entry("https://www2.census.gov/x.zip").bytes is None  # a large file without a size still stops at the capacity gate
