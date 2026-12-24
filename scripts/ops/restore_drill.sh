@@ -83,13 +83,14 @@ if grep -q ' EXTENSION - timescaledb ' <<<"$listing"; then
   sql "CREATE EXTENSION timescaledb"
   sql "SELECT timescaledb_pre_restore()" >/dev/null
 fi
-docker exec "$NAME" pg_restore --no-owner --no-acl -j "$workers" -U postgres -d drill /tmp/od.dump 2>"$LOG" || true
+docker exec "$NAME" pg_restore --no-owner --no-acl -j "$workers" -U postgres -d drill /tmp/od.dump 2>"$LOG" && restored=0 || restored=$?
 [ "$workers" = 4 ] || sql "SELECT timescaledb_post_restore()" >/dev/null
 
 status=0
-python3 - "$LOG" <<'PY' || status=1
+python3 - "$LOG" "$restored" <<'PY' || status=1
 import re, sys
-blocks = re.split(r"(?m)^(?=pg_restore: error:)", open(sys.argv[1], errors="replace").read())
+text, code = open(sys.argv[1], errors="replace").read(), int(sys.argv[2])
+blocks = re.split(r"(?m)^(?=pg_restore: error:)", text)
 errors = [block for block in blocks if block.startswith("pg_restore: error:")]
 
 def expected(block):
@@ -102,7 +103,11 @@ unexpected = [block.splitlines()[0] for block in errors if not expected(block)]
 print(f"restore messages: {len(errors)} error line(s), {len(unexpected)} unexpected")
 for message in unexpected[:20]:
     print(f"  FAIL {message}")
-sys.exit(1 if unexpected else 0)
+# A restore that reached the end despite errors says how many it ignored. Any other exit code but 0 means it stopped early or was killed.
+stopped = code != 0 and "errors ignored on restore" not in text
+if stopped:
+    print(f"  FAIL pg_restore stopped before the end (exit code {code}): {text.strip()[-300:]}")
+sys.exit(1 if unexpected or stopped else 0)
 PY
 
 echo "comparing with the manifest ($MANIFEST):"
