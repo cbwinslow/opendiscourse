@@ -1,0 +1,16 @@
+[Unit]
+Description=OpenDiscourse weekly data checks, including those that read whole tables
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/workspace/opendiscourse
+# Read-only except for the stored results (ingest.data_check). Takes an hour or more; low priority so that loads go first.
+Nice=15
+IOSchedulingClass=idle
+# Exit 2 means a check found problems: they are in `research-db runs anomalies`, not a failure of this unit.
+SuccessExitStatus=2
+ExecStart=%h/.local/bin/uv run research-db check-data --slow
+StandardOutput=journal
+StandardError=journal

@@ -1,5 +1,5 @@
 [Unit]
-Description=OpenDiscourse command-center alert check, status page and history prune
+Description=OpenDiscourse data checks, command-center alert check, status page and history prune
 After=network-online.target postgresql.service
 Wants=network-online.target
 
@@ -11,6 +11,9 @@ WorkingDirectory=%h/workspace/opendiscourse
 # cascade; facts and retained evidence are never touched). Needs the database;
 # safe to run while loads are in progress.
 # A user-manager PATH may not include ~/.local/bin, where uv is installed.
+# The quick data checks run first (under a minute), so the alert file includes what they find. The dash lets the rest run when one
+# fails: its result is stored, and a crash of the command itself is recorded in the command history.
+ExecStart=-%h/.local/bin/uv run research-db check-data
 ExecStart=%h/.local/bin/uv run research-db runs alert
 ExecStart=%h/.local/bin/uv run research-db runs status --out logs/command-status.html --force
 ExecStart=%h/.local/bin/uv run research-db runs prune --keep-days 90
