@@ -9,6 +9,7 @@ Files are kept unchanged through the shared resumable downloader. Loading them i
 from __future__ import annotations
 
 import re
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -53,6 +54,7 @@ class Product:
     years: tuple[int, ...]
     folders: tuple[dict[str, Any], ...]
     host: str = "https://www2.census.gov/"
+    pause: float = 0  # seconds to wait after each downloaded file
 
     @staticmethod
     def _fill(pattern: Any, year: int) -> Any:
@@ -77,7 +79,7 @@ def products(path: Path = PRODUCTS_FILE) -> dict[str, Product]:
     """Every product in the catalog by name."""
     raw = yaml.safe_load(path.read_text(encoding="utf-8"))["products"]
     return {
-        name: Product(name, item["dataset"], item["title"], _years(item["years"]), tuple(item["folders"]), item.get("host", Product.host))
+        name: Product(name, item["dataset"], item["title"], _years(item["years"]), tuple(item["folders"]), item.get("host", Product.host), item.get("pause", 0))
         for name, item in raw.items()
     }
 
@@ -133,11 +135,12 @@ class CensusFilesConnector(BaseConnector):
     def __init__(
         self, product: Product, year: int, *, listing: Callable[[str], list[DirectoryEntry]] = list_directory,
         fetch: Callable[..., Path] = download_retrying, report: Callable[[str], None] | None = None, refresh: bool = False,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         super().__init__()
         self.source_id = product.dataset
         self.product, self.year = product, year
-        self._listing, self._fetch = listing, fetch
+        self._listing, self._fetch, self._sleep = listing, fetch, sleep
         self._again = {"overwrite": True} if refresh else {}
         self._report = report or (lambda text: None)
         self.files: list[DirectoryEntry] = []
@@ -166,6 +169,7 @@ class CensusFilesConnector(BaseConnector):
         for number, entry in enumerate(self.files, start=1):
             name = unquote(entry.name)
             self._report(f"{self.product.title} {self.year}: file {number} of {len(self.files)}, {name}")
+            asked = time.time()
             path = self._fetch(
                 ArtifactSpec(
                     self.source_id, f"{self.product.name}:{self.year}:{unquote(urlparse(entry.url).path)}", entry.url,
@@ -175,6 +179,8 @@ class CensusFilesConnector(BaseConnector):
             )
             untested += verify(path)
             total += path.stat().st_size
+            if self.product.pause and path.stat().st_mtime >= asked - 1 and number < len(self.files):  # not after a file that was kept earlier
+                self._sleep(self.product.pause)
         run.record_count = len(self.files)
         self.result = {"product": self.product.name, "year": self.year, "files": len(self.files), "bytes": total}
         if untested:

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -90,6 +92,14 @@ def test_connector_keeps_every_file_and_records_the_total(tmp_path: Path, monkey
     assert connector.result == {"product": "p", "year": 2019, "files": 2, "bytes": 10}
     run_connector(cf.CensusFilesConnector(product, 2019, listing=lambda url: _entries("a.txt", "b.txt"), fetch=fetch, refresh=True))
     assert asked == [False, False, True, True], "a refresh asks the publisher again although the files are held"
+
+    pauses: list[float] = []
+    slow = replace(product, pause=5)
+    run_connector(cf.CensusFilesConnector(slow, 2019, listing=lambda url: _entries("a.txt", "b.txt", "c.txt"), fetch=fetch, sleep=pauses.append))
+    assert pauses == [5, 5], "one pause between two files, none after the last"
+    os.utime(tmp_path / "p_2019_a.txt", (1, 1))
+    run_connector(cf.CensusFilesConnector(slow, 2019, listing=lambda url: _entries("a.txt", "b.txt"), fetch=lambda *a, **k: tmp_path / "p_2019_a.txt", sleep=pauses.append))
+    assert pauses == [5, 5], "a file that was kept earlier asks nothing of the publisher"
 
 
 def test_a_full_disk_stops_before_any_transfer(monkeypatch: pytest.MonkeyPatch) -> None:
