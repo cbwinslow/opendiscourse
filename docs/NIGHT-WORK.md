@@ -21,7 +21,7 @@ official government files (anything else is written up as a question); every loa
 - [x] 1. Loaders for the national datasets that are downloaded but not loaded: poverty and income (SAIPE), health insurance (SAHIE), building permits,
       voting survey (CPS), government finances, house prices (FHFA), regional economy (BEA), population by age. *All written and checked on a trial database.*
 - [x] 2. FRED: 78 more national series, full history. *State and county series come from the agency that publishes them, not FRED.*
-- [ ] 3. Known gaps: 18,012 lobbying filings (*1999-2007 now match the Senate's count exactly; 2008 was 5 short through a date error, fixed*), bill text of the 108th Congress (*fixed in code, waits for the merge*), runs marked "running" that ended long ago.
+- [ ] 3. Known gaps: 18,012 lobbying filings (*1999-2007 now match the Senate's count exactly; 2008 was 5 short through a date error, fixed*), bill text of the 108th Congress (*loaded: 2003 on 2026-12-23, 2004 on 2026-12-24*), runs marked "running" that ended long ago.
 - [x] 4. Security warnings: `orjson` left with the unused packages. *`pillow` has no fixed version yet.*
 - [x] 5. `check-data` in the daily monitor, slow checks weekly; award totals for 2008-2011 and 2021 as checks. *USAspending's search has no 2007.*
 - [x] 6. A guide for every loaded dataset, and an index page that links them. *Ten guides added; example queries were run live. The last three followed later.*
