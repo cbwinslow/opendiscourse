@@ -11,6 +11,8 @@ dependency order:
 6. ``senate_votes`` — Senate.gov official roll-call XML
 7. ``link_bills`` — link House + Senate (direct & amendment) roll calls to bills
 8. ``classify_votes`` — versioned ``vote_kind`` classification
+9. ``nominations`` and ``treaties`` — Senate executive business from Congress.gov; last, and left out without a
+   ``CONGRESS_API_KEY``, because nothing else needs them
 
 Designed to run identically on any citizen's checkout (using ``sys.executable -m
 opendiscourse_research.cli`` so no machine-specific paths are embedded). Each
@@ -27,6 +29,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from ..config import settings
+
 DEFAULT_REFRESH_CONGRESSES: tuple[int, ...] = (119,)
 STEP_ORDER: tuple[str, ...] = (
     "legislators",
@@ -37,7 +41,10 @@ STEP_ORDER: tuple[str, ...] = (
     "senate_votes",
     "link_bills",
     "classify_votes",
+    "nominations",
+    "treaties",
 )
+NEEDS_KEY = frozenset({"nominations", "treaties"})
 
 
 @dataclass(frozen=True)
@@ -54,6 +61,7 @@ def build_refresh_plan(
     *,
     skip: Sequence[str] = (),
     python_executable: str | None = None,
+    has_key: bool | None = None,
 ) -> list[RefreshStep]:
     """Build the ordered list of refresh steps for the selected Congresses."""
     unknown = sorted(set(skip) - set(STEP_ORDER))
@@ -87,8 +95,12 @@ def build_refresh_plan(
         ),
         RefreshStep("link_bills", (*base, "link-vote-bills", *cflags), network=False),
         RefreshStep("classify_votes", (*base, "classify-votes"), network=False),
+        RefreshStep("nominations", (*base, "sync-executive-business", "nomination", *cflags), network=True),
+        RefreshStep("treaties", (*base, "sync-executive-business", "treaty", *cflags), network=True),
     ]
     skip_set = set(skip)
+    if not (bool(settings.congress_api_key) if has_key is None else has_key):
+        skip_set |= NEEDS_KEY
     return [step for step in all_steps if step.name not in skip_set]
 
 
