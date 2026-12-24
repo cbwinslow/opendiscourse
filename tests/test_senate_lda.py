@@ -118,6 +118,9 @@ def _year_api(count: int, calls: list[int]) -> httpx.Client:
 
     def handler(request: httpx.Request) -> httpx.Response:
         page = int(request.url.params["page"])
+        if "filing_dt_posted_after" in request.url.params:  # the sample filing's day holds them all
+            span = request.url.params["filing_dt_posted_after"], request.url.params["filing_dt_posted_before"]
+            return httpx.Response(200, json={"count": count if span[0] <= SAMPLE_FILINGS[0]["dt_posted"][:10] <= span[1] else 0, "results": []})
         assert request.url.params["ordering"] == "dt_posted"
         calls.append(page)
         ids = range((page - 1) * 25, min(page * 25, count))
@@ -157,12 +160,65 @@ def test_year_backfill_resumes_and_picks_up_new_filings(lda_db: None, tmp_path: 
     calls: list[int] = []
     first = backfill_year(2001, client=provider.SenateLdaClient(client=_year_api(110, calls)), retain_dir=tmp_path)
     assert (first["publisher_count"], first["held"], first["missing"], first["blocks_skipped"]) == (110, 110, 0, 0)
-    assert calls == [1, 2, 3, 4, 5]
+    assert calls == [1, 2, 3, 4, 5, 1]
 
     calls.clear()  # ten filings were posted since: only the open block is read again
     second = backfill_year(2001, client=provider.SenateLdaClient(client=_year_api(120, calls)), retain_dir=tmp_path)
     assert (second["held"], second["missing"], second["blocks_skipped"]) == (120, 0, 2)
-    assert calls == [1, 5]
+    assert calls == [1, 5, 1]
     with connect() as conn:
         members = conn.execute("SELECT DISTINCT source_member FROM core.document WHERE metadata->>'filing_uuid' = 'u119'").fetchall()
     assert [m["source_member"] for m in members] == [f"lda-{chunk_name(2001, 5)}.json"]
+
+
+class _OverlappingApi:
+    """lda.gov with 60 filings posted on one day, whose pages overlap differently in each order, and 30 on another day."""
+
+    def __init__(self, year: int) -> None:
+        self.year, self.day_reads = year, 0
+        self.crowded = [self.filing(f"c{i:02d}", f"{year}-08-16T00:00:00-04:00") for i in range(60)]
+        self.quiet = [self.filing(f"q{i:02d}", f"{year}-02-01T00:00:00-05:00") for i in range(30)]
+
+    def filing(self, uuid: str, posted: str) -> dict[str, object]:
+        return {**SAMPLE_FILINGS[0], "filing_uuid": f"{self.year}-{uuid}", "filing_year": self.year, "dt_posted": posted}
+
+    def client(self) -> provider.SenateLdaClient:
+        return provider.SenateLdaClient(client=httpx.Client(transport=httpx.MockTransport(self.answer)))
+
+    def answer(self, request: httpx.Request) -> httpx.Response:
+        params = request.url.params
+        page, size = int(params["page"]), int(params["page_size"])
+        every = self.quiet + self.crowded
+        if "filing_dt_posted_after" not in params:
+            repeated = self.quiet + self.crowded[:45] + self.crowded[:15]  # 15 filings come twice, 15 never
+            return self.reply(repeated, page, size)
+        start, end = params["filing_dt_posted_after"], params["filing_dt_posted_before"]
+        found = [f for f in every if start <= f["dt_posted"][:10] <= end]
+        if size > 1:
+            self.day_reads += 1
+            if params["ordering"] == provider.DAY_ORDERINGS[0]:
+                found = found[:50] + found[:10]
+        return self.reply(found, page, size)
+
+    @staticmethod
+    def reply(found: list[dict[str, object]], page: int, size: int) -> httpx.Response:
+        return httpx.Response(200, json={"count": len(found), "next": "x" if page * size < len(found) else None, "results": found[(page - 1) * size : page * size]})
+
+
+@pytest.mark.db
+def test_a_day_whose_pages_overlap_is_read_until_every_filing_is_held(lda_db: None, tmp_path: Path) -> None:
+    api = _OverlappingApi(1999)
+    result = backfill_year(1999, client=api.client(), retain_dir=tmp_path)
+    assert (result["publisher_count"], result["held"], result["missing"], result["days_read_again"]) == (90, 90, 0, 1)
+    with connect() as conn:
+        assert conn.execute("SELECT count(*) AS n FROM core.document WHERE metadata->>'filing_year' = '1999'").fetchone()["n"] == 90
+    api.day_reads = 0
+    assert senate_lda.fill_year(1999, client=api.client(), retain_dir=tmp_path)["days_read_again"] == 0
+    assert api.day_reads == 0, "a complete year is not read again"
+
+
+@pytest.mark.db
+def test_filings_the_publisher_never_returns_are_reported(lda_db: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(provider, "DAY_ORDERINGS", provider.DAY_ORDERINGS[:1])
+    result = backfill_year(2000, client=_OverlappingApi(2000).client(), retain_dir=tmp_path)
+    assert (result["held"], result["missing"]) == (80, 10)

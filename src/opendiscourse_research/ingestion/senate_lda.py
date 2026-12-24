@@ -14,9 +14,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -179,6 +180,7 @@ class SenateLdaConnector:
         client: SenateLdaClient | None = None,
         retain_dir: Path | None = None,
         first_page: int | None = None,
+        day: date | None = None,
     ) -> None:
         if year < 1999 or year > 2100:
             raise ValueError(f"Senate LDA year out of range: {year}")
@@ -187,8 +189,9 @@ class SenateLdaConnector:
         self.year = year
         self.limit = limit
         self.first_page = first_page  # set by backfill_year: load one block of pages, not the newest `limit`
+        self.day = day  # set by fill_year: load every filing of the year that was posted on this day
         self.pages: LdaPages | None = None
-        self._name = f"{year}-limit-{limit}" if first_page is None else chunk_name(year, first_page)
+        self._name = f"{year}-posted-{day}" if day else f"{year}-limit-{limit}" if first_page is None else chunk_name(year, first_page)
         self._metadata: dict[str, Any] = {"year": year, "limit": limit}
         self._client = client or SenateLdaClient(api_key=settings.lda_api_key)
         self._owns_client = client is None
@@ -229,7 +232,11 @@ class SenateLdaConnector:
 
     def extract(self, ctx: ConnectorContext) -> ConnectorContext:
         try:
-            if self.first_page is None:
+            if self.day is not None:
+                self.pages = self._client.fetch_day(year=self.year, day=self.day)
+                self._url, self._payload = self.pages.url, self.pages.payload
+                self._metadata = {"year": self.year, "posted": str(self.day), "publisher_count": self.pages.total, "complete": self.pages.complete}
+            elif self.first_page is None:
                 self._url, self._payload = self._client.fetch_filings(year=self.year, limit=self.limit)
             else:
                 self.pages = self._client.fetch_pages(year=self.year, first_page=self.first_page, pages=CHUNK_PAGES)
@@ -416,7 +423,7 @@ def backfill_year(
 
     Filings are read oldest posting first, so a full block never changes and a rerun skips it; the
     last, partly filled block is always read again. Each block is its own file and transaction, so an
-    interruption loses at most one block. ``missing`` is the publisher's count minus the filings held.
+    interruption loses at most one block. Days on which pages overlapped are then read again (``fill_year``).
     """
     owned = client is None
     client = client or SenateLdaClient(api_key=settings.lda_api_key)
@@ -444,12 +451,62 @@ def backfill_year(
             first_page += CHUNK_PAGES
             if report:
                 report(f"{year}: {min((first_page - 1) * PAGE_SIZE, total):,} of {total:,} filings")
+        filled = fill_year(year, client=client, retain_dir=retain_dir, report=report)
     finally:
         if owned:
             client.close()
-    with connect() as conn:
-        held = conn.execute(
-            "SELECT count(*) AS n FROM core.document WHERE document_type = %s AND (metadata->>'filing_year')::int = %s",
-            (DOCUMENT_TYPE, year),
-        ).fetchone()["n"]
-    return {"year": year, "publisher_count": total, "held": held, "missing": (total or 0) - held, "fetched": loaded, "blocks_skipped": skipped}
+    return {"year": year, "publisher_count": filled["publisher_count"], "held": filled["held"], "missing": filled["missing"], "fetched": loaded, "blocks_skipped": skipped, "days_read_again": filled["days_read_again"]}
+
+
+def held_by_day(year: int) -> dict[str, date]:
+    """The posting day (as the publisher's clock shows it) of every loaded filing of ``year``, from the kept files."""
+    held: dict[str, date] = {}
+    for key, row in current_artifacts(SOURCE_ID).items():
+        if key.startswith(f"senate-lda/{year}-") and row["status"] == "loaded":
+            for filing in json.loads(Path(row["local_path"]).read_bytes()):
+                held[filing["filing_uuid"]] = date.fromisoformat(filing["dt_posted"][:10]) if filing.get("dt_posted") else date.min
+    return held
+
+
+def short_days(count: Callable[[date, date], int], held: Counter[date], first: date, last: date) -> list[date]:
+    """The days on which fewer filings are held than the publisher counts, found by halving the period."""
+    published = count(first, last)
+    if published <= sum(n for day, n in held.items() if first <= day <= last):
+        return []
+    if first == last:
+        return [first]
+    middle = first + (last - first) // 2
+    return short_days(count, held, first, middle) + short_days(count, held, middle + timedelta(days=1), last)
+
+
+def fill_year(
+    year: int,
+    *,
+    client: SenateLdaClient | None = None,
+    retain_dir: Path | None = None,
+    report: Callable[[str], None] | None = None,
+) -> dict[str, Any]:
+    """Find the posting days of ``year`` that are short of the publisher's count and read those days again, whole.
+
+    The pages of a year overlap where thousands of filings share one posting time, as they do through 2008, so reading
+    every page still leaves filings out. ``missing`` is what the publisher counts and we do not hold afterwards.
+    """
+    owned = client is None
+    client = client or SenateLdaClient(api_key=settings.lda_api_key)
+    first, last = date(1900, 1, 1), datetime.now(UTC).date()
+    try:
+        def published(start: date, end: date) -> int:
+            return client.count_posted(year=year, first=start, last=end)
+
+        days = short_days(published, Counter(held_by_day(year).values()), first, last)
+        for number, day in enumerate(days, start=1):
+            connector = SenateLdaConnector(year=year, client=client, retain_dir=retain_dir, day=day)
+            run_connector(connector)
+            if report:
+                report(f"{year}: day {number} of {len(days)}, {day}: {connector.result['documents_inserted']:,} filings added")
+        total = client.fetch_pages(year=year, first_page=1, pages=1).total
+    finally:
+        if owned:
+            client.close()
+    held = len(held_by_day(year))
+    return {"year": year, "publisher_count": total, "held": held, "missing": max(0, total - held), "days_read_again": len(days)}

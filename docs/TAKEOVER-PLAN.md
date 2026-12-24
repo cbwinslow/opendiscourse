@@ -104,7 +104,8 @@ A new migration on the live database must also reach any other checkout that run
 - Data checks: 12 in `inventory/checks.yaml`. Only open warning: 64 trade dates that members wrote wrongly on their own forms.
 - Space (2026-12-24): 674 GB free on the data disk (floor 300), 110 GB on the system disk. Database 831 GB.
 - Bill text: the load gave up on one year of the 108th Congress because `BILLS-108hr10v1rh` lacks bill details in the publisher's record; find that year and finish it.
-- Lobbying is loaded back to 1999, but its own count falls 18,012 filings short of the publisher's for 1999-2006 and 2008; not yet explained.
+- Lobbying is loaded back to 1999, but its own count falls 18,012 filings short of the publisher's for 1999-2006 and 2008: pages overlap on days with equal posting times.
+  `load-senate-lda --year N --full-year` now repairs this; run it for those years.
 
 ### Findings not yet fixed
 1. `stage.acs_pums_record` (286 GB) holds every 1-year survey record **twice** (national file plus state files). No report uses it.
