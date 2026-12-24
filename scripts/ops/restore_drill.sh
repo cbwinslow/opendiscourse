@@ -57,7 +57,7 @@ trap cleanup EXIT
 
 echo "starting $IMAGE ..."
 DUMP="$(cd "$(dirname "$DUMP")" && pwd)/$(basename "$DUMP")"
-docker run -d --name "$NAME" --network none ${storage[@]+"${storage[@]}"} -v "$DUMP:/tmp/od.dump:ro" -e POSTGRES_PASSWORD=drill -e POSTGRES_DB=drill "$IMAGE" >/dev/null
+docker run -d --name "$NAME" --network none ${storage[@]+"${storage[@]}"} -v "$DUMP:/tmp/od.dump:ro" -e POSTGRES_PASSWORD=drill -e POSTGRES_DB=drill --shm-size=2g "$IMAGE" >/dev/null
 # The image starts a temporary server for its init scripts, stops it, and starts the real one:
 # the message "ready to accept connections" appears twice, and only the second is the real server.
 for _ in $(seq 1 120); do
@@ -70,12 +70,18 @@ echo "restoring $(du -h "$DUMP" | cut -f1) ..."
 # Two kinds of error are expected from a throwaway server: the extension its image does not ship
 # (pgvector), and a user mapping for a role that only the real server has. Anything else fails.
 sql() { docker exec "$NAME" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d drill -Atc "$1"; }
+# This server is thrown away, so it need not survive a power cut: with the usual settings 31 GB took almost six hours (2026-12-24).
+for setting in fsync=off synchronous_commit=off full_page_writes=off autovacuum=off max_wal_size=16GB maintenance_work_mem=1GB; do
+  sql "ALTER SYSTEM SET ${setting%%=*} = '${setting#*=}'"
+done
+sql "SELECT pg_reload_conf()" >/dev/null
 # Read the whole list first: grep -q would stop early and pipefail would report the cut-off listing as a failure.
 listing="$(docker exec "$NAME" pg_restore --list /tmp/od.dump)" || { echo "the dump does not read" >&2; exit 1; }
 workers=4
 if grep -q ' EXTENSION - timescaledb ' <<<"$listing"; then
   workers=1
-  sql "CREATE EXTENSION timescaledb" && sql "SELECT timescaledb_pre_restore()" >/dev/null
+  sql "CREATE EXTENSION timescaledb"
+  sql "SELECT timescaledb_pre_restore()" >/dev/null
 fi
 docker exec "$NAME" pg_restore --no-owner --no-acl -j "$workers" -U postgres -d drill /tmp/od.dump 2>"$LOG" || true
 [ "$workers" = 4 ] || sql "SELECT timescaledb_post_restore()" >/dev/null

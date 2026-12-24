@@ -20,10 +20,11 @@ GIB = 1024**3
 
 # A server version no machine has installed, so the script takes pg_dump from PATH: the stand-in.
 _TOOLS = {
-    "psql": '#!/bin/sh\ncase "$*" in *server_version_num*) echo 990000;; *) echo \'{"counts": {}}\';; esac\n',
+    "psql": '#!/bin/sh\ncase "$*" in *server_version_num*) echo 990000;; *) echo 0003-1; echo \'{"finished_at" : "@FINISHED@", "counts": {}}\'; cat >/dev/null;; esac\n',
     "pg_dump": (
         "#!/bin/sh\n"
         'if [ "$1" = "--version" ]; then echo "pg_dump (PostgreSQL) 99.0"; exit 0; fi\n'
+        '[ -z "${FAKE_DUMP_ARGS:-}" ] || printf "%s\\n" "$@" > "$FAKE_DUMP_ARGS"\n'
         'for a in "$@"; do case "$a" in --file=*) printf "%s" "${FAKE_DUMP:-dump}" > "${a#--file=}";; esac; done\n'
     ),
     "pg_restore": "#!/bin/sh\nexit 0\n",
@@ -76,6 +77,23 @@ def test_without_a_mirror_only_the_one_backup_is_written(repo: Path) -> None:
 
     assert done.returncode == 0, done.stderr
     assert _copy(repo / "primary")[0] == "dump" and not (repo / "mirror").exists()
+
+
+def test_the_dump_and_its_counts_come_from_one_frozen_view(repo: Path) -> None:
+    done = _backup(repo, FAKE_DUMP_ARGS=str(repo / "args"))
+
+    assert done.returncode == 0, done.stderr
+    assert "--snapshot=0003-1" in (repo / "args").read_text().splitlines()
+    assert "@FINISHED@" not in _copy(repo / "primary")[1]
+
+
+def test_a_lost_frozen_view_keeps_the_previous_backup(repo: Path) -> None:
+    assert _backup(repo, FAKE_DUMP="first").returncode == 0
+    (repo / "bin" / "psql").write_text(_TOOLS["psql"].replace("cat >/dev/null", "cat >/dev/null; exit 3"))
+    done = _backup(repo, FAKE_DUMP="second")
+
+    assert done.returncode == 1 and "frozen view" in done.stderr
+    assert _copy(repo / "primary")[0] == "first"
 
 
 def test_the_mirror_holds_exactly_the_verified_backup_and_its_manifest(repo: Path) -> None:

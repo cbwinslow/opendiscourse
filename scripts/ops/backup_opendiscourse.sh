@@ -95,13 +95,17 @@ excludes=()
 for pattern in $EXCLUDE_DATA; do excludes+=(--exclude-table-data="$pattern"); done
 
 started="$(date -u +%FT%TZ)"
-"$PG_DUMP" "$DSN" --format=custom --no-owner --no-acl --no-tablespaces "${excludes[@]}" --file="$PARTIAL"
-"$PG_RESTORE" --list "$PARTIAL" >/dev/null || die "the new dump does not read back; the previous backup was kept"
-
-# What a restore must reproduce, for restore_drill.sh to compare.
-psql "$DSN" -X -Atq -c "select json_build_object(
+# The dump and the counts a restore must reproduce (restore_drill.sh compares them) come from one frozen view of the database. Jobs keep
+# adding rows during the hours a dump takes, and counts taken afterwards made a good backup look incomplete (2026-12-24).
+coproc FROZEN { psql "$DSN" -X -Atq -v ON_ERROR_STOP=1; }
+frozen_pid=$FROZEN_PID
+cat >&"${FROZEN[1]}" <<SQL
+set idle_in_transaction_session_timeout = 0;
+begin isolation level repeatable read;
+select pg_export_snapshot();
+select json_build_object(
   'started_at', '$started'::text,
-  'finished_at', to_char(now() at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'),
+  'finished_at', '@FINISHED@',
   'server_version', current_setting('server_version'),
   'alembic_head', (select version_num from alembic_version),
   'rows_left_out', '$EXCLUDE_DATA',
@@ -113,7 +117,14 @@ psql "$DSN" -X -Atq -c "select json_build_object(
     'core.person', (select count(*) from core.person),
     'core.person_identifier', (select count(*) from core.person_identifier),
     'ingest.artifact', (select count(*) from ingest.artifact),
-    'ingest.run', (select count(*) from ingest.run)))" >"$MANIFEST.partial"
+    'ingest.run', (select count(*) from ingest.run)));
+SQL
+read -r snapshot <&"${FROZEN[0]}" && read -r counts <&"${FROZEN[0]}" || die "could not count the rows"
+"$PG_DUMP" "$DSN" --format=custom --no-owner --no-acl --no-tablespaces --snapshot="$snapshot" "${excludes[@]}" --file="$PARTIAL"
+exec {FROZEN[1]}>&-  # ends the frozen view
+wait "$frozen_pid" || die "the frozen view of the database was lost during the dump"
+"$PG_RESTORE" --list "$PARTIAL" >/dev/null || die "the new dump does not read back; the previous backup was kept"
+printf '%s\n' "${counts/@FINISHED@/$(date -u +%FT%TZ)}" >"$MANIFEST.partial"
 
 mv -f "$PARTIAL" "$FINAL"
 mv -f "$MANIFEST.partial" "$MANIFEST"
