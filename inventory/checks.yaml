@@ -82,6 +82,24 @@ checks:
     dataset: all
     title: A random sample of kept source files is unchanged
     sql: kept_files
+  - id: donations-complete
+    dataset: fec.campaign_finance
+    title: Every two-year cycle of individual contributions since 1980 is completely loaded, once any is
+    sql: |
+      WITH held AS (SELECT cycle FROM fact.fec_individual_file WHERE completed_at IS NOT NULL)
+      SELECT c || '' AS item, 'not completely loaded' AS detail FROM generate_series(1980, extract(year FROM now())::int / 2 * 2, 2) c
+      WHERE EXISTS (SELECT 1 FROM held) AND c NOT IN (SELECT cycle FROM held) ORDER BY 1
+  - id: donations-match-ledger
+    dataset: fec.campaign_finance
+    title: Each cycle of individual contributions still has the rows and the total that were proved against the FEC's file
+    slow: true
+    each: SELECT file_no FROM fact.fec_individual_file WHERE completed_at IS NOT NULL ORDER BY 1
+    sql: |
+      SELECT f.cycle || '' AS item, h.n || ' rows and $' || h.amount || ' held, ' || f.row_count || ' and $' || f.amount_total || ' proved' AS detail
+      FROM fact.fec_individual_file f CROSS JOIN LATERAL (
+        SELECT count(*) AS n, coalesce(sum(transaction_amt), 0) AS amount FROM fact.fec_individual_item
+        WHERE load_key >= %(each)s * 1000 AND load_key < (%(each)s + 1) * 1000) h
+      WHERE f.file_no = %(each)s AND (h.n, h.amount) IS DISTINCT FROM (f.row_count::bigint, f.amount_total)
   - id: awards-match-publisher
     dataset: usaspending.awards
     title: Yearly award totals (for loans, their cost to the government) are within 1 percent of USAspending's own (read 2026-12-22, billions of dollars)

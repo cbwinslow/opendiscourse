@@ -134,12 +134,12 @@ A new migration on the live database must also reach any other checkout that run
   28 GB compressed; see "Measured" in the design. Without compression sixteen years do not fit.
 
 ### 5.2 FEC individual donations in PostgreSQL
-- Keep from Phase 10C: `FecBulkClient`, the connector's download and resume code, `mart_member_fec_committees` (6,277 rows, 1,534 members), the
-  API route, the MCP tool, the "Individual Donors" page, the legal notice (52 U.S.C. 30111(a)(4)) and leaving memo items out of sums.
-- Replace: the Parquet writer with `fact.fec_individual_contribution`, partitioned by cycle, `numeric` amounts, real dates **plus the printed
-  text when it cannot be read**, indexed by committee and cycle. Replace `web/cold_fec.py` with a normal query and rename "cold tier" on screen.
-- Load all cycles 1980-2026. Preview the size first and stay above the 300 GB floor; load after 5.1 frees space, or compressed.
-  Compare each cycle with the FEC's published totals. Then ask before deleting `raw/cold/fec_indiv` (1.3 GB); its source ZIP stays.
+- **Built (ADR 0011, migration `c6d8f1a3e540`):** `load-fec-indiv --cycle N` fetches the FEC's current file, loads it in blocks of a million rows, proves each block and swaps
+  the cycle in at once. Read `fact.fec_individual_contribution`; guide `docs/datasets/fec.individual_contributions.md`.
+- **Next, after the operator has seen size and time:** load all 24 cycles (about 300 million rows, 21 GB of archives, about 19 GB of rows), never beside the area load.
+- **Then:** replace `web/cold_fec.py` with a query of the view, rename "cold tier" on screen, and remove `ingestion/fec_indiv.py`. Keep `mart_member_fec_committees`, the
+  API route, the MCP tool and the legal notice. The page leaves memo rows out of its sums, but the FEC says to include them in analysis of this file: show both.
+- Ask before deleting `raw/cold/fec_indiv` (1.3 GB); its source ZIP stays. `stage.fec_row` also holds older copies of these rows (5.4).
 
 ### 5.3 Turn on compression
 - **Done 2026-12-24:** TimescaleDB 2.32.3 installed and preloaded on `postgresql@17-main`, telemetry off. Restarts still need a yes: this cluster also serves `openstates`,

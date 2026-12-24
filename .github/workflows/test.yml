@@ -163,4 +163,4 @@ jobs:
       - name: Install test dependencies
         run: uv sync --locked --extra ingest --extra spatial
       - name: Area tables and the backup of compressed tables
-        run: uv run --extra ingest --extra spatial pytest tests/test_acs_areas.py tests/test_compressed_backup.py
+        run: uv run --extra ingest --extra spatial pytest tests/test_acs_areas.py tests/test_fec_individuals.py tests/test_compressed_backup.py
