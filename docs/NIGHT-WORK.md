@@ -33,6 +33,9 @@ official government files (anything else is written up as a question); every loa
 - [ ] 9b. Unemployment by state and county (BLS LAUS): only five national series are held, although the build list said "state". *Blocked on question 1: BLS's website refuses programs, and FRED's terms do not allow a copy in another database.*
 - [ ] 10. After the restore test passes: record the three results and drop `stage.acs_pums_record` (approved 2026-12-23).
 
+- [x] 11. A joined view of every county and year (`mart_county_year`), so a report on a place needs one query.
+- [x] 12. The restore test fails when the restore is cut off; its exit code was ignored before.
+
 ## Decisions made without asking
 
 | Decision | Why | Undo |

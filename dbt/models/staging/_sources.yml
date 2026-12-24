@@ -45,6 +45,16 @@ sources:
       - name: federal_award_recipient_year
       - name: federal_award_code
       - name: federal_award_agency
+      - name: regional_economy
+      - name: county_population_age_sex
+      - name: county_population_group
+      - name: poverty_estimate
+      - name: health_insurance_estimate
+      - name: jobs_and_wages
+      - name: building_permit
+      - name: house_price_year
+      - name: county_income
+      - name: county_migration
   - name: ingest
     schema: ingest
     tables:

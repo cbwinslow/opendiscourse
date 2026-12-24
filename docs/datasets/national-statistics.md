@@ -40,6 +40,18 @@ sit next to votes, awards and survey data through the same FIPS codes. Each cove
 - **Source of a row:** `file_no` points to `fact.statistics_file`, which names the kept file; `source_line` is the line in it.
 - **Checks:** `statistics-years-complete`, `statistics-match-files`, `permits-add-up`, `government-finances-add-up`, `population-ages-add-up`, `voting-survey-turnout`, `migration-both-ways`, `county-income-adds-up`, `school-finances-match-published-totals`, `election-survey-matches-code-book` and `jobs-and-wages-add-up` in `inventory/checks.yaml`.
 
+## All of it for one county
+`mart.mart_county_year` puts the main figures of these sources next to each other, one row per county and year since 1969. Ask for a county or a year; the whole view takes minutes.
+- **An empty figure is not a zero:** the source has none for that county and year. Dollars are not adjusted for inflation.
+- `population` is the newest Census series that covers the year (`population_series` names it), from 2000. `bea_population` goes back to 1969 and is what income per person uses.
+- Uninsured people are those under 65. `people_net` is moves in tax returns, so people who file no return are missing; its year is the second of the two filing years, and `tax_returns` is a tax year.
+- Connecticut's figures move from counties to planning regions in different years for different sources. BEA joins some Virginia counties and cities under codes from `51901`.
+
+```sql
+SELECT year, population, personal_income_per_person, poor_pct, uninsured_under_65_pct, avg_annual_pay, homes_permitted, people_net
+FROM mart.mart_county_year WHERE county_geoid = '48453' ORDER BY year;
+```
+
 ## Joins
 County: `state_fips || county_fips` equals the five-digit code used elsewhere; `county_fips = '000'` is the state, and `state_fips = '00'` in the poverty table is the nation.
 House prices use `area_code`: 11 digits for a tract, 5 for a county, and a two-digit state code at level `cbsa` for the part of a state outside metro areas.

@@ -1,5 +1,8 @@
 # Project state and handoff
 
+**One view of a county (2026-12-24).** `mart.mart_county_year` joins ten national tables into one row per county and year since 1969: income, population, poverty, insurance, jobs, homes,
+house prices, tax returns and moves. It is a view, so it follows the tables. Checked on real data: 2013 adds up to 989,979 homes permitted, and people moving in equal people moving out within 0.01%.
+
 **Survey of election offices (2026-12-24).** `load-statistics election_survey` loads the Election Assistance Commission's survey of 2008-2024 (migration `d4e8b1a6c793`): registration, mail and
 provisional ballots, polling places and turnout of about 6,500 offices a year, near 20 million answers. The newest corrected file of each year is used. Answers per question equal the code books of
 2018-2024 except where a state corrected later. In 2012 one section prints the names of 736 towns a line off; the codes are right.

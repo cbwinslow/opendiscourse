@@ -27,6 +27,16 @@ models:
       - name: roll_call_id
         tests: [not_null, unique]
 
+  - name: mart_county_year
+    description: >
+      One row per county and year since 1969: income, population, poverty, health insurance, homes, jobs, tax returns and moves, each from its
+      own publisher. An empty figure means the source has none for that county and year.
+    columns:
+      - name: county_geoid
+        tests: [not_null]
+      - name: year
+        tests: [not_null]
+
   - name: mart_geography_year_measurement
     description: >
       Geography x year panel pivoted from fact.measurement, for joining
