@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from typing import Literal
 
 from pydantic import AliasChoices, Field, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -33,6 +34,9 @@ class Settings(BaseSettings):
     # Optional: POST command-center alert changes as JSON to this webhook URL.
     # The URL often contains a secret token, so it is never logged or stored.
     alert_webhook_url: str | None = None
+
+    # "auto" compresses the largest tables where the server has TimescaleDB; "off" keeps ordinary tables.
+    table_compression: Literal["auto", "off"] = "auto"
 
     @field_validator("data_root", mode="after")
     @classmethod

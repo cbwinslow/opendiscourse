@@ -42,3 +42,9 @@ search, or export code. Wrap behind provenance.
 | Pandera | Adopt when the first loader needs frame validation before promotion |
 | Parquet/DuckDB "normalized lake" | Benchmark story planned (size); if it wins, a derived rebuildable layer, never the authority (ADR-0004) |
 | Data.gov | Discovery only; ingest from the publisher's endpoint |
+
+## Adopted for storage
+
+| Project | What it provides | Decision |
+|---|---|---|
+| [TimescaleDB](https://github.com/timescale/timescaledb) 2.32.3 | Column compression inside PostgreSQL. | Optional (ADR 0010). `repositories/compression.py` is the only code that calls it; tables stay ordinary without it. Compression is under the Timescale License: free to self-host, not open source by the usual definition. |

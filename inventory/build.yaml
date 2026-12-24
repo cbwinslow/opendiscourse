@@ -29,6 +29,8 @@ steps:
   - {id: survey-tables, title: "Income, education, housing and more by county and district, 2009-2024", group: economy, profile: standard, needs: [district-maps, historical-district-maps, core-maps], key: CENSUS_API_KEY, run: "load-acs --year {n}", each: {from: 2024, to: 2009}, gb: 6}
   - {id: housing-survey, title: "American Housing Survey, every home and person, 1973-2023", group: economy, profile: full, run: "load-housing-survey --year {n}", each: {from: 2023, to: 1973, except: [2000, 2006, 2008, 2010, 2012, 2014, 2016, 2018, 2020, 2022]}, gb: 10}
   - {id: survey-records, title: "Every person and home in the yearly Census survey, 2000-2024", group: economy, profile: full, run: "load-survey-records --year {n}", each: {from: 2024, to: 2000}, gb: 110, gaps: true}
+  - {id: survey-area-files, title: "Census survey tables for every area, files, 2021-2024", group: economy, profile: full, run: "download-census acs5_areas --year {n}", each: {from: 2024, to: 2021}, gb: 50}
+  - {id: survey-areas, title: "Every Census survey table for every area down to block groups, 2021-2024", group: economy, profile: full, needs: [survey-area-files], run: "load-area-tables --year {n}", each: {from: 2024, to: 2021}, gb: 120}
   - {id: survey-test-counties, title: "Census survey test counties, 1996-1998 (seven county areas, not the nation)", group: economy, profile: full, run: load-test-counties, gb: 0.2}
   - {id: prices-and-unemployment, title: Inflation and state unemployment since 2000, group: economy, profile: standard, faster_with: BLS_API_KEY, run: bootstrap bls-core, refresh_days: 30, gb: 0.1}
   - {id: economic-series, title: Federal Reserve economic series, group: economy, profile: standard, key: FRED_API_KEY, run: bootstrap fred-core, refresh_days: 7, gb: 0.3}
@@ -65,7 +67,7 @@ steps:
 # Loaded on the project's own server but not rebuilt by this command yet. Shown by `build --list`.
 not_included:
   - Senate stock trades and the scanned paper forms of House members - not read yet
-  - The other thousand Census survey tables (ACS 2021-2024) - the chosen 65 load; the rest need the table picker
+  - The full set of Census survey tables for 2009-2020 (the chosen 65 load) - an older file format without a reader yet
   - State legislatures (OpenStates) - restored from a monthly database dump, see docs/runbook.md
   - The text of court opinions, Supreme Court cases and New York City laws - small samples only
   - 2020 census block-level tables (DHC) - still need the separate ingest dhc-bulk commands

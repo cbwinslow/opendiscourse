@@ -21,6 +21,7 @@ _DOCKER = """#!/bin/sh
 echo "$*" >> "$FAKE_RESTORE_LOG.calls"
 case "$*" in
   logs*) echo 'ready to accept connections'; echo 'ready to accept connections';;
+  *'pg_restore --list'*) echo "$FAKE_LISTING";;
   *pg_restore*) cat "$FAKE_RESTORE_LOG" >&2; exit 1;;
   *alembic_version*) echo head1;;
   *'count(*)'*) echo 5;;
@@ -85,6 +86,15 @@ def test_the_restored_database_can_live_on_another_disk_and_is_removed(tmp_path:
     assert f"-v {big}/restore-drill." in calls and "od.dump:/tmp/od.dump:ro" in calls
     assert "--network none" in calls and "-delete" in calls.splitlines()[-1]
     assert list(big.iterdir()) == []
+
+
+def test_compressed_tables_restore_with_one_worker_between_the_extension_steps(tmp_path: Path) -> None:
+    done = _drill(tmp_path, _MISSING_PGVECTOR, FAKE_LISTING="5; 3079 1 EXTENSION - timescaledb ")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    calls = (tmp_path / "restore.log.calls").read_text()
+    order = [calls.index(text) for text in ("CREATE EXTENSION timescaledb", "timescaledb_pre_restore", "-j 1 ", "timescaledb_post_restore")]
+    assert order == sorted(order) and "-j 4" not in calls
 
 
 @pytest.mark.parametrize("unexpected", [_BROKEN_LINK, _MISSING_OTHER_ROLE], ids=["broken link", "missing role"])

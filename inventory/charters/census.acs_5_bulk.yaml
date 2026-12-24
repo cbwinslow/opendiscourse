@@ -1,0 +1,30 @@
+source_id: census.acs_5_bulk
+status: loading
+coverage:
+  vintages: ["ACS 5-year releases 2009 through 2024 (every release published)"]
+  publisher_limits: >-
+    No 5-year release before 2009. Releases 2021-2024 are one file per table (load-area-tables). 2009-2020 use the older sequence files, which are
+    downloaded and need their own reader. Many tables are not published for block groups or tracts; fact.acs_area_table.area_count says how many
+    places each table has.
+grain: one row per release, table and published place; estimates and margins of error as lists in the file's order
+keys: {person: none, organisation: none, geography: "geo_id as published, always with the release year", time: "release year and window length", legislation: none}
+entities: [published area, area table]
+size_estimate_gb: "about 28 per release compressed, 159 without TimescaleDB (scaled from 15 tables of 2022)"
+licence_terms: "U.S. government work; terms page not read for this charter (unverified)"
+storage_tier: hot
+ingest:
+  connector: "acs_areas.AreaTablesConnector (research-db load-area-tables --year N), after research-db download-census acs5_areas --year N"
+  endpoint: "https://www2.census.gov/programs-surveys/acs/summary_file/"
+  resume: "groups of up to 10 tables commit on their own; a rerun continues with the next group"
+  retry: downloads try twelve times with growing waits
+refresh: {cadence: "yearly, usually December", freshness_check: a new year in the publisher folder}
+verification:
+  - every number read back from the finished table and compared with the published file before commit
+  - tables held equal the publisher's own table list
+  - tracts and block groups add up to the nation's population
+reporting_uses: ["any published table for any place, down to block groups", district and county profiles, small-area context for awards and votes]
+risks:
+  - "negative markers such as -666666666 are published values, not amounts; exclude them before calculating"
+  - overlapping five-year windows are not independent yearly readings
+  - medians and percentages of small areas cannot be added up
+  - place numbers (area_no) are valid only inside one release; join releases on geo_id

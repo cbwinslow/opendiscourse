@@ -7,14 +7,18 @@
 # The restored database is large (about 200 GB in 2026-12). Docker keeps it on its own disk, often the system
 # disk; set DRILL_DIR to a folder on a big disk to put it there instead. It is deleted at the end either way.
 #
+# The image has PostGIS, pgvector and TimescaleDB and is built from docker/postgres-timescaledb.Dockerfile on first use.
+# A dump with compressed tables needs TimescaleDB's own steps around the restore and only one restore worker, because
+# parallel workers do not restore its catalog correctly (TimescaleDB manual, "Logical backup"), so it takes longer.
+#
 # Needs docker. Exit 0 = every count matches; 1 = a mismatch or an unexpected restore error.
 # This is also the recipe for restoring on a new machine: create a database, run
-# `pg_restore --no-owner --no-acl -d <db> opendiscourse.dump`, then rebuild the left-out large
+# `pg_restore --no-owner --no-acl -d <db> opendiscourse.dump` (with the TimescaleDB steps below if it has any), then rebuild the left-out large
 # tables by rerunning their loaders from the raw files (see docs/storage-and-backup-plan.md).
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-IMAGE="${DRILL_IMAGE:-postgis/postgis:17-3.5}"
+IMAGE="${DRILL_IMAGE:-opendiscourse/postgres:17-ts2.32.3}"
 env_value() { [ -f "$REPO/.env" ] && sed -n "s/^$1=//p" "$REPO/.env" | tail -1 | tr -d "\"'" || true; }
 
 DUMP="${1:-}"
@@ -26,6 +30,11 @@ fi
 MANIFEST="${DUMP%.dump}.manifest.json"
 [ -f "$DUMP" ] && [ -f "$MANIFEST" ] || { echo "missing $DUMP or $MANIFEST" >&2; exit 1; }
 command -v docker >/dev/null || { echo "docker is required for the drill" >&2; exit 1; }
+
+if [ -z "${DRILL_IMAGE:-}" ] && ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+  echo "building $IMAGE ..."
+  docker build -q -t "$IMAGE" -f "$REPO/docker/postgres-timescaledb.Dockerfile" "$REPO/docker" >/dev/null
+fi
 
 NAME="od-restore-drill-$$"
 LOG="$(mktemp)"
@@ -60,7 +69,16 @@ docker exec "$NAME" pg_isready -U postgres -d drill >/dev/null || { echo "contai
 echo "restoring $(du -h "$DUMP" | cut -f1) ..."
 # Two kinds of error are expected from a throwaway server: the extension its image does not ship
 # (pgvector), and a user mapping for a role that only the real server has. Anything else fails.
-docker exec "$NAME" pg_restore --no-owner --no-acl -j 4 -U postgres -d drill /tmp/od.dump 2>"$LOG" || true
+sql() { docker exec "$NAME" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d drill -Atc "$1"; }
+# Read the whole list first: grep -q would stop early and pipefail would report the cut-off listing as a failure.
+listing="$(docker exec "$NAME" pg_restore --list /tmp/od.dump)" || { echo "the dump does not read" >&2; exit 1; }
+workers=4
+if grep -q ' EXTENSION - timescaledb ' <<<"$listing"; then
+  workers=1
+  sql "CREATE EXTENSION timescaledb" && sql "SELECT timescaledb_pre_restore()" >/dev/null
+fi
+docker exec "$NAME" pg_restore --no-owner --no-acl -j "$workers" -U postgres -d drill /tmp/od.dump 2>"$LOG" || true
+[ "$workers" = 4 ] || sql "SELECT timescaledb_post_restore()" >/dev/null
 
 status=0
 python3 - "$LOG" <<'PY' || status=1
