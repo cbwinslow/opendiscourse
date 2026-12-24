@@ -28,6 +28,8 @@ block groups and single blocks. Use it for exact counts of people by age, sex, r
 - **Small counts of 2020 are deliberately blurred.** Census adds random noise to protect privacy, so a single block can be wrong or impossible. State totals of people are exact. Add blocks up before using them.
 - **Blocks, block groups and tracts have fewer tables.** Tables whose name starts with `PCT` or `HCT` stop at the tract, and `PCO` at the county.
 - **`geocomp` other than `00` marks part of an area**, such as its rural part. Adding those to whole areas counts people twice. `decennial_numbers` gives whole areas only.
+- **Voting districts (precincts):** each block of 2000 and 2010 names its own in `vtd`, so blocks add up to them. The 2020 list leaves the column blank; the link is in files we do not hold yet.
+- **The 2020 redistricting file is not needed for race and voting age:** `P8` to `P11` and `H3` carried the same figures in every area compared (29,826).
 - **Puerto Rico is included**, and the national totals (281,421,906 in 2000, 308,745,538 in 2010, 331,449,281 in 2020) are without it.
 - **Medians do not add up** (table `P13`). A median of an area without people is NULL.
 - Look the keys up first when writing your own query, as the two functions do; joining the value table by name reads all of it.

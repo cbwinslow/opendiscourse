@@ -14,7 +14,10 @@ licence_terms: "Work of the U.S. Census Bureau, a federal agency. Its citation p
 storage_tier: hot
 ingest: {connector: "decennial_areas.DecennialAreasConnector (research-db load-decennial), after research-db download-census decennial_dhc", endpoint: "https://www2.census.gov/programs-surveys/decennial/", resume: "by file", retry: "slow: the server refuses quick listings (429)"}
 not_loaded:              # other folders of https://www2.census.gov/programs-surveys/decennial/2020/data/, listed 2026-12-24
-  - 01-Redistricting_File--PL_94-171 (population by race and age 18+ for blocks; next)
+  - >-
+    01-Redistricting_File--PL_94-171 of 2020: its tables P1 to P4 and H1 are P8 to P11 and H3 of the DHC. Compared through Census's API on 2026-12-24 for all
+    tracts of California and Vermont and the blocks of one county in each: 29,826 areas, all equal. Only P5 (group quarters by kind, 10 figures) is not in the
+    DHC in that form; DHC P18 counts the same people by sex, age and kind. What it adds are totals for voting districts, which blocks add up to
   - 118th and 119th-congressional-district-summary-file (the same tables for newer district lines; next)
   - detailed-dhc-a and detailed-dhc-b (detailed race, ethnicity and tribe groups; next)
   - island-areas (American Samoa, Guam, Northern Marianas, Virgin Islands; next)
@@ -31,7 +34,7 @@ measured:                # from the kept 2020 national file and its table list, 
   national_areas: 603898 # of these 3,221 counties, 36,568 county subdivisions, 31,909 places and 440 congressional districts are whole areas
   parts_of_areas: "urban, rural, in a metro area and so on are printed as extra rows: 1,664 beside 52 states, 6,442 beside 3,221 counties"
   vermont: 34,474 areas, 24,611 of them blocks; blocks appear in 14 of 44 file parts, tracts in 42
-  not_measured: PL 94-171
+  not_measured: the block assignment files of 2020, which name the voting district of each block
 census_2010:             # Summary File 1, examined 2026-12-24 on the national file and Vermont
   files: "https://www2.census.gov/census_2010/04-Summary_File_1/Urban_Rural_Update/<State>/<st>2010.ur1.zip, one per state, and National/us2010.ur1.zip"
   releases: >-

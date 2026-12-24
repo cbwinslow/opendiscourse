@@ -35,9 +35,10 @@ official government files (anything else is written up as a question); every loa
 
 - [x] 11. A joined view of every county and year (`mart_county_year`), so a report on a place needs one query.
 - [x] 12. The restore test fails when the restore is cut off; its exit code was ignored before.
-- [ ] 13. The complete 2000, 2010 and 2020 censuses. *2010 and 2020: code merged ([pull request 304](https://github.com/cbwinslow/opendiscourse/pull/304)); 2020 loads after the donations, then 2010. On the trial database 87,500 figures of 2010 for 6,000 areas equal Census's API, none differ. 2000: written ([pull request 305](https://github.com/cbwinslow/opendiscourse/pull/305)); 48,670 area codes equal the API's. Its download was refused by Census after 329 of 2,122 files and goes on slower.*
+- [ ] 13. The complete 2000, 2010 and 2020 censuses. *2010 and 2020: code merged ([pull request 304](https://github.com/cbwinslow/opendiscourse/pull/304)); 2020 loads after the donations, then 2010. On the trial database all 333 tables of 2010 loaded (188 million rows in 77 minutes, two of 53 file sets) and match their files; 87,500 figures for 6,000 areas equal Census's API, none differ. 2000: written ([pull request 305](https://github.com/cbwinslow/opendiscourse/pull/305)); 48,670 area codes equal the API's. Its download was refused by Census after 329 of 2,122 files and goes on slower.*
 - [ ] 16. State legislature data is five months old: the monthly job never downloads. *Blocked on question 3.*
 - [ ] 14. `core.geography` types the parts of states and counties as whole ones (8,106 rows). *Written on branch `feat/retire-old-dhc`: they get types of their own, and the older two-figure table goes once every figure of it is found in the complete tables. Merge after the 2020 load.*
+- [ ] 17. Precincts: load the 2020 block assignment files, so that blocks add up to voting districts as they already can for 2000 and 2010. *Not started. Worth it once we hold precinct election results; the known collections are not government sources, so that needs a yes.*
 - [x] 15. Every New York City bill: 200 of 11,622 were held. *Written and checked against the city's count; load it after the merge.*
 
 ## Decisions made without asking
