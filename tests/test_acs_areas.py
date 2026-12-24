@@ -123,6 +123,8 @@ def test_every_number_is_kept_as_published(database: bool, tmp_path: Path) -> No
     assert _rows("SELECT line::text, position, field_id FROM fact.acs_area_field JOIN fact.acs_area_table USING (table_key) WHERE table_id = 'B19013' ORDER BY line") == [
         ("0.5", None, None), ("1.0", 1, "B19013_001")]
     assert _rows("SELECT * FROM fact.acs_area_numbers('B01001_002', 2022, '040')") == [("0400000US01", "Alabama", 2445896, 1187)]
+    assert _rows("SELECT table_id, title, estimates, margins FROM fact.acs_area_profile('1500000US010010201001', 2022) ORDER BY 1") == [
+        ("B01001", "Sex by Age", [674, None], [202, None]), ("B19013", "Median Income", [-666666666], [-222222222])]
     if database:
         assert _rows("SELECT count(*) FROM timescaledb_information.chunks WHERE is_compressed") == [(2,)]
     with connect() as conn, pytest.raises(Exception, match="no field B01001_009"):

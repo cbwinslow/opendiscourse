@@ -15,6 +15,7 @@ and more. Use it for income, rent, education, commuting, health cover or languag
   at a time; a rerun continues. Releases 2021-2024 so far.
 - **Read one number everywhere:** `fact.acs_area_numbers(field, year, level)`. Levels: `010` nation, `040` state, `050` county, `140` tract, `150` block group, `160` city or
   town, `500` congressional district, `860` ZIP area. An unknown field is an error.
+- **Read every table of one place:** `fact.acs_area_profile('0500000US51059', 2022)`. Use it, not the view, for a single place: the view reads the whole release.
 - **Find a field:** search `fact.acs_area_field.label` and `fact.acs_area_table.title`.
 - **Join** on the official code after `US` in `geo_id`: `0500000US51059` is county `51059`. Always use boundaries of the release's year.
 

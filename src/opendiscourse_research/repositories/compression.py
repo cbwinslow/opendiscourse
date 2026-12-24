@@ -77,6 +77,8 @@ def compress_range(conn: Connection[Any], layout: Layout, value: int) -> None:
     """Compress the range holding ``value``; does nothing for an ordinary table."""
     if is_compressed(conn, layout):
         low, high = layout.span(value)
+        # The key's index already has the order wanted; sorting wide rows again writes them to disk several times.
+        conn.execute("SET LOCAL timescaledb.enable_compression_indexscan = on")
         conn.execute(
             "SELECT compress_chunk(c) FROM show_chunks(%s::regclass, newer_than => %s::integer, older_than => %s::integer) c", (layout.name, low, high)
         )
