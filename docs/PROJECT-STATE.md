@@ -1,11 +1,16 @@
 # Project state and handoff
 
+**Every New York City bill (2026-12-24).** `load-local-nyc` now loads all bills since 1998 (11,622) instead of the newest 200, checked against the city's own count. Guides were added for these, for
+presidents and for the 2020 census, which is nearly empty: two numbers per state and county, and most of its rows are parts of an area (urban, rural) typed as whole ones in `core.geography`.
+The plan for the full censuses is in `inventory/charters/census.decennial.yaml`.
+
 **One view of a county (2026-12-24).** `mart.mart_county_year` joins ten national tables into one row per county and year since 1969: income, population, poverty, insurance, jobs, homes,
 house prices, tax returns and moves. It is a view, so it follows the tables. Checked on real data: 2013 adds up to 989,979 homes permitted, and people moving in equal people moving out within 0.01%.
 
 **Survey of election offices (2026-12-24).** `load-statistics election_survey` loads the Election Assistance Commission's survey of 2008-2024 (migration `d4e8b1a6c793`): registration, mail and
 provisional ballots, polling places and turnout of about 6,500 offices a year, near 20 million answers. The newest corrected file of each year is used. Answers per question equal the code books of
-2018-2024 except where a state corrected later. In 2012 one section prints the names of 736 towns a line off; the codes are right.
+2018-2024 except where a state corrected later. In 2012 one section prints the names of 736 towns a line off; the codes are right. Wisconsin has
+no county code from 2016 on, and about 40 codes no code book explains are kept as printed.
 
 **Finances of each government since 1967 (2026-12-24).** `load-statistics government_finances_history --year 2012` loads Census's historical archive (migration `c7a2e9f4b581`): 1,702,111 yearly
 records of governments, 1967 and 1970-2012, with 529 figures each, in three tables like the three published files, plus the archive's list of governments and of changed numbers. It fills 1993, 1994
