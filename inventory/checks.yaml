@@ -118,7 +118,8 @@ checks:
         UNION ALL SELECT 'building_permits', year, count(DISTINCT state_fips) FROM fact.building_permit WHERE level = 'state' AND state_fips <= '56' AND state_fips NOT IN ('43', '52') GROUP BY year
         UNION ALL SELECT 'government_finances', year, count(DISTINCT state_fips) FROM fact.government_finance_total WHERE state_fips <> '00' GROUP BY year
         UNION ALL SELECT 'county_income', year, count(DISTINCT state_fips) FROM fact.county_income WHERE county_fips <> '000' GROUP BY year
-        UNION ALL SELECT 'county_migration', year, count(DISTINCT state_fips) FROM fact.county_migration WHERE state_fips <> '00' GROUP BY year
+        UNION ALL SELECT 'county_migration', year, min(n) FROM (SELECT year, direction, count(DISTINCT state_fips) AS n FROM fact.county_migration
+          WHERE state_fips BETWEEN '01' AND '56' GROUP BY year, direction) d GROUP BY year HAVING count(*) = 2
         UNION ALL SELECT 'county_population_by_age', series_end, count(DISTINCT state_fips) FROM fact.county_population_group GROUP BY series_end)
       SELECT e.product || ' ' || e.y AS item, CASE WHEN s.n IS NULL THEN 'not loaded' ELSE s.n || ' states' END AS detail
       FROM expected e LEFT JOIN states s ON s.product = e.product AND s.year = e.y
@@ -139,6 +140,8 @@ checks:
         UNION ALL SELECT file_no, count(*) FROM fact.county_population_group GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.county_population_single_age GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.county_population_age_sex GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.county_migration GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.county_income GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.election_line GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.election_vote GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.election_party GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.cps_voting_person GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.cps_voting_weight GROUP BY 1)
       SELECT f.product || ' ' || f.member AS item, coalesce(sum(h.n), 0) || ' rows held, ' || f.row_count || ' compared' AS detail
       FROM fact.statistics_file f LEFT JOIN held h USING (file_no) GROUP BY f.file_no HAVING coalesce(sum(h.n), 0) <> f.row_count
@@ -149,6 +152,25 @@ checks:
       SELECT year || '' AS item, 'states ' || sum(one_unit_homes) FILTER (WHERE state_fips <= '56' AND state_fips NOT IN ('43', '52')) || ', published ' || max(one_unit_homes) FILTER (WHERE state_fips = 'US') AS detail
       FROM fact.building_permit WHERE level = 'state' GROUP BY year
       HAVING abs(sum(one_unit_homes) FILTER (WHERE state_fips <= '56' AND state_fips NOT IN ('43', '52')) - max(one_unit_homes) FILTER (WHERE state_fips = 'US')) > 0 ORDER BY 1
+  - id: election-results-complete
+    dataset: fec.election_results
+    title: Every election year since 2002 is loaded with candidates in all 50 states, DC and the territories, once any is
+    sql: |
+      SELECT y || '' AS item, count(DISTINCT l.state) || ' states and territories' AS detail
+      FROM generate_series(2002, 2024, 2) y LEFT JOIN fact.election_line l ON l.year = y AND l.kind = 'candidate'
+      WHERE EXISTS (SELECT 1 FROM fact.election_line) GROUP BY y HAVING count(DISTINCT l.state) < 54 ORDER BY 1
+  - id: election-results-add-up
+    dataset: fec.election_results
+    title: Candidates' general-election votes add up to every total the FEC prints for a district, or for a state's presidential vote (Texas 2020 differs by 460 as published)
+    sql: |
+      WITH contest AS (
+        SELECT l.year, l.sheet, l.state, coalesce(l.office, 'H') AS office, CASE WHEN coalesce(l.office, 'H') = 'H' THEN coalesce(l.district, '00') END AS district,
+          coalesce(l.term, 'full') AS term, sum(v.votes) FILTER (WHERE l.kind = 'candidate') AS candidates,
+          sum(v.votes) FILTER (WHERE l.kind = 'total' AND l.label NOT LIKE '%%Write-In%%' AND (l.label LIKE '%%District%%' OR l.office = 'P')) AS published
+        FROM fact.election_line l JOIN fact.election_vote v USING (year, sheet, entry)
+        WHERE v.stage = 'general' AND l.contest IN ('congress', 'president_general') AND l.state IS NOT NULL GROUP BY 1, 2, 3, 4, 5, 6)
+      SELECT year || ' ' || state || ' ' || office || coalesce(district, '') AS item, 'candidates ' || coalesce(candidates || '', 'none') || ', published ' || published AS detail
+      FROM contest WHERE published IS NOT NULL AND candidates IS DISTINCT FROM published AND (year, state, office) <> (2020, 'TX', 'P') ORDER BY 1
   - id: county-income-adds-up
     dataset: irs.soi_county
     title: Returns and income of a state's counties add up to the state's own line within 0.1 percent, except in the 14 states and years listed here, where the published files differ
@@ -161,7 +183,7 @@ checks:
           OR abs(sum(n1) FILTER (WHERE county_fips <> '000') / max(n1) FILTER (WHERE county_fips = '000') - 1) > 0.001 ORDER BY 1
   - id: migration-both-ways
     dataset: irs.migration
-    title: A move between two counties is the same in the IRS inflow file and its outflow file, in every year (2015 differs in 95 of 36,000 pairs as published)
+    title: A move between two counties that both the IRS inflow file and its outflow file print has the same figures in both (2015 differs in 95 of 36,000 pairs as published)
     slow: true
     sql: |
       SELECT i.year || '' AS item, count(*) FILTER (WHERE (i.returns, i.people) IS DISTINCT FROM (o.returns, o.people) OR abs(i.income_thousands - o.income_thousands) > 1) || ' of ' || count(*) || ' pairs differ' AS detail

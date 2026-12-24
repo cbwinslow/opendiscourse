@@ -545,6 +545,23 @@ providers:
             person held the seat in the 45 days before filing. A last name can
             block a link, never create or choose one. Annual reports and the
             Senate stay unlinked.
+      - id: fec.election_results
+        title: Official federal election results
+        access: Public FEC workbooks, one per election year (https://www.fec.gov/documents/)
+        client: httpx; xlrd and openpyxl
+        grain: candidate or total x contest x round of voting
+        identifiers: [candidate_id, state, district, year]
+        cadence: per_election
+        priority: 2
+        notes: Loaded by `research-db load-statistics election_results` into `fact.election_line` and `fact.election_vote`. No row is joined to a member.
+        person_join:
+          state: blocked
+          key: bioguide
+          via: fec
+          blocked_by: [reviewed_join_contract]
+          notes: >-
+            The sheets print FEC candidate ids, so an exact id join is possible. It needs a reviewed
+            contract first, because some ids are misprinted and about 4 in 100 are missing. Never join on names.
       - id: elections.results
         title: Election results and precinct/district crosswalks
         access: State authorities, MIT Election Lab, and VEST where licensing permits

@@ -7,7 +7,9 @@ grain: county, other county or group of places, direction and pair of years
 keys: {person: none, organisation: none, geography: state and county FIPS codes of both places, time: the second year of the pair, legislation: none}
 entities: [geography]
 size_estimate_gb: 3
-licence_terms: "U.S. government work; terms page not read for this charter (unverified)"
+licence_terms: >-
+  IRS, "Use of content from IRS.gov" (read 2026-12-24): content made by federal employees is not subject to copyright and may be freely copied; credit is
+  requested. https://www.irs.gov/about-irs/use-of-content-from-irsgov
 storage_tier: hot
 ingest: {connector: "national_statistics.NationalStatisticsConnector (research-db load-statistics county_migration)", endpoint: "inventory/census_files.yaml (https://www.irs.gov/pub/irs-soi/)", resume: "each pair of years is one transaction; finished years are skipped", retry: waits as long as the server asks}
 refresh: {cadence: yearly, freshness_check: a new pair of years on the IRS migration page}

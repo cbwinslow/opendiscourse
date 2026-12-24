@@ -40,6 +40,7 @@ steps:
   - {id: jobs-and-wages, title: "Jobs, wages and workplaces by county, industry and ownership, 1990-2025", group: economy, profile: standard, run: "load-statistics jobs_and_wages --year {n}", each: {from: 2025, to: 1990}, gb: 15}
   - {id: jobs-and-wages-codes, title: "What the codes of the jobs and wages table mean", group: economy, profile: standard, run: "load-statistics jobs_and_wages_codes --year 2026", gb: 0.1}
   - {id: county-income, title: "Income, credits and taxes by county and size of income, from tax returns, 1989-2023", group: economy, profile: standard, run: "load-statistics county_income --year {n}", each: {from: 2023, to: 1989}, gb: 1}
+  - {id: election-results, title: "Official federal election results by candidate, 2002-2024", group: money, profile: standard, run: "load-statistics election_results --year {n}", each: {from: 2024, to: 2002, step: 2}, gb: 0.1}
   - {id: county-migration, title: "Who moved from which county to which, from tax returns, 1991-2024", group: economy, profile: standard, run: "load-statistics county_migration --year {n}", each: {from: 2024, to: 1991}, gb: 3}
   - {id: survey-area-files, title: "Census survey tables for every area, files, 2021-2024", group: economy, profile: full, run: "download-census acs5_areas --year {n}", each: {from: 2024, to: 2021}, gb: 50}
   - {id: survey-areas, title: "Every Census survey table for every area down to block groups, 2021-2024", group: economy, profile: full, needs: [survey-area-files], run: "load-area-tables --year {n}", each: {from: 2024, to: 2021}, gb: 120}

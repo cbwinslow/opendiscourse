@@ -1,5 +1,8 @@
 # Project state and handoff
 
+**Federal election results (2026-12-24).** `load-statistics election_results` loads the FEC's official workbooks of 2002-2024 (migration `f5c8e3b1d694`): every candidate, party line, total and
+note, and each round of voting. Candidates add up to the printed totals, except Texas 2020 (460 votes, as published). Nothing is joined to members: that gate stays closed.
+
 **Restore test of the December 23 backup (2026-12-24).** The backup restored without an unexpected error, but the test reported fewer bills, actions, artifacts and runs than the backup's
 list. The list was counted after the three-hour dump while loaders kept writing: the restored 4,931 runs are exactly those that existed when the dump began. The backup script now
 takes the counts and the dump from one frozen view, and the test server skips crash safety to restore faster. `stage.acs_pums_record` stays until a test passes with the new script.
@@ -8,7 +11,7 @@ takes the counts and the dump from one frozen view, and the test server skips cr
 through 2009, up to 163 by class of income since. Meanings come from each year's guide and are column comments. A file whose columns differ from the list for its year is refused.
 
 **Moves between counties (2026-12-24).** `load-statistics county_migration` loads the IRS county-to-county flows 1991-2024 in both directions (migration `d1a6c3f8b249`).
-All 34 years were read, and seven, one per file form, loaded on a trial database with every value equal. Inflow and outflow files agree on returns and people except in 95 pairs
+All 34 years were loaded on a trial database with every value equal; 1997 first failed, because Alabama's file starts with the national totals. Inflow and outflow files agree on returns and people except in 95 pairs
 of 2015. A few printed state codes of 1994 and 2002 are misprints and are replaced by the state the file covers.
 
 **Jobs and wages, more FRED series, daily checks (2026-12-24).** `load-statistics jobs_and_wages` loads the BLS census of jobs and wages 1990-2025 for every area and industry
@@ -20,7 +23,8 @@ publisher's layouts in `inventory/cps_voting_layout.csv`; weighted voters equal 
 
 **Why 18,012 lobbying filings were missing (2026-12-24).** Through 2006 thousands of filings share one posting time, and the Senate's pages overlap where the order has ties: 1999
 returned 31,498 rows, but only 28,467 different filings. `load-senate-lda --full-year` now compares each posting day with the publisher's count and reads the short days again
-in other orders until every filing is held.
+in other orders until every filing is held. The Senate's date search reads a bare end date as the midnight that starts it, which hid the last 5 filings of 2008; the
+search now names the end of the day.
 
 **Government finances and county population by age (2026-12-24).** Two more `load-statistics` products (migrations `f4b1c8e6a927`, `a7d2e5b9c316`): `government_finances` 1992-2024 and
 `county_population_by_age` 2000-2025. Traps are in `docs/datasets/national-statistics.md`: thousands of dollars, samples outside census years, government numbers that change in 2017,

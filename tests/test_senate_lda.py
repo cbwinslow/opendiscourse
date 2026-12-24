@@ -13,8 +13,8 @@ from db_cluster import cloned_database
 from opendiscourse_research.catalog import sync_inventory
 from opendiscourse_research.config import settings
 from opendiscourse_research.db import connect
-from opendiscourse_research.ingestion.connector import run_connector
 from opendiscourse_research.ingestion import senate_lda
+from opendiscourse_research.ingestion.connector import run_connector
 from opendiscourse_research.ingestion.senate_lda import (
     DOCUMENT_TYPE,
     SenateLdaConnector,
@@ -22,7 +22,6 @@ from opendiscourse_research.ingestion.senate_lda import (
     chunk_name,
     parse_lda_filings,
 )
-
 from opendiscourse_research.providers import senate_lda as provider
 
 SAMPLE_FILINGS = [
@@ -120,7 +119,7 @@ def _year_api(count: int, calls: list[int]) -> httpx.Client:
         page = int(request.url.params["page"])
         if "filing_dt_posted_after" in request.url.params:  # the sample filing's day holds them all
             span = request.url.params["filing_dt_posted_after"], request.url.params["filing_dt_posted_before"]
-            return httpx.Response(200, json={"count": count if span[0] <= SAMPLE_FILINGS[0]["dt_posted"][:10] <= span[1] else 0, "results": []})
+            return httpx.Response(200, json={"count": count if span[0] <= SAMPLE_FILINGS[0]["dt_posted"][:19] <= span[1] else 0, "results": []})
         assert request.url.params["ordering"] == "dt_posted"
         calls.append(page)
         ids = range((page - 1) * 25, min(page * 25, count))
@@ -176,7 +175,7 @@ class _OverlappingApi:
 
     def __init__(self, year: int) -> None:
         self.year, self.day_reads = year, 0
-        self.crowded = [self.filing(f"c{i:02d}", f"{year}-08-16T00:00:00-04:00") for i in range(60)]
+        self.crowded = [self.filing(f"c{i:02d}", f"{year}-08-16T14:05:00-04:00") for i in range(60)]
         self.quiet = [self.filing(f"q{i:02d}", f"{year}-02-01T00:00:00-05:00") for i in range(30)]
 
     def filing(self, uuid: str, posted: str) -> dict[str, object]:
@@ -193,7 +192,8 @@ class _OverlappingApi:
             repeated = self.quiet + self.crowded[:45] + self.crowded[:15]  # 15 filings come twice, 15 never
             return self.reply(repeated, page, size)
         start, end = params["filing_dt_posted_after"], params["filing_dt_posted_before"]
-        found = [f for f in every if start <= f["dt_posted"][:10] <= end]
+        end = end if "T" in end else f"{end}T00:00:00"  # a bare end date stops at its midnight, as at lda.gov
+        found = [f for f in every if start <= f["dt_posted"][:19] <= end]
         if size > 1:
             self.day_reads += 1
             if params["ordering"] == provider.DAY_ORDERINGS[0]:

@@ -83,7 +83,7 @@ def _row(year: int, direction: str, codes: list[str], postal: Any, name: Any, am
 def _printed(member: Member, year: int, direction: str) -> Iterator[tuple[int, tuple[str, tuple[Any, ...]]]]:
     """The text reports: a county's total, then where its movers came from or went to, which must add up to that total."""
     place: list[str] = []
-    total = rest = (0, 0)
+    rest = (0, 0)
     label = ""
     unknown = False
 
@@ -105,7 +105,7 @@ def _printed(member: Member, year: int, direction: str) -> Iterator[tuple[int, t
             if kind == "total":
                 finish()
                 place, label, unknown = values[:2], values[2], None in counted
-                total = rest = (counted[0] or 0, counted[1] or 0)
+                rest = (counted[0] or 0, counted[1] or 0)
                 yield line, _row(year, direction, [*place, "00", "001"], values[3], values[2], amounts, where)
                 continue
             if not place:
@@ -123,12 +123,13 @@ def _printed(member: Member, year: int, direction: str) -> Iterator[tuple[int, t
                 raise DamagedFileError(f"{where}: unknown group {group!r}")
             yield line, _row(year, direction, [*place, "63", _GROUPS[group]], "XX", group, amounts, where)
     finish()
-    if not total:
+    if not place:
         raise DamagedFileError(f"{member.name}: no county found")
 
 
 def _workbook(member: Member, year: int, direction: str) -> Iterator[tuple[int, tuple[str, tuple[Any, ...]]]]:
-    """One state, or the nation. A few lines of 1994 and 2002 print a wrong or empty code for the state itself; they get the file's."""
+    """One state, or the nation. A few lines of 1994 and 2002 print a wrong or empty code for the state itself; they get the file's.
+    Alabama's file of 1997 starts with the national totals, state 00, which stay national."""
     import xlrd
 
     with member.open() as raw:
@@ -147,12 +148,13 @@ def _workbook(member: Member, year: int, direction: str) -> Iterator[tuple[int, 
                 raise DamagedFileError(f"{member.name} line {line}: figures without the codes of two places")
     if not lines:
         raise DamagedFileError(f"{member.name}: no migration flow found")
-    states = Counter(codes[0] for _, codes, _ in lines)
-    [(state, count)] = states.most_common(1)
-    if not re.fullmatch(r"\d{2}", state) or len(lines) - count > 5:
+    states = Counter(codes[0] for _, codes, _ in lines if codes[:2] != ["00", "000"])
+    state, count = next(iter(states.most_common(1)), ("00", 0))  # the file of the nation has only its own lines
+    if not re.fullmatch(r"\d{2}", state) or states.total() - count > 5:
         raise DamagedFileError(f"{member.name}: one state expected, found {dict(states.most_common(4))}")
     for line, codes, values in lines:
-        yield line, _row(year, direction, [state, *codes[1:]], values[0], values[1], values[2:], f"{member.name} line {line}")
+        own = "00" if codes[:2] == ["00", "000"] else state
+        yield line, _row(year, direction, [own, *codes[1:]], values[0], values[1], values[2:], f"{member.name} line {line}")
 
 
 def _national(member: Member, year: int, direction: str) -> Iterator[tuple[int, tuple[str, tuple[Any, ...]]]]:

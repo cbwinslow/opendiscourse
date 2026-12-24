@@ -10,9 +10,8 @@ official government files (anything else is written up as a question); every loa
 
 | Unit | Doing | Log |
 |---|---|---|
-| `od-census-finish` | Full restore test | `journalctl --user -u od-census-finish` |
-| `od-area-tables-2022` | Waits for the test, then loads and checks the 2022 area release | `meta/area-2022.log` |
-| `od-lobbying-repair` | Reads the short lobbying days of 1999-2008 again | `meta/lobbying-repair.log` |
+| `od-area-tables-2022` | Loads and checks the 2022 area release (started 14:42) | `meta/area-2022.log` |
+| `od-merge-301` | Merges #301 when GitHub finds a Mac machine | `meta/merge-301.log` |
 | `od-donations` | Waits for the area checks, then loads every donation cycle | `meta/donations.log` |
 | `od-billtext-backfill` | Older bill text and bills | `journalctl --user -u od-billtext-backfill` |
 
@@ -21,13 +20,14 @@ official government files (anything else is written up as a question); every loa
 - [x] 1. Loaders for the national datasets that are downloaded but not loaded: poverty and income (SAIPE), health insurance (SAHIE), building permits,
       voting survey (CPS), government finances, house prices (FHFA), regional economy (BEA), population by age. *All written and checked on a trial database.*
 - [x] 2. FRED: 78 more national series, full history. *State and county series come from the agency that publishes them, not FRED.*
-- [ ] 3. Known gaps: 18,012 lobbying filings, bill text of the 108th Congress, runs marked "running" that ended long ago.
-- [ ] 4. Security warnings: `orjson`, `pillow`.
+- [ ] 3. Known gaps: 18,012 lobbying filings (*1999-2007 now match the Senate's count exactly; 2008 was 5 short through a date error, fixed*), bill text of the 108th Congress (*fixed in code, waits for the merge*), runs marked "running" that ended long ago.
+- [x] 4. Security warnings: `orjson` left with the unused packages. *`pillow` has no fixed version yet.*
 - [x] 5. `check-data` in the daily monitor, slow checks weekly; award totals for 2008-2011 and 2021 as checks. *USAspending's search has no 2007.*
 - [x] 6. A guide for every loaded dataset, and an index page that links them. *Ten guides added; example queries were run live. Three small sources have none yet.*
-- [ ] 7. Donors page reads PostgreSQL and shows totals with and without memo rows (switch on after the full load).
+- [x] 7. Donors page reads PostgreSQL and shows totals with and without memo rows. *Merge after the full load.*
 - [ ] 8. Loaders onto `files.py`, one at a time.
-- [ ] 9. New official sources, by value: county jobs and pay (QCEW, *written*), IRS migration and county income (*written*), school districts, FEC official election results.
+- [ ] 9. New official sources, by value: county jobs and pay (QCEW, *written*), IRS migration and county income (*written*), FEC official election results (*written*), school districts.
+- [ ] 9a. Presidential nominations and treaties from Congress.gov, 1981 on, linked to the Senate votes by number.
 - [ ] 9b. Unemployment by state and county (BLS LAUS): only five national series are held, although the build list said "state".
 - [ ] 10. After the restore test passes: record the three results and drop `stage.acs_pums_record` (approved 2026-12-23).
 
@@ -45,6 +45,10 @@ official government files (anything else is written up as a question); every loa
 | Replace wrong state codes in a few IRS migration rows of 1994 and 2002 | Each file covers one state; the other rows name it, and more than five such rows stop the load | The files are kept |
 | Keep both of two different lines the IRS printed for one county and group | Neither replaces the other (`part` = 1 and 2) | Filter `part = 1` |
 | One wide table for county income, with the IRS's own column names and meanings as comments | 200 figures by 740,000 rows; one row per figure would be about 60 million rows | Unpivot in a view |
+| Load election results although the roadmap keeps elections for Epic 7 | The rows are results, not people, and nothing is joined to members | Remove the roadmap row and the product |
+| Keep misprinted FEC ids as printed instead of correcting them | A guess could point at another candidate | `fec_id_printed` lists them |
+| Test all 34 migration years, not one per file form | A review found that 1997 could not load; now each year was loaded and compared | None needed |
+| Count a backup's rows in the same frozen view as the dump | Counting later made a good backup look incomplete | Revert `backup_opendiscourse.sh` |
 
 ## Questions for the operator
 

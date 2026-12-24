@@ -450,6 +450,18 @@ datasets:
       only dataset that attributes money to a member directly. Joins on BioGuide, never name.
 
   # ---- Stage 11: elections (Epic 7) ----
+  - id: fec.election_results
+    existing: fec.election_results
+    priority: P1
+    stage: 11
+    native: [congressional_district]
+    direct: true
+    rule: direct
+    gate: slice_proven
+    status: loading
+    verified: true
+    connector: ingestion/election_results.py (elections of 2002-2024; not joined to members)
+    notes: Opened 2026-12-24 under the operator's night-work instruction. 1982-2000 are PDF only.
   - id: elections.medsl_house
     existing: elections.results
     priority: P1
