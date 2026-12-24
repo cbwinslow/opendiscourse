@@ -16,6 +16,9 @@ and more. Use it for income, rent, education, commuting, health cover or languag
 - **Read one number everywhere:** `fact.acs_area_numbers(field, year, level)`. Levels: `010` nation, `040` state, `050` county, `140` tract, `150` block group, `160` city or
   town, `500` congressional district, `860` ZIP area. An unknown field is an error.
 - **Read every table of one place:** `fact.acs_area_profile('0500000US51059', 2022)`. Use it, not the view, for a single place: the view reads the whole release.
+- **Look the keys up first when writing your own query:** `WHERE table_key = (SELECT table_key FROM fact.acs_area_table WHERE ...)` answers in a tenth of a second. Joining
+  the value table to the lists by name reads the whole release and ran past a minute.
+- **Size and speed, 2022:** 1,182 tables, 619,340 places, 384 million rows; 20 GB instead of 131. One figure for every county takes 0.3 seconds, for every tract 0.6.
 - **Find a field:** search `fact.acs_area_field.label` and `fact.acs_area_table.title`.
 - **Join** on the official code after `US` in `geo_id`: `0500000US51059` is county `51059`. Always use boundaries of the release's year.
 

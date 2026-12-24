@@ -77,7 +77,10 @@ official government files (anything else is written up as a question); every loa
 
 ## Results of the night
 
-- **Checked on a trial database, not yet in the live one:** election results, county migration, nominations and treaties, school finances 1987-2024, the finance archive since 1967,
+- **Census area tables of 2022 are complete and checked:** 1,182 tables, 384 million rows, 20 GB (131 before compression), 4 hours 50 minutes. Releases 2021, 2023 and 2024 wait for the operator.
+- **Election results 2002-2024 and county migration 1991-2024 are live** and pass their checks. The first donation cycle (1980, 308,696 rows) is live; the others follow by themselves.
+
+- **Checked on a trial database, not yet in the live one:** nominations and treaties, school finances 1987-2024, the finance archive since 1967,
   the election survey 2008-2024 and the county view. The complete tests pass: 1,330 fast and 613 with a database.
 - **A review found that a fifth of the 2016 survey answers were stored as text** (`0.` instead of `0`). The "every value matches" test missed it, because it compared the loader with its own
   reader. Fixed, and a check that reads the stored rows now looks for it.
