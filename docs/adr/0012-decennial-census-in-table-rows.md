@@ -32,6 +32,6 @@ A first run of A gave 78 MB. It was wrong: its table number was only the positio
 - To undo: the choice costs a reload from the retained files, nothing else.
 
 ## Still open
-- Whether the areas repeated between the national and state files are equal. Prove it before leaving one copy out.
+- Areas repeated between the national and state files: Vermont's 2,475 are equal in the four file parts compared (1, 4, 15, 44 of 44). The loader must prove it for every part and state before leaving one copy out.
 - 2010, 2000 and the redistricting files (PL 94-171) are not measured.
 - The licence terms are not read yet.
