@@ -97,6 +97,72 @@ products:
           - "programs-surveys/decennial/2020/data/demographic-and-housing-characteristics-file/Wisconsin/wi2020.dhc.zip"
           - "programs-surveys/decennial/2020/data/demographic-and-housing-characteristics-file/Wyoming/wy2020.dhc.zip"
           - "programs-surveys/decennial/2020/technical-documentation/complete-tech-docs/demographic-and-housing-characteristics-file-and-demographic-profile/2020-dhc-table-matrix.xlsx"
+  decennial_sf1:
+    dataset: census.decennial
+    title: 2010 census, every table of Summary File 1 down to the block, with Census's own list of table names and labels
+    years: [2010]
+    host: "https://"               # two servers: the files, and the API's public description of the tables
+    folders:
+      - include: ['.*']
+        expect: ['us2010\.sf1\.zip', 'pr2010\.sf1\.zip', 'variables\.json', 'groups\.json']
+        state_pattern: '^([a-z]{2})2010\.sf1\.zip'
+        files:
+          - "api.census.gov/data/2010/dec/sf1/variables.json"
+          - "api.census.gov/data/2010/dec/sf1/groups.json"
+          - "www2.census.gov/census_2010/04-Summary_File_1/National/us2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Alabama/al2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Alaska/ak2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Arizona/az2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Arkansas/ar2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/California/ca2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Colorado/co2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Connecticut/ct2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Delaware/de2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/District_of_Columbia/dc2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Florida/fl2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Georgia/ga2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Hawaii/hi2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Idaho/id2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Illinois/il2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Indiana/in2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Iowa/ia2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Kansas/ks2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Kentucky/ky2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Louisiana/la2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Maine/me2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Maryland/md2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Massachusetts/ma2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Michigan/mi2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Minnesota/mn2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Mississippi/ms2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Missouri/mo2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Montana/mt2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Nebraska/ne2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Nevada/nv2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/New_Hampshire/nh2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/New_Jersey/nj2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/New_Mexico/nm2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/New_York/ny2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/North_Carolina/nc2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/North_Dakota/nd2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Ohio/oh2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Oklahoma/ok2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Oregon/or2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Pennsylvania/pa2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Puerto_Rico/pr2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Rhode_Island/ri2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/South_Carolina/sc2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/South_Dakota/sd2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Tennessee/tn2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Texas/tx2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Utah/ut2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Vermont/vt2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Virginia/va2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Washington/wa2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/West_Virginia/wv2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Wisconsin/wi2010.sf1.zip"
+          - "www2.census.gov/census_2010/04-Summary_File_1/Wyoming/wy2010.sf1.zip"
+
   acs1_areas:
     dataset: census.acs_1
     title: American Community Survey 1-year, every table for every area of 65,000 people or more
