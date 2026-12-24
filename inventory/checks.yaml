@@ -100,6 +100,40 @@ checks:
         SELECT count(*) AS n, coalesce(sum(transaction_amt), 0) AS amount FROM fact.fec_individual_item
         WHERE load_key >= %(each)s * 1000 AND load_key < (%(each)s + 1) * 1000) h
       WHERE f.file_no = %(each)s AND (h.n, h.amount) IS DISTINCT FROM (f.row_count::bigint, f.amount_total)
+  - id: statistics-years-complete
+    dataset: census.saipe
+    title: Every published year of poverty, health insurance and building permits is loaded, and every state is in every year, once any is
+    sql: |
+      WITH expected AS (
+        SELECT 'poverty_and_income' AS product, y FROM generate_series(1993, 2025) y WHERE y <> 1994
+        UNION ALL SELECT 'health_insurance', generate_series(2005, 2024)
+        UNION ALL SELECT 'building_permits', generate_series(1980, 2025)),
+      states AS (
+        SELECT 'poverty_and_income' AS product, year, count(DISTINCT state_fips) AS n FROM fact.poverty_estimate WHERE state_fips <> '00' GROUP BY year
+        UNION ALL SELECT 'health_insurance', year, count(DISTINCT state_fips) FROM fact.health_insurance_estimate GROUP BY year
+        UNION ALL SELECT 'building_permits', year, count(DISTINCT state_fips) FROM fact.building_permit WHERE level = 'state' AND state_fips <> '' GROUP BY year)
+      SELECT e.product || ' ' || e.y AS item, CASE WHEN s.n IS NULL THEN 'not loaded' ELSE s.n || ' states' END AS detail
+      FROM expected e LEFT JOIN states s ON s.product = e.product AND s.year = e.y
+      WHERE EXISTS (SELECT 1 FROM fact.statistics_file f WHERE f.product = e.product) AND coalesce(s.n, 0) < 51 ORDER BY 1
+  - id: statistics-match-files
+    dataset: census.saipe
+    title: The national statistics tables still hold the rows that were compared with each published file
+    slow: true
+    sql: |
+      WITH held AS (
+        SELECT file_no, count(*) AS n FROM fact.poverty_estimate GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.poverty_school_district GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.health_insurance_estimate GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.building_permit GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.house_price_year GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.house_price_period GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.regional_economy_line GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.regional_economy GROUP BY 1)
+      SELECT f.product || ' ' || f.member AS item, coalesce(sum(h.n), 0) || ' rows held, ' || f.row_count || ' compared' AS detail
+      FROM fact.statistics_file f LEFT JOIN held h USING (file_no) GROUP BY f.file_no HAVING coalesce(sum(h.n), 0) <> f.row_count
+  - id: permits-add-up
+    dataset: census.building_permits
+    title: State building permits add up to the Census Bureau's own United States line, within its rounding
+    sql: |
+      SELECT year || '' AS item, 'states ' || sum(one_unit_homes) FILTER (WHERE state_fips <> '') || ', published ' || max(one_unit_homes) FILTER (WHERE name = 'United States') AS detail
+      FROM fact.building_permit WHERE level = 'state' GROUP BY year
+      HAVING abs(sum(one_unit_homes) FILTER (WHERE state_fips <> '') - max(one_unit_homes) FILTER (WHERE name = 'United States')) > 60 ORDER BY 1
   - id: awards-match-publisher
     dataset: usaspending.awards
     title: Yearly award totals (for loans, their cost to the government) are within 1 percent of USAspending's own (read 2026-12-22, billions of dollars)

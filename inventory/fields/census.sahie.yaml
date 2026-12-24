@@ -1,10 +1,22 @@
 dataset: census.sahie
-audited_on: '2026-12-23'
+audited_on: '2026-12-24'
 origin: https://www2.census.gov/programs-surveys/sahie/datasets/time-series/
 capture:
   whole_record: null
-  notes: Whole national files are kept unchanged with checksums. Nothing is in a table yet.
+  notes: Whole national files are kept unchanged with checksums; every row names its file and line.
 fields:
-- name: every column of the yearly files
+- name: year, version, state and county codes, age, race, sex and income categories
+  status: typed
+  where: fact.health_insurance_estimate
+- name: people, uninsured and insured, number and percent within the income group and of all incomes, each with its margin of error
+  status: typed
+  where: fact.health_insurance_estimate
+- name: geocat
   status: not_stored
-  reason: The loader is not written yet. It must load every published column; list each one here then.
+  reason: 40 for a state and 50 for a county, which county_fips 000 already says
+- name: state_name, county_name
+  status: not_stored
+  reason: The codes are the key; names are in core.geography
+- name: 2005 to 2007 .txt editions of files also published as .csv
+  status: not_stored
+  reason: The same numbers; the .csv edition is loaded where there is one

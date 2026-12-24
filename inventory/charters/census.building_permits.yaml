@@ -1,5 +1,5 @@
 source_id: census.building_permits
-status: loading
+status: active
 coverage:
   vintages: ["states and places 1980-2025, counties 1990-2025"]
   publisher_limits: "whole nation in every file set; the download refuses a set with a missing part"
@@ -9,8 +9,8 @@ entities: [geography]
 size_estimate_gb: 0.1
 licence_terms: "U.S. government work; terms page not read for this charter (unverified)"
 storage_tier: hot
-ingest: {connector: "census_files.CensusFilesConnector (research-db download-census building_permits)", endpoint: inventory/census_files.yaml, resume: finished files are kept and partial ones continue, retry: waits as long as the server asks}
+ingest: {connector: "NationalStatisticsConnector (research-db load-statistics building_permits); files by download-census", endpoint: inventory/census_files.yaml, resume: "finished files are kept; a year is one transaction", retry: waits as long as the server asks}
 refresh: {cadence: yearly, freshness_check: a new year in the publisher folder}
-verification: ["every file in the publisher folder is held", "every state present in every year after loading"]
+verification: ["every stored value is read back and compared with its file before the year is saved", "a place that two files give differently stops the load", "inventory/checks.yaml: statistics-years-complete and statistics-match-files"]
 reporting_uses: [housing supply by place]
-risks: ["files are kept but not loaded into tables yet"]
+risks: ["state values are in thousands of dollars, county and place values in dollars", "places that issue no permits are absent"]

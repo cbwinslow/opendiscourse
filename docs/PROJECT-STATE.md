@@ -4,6 +4,11 @@
 returned 31,498 rows, but only 28,467 different filings. `load-senate-lda --full-year` now compares each posting day with the publisher's count and reads the short days again
 in other orders until every filing is held.
 
+**National statistics loaded as typed tables (2026-12-24).** `research-db load-statistics PRODUCT --year N` loads poverty, health insurance, building permits, house prices and
+regional accounts (migration `e2f7a9d4c813`), every value compared with its file. Guide: `docs/datasets/national-statistics.md`; all guides: `docs/datasets/README.md`.
+Proofs compare the stored value with the value read, so they cannot see a column given the wrong meaning: read the publisher's layout for each year as well.
+The overnight work list and its decisions are in `docs/NIGHT-WORK.md`.
+
 **Individual donations in PostgreSQL (2026-12-24).** `load-fec-indiv` now loads `fact.fec_individual_item` instead of Parquet files (migration `c6d8f1a3e540`, ADR 0011).
 Real 1980 and 2012 files loaded on a trial server with every value equal. The 2010 file has six lines in an older encoding, and the FEC has republished 2022 and 2024 since
 our copies. The full load of all cycles waits for the operator.

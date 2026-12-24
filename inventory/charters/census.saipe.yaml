@@ -1,16 +1,16 @@
 source_id: census.saipe
-status: loading
+status: active
 coverage:
-  vintages: ["1997-2024 (1989, 1993 and 1995 also published, in another layout; not fetched yet)"]
-  publisher_limits: "whole nation in every file set; the download refuses a set with a missing part"
+  vintages: ["1993, 1995-2025"]
+  publisher_limits: "nothing for 1994; states only in 1996; no school districts in 1993, 1996 and 1998"
 grain: state, county and school district by year
 keys: {person: none, organisation: none, geography: "FIPS codes and school district id", time: year, legislation: none}
 entities: [geography]
 size_estimate_gb: 0.2
 licence_terms: "U.S. government work; terms page not read for this charter (unverified)"
 storage_tier: hot
-ingest: {connector: "census_files.CensusFilesConnector (research-db download-census poverty_and_income)", endpoint: inventory/census_files.yaml, resume: finished files are kept and partial ones continue, retry: waits as long as the server asks}
+ingest: {connector: "NationalStatisticsConnector (research-db load-statistics poverty_and_income); files by download-census", endpoint: inventory/census_files.yaml, resume: "finished files are kept; a year is one transaction", retry: waits as long as the server asks}
 refresh: {cadence: yearly, freshness_check: a new year in the publisher folder}
-verification: ["every file in the publisher folder is held", "every state present in every year after loading"]
+verification: ["every stored value is read back and compared with its file before the year is saved", "a place that two files give differently stops the load", "inventory/checks.yaml: statistics-years-complete and statistics-match-files"]
 reporting_uses: [county and district poverty beside votes, awards and jobs]
-risks: ["files are kept but not loaded into tables yet"]
+risks: ["Census refuses downloads of 1997, 2006 and 2008, so those years are not loaded", "two 1993 median incomes differ between the state and national files; the state file is kept"]

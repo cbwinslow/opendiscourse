@@ -1,0 +1,16 @@
+source_id: bea.regional
+status: active
+coverage:
+  vintages: ["2026 release: 45 tables, every published year, 1929-2025"]
+  publisher_limits: "values withheld to protect a business are marked (D)"
+grain: table and line by area, one value per year
+keys: {person: none, organisation: none, geography: "FIPS codes, BEA region codes, metro areas", time: year, legislation: none}
+entities: [geography]
+size_estimate_gb: 1
+licence_terms: "U.S. government work; terms page not read for this charter (unverified)"
+storage_tier: hot
+ingest: {connector: "NationalStatisticsConnector (research-db load-statistics regional_economy); files by download-census", endpoint: inventory/census_files.yaml, resume: "finished files are kept; a year is one transaction", retry: waits as long as the server asks}
+refresh: {cadence: yearly, freshness_check: a new year in the publisher folder}
+verification: ["every stored value is read back and compared with its file before the year is saved", "a place that two files give differently stops the load", "inventory/checks.yaml: statistics-years-complete and statistics-match-files"]
+reporting_uses: [local economy, jobs, pay and federal transfers beside votes and awards]
+risks: ["the whole history is revised in each release, so a new release replaces the old one", "some Virginia areas combine a county with independent cities under BEA codes"]

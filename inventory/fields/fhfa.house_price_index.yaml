@@ -1,10 +1,13 @@
 dataset: fhfa.house_price_index
-audited_on: '2026-12-23'
+audited_on: '2026-12-24'
 origin: https://www.fhfa.gov/hpi/download/
 capture:
   whole_record: null
-  notes: Whole national files are kept unchanged with checksums. Nothing is in a table yet.
+  notes: Whole national files are kept unchanged with checksums; every row names its file and line.
 fields:
-- name: every column of the tract, ZIP, county, metro, state and national files
-  status: not_stored
-  reason: The loader is not written yet. It must load every published column; list each one here then.
+- name: area code and name, year, yearly change, index, index with 1990 and 2000 base (tract, ZIP5, ZIP3, county, metro area, state, nation)
+  status: typed
+  where: fact.house_price_year
+- name: "hpi_master: type, flavor, frequency, level, place, year, period, index with and without seasonal adjustment, standard error, note"
+  status: typed
+  where: fact.house_price_period
