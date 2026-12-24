@@ -1,5 +1,8 @@
 # Project state and handoff
 
+**Server hang and restart (2026-12-24).** Too much disk work at once hung the server at 06:22 and its hardware watchdog reset it. PostgreSQL recovered by itself; the backup of that
+night did not finish. The interrupted jobs run again from the main folder, one heavy job at a time. All extra worktrees and the 17 leftover test containers are removed.
+
 **Worktrees checked, TimescaleDB conversion tested (2026-12-24).** All eight extra worktrees held only work already in `main`; four idle ones are removed, four still run jobs.
 TimescaleDB will not convert a table that is already split by year, so compressing those means copying each into a new table. Lobbying filings reach 1999 but fall 18,012 short
 of the publisher's count (1999-2006 and 2008); not yet explained. Nothing has been dropped.
