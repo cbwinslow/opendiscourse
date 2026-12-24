@@ -165,7 +165,9 @@ checks:
       WHERE o.year NOT IN (2001, 2003) AND o.amount IS DISTINCT FROM t.amount AND NOT (o.amount = 0 AND t.amount IS NULL)
         -- Census leaves these items out of its state totals, or prints 0 for them (debt detail, employee retirement detail, memo items)
         AND NOT (coalesce(t.amount, 0) = 0 AND o.item_code IN ('19A', '19B', '19C', '19D', '19H', '19T', '19U', '19X', '61V', 'CGE', 'E27', 'F27', 'M27', 'V98', 'Y10', 'Y15', 'Y50', 'Y54', 'Z61', 'Z91', 'Z96'))
-        AND NOT (o.item_code = 'Z00' AND o.year BETWEEN 2018 AND 2021)  -- salaries and wages, a memo item: the two files differ in every state
+        AND NOT (o.year BETWEEN 2013 AND 2016 AND abs(o.amount - t.amount) <= 2)  -- rounding of the thousands
+        AND NOT (o.year = 2016 AND o.state_fips = '25' AND o.item_code = 'C21')  -- Massachusetts: the totals file has no such line
+        AND NOT (o.item_code = 'Z00' AND o.year BETWEEN 2012 AND 2021)  -- salaries and wages, a memo item: the two files differ in every state
         AND NOT (o.year = 2004 AND o.item_code IN ('X11', 'X21', 'X30', 'Z77', 'Z78'))  -- pension items of a few states; the two 2004 files differ
       GROUP BY o.year, o.state_fips ORDER BY 1
   - id: awards-match-publisher
