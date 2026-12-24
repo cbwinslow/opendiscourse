@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import time
 from dataclasses import dataclass
+from datetime import date
 from typing import Any
 
 import httpx
@@ -15,6 +16,9 @@ DEFAULT_USER_AGENT = "opendiscourse-research/0.1 (public-policy research warehou
 
 PAGE_SIZE = 25  # the API's maximum; larger values are silently reduced
 MAX_RETRY_AFTER = 120.0
+#: Early filings were posted thousands at a time under one time of day. The API's pages overlap where the order has ties, so
+#: a crowded day is read in one order after another until as many different filings are held as the API counts.
+DAY_ORDERINGS = ("registrant__name,client__name", "-dt_posted,client__name", "client__name,registrant__name", "filing_uuid", "-registrant__name", "dt_posted")
 
 
 @dataclass(frozen=True)
@@ -95,6 +99,32 @@ class SenateLdaClient:
                 break
         complete = full and page == first_page + pages - 1
         return LdaPages(first_url, json.dumps(filings, sort_keys=True).encode("utf-8"), total, page, complete)
+
+    def _posted(self, year: int, first: date, last: date) -> str:
+        return f"{self.base_url}?filing_year={year}&filing_dt_posted_after={first}&filing_dt_posted_before={last}"
+
+    def count_posted(self, *, year: int, first: date, last: date) -> int:
+        """How many filings of ``year`` the publisher counts as posted from ``first`` through ``last``."""
+        return int(self._get_with_retry(f"{self._posted(year, first, last)}&page=1&page_size=1").json()["count"])
+
+    def fetch_day(self, *, year: int, day: date) -> LdaPages:
+        """Every filing of ``year`` posted on ``day``, each once; ``complete`` says whether the publisher's count was reached."""
+        filings: dict[str, dict[str, Any]] = {}
+        first_url, total, page = "", 0, 0
+        for ordering in DAY_ORDERINGS:
+            page, more = 0, True
+            while more:
+                page += 1
+                url = f"{self._posted(year, day, day)}&page={page}&page_size={PAGE_SIZE}&ordering={ordering}"
+                first_url = first_url or url
+                body = self._get_with_retry(url).json()
+                total = int(body["count"])
+                filings.update((filing["filing_uuid"], filing) for filing in body.get("results") or [])
+                more = bool(body.get("next")) and len(filings) < total
+            if len(filings) >= total:
+                break
+        payload = json.dumps(list(filings.values()), sort_keys=True).encode("utf-8")
+        return LdaPages(first_url, payload, total, page, len(filings) >= total)
 
     def _get_with_retry(self, url: str, *, max_attempts: int = 8) -> httpx.Response:
         """GET with polite backoff on HTTP 429/5xx responses."""

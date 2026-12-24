@@ -1,5 +1,9 @@
 # Project state and handoff
 
+**Why 18,012 lobbying filings were missing (2026-12-24).** Through 2006 thousands of filings share one posting time, and the Senate's pages overlap where the order has ties: 1999
+returned 31,498 rows, but only 28,467 different filings. `load-senate-lda --full-year` now compares each posting day with the publisher's count and reads the short days again
+in other orders until every filing is held.
+
 **Individual donations in PostgreSQL (2026-12-24).** `load-fec-indiv` now loads `fact.fec_individual_item` instead of Parquet files (migration `c6d8f1a3e540`, ADR 0011).
 Real 1980 and 2012 files loaded on a trial server with every value equal. The 2010 file has six lines in an older encoding, and the FEC has republished 2022 and 2024 since
 our copies. The full load of all cycles waits for the operator.
