@@ -13,11 +13,7 @@ The layers are intentionally separate:
    automatic loader may create or evolve tables.
 4. `core`/`fact` — reviewed research tables with stable keys and provenance.
 
-`dlt` is adopted as an optional staging runner, not as the database model. Its
-automatic schema evolution is useful for provider-shaped data but would be a
-bad fit for the research model and its provenance requirements. Its pipeline
-state belongs under `data-lake/opendiscourse/meta/dlt`; project run history in
-`ingest.run` remains authoritative.
+`dlt` was planned as an optional staging runner. No code ever used it, and it was removed on 2026-12-24 (see `reuse.md`).
 
 ## Capacity gate
 
