@@ -27,7 +27,8 @@ BEA uses `geo_fips` (`01000` is Alabama, `00000` the nation) and its own codes f
 
 ## Traps
 - **Permit values:** state rows are in thousands of dollars, county and place rows in dollars.
-- **Permits:** the plain columns include estimates for offices that did not report; `_reported` columns do not. State rows also hold regions and the nation, with an empty `state_fips`.
+- **Permits:** the plain columns include estimates for offices that did not report; `_reported` columns do not. State rows also hold totals: `state_fips` is `R1`-`R4` for regions, `D1`-`D9` for divisions and `US` for the nation. Leave them out before adding up states.
+- **Territories in permits:** through 2021 the state code is `43` for Puerto Rico and `52` for the Virgin Islands; from 2022 the usual `72` and `78`. The `US` line leaves them out.
 - **Health insurance:** filter all four categories. `0` means everyone: `agecat = 0` (under 65), `racecat = 0`, `sexcat = 0`, `iprcat = 0`. Income groups 1, 2, 3 and 4 overlap.
   The year 2013 has two versions, `Original` and `Updated`. 2005 prints `people_all_incomes` instead of `people`.
 - **Poverty and health figures are estimates.** Use the bounds or margins (90 percent) before calling two places different.

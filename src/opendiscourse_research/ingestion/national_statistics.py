@@ -216,8 +216,6 @@ def read_permits(member: Member, year: int) -> Iterator[tuple[int, Row]]:
         if row["date"] not in (f"{year % 100:02d}99", str(year), f"{year}99"):
             raise DamagedFileError(f"{where}: survey date {row['date']}, expected {year}")
         name = re.sub(r"[ .]*\.[ .]*$", "", row["name"]) if year < 1999 else row["name"]
-        if level == "state":  # after the states come totals, which have a name and no code
-            row["permit_office_id"] = "" if row["state_fips"] else name
         yield line, ("building_permit", (
             year, level, row["state_fips"], row.get("county_fips", ""), row.get("permit_office_id", ""), name,
             *(row.get(key) or None for key in _PERMIT_TEXT),

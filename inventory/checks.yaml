@@ -111,7 +111,7 @@ checks:
       states AS (
         SELECT 'poverty_and_income' AS product, year, count(DISTINCT state_fips) AS n FROM fact.poverty_estimate WHERE state_fips <> '00' GROUP BY year
         UNION ALL SELECT 'health_insurance', year, count(DISTINCT state_fips) FROM fact.health_insurance_estimate GROUP BY year
-        UNION ALL SELECT 'building_permits', year, count(DISTINCT state_fips) FROM fact.building_permit WHERE level = 'state' AND state_fips <> '' GROUP BY year)
+        UNION ALL SELECT 'building_permits', year, count(DISTINCT state_fips) FROM fact.building_permit WHERE level = 'state' AND state_fips <= '56' AND state_fips NOT IN ('43', '52') GROUP BY year)
       SELECT e.product || ' ' || e.y AS item, CASE WHEN s.n IS NULL THEN 'not loaded' ELSE s.n || ' states' END AS detail
       FROM expected e LEFT JOIN states s ON s.product = e.product AND s.year = e.y
       WHERE EXISTS (SELECT 1 FROM fact.statistics_file f WHERE f.product = e.product) AND coalesce(s.n, 0) < 51 ORDER BY 1
@@ -129,11 +129,11 @@ checks:
       FROM fact.statistics_file f LEFT JOIN held h USING (file_no) GROUP BY f.file_no HAVING coalesce(sum(h.n), 0) <> f.row_count
   - id: permits-add-up
     dataset: census.building_permits
-    title: State building permits add up to the Census Bureau's own United States line, within its rounding
+    title: State building permits add up to the Census Bureau's own United States line
     sql: |
-      SELECT year || '' AS item, 'states ' || sum(one_unit_homes) FILTER (WHERE state_fips <> '') || ', published ' || max(one_unit_homes) FILTER (WHERE name = 'United States') AS detail
+      SELECT year || '' AS item, 'states ' || sum(one_unit_homes) FILTER (WHERE state_fips <= '56' AND state_fips NOT IN ('43', '52')) || ', published ' || max(one_unit_homes) FILTER (WHERE state_fips = 'US') AS detail
       FROM fact.building_permit WHERE level = 'state' GROUP BY year
-      HAVING abs(sum(one_unit_homes) FILTER (WHERE state_fips <> '') - max(one_unit_homes) FILTER (WHERE name = 'United States')) > 60 ORDER BY 1
+      HAVING abs(sum(one_unit_homes) FILTER (WHERE state_fips <= '56' AND state_fips NOT IN ('43', '52')) - max(one_unit_homes) FILTER (WHERE state_fips = 'US')) > 0 ORDER BY 1
   - id: awards-match-publisher
     dataset: usaspending.awards
     title: Yearly award totals (for loans, their cost to the government) are within 1 percent of USAspending's own (read 2026-12-22, billions of dollars)

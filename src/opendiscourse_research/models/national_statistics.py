@@ -105,6 +105,7 @@ fact_health_insurance_estimate = _statistics(
 
 SIZES = ("one_unit", "two_units", "three_four_units", "five_plus_units")
 #: Census building permits. ``level`` is state (values in thousands of dollars), county or place (dollars).
+#: State files also hold totals, whose ``state_fips`` is R1-R4 for a region, D1-D9 for a division and US for the nation.
 fact_building_permit = _statistics(
     "building_permit",
     Column("year", SmallInteger, nullable=False),

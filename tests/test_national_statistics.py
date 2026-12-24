@@ -83,12 +83,12 @@ def test_permits_keep_codes_and_an_unquoted_comma_in_a_name(tmp_path: Path) -> N
     assert (row["one_unit_buildings"], row["five_plus_units_value"], row["one_unit_buildings_reported"], row["five_plus_units_value_reported"]) == (1, 12, 13, 24)
 
 
-def test_state_permit_totals_without_a_code_stay_apart(tmp_path: Path) -> None:
+def test_state_permit_totals_keep_their_own_codes(tmp_path: Path) -> None:
     text = "Survey,FIPS,Region,Division,State,,1-unit" + "," * 22 + "\nDate,State,Code,Code,Name,Bldgs,Units,Value" + ",x" * 21 + "\n\n"
-    text += f"202599,01,3,6,Alabama,{PERMIT_NUMBERS}\n202599,,1,,Northeast Region,{PERMIT_NUMBERS}\n202599,,,,United States,{PERMIT_NUMBERS}\n"
+    text += f"202599,01,3,6,Alabama,{PERMIT_NUMBERS}\n202599,R1,1,,Northeast Region,{PERMIT_NUMBERS}\n202599,US,,,United States,{PERMIT_NUMBERS}\n"
     found = [row for _, row in rows("building_permits", written(tmp_path, "s.txt", text), "st2025a.txt", 2025)]
     assert [(row["state_fips"], row["permit_office_id"], row["name"]) for row in found] == [
-        ("01", "", "Alabama"), ("", "Northeast Region", "Northeast Region"), ("", "United States", "United States")]
+        ("01", "", "Alabama"), ("R1", "", "Northeast Region"), ("US", "", "United States")]
     with pytest.raises(DamagedFileError, match="survey date"):
         rows("building_permits", tmp_path / "s.txt", "st2024a.txt", 2024)
 
