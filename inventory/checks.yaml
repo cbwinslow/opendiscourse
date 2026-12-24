@@ -222,14 +222,17 @@ checks:
           OR abs(sum(n1) FILTER (WHERE county_fips <> '000') / max(n1) FILTER (WHERE county_fips = '000') - 1) > 0.001 ORDER BY 1
   - id: school-finances-match-published-totals
     dataset: census.school_finances
-    title: Federal and state revenue of all school systems add up to the national totals in table 1 of Census's yearly report, 2002-2024
+    title: Federal and state revenue of all school systems add up to the national totals in table 1 of Census's yearly report, 2002-2024 (2007, 2019 and 2021 to the totals of Census's own files)
+    # Census's data files of three years differ from its report in a few states, by 0.1% or less of a national total: 2007 mostly Illinois;
+    # 2019 Montana and South Carolina; 2021 Mississippi, Kansas, Colorado and Indiana. Report: 2007 46433892 and 264801609, 2019 57878962 and
+    # 350913041, 2021 85299748 and 367110588. For those years the numbers below are what the files add up to, so a lost line still shows.
     sql: |
       WITH published(year, federal, state) AS (VALUES
           (2002, 32703469, 207374637), (2003, 36805859, 215551319), (2004, 41300957, 218098876), (2005, 44355247, 229525854), (2006, 47100781,
-          242785457), (2007, 46433892, 264801609), (2008, 47071391, 280926633), (2009, 55900112, 276153850), (2010, 73967088, 257746984), (2011,
+          242785457), (2007, 46433350, 264548749), (2008, 47071391, 280926633), (2009, 55900112, 276153850), (2010, 73967088, 257746984), (2011,
           73706700, 266249667), (2012, 59532214, 270431959), (2013, 54388642, 273802559), (2014, 52901812, 288836201), (2015, 53307387, 301425772),
-          (2016, 54144067, 318011212), (2017, 55377552, 327082594), (2018, 55322196, 335083644), (2019, 57878962, 350913041), (2020, 57778738,
-          362376969), (2021, 85299748, 367110588), (2022, 119089043, 384004748), (2023, 120325926, 422683696), (2024, 115084579, 450044318))
+          (2016, 54144067, 318011212), (2017, 55377552, 327082594), (2018, 55322196, 335083644), (2019, 57872283, 350912374), (2020, 57778738,
+          362376969), (2021, 85313197, 367137793), (2022, 119089043, 384004748), (2023, 120325926, 422683696), (2024, 115084579, 450044318))
       SELECT p.year || '' AS item, 'federal ' || sum(s.tfedrev) || ' (published ' || p.federal || '), state ' || sum(s.tstrev) || ' (published ' || p.state || ')' AS detail
       FROM published p JOIN fact.school_finance s USING (year) GROUP BY p.year, p.federal, p.state
       HAVING (sum(s.tfedrev), sum(s.tstrev)) IS DISTINCT FROM (p.federal, p.state) ORDER BY 1

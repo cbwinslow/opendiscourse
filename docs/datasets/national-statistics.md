@@ -83,9 +83,12 @@ School finances use `nces_id`, which is the code of the district's boundary (`co
 - **School finances are in thousands of dollars; `v33` is the number of pupils.** The year is the fiscal year: 2024 is the school year 2023-24. `\d+ fact.school_finance` shows every meaning, and
   `inventory/school_finance_columns.csv` also the years. Program names follow the newest guide, so `c14` is Title I also when it was called Chapter 1.
 - **School systems are not only districts.** `government_type` is `5` for an independent system and `0`-`3` for one run by a state, county, city or township. `school_level` `01` is elementary, `02` secondary, `03` both, `04` college, `05` vocational or special, `06` no schools of its own, `07` a service agency. Agencies and
-  districts pay each other, so adding up total revenue, local revenue or total spending counts some money twice; federal and state revenue add up exactly.
+  districts pay each other, so adding up total revenue, local revenue or total spending counts some money twice; federal and state revenue do not have this problem.
+- **Census's school files and its report differ slightly in three years.** Federal and state revenue of all systems equal table 1 of the yearly report
+  for 2002-2024, except 2007 (mostly Illinois), 2019 (Montana, South Carolina) and 2021 (Mississippi, Kansas, Colorado, Indiana). The gap is 0.1% of a
+  national total or less; the tables hold what the files say.
 - **Do not follow a school system by `system_id` across 2022**, when Census changed its numbers. Use `nces_id`; a few systems have a placeholder (`09D0001`) or none. Rivendell, on a state line, is counted in Vermont but lies in New Hampshire.
-- **School flags:** `S` another source (through 2006: state payments added), `A` adjusted by an analyst, `I` imputed, `M` missing, `N` not applicable. **A missing figure is printed as 0**, so check for `M` before reading a zero.
+- **School flags:** `S` another source (through 2006: state payments added), `A` adjusted by an analyst, `I` imputed, `M` missing, `N` not applicable. **A missing figure is mostly printed as 0** (44 lines of 2004 print a point, stored as empty), so check for `M` before reading a zero.
   Census does not explain `P` (1999, some New York cities) and `O` (2006).
 - **Migration: `year` is the second of two filing years**, and `direction` says whether `other_*` is where people came from (`in`) or went to (`out`). A return is about a household; `people` counts its exemptions.
 - **Migration rows overlap: always filter `other_state_fips`.** `01`-`56` are counties, and the county itself means people who stayed. Other codes are groups:

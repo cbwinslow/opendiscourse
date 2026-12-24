@@ -47,6 +47,14 @@ def test_a_line_keeps_the_codes_and_every_figure_under_its_own_name(tmp_path: Pa
     assert (row["v33"], row["totalrev"], row["tcapout"], row["v35"]) == (480, 60, -2, None)  # V35 was asked until 1996
 
 
+def test_a_point_is_a_missing_figure_and_other_text_is_refused(tmp_path: Path) -> None:
+    good = text(2024, line(2024, VERMONT, v33=480)).replace(",480,", ",.,")
+    [(_, row)] = rows("school_finances", written(tmp_path, "elsec24.txt", good), "elsec24.txt", 2024)
+    assert (row["v33"], row["totalrev"]) == (None, 0)
+    with pytest.raises(DamagedFileError, match="not a whole number"):
+        rows("school_finances", written(tmp_path, "elsec24.txt", good.replace(",.,", ",..,")), "elsec24.txt", 2024)
+
+
 def test_sampled_years_keep_the_weight_exactly(tmp_path: Path) -> None:
     system = {"STATE": "04", "ID": "048001001", "NAME": "DE WITT", "FIPS": "05001", "SCHLEV": "3", "NCESID": "", "WEIGHT": "78952", "YRDATIND": "", "YRDATDEP": "93"}
     [(_, row)] = rows("school_finances", written(tmp_path, "elsec93.txt", text(1993, line(1993, system))), "elsec93.txt", 1993)
