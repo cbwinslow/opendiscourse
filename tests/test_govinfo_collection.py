@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import zipfile
 from collections.abc import Iterator
 from io import BytesIO
@@ -254,8 +255,11 @@ class _BillClient(_FakeClient):
 def test_bill_text_needs_its_identity_and_stops_where_bulk_xml_starts() -> None:
     rec = parse_mods(BILL_MODS, TEXT, "BILLS")
     assert (rec.congress, rec.bill_type, rec.bill_number, rec.version_code) == (103, "hr", "99901", "ih")
+    bare = re.sub(rb"<extension>.*</extension>", b"", BILL_MODS)
+    rec = parse_mods(bare.replace(b"103hr99901ih", b"108hr10v1rh"), TEXT, "BILLS")
+    assert (rec.package_id, rec.congress, rec.bill_type, rec.bill_number, rec.version_code) == ("BILLS-108hr10v1rh", 108, "hr", "10", "rh")
     with pytest.raises(ValueError, match="lacks the congress"):
-        parse_mods(BILL_MODS.replace(b"<billNumber>99901</billNumber>", b""), TEXT, "BILLS")
+        parse_mods(bare.replace(b"103hr99901ih", b"103unknown"), TEXT, "BILLS")
     with pytest.raises(ValueError, match="sync-bill-text"):
         GovInfoCollectionConnector(collection="BILLS", year=2013)
 

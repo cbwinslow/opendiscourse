@@ -49,6 +49,8 @@ OUTAGE_THRESHOLD = 10
 MAX_PACKAGES_PER_RUN = 400  # one batch; a whole year is loaded as several batches by backfill()
 MODS_NS = {"m": "http://www.loc.gov/mods/v3"}
 _WS = re.compile(r"\s+")
+#: GovInfo names a bill text by congress, type, number, volume (only when printed in parts) and version.
+_BILL_PACKAGE = re.compile(r"BILLS-(?P<congress>\d+)(?P<docClass>hr|s|hjres|sjres|hconres|sconres|hres|sres)(?P<billNumber>\d+)(?:v\d+)?(?P<billVersion>[a-z]+)")
 _BR = re.compile(r"<br\s*/?>", re.IGNORECASE)
 
 
@@ -98,8 +100,12 @@ def parse_mods(mods: bytes, text: bytes | None, collection: str) -> CollectionRe
     if not package_id.startswith(f"{collection}-"):
         raise ValueError(f"MODS recordIdentifier is not a {collection} package: {package_id!r}")
 
+    named = _BILL_PACKAGE.fullmatch(package_id)
+    from_name = named.groupdict() if named else {}
+
     def ext(tag: str) -> str | None:
-        return _clean(root.findtext(f"m:extension/m:{tag}", namespaces=MODS_NS)) or None
+        # A few records, such as BILLS-108hr10v1rh, leave these out; the package name states them.
+        return _clean(root.findtext(f"m:extension/m:{tag}", namespaces=MODS_NS)) or from_name.get(tag)
 
     def num(value: str | None) -> int | None:
         return int(value) if value and value.isdigit() else None
