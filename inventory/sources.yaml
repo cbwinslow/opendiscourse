@@ -168,7 +168,7 @@ providers:
         identifiers: [HRHHID, HRHHID2, PULINENO, year]
         cadence: annual
         priority: 1
-        notes: Whole national files kept by `research-db download-census`; not loaded yet.
+        notes: Every person record since 2010 in `fact.cps_voting_person` (`research-db load-statistics voting_survey`).
       - id: census.government_finance
         title: Census Government Finance
         access: API and bulk files

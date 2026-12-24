@@ -1,16 +1,16 @@
 source_id: census.cps_voting
-status: loading
+status: active
 coverage:
   vintages: ["2010-2024, every second November; earlier supplements exist but their file address is not confirmed"]
   publisher_limits: "whole nation in every file set; the download refuses a set with a missing part"
 grain: one surveyed person per election
 keys: {person: none, organisation: none, geography: "state only; anonymous, never linked to a named person", time: year, legislation: none}
 entities: [geography]
-size_estimate_gb: 0.6
+size_estimate_gb: 3
 licence_terms: "U.S. government work; terms page not read for this charter (unverified)"
 storage_tier: hot
-ingest: {connector: "census_files.CensusFilesConnector (research-db download-census voting_survey)", endpoint: inventory/census_files.yaml, resume: finished files are kept and partial ones continue, retry: waits as long as the server asks}
+ingest: {connector: "national_statistics.NationalStatisticsConnector (research-db load-statistics voting_survey)", endpoint: inventory/census_files.yaml, resume: finished files are kept and partial ones continue, retry: waits as long as the server asks}
 refresh: {cadence: yearly, freshness_check: a new year in the publisher folder}
-verification: ["every file in the publisher folder is held", "every state present in every year after loading"]
+verification: ["every file in the publisher folder is held", "every state present in every year", "every stored value is compared with its file", "inventory/checks.yaml: voting-survey-turnout"]
 reporting_uses: [turnout by age, race, income and state]
-risks: ["files are kept but not loaded into tables yet"]
+risks: ["people report voting more often than votes are counted", "answers must be weighted with pwsswgt"]

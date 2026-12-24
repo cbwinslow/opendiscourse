@@ -1,5 +1,8 @@
 # Project state and handoff
 
+**Voting survey in tables (2026-12-24).** `load-statistics voting_survey` loads every person record 2010-2024 with every column (migration `b3e8f6d1a472`). The columns come from the
+publisher's layouts in `inventory/cps_voting_layout.csv`; weighted voters equal Census's published totals (check `voting-survey-turnout`).
+
 **Why 18,012 lobbying filings were missing (2026-12-24).** Through 2006 thousands of filings share one posting time, and the Senate's pages overlap where the order has ties: 1999
 returned 31,498 rows, but only 28,467 different filings. `load-senate-lda --full-year` now compares each posting day with the publisher's count and reads the short days again
 in other orders until every filing is held.

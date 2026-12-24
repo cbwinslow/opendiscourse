@@ -342,3 +342,42 @@ def test_population_codes_become_dates_and_ages(tmp_path: Path) -> None:
 def test_population_by_single_age_with_a_byte_order_mark(tmp_path: Path) -> None:
     (table, values), = population(tmp_path, "cc-est2025-syasex-72.csv", ['ï»¿"SUMLEV","STATE","COUNTY","STNAME","CTYNAME","YEAR","AGE","TOT_POP","TOT_MALE","TOT_FEMALE"', '050,72,001,"Puerto Rico","Adjuntas Municipio",7,85,9,5,4', ""], 2025)
     assert (table, values[1:3], str(values[3]), values[5:]) == ("county_population_single_age", ("72", "001"), "2025-07-01", (85, "Adjuntas Municipio", 9, 5, 4))
+
+
+def test_voting_survey_places_codes_and_implied_decimals(tmp_path: Path) -> None:
+    from opendiscourse_research.ingestion.cps_voting import layout
+
+    places = {name: years[2024] for name, years in layout().items() if 2024 in years}
+    line = [" "] * max(last for _, last, _ in places.values())
+    for name, text in {"hrhhid": "000123456789012", "hrhhid2": "00711", "qstnum": "    5", "occurnum": " 1", "gestfips": " 1", "pes1": "-1", "pwsswgt": "  34172275", "pternwa": "      -1"}.items():
+        first, last, _ = places[name]
+        assert len(text) == last - first + 1
+        line[first - 1:last] = text
+    (tmp_path / "nov24pub.dat").write_text("".join(line) + "\n\x1a", encoding="latin-1", newline="")
+    kind = ns.STATISTICS["voting_survey"]
+    member, = ns.published_members(tmp_path / "nov24pub.dat", "nov24pub.dat")
+    (number, (table, values)), = kind.read(member, 2024)
+    row = dict(zip(layout(), values[1:], strict=True))
+    assert (number, table, values[0]) == (1, "cps_voting_person", 2024)
+    assert [row[name] for name in ("hrhhid", "gestfips", "pes1", "pwsswgt", "pternwa", "peage")] == ["000123456789012", 1, -1, Decimal("3417.2275"), -1, None]
+    (tmp_path / "nov24pub.dat").write_text("".join(line)[:-1] + "\n", encoding="latin-1", newline="")
+    with pytest.raises(DamagedFileError, match="characters, expected"):
+        list(kind.read(member, 2024))
+
+
+def test_voting_weights_and_the_other_2010_survey(tmp_path: Path) -> None:
+    path = tmp_path / "nov24rep.dat"
+    path.write_text("    1 2" + "".join(f"{n:>10}" for n in range(161)) + "\n", encoding="latin-1", newline="")
+    kind = ns.STATISTICS["voting_survey"]
+    (_, (table, values)), = kind.read(ns.published_members(path, path.name)[0], 2024)
+    assert (table, values) == ("cps_voting_weight", (2024, 1, 2, tuple(range(161))))
+    assert [kind.wanted(name) for name in ("nov10pub.dat", "nov14rep.dat", "nov10pub_civic.dat", "cps_voting_repwgt_nov24.sas")] == [True, True, False, False]
+
+
+def test_voting_layout_covers_every_character_once() -> None:
+    from opendiscourse_research.ingestion.cps_voting import layout
+
+    for year in range(2010, 2025, 2):
+        places = sorted(years[year][:2] for years in layout().values() if year in years)
+        assert all(before[1] < after[0] for before, after in zip(places, places[1:])), year
+        assert len(places) > 390

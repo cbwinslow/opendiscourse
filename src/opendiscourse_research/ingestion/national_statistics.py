@@ -1,5 +1,5 @@
 """Load the national statistics that ``download-census`` keeps: poverty, health insurance, building permits, house prices,
-the regional accounts, government finances and county population by age.
+the regional accounts, government finances, county population by age and the voting survey.
 
 Each product has one reader that turns its published files into typed rows. Everything else is shared: the files are fetched
 when none are held, the rows go into the database in one transaction, every stored value is compared with the file, and the
@@ -35,6 +35,7 @@ from .census_files import (
 )
 from .connector import BaseConnector, ConnectorContext, run_connector
 from .county_population import check_population, population_file, read_population
+from .cps_voting import check_voting, read_voting, voting_file
 from .government_finance import check_finance, finance_file, read_finance
 
 #: A stored row: table name, then its values after ``file_no`` and ``source_line``.
@@ -326,6 +327,7 @@ STATISTICS: dict[str, Statistics] = {
         finance_file, read_finance, check=check_finance),
     "county_population_by_age": Statistics(
         ("county_population_group", "county_population_single_age", "county_population_age_sex"), population_file, read_population, check=check_population),
+    "voting_survey": Statistics(("cps_voting_person", "cps_voting_weight"), voting_file, read_voting, check=check_voting, national_file=True),
 }
 
 

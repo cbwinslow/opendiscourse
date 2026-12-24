@@ -1,10 +1,19 @@
 dataset: census.cps_voting
-audited_on: '2026-12-23'
+audited_on: '2026-12-24'
 origin: https://www2.census.gov/programs-surveys/cps/datasets/
 capture:
   whole_record: null
-  notes: Whole national files are kept unchanged with checksums. Nothing is in a table yet.
+  notes: Whole national files are kept unchanged with checksums; every row names its file and line.
 fields:
-- name: every column of the November person records
+- name: every column of the November person records, listed in inventory/cps_voting_layout.csv
+  status: typed
+  where: fact.cps_voting_person
+- name: 161 person weights for margins of error (2014, 2016, 2022, 2024)
+  status: typed
+  where: fact.cps_voting_weight
+- name: FILLER positions
   status: not_stored
-  reason: The loader is not written yet. It must load every published column; list each one here then.
+  reason: The publisher leaves them empty or undocumented
+- name: 2010 civic engagement supplement (nov10pub_civic)
+  status: not_stored
+  reason: Another set of questions to the same people with its own layout; the file is kept

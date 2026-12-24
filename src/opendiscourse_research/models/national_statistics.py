@@ -6,6 +6,8 @@ Every row carries ``file_no``, which names its published file in ``fact.statisti
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
@@ -27,6 +29,8 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import UUID as PostgreSQLUUID
 from sqlmodel import SQLModel
+
+from ..ingestion.cps_voting import TEXT_COLUMNS, layout
 
 fact_statistics_file = Table(
     "statistics_file",
@@ -305,4 +309,36 @@ fact_county_population_age_sex = _population(
     *(Column(name, Integer) for name in ("popestimate", "popest_male", "popest_fem")),
     *(Column(f"{age}_{sex}", Integer) for age in _AGES for sex in ("tot", "male", "fem")),
     *(Column(f"median_age_{sex}", Numeric(4, 1)) for sex in ("tot", "male", "fem")),
+)
+
+
+def _voting_columns() -> Iterator[Column]:
+    """One column per published name, in the order of the layout list; its type follows the printed width."""
+    for name, years in layout().items():
+        first, last, decimals = next(iter(years.values()))
+        width = last - first + 1
+        if name in TEXT_COLUMNS:
+            yield Column(name, Text, nullable=False)
+        elif decimals:
+            yield Column(name, Numeric(width, decimals))
+        else:
+            yield Column(name, SmallInteger if width <= 4 else Integer if width <= 9 else BigInteger)
+
+
+#: Census voting survey: one surveyed person. Codes below zero mean "not asked", "refused" and the like.
+fact_cps_voting_person = _statistics(
+    "cps_voting_person",
+    Column("year", SmallInteger, nullable=False),
+    *_voting_columns(),
+    PrimaryKeyConstraint("year", "qstnum", "occurnum"),
+)
+
+#: 161 weights of a person in ten-thousandths, as printed: the first is the full weight, the others are for margins of error.
+fact_cps_voting_weight = _statistics(
+    "cps_voting_weight",
+    Column("year", SmallInteger, nullable=False),
+    Column("qstnum", Integer, nullable=False),
+    Column("occurnum", SmallInteger, nullable=False),
+    Column("weights", ARRAY(Integer), nullable=False),
+    PrimaryKeyConstraint("year", "qstnum", "occurnum"),
 )

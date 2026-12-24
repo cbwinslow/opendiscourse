@@ -18,8 +18,8 @@ official government files (anything else is written up as a question); every loa
 
 ## Tasks
 
-- [ ] 1. Loaders for the national datasets that are downloaded but not loaded: poverty and income (SAIPE), health insurance (SAHIE), building permits,
-      voting survey (CPS), government finances, house prices (FHFA), regional economy (BEA), population by age. *All written except the voting survey.*
+- [x] 1. Loaders for the national datasets that are downloaded but not loaded: poverty and income (SAIPE), health insurance (SAHIE), building permits,
+      voting survey (CPS), government finances, house prices (FHFA), regional economy (BEA), population by age. *All written and checked on a trial database.*
 - [ ] 2. FRED: more official national and state series, full history.
 - [ ] 3. Known gaps: 18,012 lobbying filings, bill text of the 108th Congress, runs marked "running" that ended long ago.
 - [ ] 4. Security warnings: `orjson`, `pillow`.

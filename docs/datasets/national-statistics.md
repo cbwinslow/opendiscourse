@@ -1,6 +1,6 @@
 # National statistics for places
 
-Seven official datasets that describe states, counties, governments, school districts, ZIP areas and census tracts. They share one loader and
+Eight official datasets that describe states, counties, governments, school districts, ZIP areas and census tracts. They share one loader and
 sit next to votes, awards and survey data through the same FIPS codes. Each covers the whole nation and every year published, except the gaps named below.
 
 | Product (`load-statistics` name) | Years | Tables | One row is |
@@ -19,12 +19,14 @@ sit next to votes, awards and survey data through the same FIPS codes. Each cove
 | Population (`county_population_by_age`) | 2000-2025 | `fact.county_population_group` | a county, date and five-year age group, with columns by sex, race and Hispanic origin |
 | | 2010-2025 | `fact.county_population_age_sex` | a county and date, with columns for age groups by sex, and median age |
 | | 2020-2025 | `fact.county_population_single_age` | a county, date and year of age |
+| Voting survey (`voting_survey`) | even years 2010-2024 | `fact.cps_voting_person` | a surveyed person: whether they registered and voted, and about 390 more answers |
+| | 2014, 2016, 2022, 2024 | `fact.cps_voting_weight` | the 161 weights of that person, for margins of error |
 
 - **Load:** `research-db load-statistics building_permits --year 2025`. It downloads the files when none are kept, compares every stored value with them, and saves the
   year only if all match. House prices and regional accounts have one release, `--year 2026`, that holds every year. Population has three: `2010`, `2020` and `2025`.
 - **Newer files:** add `--refresh`. A new release replaces the old rows in one step.
 - **Source of a row:** `file_no` points to `fact.statistics_file`, which names the kept file; `source_line` is the line in it.
-- **Checks:** `statistics-years-complete`, `statistics-match-files`, `permits-add-up`, `government-finances-add-up` and `population-ages-add-up` in `inventory/checks.yaml`.
+- **Checks:** `statistics-years-complete`, `statistics-match-files`, `permits-add-up`, `government-finances-add-up`, `population-ages-add-up` and `voting-survey-turnout` in `inventory/checks.yaml`.
 
 ## Joins
 County: `state_fips || county_fips` equals the five-digit code used elsewhere; `county_fips = '000'` is the state, and `state_fips = '00'` in the poverty table is the nation.
@@ -52,8 +54,15 @@ BEA uses `geo_fips` (`01000` is Alabama, `00000` the nation) and its own codes f
 - **Population dates repeat:** 2010 and 2020 are in two series with different numbers. Filter on `series_end`, and on `estimate_kind` for April 1 (`census`, `base` or `estimate`).
 - **Ages in 2000-2010:** group 0 is under one year and group 1 is ages 1-4. Census's layout document says otherwise, but the files add up only this way; `age_from` and `age_to` are right.
 - **Puerto Rico** has population by age and sex, not by race.
+- **Voting survey: always add up `pwsswgt`, never count rows.** `pes1 = 1` means voted, `pes2 = 1` registered but did not vote. Codes below zero mean not asked, refused or no answer;
+  Census leaves them in the base of its turnout rate. The base is citizens aged 18 and over: `prcitshp BETWEEN 1 AND 4` and `prtage >= 18` (`peage` in 2010).
+- **What people say is not what they did.** More people report voting than votes were counted. The survey covers people at home: no prisons or barracks. It has states, not districts.
+- **Column names are the publisher's**, listed with their positions in `inventory/cps_voting_layout.csv`. Parents' and earnings columns were renamed in 2020 and 2022.
+  `prsjmj` and `prinusyr` replace the misprints `PRSJMS` (2022) and `PRINUYER` (2024).
+- **Weights in `cps_voting_weight` are in ten-thousandths**: divide by 10,000. `weights[1]` is the full weight.
 
 ## Known gaps
+- Voting survey: files before 2010 are not in the publisher's folder we use. The 2010 civic engagement questions, a second survey of the same people, are kept but not loaded.
 - Government finances: no file of each government for 1993, 1994 and 2007-2011 in these folders. A historical archive holds them and is not loaded yet.
 - Chugach and Copper River, Alaska, have no 2010 census count by age: the areas did not exist. Census prints `X`; the value is empty.
 - Census publishes no poverty file for 1994, only states for 1996, and no school districts for 1993, 1996 and 1998.
@@ -63,6 +72,10 @@ BEA uses `geo_fips` (`01000` is Alabama, `00000` the nation) and its own codes f
 
 ## Examples
 ```sql
+-- Reported turnout of adult citizens by state, 2024
+SELECT s.gestfips, round(100 * sum(pwsswgt) FILTER (WHERE pes1 = 1) / sum(pwsswgt), 1) AS voted_pct
+FROM fact.cps_voting_person s WHERE year = 2024 AND prtage >= 18 AND prcitshp BETWEEN 1 AND 4 GROUP BY 1 ORDER BY 2 DESC;
+
 -- Children in poverty and people without insurance, by county, 2024
 SELECT p.name, p.postal, p.poor_0_17_pct, h.uninsured_pct
 FROM fact.poverty_estimate p JOIN fact.health_insurance_estimate h USING (year, state_fips, county_fips)

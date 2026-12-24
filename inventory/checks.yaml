@@ -108,12 +108,14 @@ checks:
         SELECT 'poverty_and_income' AS product, y FROM generate_series(1993, 2025) y WHERE y <> 1994
         UNION ALL SELECT 'health_insurance', generate_series(2005, 2024)
         UNION ALL SELECT 'building_permits', generate_series(1980, 2025)
-        UNION ALL SELECT 'government_finances', y FROM generate_series(1992, 2024) y WHERE y NOT IN (2001, 2003)),
+        UNION ALL SELECT 'government_finances', y FROM generate_series(1992, 2024) y WHERE y NOT IN (2001, 2003)
+        UNION ALL SELECT 'county_population_by_age', unnest(ARRAY[2010, 2020, 2025])),
       states AS (
         SELECT 'poverty_and_income' AS product, year, count(DISTINCT state_fips) AS n FROM fact.poverty_estimate WHERE state_fips <> '00' GROUP BY year
         UNION ALL SELECT 'health_insurance', year, count(DISTINCT state_fips) FROM fact.health_insurance_estimate GROUP BY year
         UNION ALL SELECT 'building_permits', year, count(DISTINCT state_fips) FROM fact.building_permit WHERE level = 'state' AND state_fips <= '56' AND state_fips NOT IN ('43', '52') GROUP BY year
-        UNION ALL SELECT 'government_finances', year, count(DISTINCT state_fips) FROM fact.government_finance_total WHERE state_fips <> '00' GROUP BY year)
+        UNION ALL SELECT 'government_finances', year, count(DISTINCT state_fips) FROM fact.government_finance_total WHERE state_fips <> '00' GROUP BY year
+        UNION ALL SELECT 'county_population_by_age', series_end, count(DISTINCT state_fips) FROM fact.county_population_group GROUP BY series_end)
       SELECT e.product || ' ' || e.y AS item, CASE WHEN s.n IS NULL THEN 'not loaded' ELSE s.n || ' states' END AS detail
       FROM expected e LEFT JOIN states s ON s.product = e.product AND s.year = e.y
       WHERE EXISTS (SELECT 1 FROM fact.statistics_file f WHERE f.product = e.product) AND coalesce(s.n, 0) < 51 ORDER BY 1
@@ -131,7 +133,8 @@ checks:
         UNION ALL SELECT file_no, count(*) FROM fact.government_finance_total GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.government_finance_county GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.government_finance_county_area GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.county_population_group GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.county_population_single_age GROUP BY 1
-        UNION ALL SELECT file_no, count(*) FROM fact.county_population_age_sex GROUP BY 1)
+        UNION ALL SELECT file_no, count(*) FROM fact.county_population_age_sex GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.cps_voting_person GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.cps_voting_weight GROUP BY 1)
       SELECT f.product || ' ' || f.member AS item, coalesce(sum(h.n), 0) || ' rows held, ' || f.row_count || ' compared' AS detail
       FROM fact.statistics_file f LEFT JOIN held h USING (file_no) GROUP BY f.file_no HAVING coalesce(sum(h.n), 0) <> f.row_count
   - id: permits-add-up
@@ -141,6 +144,20 @@ checks:
       SELECT year || '' AS item, 'states ' || sum(one_unit_homes) FILTER (WHERE state_fips <= '56' AND state_fips NOT IN ('43', '52')) || ', published ' || max(one_unit_homes) FILTER (WHERE state_fips = 'US') AS detail
       FROM fact.building_permit WHERE level = 'state' GROUP BY year
       HAVING abs(sum(one_unit_homes) FILTER (WHERE state_fips <= '56' AND state_fips NOT IN ('43', '52')) - max(one_unit_homes) FILTER (WHERE state_fips = 'US')) > 0 ORDER BY 1
+  - id: voting-survey-turnout
+    dataset: census.cps_voting
+    title: Weighted adult citizens, registered people and voters equal the Census Bureau's published totals (P20 table 1, in thousands)
+    slow: true
+    sql: |
+      WITH published (year, citizens, registered, voted) AS (VALUES
+        (2010, 210800, 137263, 95987), (2012, 215081, 153157, 132948), (2014, 219941, 142166, 92251), (2016, 224059, 157596, 137537),
+        (2018, 228832, 153066, 122281), (2020, 231593, 168308, 154628), (2022, 233546, 161422, 121916), (2024, 236138, 173854, 154308)),
+      own AS (
+        SELECT year, round(sum(pwsswgt) / 1000) AS citizens, round(sum(pwsswgt) FILTER (WHERE pes1 = 1 OR pes2 = 1) / 1000) AS registered,
+               round(sum(pwsswgt) FILTER (WHERE pes1 = 1) / 1000) AS voted
+        FROM fact.cps_voting_person WHERE coalesce(prtage, peage) >= 18 AND prcitshp BETWEEN 1 AND 4 GROUP BY year)
+      SELECT p.year::text AS item, 'stored ' || concat_ws('/', o.citizens, o.registered, o.voted) || ', published ' || concat_ws('/', p.citizens, p.registered, p.voted) AS detail
+      FROM published p LEFT JOIN own o USING (year) WHERE EXISTS (SELECT 1 FROM own) AND (o.citizens, o.registered, o.voted) IS DISTINCT FROM (p.citizens, p.registered, p.voted) ORDER BY 1
   - id: population-ages-add-up
     dataset: census.population_estimates
     title: The age groups, and the single ages, of every county and date add up to its published total population
