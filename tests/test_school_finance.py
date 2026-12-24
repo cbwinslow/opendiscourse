@@ -6,8 +6,10 @@ from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
 
-import openpyxl
 import pytest
+
+pytest.importorskip("openpyxl", reason="needs the ingest extra")
+import openpyxl
 
 from opendiscourse_research.files import DamagedFileError
 from opendiscourse_research.ingestion import school_finance as school

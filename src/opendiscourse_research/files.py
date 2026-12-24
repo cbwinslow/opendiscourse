@@ -82,7 +82,10 @@ def members(path: Path, wanted: Callable[[str], bool] | str | tuple[str, ...] = 
         keep = wanted
     else:
         endings = tuple(end.lower() for end in ((wanted,) if isinstance(wanted, str) else wanted))
-        keep = lambda name: name.lower().endswith(endings)
+
+        def keep(name: str) -> bool:
+            return name.lower().endswith(endings)
+
     if _kind(path) != "zip":
         name = path.name.removesuffix(".gz")
         return [Member(path, name, None if path.suffix == ".gz" else path.stat().st_size)] if keep(name) else []
