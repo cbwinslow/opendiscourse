@@ -52,6 +52,7 @@ from ..repositories.compression import (
     compress_range,
     is_compressed,
     prepare,
+    write_direct,
 )
 from ..spans import traced
 from .connector import BaseConnector, ConnectorContext
@@ -61,7 +62,7 @@ FREE_SPACE_FLOOR = 300 * GiB
 MATRIX = "2020-dhc-table-matrix.xlsx"
 FACTS_2010 = PROJECT_ROOT / "inventory" / "census_2010.yaml"
 #: One table is one compressed range, so the uncompressed copy never holds more than one table.
-VALUES = Layout("fact", "decennial_value", "table_key", 1, "table_key", "area_no")
+VALUES = Layout("fact", "decennial_value", "table_key", 1, "table_key", "area_no", direct=True)
 #: File code to state number; 0 is the national file.
 _CODES = """
     al:01 ak:02 az:04 ar:05 ca:06 co:08 ct:09 de:10 dc:11 fl:12 ga:13 hi:15 id:16 il:17 in:18 ia:19 ks:20 ky:21 la:22 me:23 md:24 ma:25 mi:26
@@ -480,6 +481,7 @@ class DecennialAreasConnector(BaseConnector):
         cells = ", ".join(f"CASE {c} WHEN '.' THEN 'NULL' ELSE coalesce({c}, '') END" for c in table.columns)
         db.execute(f"COPY (SELECT {table.key}, area_no, '{{' || concat_ws(',', {cells}) || '}}' FROM part WHERE twin IS NULL ORDER BY area_no) "
                    f"TO '{path}' (FORMAT csv, HEADER false, DELIMITER '|', QUOTE '', ESCAPE '')")
+        write_direct(conn, VALUES)
         self._copy_in(conn, "COPY fact.decennial_value (table_key, area_no, figures) FROM STDIN (DELIMITER '|')", path)
         compress_range(conn, VALUES, table.key)
         self._copy_out(conn, "COPY (SELECT concat_ws('|', a.geoid, array_to_string(v.figures, '|', '.')) FROM fact.decennial_value v "

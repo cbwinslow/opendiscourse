@@ -174,6 +174,18 @@ def test_reruns_continue_reload_and_replace(database: bool, tmp_path: Path) -> N
 
 
 @pytest.mark.db
+def test_figures_are_written_compressed_at_once(database: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The unique key would silently prevent it, so only an ordinary table keeps the key."""
+    _package(tmp_path / "in")
+    monkeypatch.setattr(da, "compress_range", lambda *_: None)
+    assert _load()["tables_loaded"] == 4
+    assert _rows("SELECT count(*) FROM pg_constraint WHERE conrelid = 'fact.decennial_value'::regclass AND contype = 'p'") == [(0 if database else 1,)]
+    if database:
+        assert _rows("SELECT count(*) FROM timescaledb_information.chunks WHERE is_compressed AND hypertable_name = 'decennial_value'") == [(4,)]
+        assert _rows("SHOW timescaledb.enable_direct_compress_copy") == [("off",)]  # only the loader's own transactions
+
+
+@pytest.mark.db
 def test_a_difference_undoes_only_its_table(database: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _package(tmp_path / "in")
     real = da.compress_range
