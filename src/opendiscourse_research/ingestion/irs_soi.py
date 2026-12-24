@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import csv
 import re
-import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +25,7 @@ from ..artifact_storage import retained_path
 from ..capacity import GiB, RemoteObject, storage_preview
 from ..config import settings
 from ..db import connect
+from ..files import members
 from ..providers import irs_soi as provider
 from ..repositories import irs_soi as repo
 from ..repositories.artifacts import get_current_artifact
@@ -45,8 +45,11 @@ class SoiError(ValueError):
 
 def guide_congress(path: Path) -> int:
     """The Congress the IRS guide says its district boundaries are based on."""
-    with zipfile.ZipFile(path) as archive:
-        xml = archive.read("word/document.xml").decode("utf-8", "ignore")
+    found = members(path, "word/document.xml")
+    if len(found) != 1:
+        raise SoiError(f"{path.name}: the IRS guide is not a Word document")
+    with found[0].open() as raw:
+        xml = raw.read().decode("utf-8", "ignore")
     text = re.sub(r"\s+", "", re.sub(r"<[^>]+>", "", xml))  # the guide splits digits across runs
     match = re.search(r"boundariesarebasedonthe(\d+)(?:st|nd|rd|th)Congress", text)
     if not match:

@@ -77,8 +77,12 @@ def _kind(path: Path) -> str:
 
 
 def members(path: Path, wanted: Callable[[str], bool] | str | tuple[str, ...] = "") -> list[Member]:
-    """Files in ``path`` whose name ends with ``wanted`` (or satisfies it), in archive order."""
-    keep = wanted if callable(wanted) else (lambda name: name.lower().endswith(wanted))
+    """Files in ``path`` whose name ends with ``wanted`` in any case (or satisfies it), in archive order."""
+    if callable(wanted):
+        keep = wanted
+    else:
+        endings = tuple(end.lower() for end in ((wanted,) if isinstance(wanted, str) else wanted))
+        keep = lambda name: name.lower().endswith(endings)
     if _kind(path) != "zip":
         name = path.name.removesuffix(".gz")
         return [Member(path, name, None if path.suffix == ".gz" else path.stat().st_size)] if keep(name) else []

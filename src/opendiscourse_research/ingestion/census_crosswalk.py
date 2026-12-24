@@ -20,7 +20,6 @@ from __future__ import annotations
 import csv
 import io
 import json
-import zipfile
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from functools import cache
@@ -32,6 +31,7 @@ import yaml
 from ..capacity import GiB, remote_size, storage_preview
 from ..config import settings
 from ..db import connect
+from ..files import members
 from ..providers.census import census_directory_links
 from ..repositories.artifacts import require_current_artifact
 from .base import IngestionRun, client
@@ -327,7 +327,8 @@ def _stage_relationship(conn: Any, item: dict[str, Any], artifact: dict[str, Any
 
 def _stage_block_assignment(conn: Any, item: dict[str, Any], artifact: dict[str, Any]) -> int:
     staged = 0
-    with zipfile.ZipFile(artifact["local_path"]) as archive, archive.open(item["member"]) as raw, conn.cursor() as cur:
+    [member] = members(Path(artifact["local_path"]), lambda name: name == item["member"])
+    with member.open() as raw, conn.cursor() as cur:
         cur.execute("DELETE FROM stage.census_block_assignment WHERE artifact_id = %s", (artifact["artifact_id"],))
         lines = iter(io.TextIOWrapper(raw, encoding="utf-8"))
         with cur.copy(

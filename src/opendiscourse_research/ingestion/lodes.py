@@ -19,10 +19,10 @@ no 2024 boundary, or a duplicate block row fails the load.
 from __future__ import annotations
 
 import csv
-import gzip
 import io
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +32,7 @@ from ..artifact_storage import retained_path
 from ..capacity import GiB, RemoteObject, storage_preview
 from ..config import settings
 from ..db import connect
+from ..files import members
 from ..providers import lodes as provider
 from ..repositories import cvap as geo_repo
 from ..repositories import lodes as repo
@@ -54,19 +55,23 @@ class LodesError(ValueError):
     """A LODES file does not match its documented shape."""
 
 
-def read_gz(path: Path) -> csv.DictReader:
-    """CSV reader over a gzip file."""
-    return csv.DictReader(io.TextIOWrapper(gzip.open(path), encoding="utf-8", newline=""))
+@contextmanager
+def read_gz(path: Path) -> Iterator[csv.DictReader]:
+    """CSV reader over a gzip file; a file that is cut short fails instead of ending early."""
+    [member] = members(path)
+    with member.open() as raw:
+        yield csv.DictReader(io.TextIOWrapper(raw, encoding="utf-8", newline=""))
 
 
 def read_crosswalk(path: Path) -> dict[str, str]:
     """Map 2020 block id to the 119th-Congress district id (``stcd119``)."""
     blocks: dict[str, str] = {}
-    for row in read_gz(path):
-        block, district = row["tabblk2020"], row["stcd119"]
-        if block in blocks:
-            raise LodesError(f"duplicate crosswalk block {block}")
-        blocks[block] = district
+    with read_gz(path) as reader:
+        for row in reader:
+            block, district = row["tabblk2020"], row["stcd119"]
+            if block in blocks:
+                raise LodesError(f"duplicate crosswalk block {block}")
+            blocks[block] = district
     if not blocks:
         raise LodesError("empty crosswalk")
     return blocks
@@ -76,41 +81,41 @@ def aggregate_area(path: Path, key: str, blocks: dict[str, str]) -> dict[tuple[s
     """Sum a WAC/RAC file to ``(district, measure) -> [jobs, blocks with a non-zero count for that measure]``."""
     totals: dict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0])
     seen: set[str] = set()
-    reader = read_gz(path)
-    measures = [c for c in (reader.fieldnames or []) if c not in (key, "createdate")]
-    if "C000" not in measures:
-        raise LodesError(f"{path.name}: no C000 total column")
-    for row in reader:
-        block = row[key]
-        if block in seen:
-            raise LodesError(f"{path.name}: duplicate block {block}")
-        seen.add(block)
-        if block not in blocks:
-            raise LodesError(f"{path.name}: block {block} is not in the crosswalk")
-        district = blocks[block]
-        for measure in measures:
-            value = int(row[measure])
-            if value < 0:
-                raise LodesError(f"{path.name}: negative count")
-            cell = totals[(district, measure)]
-            cell[0] += value
-            if value > 0:
-                cell[1] += 1  # blocks with a non-zero count for this measure
+    with read_gz(path) as reader:
+        measures = [c for c in (reader.fieldnames or []) if c not in (key, "createdate")]
+        if "C000" not in measures:
+            raise LodesError(f"{path.name}: no C000 total column")
+        for row in reader:
+            block = row[key]
+            if block in seen:
+                raise LodesError(f"{path.name}: duplicate block {block}")
+            seen.add(block)
+            if block not in blocks:
+                raise LodesError(f"{path.name}: block {block} is not in the crosswalk")
+            district = blocks[block]
+            for measure in measures:
+                value = int(row[measure])
+                if value < 0:
+                    raise LodesError(f"{path.name}: negative count")
+                cell = totals[(district, measure)]
+                cell[0] += value
+                if value > 0:
+                    cell[1] += 1  # blocks with a non-zero count for this measure
     return totals
 
 
 def aggregate_od(path: Path, blocks: dict[str, str]) -> dict[tuple[str, str, str], int]:
     """Sum the OD file to ``(home district, work district, measure) -> jobs``."""
     flows: dict[tuple[str, str, str], int] = defaultdict(int)
-    reader = read_gz(path)
-    measures = [c for c in (reader.fieldnames or []) if c not in ("w_geocode", "h_geocode", "createdate")]
-    for row in reader:
-        for side in ("w_geocode", "h_geocode"):
-            if row[side] not in blocks:
-                raise LodesError(f"{path.name}: block {row[side]} is not in the crosswalk")
-        home, work = blocks[row["h_geocode"]], blocks[row["w_geocode"]]
-        for measure in measures:
-            flows[(home, work, measure)] += int(row[measure])
+    with read_gz(path) as reader:
+        measures = [c for c in (reader.fieldnames or []) if c not in ("w_geocode", "h_geocode", "createdate")]
+        for row in reader:
+            for side in ("w_geocode", "h_geocode"):
+                if row[side] not in blocks:
+                    raise LodesError(f"{path.name}: block {row[side]} is not in the crosswalk")
+            home, work = blocks[row["h_geocode"]], blocks[row["w_geocode"]]
+            for measure in measures:
+                flows[(home, work, measure)] += int(row[measure])
     return flows
 
 

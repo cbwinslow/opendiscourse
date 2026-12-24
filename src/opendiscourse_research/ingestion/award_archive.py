@@ -12,7 +12,6 @@ from __future__ import annotations
 import csv
 import io
 import shutil
-import zipfile
 from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
@@ -24,6 +23,7 @@ from ..artifact_storage import retained_path
 from ..capacity import GiB, RemoteObject, storage_preview
 from ..config import settings
 from ..db import connect
+from ..files import Member, members
 from ..providers import usaspending_archive as provider
 from ..providers.usaspending_geography import AWARD_GROUPS
 from ..repositories import federal_award_year as repo
@@ -83,8 +83,8 @@ def _group_sql(family: str) -> str:
     return f"CASE {cases} ELSE 'unspecified' END"  # the publisher files some rows with type -1
 
 
-def _header(zipped: zipfile.ZipFile, member: str) -> list[str]:
-    with zipped.open(member) as source:
+def _header(member: Member) -> list[str]:
+    with member.open() as source:
         return next(csv.reader(io.TextIOWrapper(source, "utf-8-sig", newline="")))
 
 
@@ -138,29 +138,26 @@ def summarise(archive: Path, family: str, work: Path, *, report: Callable[[str],
         db.execute("SET threads = 3")
         db.execute("SET preserve_insertion_order = false")
         db.execute(f"SET temp_directory = '{work / 'spill'}'")
-        with zipfile.ZipFile(archive) as zipped:
-            members = sorted(m for m in zipped.namelist() if m.endswith(".csv"))
-            if not members:
-                raise ValueError(f"{archive.name} holds no CSV files")
-            header = _header(zipped, members[0])
-            changed = fields.classify(header, family, set(names.values()))
-            if changed["gone"]:
-                raise ValueError(f"{archive.name}: the publisher no longer provides {', '.join(changed['gone'])}; update award_fields.py")
-            if changed["new"]:
-                report(f"new columns not stored yet: {', '.join(changed['new'])}")
-            selection = _selection(family, header)
-            for number, member in enumerate(members):
-                report(f"reading {member} ({number + 1} of {len(members)})")
-                part = work / "part.csv"
-                with zipped.open(member) as source, part.open("wb") as out:
-                    shutil.copyfileobj(source, out, 1 << 20)
-                start = "CREATE TABLE txn AS" if number == 0 else "INSERT INTO txn BY NAME"
-                db.execute(
-                    f"{start} SELECT {selection} FROM read_csv(?, all_varchar = true, header = true, delim = ',', "
-                    "quote = '\"', escape = '\"', max_line_size = 10000000)",
-                    [str(part)],
-                )
-                part.unlink()
+        parts = sorted(members(archive, lambda name: name.endswith(".csv")), key=lambda member: member.name)
+        if not parts:
+            raise ValueError(f"{archive.name} holds no CSV files")
+        header = _header(parts[0])
+        changed = fields.classify(header, family, set(names.values()))
+        if changed["gone"]:
+            raise ValueError(f"{archive.name}: the publisher no longer provides {', '.join(changed['gone'])}; update award_fields.py")
+        if changed["new"]:
+            report(f"new columns not stored yet: {', '.join(changed['new'])}")
+        selection = _selection(family, header)
+        for number, member in enumerate(parts):
+            report(f"reading {member.name} ({number + 1} of {len(parts)})")
+            part = member.copy_to(work / "part.csv")
+            start = "CREATE TABLE txn AS" if number == 0 else "INSERT INTO txn BY NAME"
+            db.execute(
+                f"{start} SELECT {selection} FROM read_csv(?, all_varchar = true, header = true, delim = ',', "
+                "quote = '\"', escape = '\"', max_line_size = 10000000)",
+                [str(part)],
+            )
+            part.unlink()
         checks = db.execute(
             "SELECT count(*), count(DISTINCT txn), count(*) FILTER (award_key IS NULL), sum(amount::DECIMAL(20,2)) FROM txn"
         ).fetchone()

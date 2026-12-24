@@ -26,7 +26,7 @@ official government files (anything else is written up as a question); every loa
 - [x] 5. `check-data` in the daily monitor, slow checks weekly; award totals for 2008-2011 and 2021 as checks. *USAspending's search has no 2007.*
 - [x] 6. A guide for every loaded dataset, and an index page that links them. *Ten guides added; example queries were run live. Three small sources have none yet.*
 - [x] 7. Donors page reads PostgreSQL and shows totals with and without memo rows. *Merge after the full load.*
-- [ ] 8. Loaders onto `files.py`, one at a time.
+- [x] 8. Loaders onto `files.py`: six moved (LODES, voting-age citizens, IRS districts, block assignments, award archives, column check). *The rest write archives, or read thousands of small XML files from one open archive, which the shared reader would reopen each time.*
 - [ ] 9. New official sources, by value: county jobs and pay (QCEW, *written*), IRS migration and county income (*written*), FEC official election results (*written*), school districts (*written: finances 1987-2024*), finances of each government 1967-2012 (*written*).
 - [ ] 9a. Presidential nominations (1981 on) and treaties (1949 on) from Congress.gov, linked to the Senate votes by number. *Written and tested; the full load needs about 12 hours of requests.*
 - [ ] 9c. Amendments of 1981-2002: none are held before the 108th Congress, although Congress.gov lists them back to the 97th. *Written and tested; loads after the older bills.*

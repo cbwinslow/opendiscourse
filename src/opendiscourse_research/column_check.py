@@ -8,16 +8,16 @@ Nothing is downloaded or changed.
 from __future__ import annotations
 
 import csv
-import gzip
 import io
 import re
-import zipfile
 from collections.abc import Iterable, Iterator
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
 from psycopg import Connection
+
+from .files import DamagedFileError, members
 
 TABLES = (".csv", ".txt", ".dat", ".tsv")
 _DATE = re.compile(r"(?<!\d)(?:19|20)\d{2}-?\d{2}-?\d{2}(?!\d)")
@@ -57,18 +57,13 @@ def _line(raw: Any) -> str:
 
 def first_lines(path: Path) -> Iterator[tuple[str, str]]:
     """The first line of every table in a file; a zip may hold several."""
-    lower = path.name.lower()
-    if lower.endswith(".zip"):
-        with zipfile.ZipFile(path) as archive:
-            for member in archive.namelist():
-                if member.lower().endswith(TABLES) and "readme" not in member.lower():
-                    with archive.open(member) as raw:
-                        yield member, _line(raw)
-    elif lower.endswith(".gz"):
-        with gzip.open(path) as raw:
-            yield "", _line(raw)
+    if path.name.lower().endswith(".zip"):
+        tables = members(path, lambda name: name.lower().endswith(TABLES) and "readme" not in name.lower())
+        for member in tables:
+            with member.open() as raw:
+                yield member.name, _line(raw)
     else:
-        with path.open("rb") as raw:
+        with members(path)[0].open() as raw:
             yield "", _line(raw)
 
 
@@ -96,7 +91,7 @@ def compare(files: Iterable[dict[str, Any]], *, history: bool = False) -> dict[s
                 part, _ = family(member, year)
                 families.setdefault((row["dataset_id"], key, part), []).append((year, row["artifact_version"] or 0, row["artifact_key"], columns(line)))
                 checked += 1
-        except (OSError, zipfile.BadZipFile, RuntimeError, csv.Error) as exc:
+        except (OSError, DamagedFileError, RuntimeError, csv.Error) as exc:
             problems.append(f"{row['dataset_id']} {row['artifact_key']}: {type(exc).__name__}: {exc}")
     changes = []
     for (dataset, _, part), seen in sorted(families.items()):

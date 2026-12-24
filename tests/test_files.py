@@ -99,3 +99,12 @@ def test_fixed_width_rows_keep_leading_zeros_and_refuse_short_lines(tmp_path):
     path.write_bytes(b"01A\n")
     with pytest.raises(files.DamagedFileError, match="line 1"):
         list(files.fixed_width_rows(member, layout))
+
+
+def test_an_ending_matches_in_any_case(tmp_path):
+    path = tmp_path / "a.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("CD.csv", "a")
+        archive.writestr("notes.TXT", "b")
+    assert [m.name for m in files.members(path, "CD.csv")] == ["CD.csv"]
+    assert [m.name for m in files.members(path, (".CSV", ".txt"))] == ["CD.csv", "notes.TXT"]
