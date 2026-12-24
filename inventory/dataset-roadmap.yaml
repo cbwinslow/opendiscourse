@@ -323,13 +323,15 @@ datasets:
     connector: ingestion/irs_soi.py (tax year 2023, 118th-Congress districts, not linked to 119th boundaries)
     notes: Verified 2026-12-18 - IRS lists tax years 2017-2023; the 2023 guide says districts are based on the 118th Congress, so a 118th boundary vintage is needed before joining to district marts.
   - id: irs.soi_county
+    existing: irs.soi_county
     priority: P1
     stage: 7
     native: [county]
     rule: weighted_crosswalk
     gate: slice_proven
-    status: planned
-    verified: false
+    status: loading
+    verified: true
+    connector: ingestion/county_income.py (tax years 1989-2023; metro-area files not loaded)
   - id: irs.soi_zip
     priority: P1
     stage: 7
@@ -340,13 +342,15 @@ datasets:
     verified: false
     notes: Postal ZIP, labelled approximation.
   - id: irs.migration
+    existing: irs.migration
     priority: P1
     stage: 7
     native: [county, state]
     rule: context_only
     gate: slice_proven
-    status: planned
-    verified: false
+    status: loading
+    verified: true
+    connector: ingestion/county_migration.py (county files 1991-2024; state files not loaded)
   - id: census.lehd_lodes
     priority: P1
     stage: 8
@@ -383,8 +387,8 @@ datasets:
     native: [county, state, cbsa]
     rule: weighted_crosswalk
     gate: slice_proven
-    status: planned
-    notes: Nothing loaded.
+    status: partial
+    notes: Yearly averages 1990-2025 have a loader (load-statistics jobs_and_wages); quarterly files are not loaded.
   - id: bea.regional
     existing: bea.regional
     priority: P1

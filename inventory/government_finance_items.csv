@@ -1,0 +1,658 @@
+item_code,title,documented_in
+19A,LTD Beg O/S Water Utilities,1993
+19B,LTD Beg O/S Electric Utils,1993
+19C,LTD Beg O/S Gas Utilities,1993
+19D,LTD Beg O/S Transit Utils,1993
+19H,LTD Beg O/S Educ NEC,1993
+19T,Beg LTD O/S-NG-public debt for private purpose,2017
+19U,Beg LT Debt O/S NEC,2024
+19X,LTD Beg O/S NEC,1993
+21A,LTD ISS-FFC-Water Utilities,1993
+21B,LTD ISS-FFC-Electric Utilities,1993
+21C,LTD ISS-FFC Gas Utilities,1993
+21D,LTD ISS-FFC-Tran Utilities,1993
+21F,LTD-ISS-FFC-Elem Sec Educ,1993
+21G,LTD ISS-FFC-Higher Educ,1993
+21X,LTD ISS-FFC-Other NEC,1993
+24A,LTD ISS-NG-Water Utilities,1993
+24B,LTD ISS-NG-Electric Utilities,1993
+24C,LTD ISS-NG-Gas Utilities,1993
+24D,LTD ISS-NG-Transit Utilities,1993
+24F,LTD ISS-NG-Elem Sec Educ,1993
+24G,LTD ISS-NG-Higher Educ,1993
+24T,LTD Iss-NG-public debt for private purpose,2017
+24X,LTD ISS-NG-Other NEC,1993
+29A,LTD ISS-Unsp-Water Utilities,1993
+29B,LTD ISS-Unsp-Electric Utils,1993
+29C,LTD ISS-Unsp-Gas Utilities,1993
+29D,LTD ISS-Unsp-Transit Utils,1993
+29F,LTD ISS-Unsp-Elem Sec Educ,1993
+29G,LTD ISS-Unsp-Higher Education,1993
+29U,LTD ISS-Unsp-Other NEC,2024
+29X,LTD ISS-Unsp-Other NEC,1993
+31A,LTD Ret-FFC-Water Utilities,1993
+31B,LTD Ret-FFC-Electric Utils,1993
+31C,LTD Ret-FFC-Gas Utilities,1993
+31D,LTD Ret-FFC-Transit Utilities,1993
+31F,LTD Ret-FFC-Elem Sec Educ,1993
+31G,LTD Ret-FFC-Higher Educ,1993
+31X,LTD Ret-FFC-Other NEC,1993
+34A,LTD Ret-NG-Water Utilities,1993
+34B,LTD Ret-NG-Electric Utilities,1993
+34C,LTD Ret-NG-Gas Utilities,1993
+34D,LTD Ret-NG-Transit Utilities,1993
+34F,LTD Ret-NG-Elem Sec Educ,1993
+34G,LTD Ret-NG-Higher Educ,1993
+34T,LTD Ret-NG-public debt for private purpose,2017
+34X,LTD Ret-NG-Other NEC,1993
+39A,LTD Ret-Unsp-Water Utilities,1993
+39B,LTD Ret-Unsp-Electric Utils,1993
+39C,LTD Ret-Unsp-Gas Utilities,1993
+39D,LTD Ret-Unsp-Transit Utils,1993
+39F,LTD Ret-Unsp-Elem Sec Educ,1993
+39G,LTD Ret-Unsp-Higher Education,1993
+39U,LTD Ret-Unsp-Other NEC,2024
+39X,LTD Ret-Unsp-Other NEC,1993
+41A,LT Dbt O/S-FFC-Water Utils,1993
+41B,LT Dbt O/S-FFC-Electric Utils,1993
+41C,LT Debt O/S-FFC-Gas Utilties,1993
+41D,LT Dbt O/S-FFC-Transit Utils,1993
+41F,LT Dbt O/S-FFC-Elem Sec Educ,1993
+41G,LT Dbt O/S-FFC-Higher Educ,1993
+41X,LT Debt O/S-FFC-Other NEC,1993
+44A,LT Dbt O/S-NG-Water Utilities,1993
+44B,LT Dbt O/S-NG-Electric Utils,1993
+44C,LT Dbt O/S-NG-Gas Utilities,1993
+44D,LTD O/S-NG-Transit Utils,1993
+44F,LT Dbt O/S-NG-Elem Sec Educ,1993
+44G,LT Dbt O/S-NG-Higher Educ,1993
+44T,LT Dbt O/S-NG-Industrial Rev,2017
+44X,LT Debt O/S-NG-Other NEC,1993
+49U,LTD Debt O/S-Unsp-Other NEC,2024
+52T,LTD Refunded-Issued,1993
+53T,LTD Refunded-Retired,1993
+61V,Short Term Debt O/S-Beginning,2024
+64V,Short Term Debt O/S-End of FY,2024
+65V,Short term Debt 64V Subcode- Hi Ed,1993
+66V,Short term Debt 64V Subcode- El Sec,1993
+71W,LTD Offsets-FFC,1993
+74W,LTD Offsets-NonGuar,1993
+A01,Air Transportation Charges,2024
+A03,Misc Comrcial Act NEC Charges,2024
+A07,Chgs-A10 Subcode-Tuition Fees,1993
+A08,Chgs-A10 Subcode-Transp Fees,1993
+A09,Elem Sec Ed Sch Lunch Charges,2024
+A10,Elem Sec Educ Tuition and Transportation Charges,2024
+A11,Chgs-A12 Subcode-Textbk Sales/Rnt,1993
+A12,Elem Sec Educ NEC Charges,2024
+A13,Chgs-A12 Subcode-Student Activity,1993
+A15,Chgs-A10 Subcode-Undistr-Stu Fees,1993
+A16,Higher Educ Auxiliary Charges,2024
+A18,Higher Educ Tuition Charges,2024
+A20,Chgs-A12 Subcode-Other Sales/Srvc,1993
+A21,Education Other State Charges NEC,2024
+A36,Hospital Charges,2024
+A44,Regular Highway Charges,2024
+A45,Toll Highway Charges,2024
+A50,Housing & Comm Dev Charges,2024
+A54,Chgs-Nat Res Agric,1993
+A56,Chgs-Nat Res Forestry,1993
+A59,Nat Resources NEC Charges,2024
+A60,Parking Facilities Charges,2024
+A61,Parks & Recreation Charges,2024
+A80,Sewerage Charges,2024
+A81,Solid Waste Charges,2024
+A87,Water Trans & Terminal Charges,2024
+A89,All Other NEC Charges,2024
+A90,Liquor Stores Revenue,2024
+A91,Water Utilities Revenue,2024
+A92,Electric Utilities Revenue,2024
+A93,Gas Utilities Revenue,2024
+A94,Transit Utilities Revenue,2024
+B01,Federal IG Air Transportation,2024
+B10,Fed IG-B21 Subcd-Dir Fed-ES-Impact,1993
+B11,Fed IG-B21 Subcd-Dir Fed-ES-Biling,1993
+B12,Fed IG-B21 Subcd-Dir Fed-ES-Indian,1993
+B13,Fed IG-B21 Subcd-Dir Fed-ES-Other,1993
+B21,Federal IG Education,2024
+B22,Federal IG Emp Security Admin 1/,2017
+B23,Fed IG-Rev on behalf of school,1993
+B25,Fed IG-B21 Subcode-Dir Fed-High Ed,1993
+B30,Federal IG General Support,2024
+B42,Federal IG Health & Hospitals,2024
+B46,Federal IG Highways,2024
+B50,Fed IG Housing & Comm Dev,2024
+B54,Fed IG-Agriculture,1993
+B59,Fed IG Other Natural Resources,2024
+B79,Fed IG Public Welfare,2024
+B80,Federal IG Sewerage,2024
+B89,Federal IG Other,2024
+B91,Federal IG Water Utilities,2017
+B92,Federal IG Electric Utilities,2017
+B93,Federal IG Gas Utilities,2017
+B94,Federal IG Transit Utilities,2017
+C01,State IG-C21 Subcode-St IG-Gen Formul,1993
+C04,State IG-C21 Subcode-St IG-Staff Impr,1993
+C05,State IG-C21 Subcode-St IG-Staff Impr,1993
+C06,State IG-C21 Subcode-St IG-Comp/Basic,1993
+C07,State IG-C21 Subcode-St IG-Biling Ed,1993
+C08,State IG-C21 Subcode-St IG-Gifted/Tal,1993
+C09,State IG-C21 Subcode-St IG-Voc Educ,1993
+C10,State IG-C21 Subcode-Sch Lunch,1993
+C11,State IG C21 Subcode-Cap/Debt,1993
+C12,State IG C21 Subcode-Trans,1993
+C13,State IG C21 Subcode-Other,1993
+C14,State IG C21 Subcode-Fed-Chpt 1,1993
+C15,State IG C21 Subcode-Fed-Disable Child,1993
+C16,State IG C21 Subcode-Fed-Math & Sci,1993
+C17,State IG C21 Subcode-Fed-Drug Free Sch,1993
+C18,State IG C21 Subcode-Fed-Chpt 2 Block,1993
+C19,State IG C21 Subcode-Fed-Voc Ed,1993
+C20,State IG C21 Subcode-Fed-Other,1993
+C21,State IG Education,2017
+C22,State IG-C21 Subcode-State IG-High Ed,1993
+C24,State IG Census State Rev NCES Loc Rev,1993
+C25,State IG-C21 Subcode-Fed School Lunch,1993
+C30,State IG Other General Support,2017
+C35,State IG C21 Subcode-Undistr-St IG,1993
+C36,State IG C21 Subcode-Undistr-Fed,1993
+C38,State IG St Rev on Behalf--Emp Benefit,1993
+C39,State IG St Rev on Behalf--Other,1993
+C42,State IG Health & Hospitals,2017
+C46,State IG Highways,2017
+C50,State IG Housing & Comm Dev,2017
+C79,State IG Public Welfare,2017
+C80,State IG Sewerage,2017
+C89,State IG Other,2024
+C91,State IG Water Utilities,2017
+C92,State IG Electric Utilities,2017
+C93,State IG Gas Utilities,2017
+C94,State IG Transit Utilities,2017
+D11,School Intergovernmental - Interschool System,2024
+D21,Local IG Education,2024
+D22,Local IG- D21 Subcode-Hi Ed,1993
+D23,Local IG- D21 Subcode-El Sec,1993
+D30,Local IG General Support,2024
+D42,Local IG Health & Hospitals,2024
+D46,Local IG Highways,2024
+D50,Local IG Housing & Comm Dev,2024
+D79,Local IG Public Welfare,2024
+D80,Local IG Sewerage,2024
+D89,Local IG Other,2024
+D91,Local IG Water Utilities,2012
+D92,Local IG Electric Utilities,2017
+D93,Local IG Gas Utilities,2017
+D94,Local IG Transit Utilities,2017
+E01,Air Trans Current Operation,2024
+E03,Misc Comm Act-Current Oper,2024
+E04,Correction Insts-Current Oper,2024
+E05,Correction NEC-Current Oper,2024
+E07,Curr Op-Instructional Staff Svcs Exp,1993
+E08,Curr Op-General Administration Exp,1993
+E09,Curr Op-School Administration Exp,1993
+E11,Curr Op-E12 Subcode-Food Services,1993
+E12,Elem Sec Educ-Current Oper,2024
+E16,Higher Education-Aux-Cur Oper,2024
+E18,Higher Educ Current Operation,2024
+E19,Asis&sub-Scholar/Subs,1993
+E21,State Education-NEC-Current Oper,2024
+E22,Employment Sec Admin-Cur Op 1/,2024
+E23,Financial Adm-Curr Operation,2024
+E24,Local Fire Protection Curr Operation,2024
+E25,Judicial-Current Operation,2024
+E26,Curr Op-Legislative,1993
+E29,Central Staff-Curr Operation,2024
+E31,General Public Bldg-Curr Oper,2024
+E32,Health-Current Operation,2024
+E36,Hospitals-Current Oper,2024
+E38,Curr Op-Hospitals-Other,1993
+E44,Regular Highways-Current Oper,2024
+E45,Toll Highways-Current Oper,2024
+E47,Curr Op-Transit Subsidy,1993
+E50,Housing & Comm Dev-Curr Oper,2024
+E52,Libraries-Current Operation,2017
+E54,Curr Op-Agriculture,1993
+E55,Curr Op-Fish & Game,1993
+E56,Curr Op-Forestry,1993
+E59,Natural Resources NEC-Cur Op,2024
+E60,Parking-Current Operation,2024
+E61,Parks & Rec-Current Operation,2024
+E62,Police Protection-Current Oper,2024
+E66,Protective Inspection-Curr Op,2024
+E67,Asis&sub-Welf-Cat Cash Asst,1993
+E68,Asis&sub-Welf-Cash Asst,1993
+E74,Welfare-Vendor Payments-Med,2017
+E75,Welfare-Vendor Payments-NEC,2017
+E77,Welfare Insts-Curr Operation,2024
+E79,Welfare NEC-Current Operation,2024
+E80,Sewerage-Current Operation,2024
+E81,Solid Waste Mgt - Current Oper,2024
+E84,Asis&sub-Veterans Bonus,1993
+E85,State Veterans' Assistance-Current Op,2024
+E87,Water Transport-Current Oper,2024
+E89,General NEC-Current Operation,2024
+E90,Liquor Stores-Current Oper,2024
+E91,Water Utilities-Current Oper,2024
+E92,Electric Utilities-Current Op,2024
+E93,Gas Utilities-Current Oper,2024
+E94,Transit Utilities-Current Op,2024
+F01,Air Trans Construction,2024
+F03,Misc Comm Act-Construction,2024
+F04,Correction Insts-Construction,2024
+F05,Correction-NEC-Construction,2024
+F12,Elem Sec Educ-Construction,2024
+F16,Higher Education-Aux-Constr,2024
+F18,Higher Educ Construction,2024
+F21,State Education-NEC-Construction,2024
+F22,Employment Sec Adm-Const,2024
+F23,Financial Adm-Construction,2024
+F24,Local Fire Protection Construction,2024
+F25,Judicial-Construction,2024
+F26,Const-Legislative,1993
+F29,Central Staff-Construction,2024
+F31,General Public Bldg-Constr,2024
+F32,Health-Construction,2024
+F36,Hospitals-Construction,2024
+F38,Const-Hospitals-Other,1993
+F44,Regular Highways-Construction,2024
+F45,Toll Highways-Construction,2024
+F50,Housing & Comm Dev-Constr,2024
+F52,Libraries-Construction,2024
+F54,Const-Agriculture,1993
+F55,Const-Fish & Game,1993
+F56,Const-Forestry,1993
+F59,Natural Resources NEC-Constr,2017
+F60,Parking-Construction,2024
+F61,Parks & Rec-Construction,2024
+F62,Police Protection-Construction,2024
+F66,Protective Inspection-Constr,2024
+F77,Welfare Insts-Construction,2024
+F79,Welfare NEC-Construction,2024
+F80,Sewerage-Construction,2024
+F81,Solid Waste Mgt-Construction,2024
+F85,State Veterans' Assistance-Construction,2024
+F87,Water Transport-Construction,2024
+F89,General NEC-Construction,2024
+F90,Liquor Stores-Construction,2024
+F91,Water Utilities-Construction,2024
+F92,Electric Utilities-Constr,2024
+F93,Gas Utilities-Construction,2024
+F94,Transit Utilities-Construction,2024
+G01,Air Trans Other Capital Outlay,2017
+G03,Misc Comm Act-Other Cap,2017
+G04,Correction Insts-Other Cap Out,2017
+G05,Correction-NEC-Other Cap Out,2017
+G12,Elem Sec Educ-Other Cap Outlay,2017
+G15,Oth Cap Out-G12 Subcode-Land,1993
+G16,Higher Education-Aux-Other Cap,2017
+G18,Higher Educ Other Capital Out,2017
+G21,State Education-NEC-Other Cap Out,2017
+G22,Employment Sec Admin-Other Cap,2017
+G23,Financial Adm-Other Cap Outlay,2017
+G24,Local Fire Proction Other Cap Outlay,2017
+G25,Judicial-Other Capital Outlay,2017
+G26,Oth Cap Out-Legislative,1993
+G29,Central Staff-Other Cap Out,2017
+G31,General Public Bldg-Other Cap,2017
+G32,Health-Other Capital Outlay,2017
+G36,Hospitals-Other Cap Out,2017
+G38,Oth Cap Out-Hospitals-Other,1993
+G44,Regular Highways-Other Cap Out,2017
+G45,Toll Highways-Other Cap Outlay,2017
+G50,Housing & Comm Dev-Other Cap,2017
+G52,Libraries-Other Capital Outlay,2017
+G54,Oth Cap Out-Agriculture,1993
+G55,Oth Cap Out-Fish & Game,1993
+G56,Oth Cap Out-Forestry,1993
+G59,Natural Resource NEC-Other Cap,2017
+G60,Parking-Other Capital Outlay,2017
+G61,Parks & Rec-Other Capital Out,2017
+G62,Police Protection-Othr Cap Out,2017
+G66,Protective Inspec-Othr Cap Out,2017
+G77,Welfare Insts-Other Cap Outlay,2017
+G79,Welfare NEC-Other Capital Out,2017
+G80,Sewerage-Other Capital Outlay,2017
+G81,Solid Waste Mgt-Other Cap Out,2017
+G85,State 'Veterans' Assistance-Other Cap Out,2017
+G87,Water Transport-Other Cap out,2017
+G89,General NEC-Other Capital Out,2017
+G90,Liquor Stores-Other Cap Out,2017
+G91,Water Utilities-Other Cap Out,2017
+G92,Electric Utilities-Other Cap,2012
+G93,Gas Utilities-Other Cap Out,2017
+G94,Transit Utilities-Othr Cap Out,2017
+I86,I89 Subcode-Int on dbt-ElSec,1993
+I88,I89 Subcode-Int on dbt-H Ed,1993
+I89,General Interest on Debt,2024
+I91,Water Utilities-Interest,2024
+I92,Electric Utilities-Interest,2024
+I93,Gas Utilities-Interest on Debt,2024
+I94,Transit Utilities-Interest,2024
+I99,St Pers Income(millions),1993
+J10,Elem Sec Exp on Behalf-Other,1993
+J11,Sch Ret Fund Transfer-Supt Svc,1993
+J12,Sch Retirement Fund Transfer,1993
+J13,Elem Sec Exp on Behalf-Instr,1993
+J15,Elem Sec on Behalf-Sup Svc,1993
+J19,Scholarships & Other Subsidies,2024
+J67,Welfare-Categorical Cash Asst,2017
+J68,Welfare-Cash Assistance,2017
+J85,State Veterans' Assistance-Current Op,2012
+K01,Equip Only-Air Trans,1993
+K03,Equip Only-Misc Comm Act,1993
+K04,Equip Only-Correction Insts,1993
+K05,Equip Only-Correction-NEC,1993
+K09,K09Equip Only-G12 Subcode-Instr,1993
+K10,Equip Only-G12 Subcode-Other,1993
+K11,Equip Only-G12 Subcode-Undistr,1993
+K12,Equip Only-G12 Subcode,1993
+K16,Equip Only-Higher Ed-Aux,1993
+K18,Equip Only-Higher Educ,1993
+K21,Equip Only-Educ-NEC,1993
+K22,Equip Only-Employ Sec Adm,1993
+K23,Equip Only-Financial Adm,1993
+K24,Equip Only-Fire Protection,1993
+K25,Equip Only-Judicial,1993
+K26,Equip Only-Legislative,1993
+K29,Equip Only-Central Staff,1993
+K31,Equip Only-Gen Public Bldg,1993
+K32,Equip Only-Health,1993
+K36,Equip Only-Own Hospitals,1993
+K38,Equip Only-Hospitals-Other,1993
+K44,Equip Only-Reg Highways,1993
+K45,Equip Only-Toll Highways,1993
+K50,Equip Only-Hous/Comm Dev,1993
+K52,Equip Only-Libraries,1993
+K54,Equip Only-Agriculture,1993
+K55,Equip Only-Fish & Game,1993
+K56,Equip Only-Forestry,1993
+K59,Equip Only-Nat Resources NEC,1993
+K60,Equip Only-Parking,1993
+K61,Equip Only-Parks & Rec,1993
+K62,Equip Only-Police Protection,1993
+K66,Equip Only-Protective Insp,1993
+K77,Equip Only-Welfare Insts,1993
+K79,Equip Only-Welfare NEC,1993
+K80,Equip Only-Sewerage,1993
+K81,Equip Only-Solid Waste Mgt,1993
+K85,Equip Only-Veterans Affairs,1993
+K87,Equip Only-Water Transport,1993
+K89,Equip Only-Gen NEC,1993
+K90,Equip Only-Liquor Stores,1993
+K91,Equip Only-Water Utilities,1993
+K92,Equip Only-Electric Utilities,1993
+K93,Equip Only-Gas Utilities,1993
+K94,Equip Only-Transit Utilities,1993
+L01,Air Trans IG to State,2017
+L04,Correctional Instituions IG to State,2017
+L05,Correction-NEC-IG to State,2017
+L12,Elem Sec Educ-IG to State,2017
+L18,Higher Education IG to State,2017
+L23,Financial Adm-IG to State,2017
+L24,IG to State-Fire Protection,1993
+L25,Judicial-IG to State,2017
+L29,Central Staff-IG to State,2017
+L32,Health-IG to State,2017
+L36,Hospitals-IG to State,2017
+L38,IG to State-Hospitals,1993
+L44,Regular Highways-IG to State,2017
+L50,Housing & Comm Dev-IG to State,2017
+L52,Libraries-IG to State,2017
+L59,Natural Res NEC-IG to State,2017
+L60,Parking-IG to State,2017
+L61,Parks & Recreation-IG to State,2017
+L62,Police Protection-IG to State,2017
+L66,Protective Insp-IG to State,2017
+L67,Welfare-Categorical-IG to St,2017
+L79,Welfare NEC-IG to State,2017
+L80,Sewerage-IG to State,2017
+L81,Solid Waste Mgt-IG to State,2017
+L87,Water Transport-IG to State,2017
+L89,General NEC-IG to State,2024
+L91,Water Utilities-IG to State,2017
+L92,Elec Utilities-IG to State,2017
+L93,Gas Utilities-IG to State,2017
+L94,Transit Utilities-IG to State,2012
+M01,Air Trans IG to Local NEC,2024
+M04,Correctional Instituions IG to Local,2024
+M05,Correction-NEC-IG to Local NEC,2024
+M12,Elem Sec Educ-IG to Local NEC,2024
+M18,Higher Educ IG to Local NEC,2024
+M21,State Education-NEC-IG to Local NEC,2024
+M23,Financial Adm-IG-Local NEC,2024
+M24,Fire Protect IG to Local NEC,2017
+M25,Judicial-IG to Local NEC,2024
+M29,Central Staff-IG to Local NEC,2024
+M30,General Support-IG-Local NEC,2024
+M32,Health-IG to Local NEC,2024
+M36,Hospitals-IG to Local,2024
+M38,IG to Loc NEC-Hospitals-Other,1993
+M44,Regular Highways-IG-Local Nec,2024
+M50,Housing & Comm Dev-IG-Loc NEC,2024
+M52,Libraries-IG to Local NEC,2017
+M54,IG to Loc NEC-Agriculture,1993
+M55,IG to Loc NEC-Fish & Game,1993
+M56,IG to Loc NEC-Forestry,1993
+M59,Natural Rec NEC-IG-Local NEC,2024
+M60,Parking-IG to Local NEC,2024
+M61,Parks & Rec-IG to Local NEC,2024
+M62,Police Protect-IG to Local NEC,2024
+M66,Protective Insp-IG-Local Nec,2024
+M67,Welfare-Categorical-IG to Loc,2017
+M68,Welfare-Cash-IG-Local NEC,2017
+M79,Welfare NEC-IG to Local NEC,2024
+M80,Sewerage-IG to Local NEC,2024
+M81,Solid Waste Mgt-IG to Locl NEC,2024
+M87,Water Transport-IG-Local NEC,2024
+M89,General NEC-IG-Local NEC,2024
+M91,Water Utilities-IG to Local,2017
+M92,Elec Utilities-IG to Local,2017
+M93,Gas Utilities-IG to Local,2017
+M94,Transit Utilities-IG to Local,2017
+N01,IG to Gen Purp-Air Trans,1993
+N05,IG to Gen Purp-Correction-NEC,1993
+N12,IG to Gen Purp-Elem Sec Educ,1993
+N18,IG to Gen Purp-Higher Educ,1993
+N21,IG to Gen Purp-Educ-NEC,1993
+N23,IG to Gen Purp-Financial Adm,1993
+N25,IG to Gen Purp-Judicial,1993
+N29,IG to Gen Purp-Central Staff,1993
+N30,IG to Gen Purp-Gen Support,1993
+N32,IG to Gen Purp-Health,1993
+N38,IG to Gen Purp-Hospitals-Other,1993
+N44,IG to Gen Purp-Reg Highways,1993
+N50,IG to Gen Purp-Hous/Comm Dev,1993
+N52,IG to Gen Purp-Libraries,1993
+N54,IG to Gen Purp-Agriculture,1993
+N55,IG to Gen Purp-Fish & Game,1993
+N56,IG to Gen Purp-Forestry,1993
+N59,IG to Gen Purp-Nat Res NEC,1993
+N61,IG to Gen Purp-Parks & Rec,1993
+N62,IG to Gen Purp-Police Protect,1993
+N66,IG to Gen Purp-Protective Insp,1993
+N67,IG to Gen Purp-Welfare-Cat,1993
+N68,IG to Gen Purp-Welfare-Cash,1993
+N79,IG to Gen Purp-Welfare NEC,1993
+N80,IG to Gen Purp-Sewerage,1993
+N81,IG to Gen Purp-Solid Waste Mgt,1993
+N87,IG to Gen Purp-Water Transport,1993
+N89,IG to Gen Purp-Gen NEC,1993
+N91,IG to Gen Purp-Water Utilities,1993
+N92,IG to Gen Purp-Elec Utilities,1993
+N93,IG to Gen Purp-Gas Utilities,1993
+N94,IG to Gen Purp-Transit Util,1993
+O12,IG to Cities-Elem Sec Educ,1993
+O18,IG to Cities-Higher Education,1993
+P12,IG to Towns-Elem Sec Educ,1993
+P18,IG to Towns-Higher Education,1993
+Q11,IG to Sch-Interschool Transfer,1993
+Q12,Elem Sec Educ-State IG to Sch Dists (Was this ever decided?),2024
+Q18,Higher Educ State IG to Sch Dists,2024
+R01,IG to Sp Dist-Air Trans,1993
+R12,IG to Sp Dist-Elem Sec Educ,1993
+R18,IG to Sp Dist-Higher Educ,1993
+R30,IG to Sp Dist-Gen Support,1993
+R32,IG to Sp Dist-Health,1993
+R38,IG to Sp Dist-Hospitals-Other,1993
+R44,IG to Sp Dist-Reg Highways,1993
+R50,IG to Sp Dist-Hous/Comm Dev,1993
+R52,IG to Sp Dist-Libraries,1993
+R54,IG to Sp Dist-Agriculture,1993
+R55,IG to Sp Dist-Fish & Game,1993
+R56,IG to Sp Dist-Forestry,1993
+R59,IG to Sp Dist-Nat Rec NEC,1993
+R61,IG to Sp Dist-Parks & Rec,1993
+R62,IG to Sp Dist-Police Protect,1993
+R66,IG to Sp Dist-Protective Insp,1993
+R79,IG to Sp Dist-Welfare NEC,1993
+R80,IG to Sp Dist-Sewerage,1993
+R81,IG to Sp Dist-Solid Waste Mgt,1993
+R87,IG to Sp Dist-Water Transport,1993
+R89,IG to Sp Dist-Gen NEC,1993
+R91,IG to Sp Dist-Water Utilities,1993
+R92,IG to Sp Dist-Elec Utilities,1993
+R93,IG to Sp Dist-Gas Utilities,1993
+R94,IG to Sp Dist-Transit Util,1993
+S67,Welfare-Categorical-IG to Fed,2017
+S89,General NEC-IG to Federal,2024
+T01,Property Tax,2024
+T02,Parent Govt Contr-Elem Sec,1993
+T04,T01 Subcode-Prop Tax-H Ed,1993
+T05,Parent Govt Contr-Higher Educ,1993
+T06,T01 Subcode-Prop Tax-El Sec,1993
+T07,Census Loc Rev NCES State Rev,1993
+T09,Total General Sales Taxes,2024
+T10,Alcoholic Beverage Sales Tax,2024
+T11,Amusement Tax,2024
+T12,Insurance Premium Tax,2024
+T13,Motor Fuels Sales Tax,2024
+T14,Parimutuels Tax,2024
+T15,Public Utilities Tax,2024
+T16,Tobacco Sales Tax,2024
+T19,Other Selective Sales Taxes,2024
+T20,Alcoholic Beverage License Tax,2024
+T21,Amusement License Tax,2024
+T22,Corporation License Tax,2024
+T23,Hunting & Fishing License,2024
+T24,Motor Vehicle License,2024
+T25,Motor Vehicle Operators Lic,2024
+T27,Public Utility License Tax,2024
+T28,"Occup & Business License, NEC",2024
+T29,Other License Tax,2024
+T40,Indiv Income Tax,2024
+T41,Corporation Net Income Tax,2024
+T50,Death & Gift Tax,2024
+T51,Documentary & Stock Trans Tax,2024
+T53,Severance Tax,2024
+T99,"Taxes, NEC",2017
+U01,Special Assessments,2024
+U10,Prop Sale Housing & Comm Devel,1993
+U11,Sale of Property 2/,2024
+U20,Interest Earnings,2024
+U21,U20 Subcode-Int Ernings-H Ed,1993
+U22,U20 Subcode-IntErnings-ElSec,1993
+U30,Fines & Forfeits,2024
+U40,Rents,2024
+U41,Royalties,2024
+U50,Donations From Private Sources,2024
+U95,Net Lottery Revenue,2024
+U97,U99 Subcode-Misc Rev-El Sec,1993
+U98,U99 Subcode-Misc Rev-High Ed,1993
+U99,Misc General Revenue NEC,2024
+V10,Elem Sec Inst-Emp Ben,1993
+V11,Elem Sec Sup Srv Pupil-Sal,1993
+V12,Elem Sec Sup Srv Pupil-Emp Ben,1993
+V13,E/S Sp Srv Instr Staff-Sal,1993
+V14,E/S Sp Srv Instr Staff-Emp Ben,1993
+V15,E/S Sp Srv Gen Admin-Salaries,1993
+V16,E/S Sp Srv Gen Admin-Emp Ben,1993
+V17,E/S Sp Srv Sch Admin-Salaries,1993
+V18,E/S Sp Srv Sch Admin-Emp Ben,1993
+V19,E/S Sp Srv Business-Salaries,1993
+V20,E/S Sp Srv Business-Emp Ben,1993
+V21,E/S Sp Srv Plant O&M-Salaries,1993
+V22,E/S Sp Srv Plant O&M-Emp Ben,1993
+V23,E/S Sp Srv Stu Trans-Salaries,1993
+V24,E/S Sp Srv Stu Trans-Emp Ben,1993
+V25,E/S Sp Srv Cental-Salaries,1993
+V26,E/S Sp Srv Cental-Emp Ben,1993
+V27,E/S Sp Srv Other-Salaries,1993
+V28,E/S Sp Srv Cental-Emp Ben,1993
+V29,Elem Sec Food Srv-Salaries,1993
+V30,Elem Sec Food Srv-Emp Ben,1993
+V32,Elem Sec Enterprise Op-Sal,1993
+V33,Enrollment-Elem Secondary,1993
+V34,Enrollment-Higher Education,1993
+V35,E12 Subcode-Sup Srv Business,1993
+V40,E12 Subcode-Sup Srv O&M,1993
+V45,E12 Subcode-Sup Srv Trans,1993
+V50,E12 Subcode-Sup Srv Central,1993
+V55,E12 Subcode-Sup Srv Other,1993
+V60,E12 Subcode-Enterprise Op,1993
+V65,E12 Subcode-Other Non-instr,1993
+V70,E12 Subcode-Community Srv,1993
+V75,E12 Subcode-Adult Educ,1993
+V80,E12 Subcode-Other,1993
+V85,E12 Subcode-Undistr-Sup Srv,1993
+V98,Total Computed Capital Outlay,1993
+W01,Sinking Fund-Cash & Deposits,2017
+W31,Bond Fund-Cash & Deposits,2017
+W61,Other Funds-Cash & Deposits,2017
+X01,Emp Ret-Loc Emp Contribution,2012
+X02,Emp Ret-State Emp Contribution,2012
+X04,Emp Ret-Local to Local System-EXHIBIT,1993
+X05,Emp Ret-From Other Govt,2012
+X06,Emp Ret-State to State Sys-EXHIBIT,1993
+X08,Emp Ret - Earnings on Investments (calculated),2012
+X09,Emp Ret-Other Inv,1993
+X11,Emp Ret-Benefit Payments,2012
+X12,Emp Ret - Withdrawalss,2012
+X14,Emp Ret-Other Payments-EXHIBIT,1993
+X21,Empl Ret-Total Cash & Deposits,2012
+X30,Empl Ret-Total Fed Securities,2012
+X40,Empl Ret-Secur-Corp Bonds,1993
+X41,Emp Ret-Secur-Corp Stocks,1993
+X42,Empl Ret-Securities-Mortgages,2012
+X44,Empl Ret-Total Othr Securities,2012
+X47,Empl Ret-Othr Investmnts-Other,2012
+Y01,Unemployment-Contribution,2024
+Y02,Unemployment-Interest Revenue,2024
+Y04,Unemployment-Federal Advances,2024
+Y05,Unemployment-Benefit Payments,2024
+Y06,Unemployment-Ext & Spec Pmts,2024
+Y07,Unemployment-Bal In US Treas,2024
+Y08,Unempl-Other Bal-Pos or Neg,2024
+Y10,Workers Comp-Own Contrib-EXHIBIT,1993
+Y11,Workers Comp-Other Contribs,2024
+Y12,Workers Comp-Interest Earnings,2024
+Y13,Workers Comp-Othr Invst Earnings,1993
+Y14,Workers Comp-Benefit Pmts,2024
+Y15,Workers Comp-Other Payments-EXHIBIT,1993
+Y21,'Workers Comp-Cash & Assets,2024
+Y50,Other In Trust-Own Ctrb-EXHIBIT,1993
+Y51,Other In Trst-Other Ctrb,2024
+Y52,Other In Trust-Interest Rev,2024
+Y53,Other Ins Trst-Benefit Paymts,2024
+Y54,Other In Trust-Other Pay-EXHIBIT,1993
+Y55,Other In Trust-Other Inv,1993
+Y61,Other Ins Trust-Cash&Deposits,2024
+Z00,Total Salaries & Wages,2017
+Z18,Higher Ed Salaries,1993
+Z32,Elem Sec Sal-Total subcode Z00,1993
+Z33,Elem Sec Sal-Instruct Subcode Z00,1993
+Z34,Elem Sec-Total Employee Ben,1993
+Z41,Liquor Stores-Net Sales,1993
+Z42,Liquor Stores-Cost of Goods,1993
+Z43,Liquor Stores-Operating Exp,1993
+Z44,Liquor Stores-Other Income,1993
+Z45,Liquor Stores-Nonoperating Exp,1993
+Z46,Liquor Stores-Trans to Gen Fds,1993
+Z47,Liquor Stores-Lic & Enforce,1993
+Z48,Liquor Stores-Liquor Taxes,1993
+Z51,Lotteries Exh-Ticket Sales,1993
+Z52,Lotteries Exh-Prizes,1993
+Z53,Lotteries Exh-Admin Exp,1993
+Z54,Lotteries Exh-Proceeds,1993
+Z61,Transit Subsidy Contribution,1993
+Z77,Corporate bonds - Total (Market),2012
+Z78,Corporate Stocks (Market),2012

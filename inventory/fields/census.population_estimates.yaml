@@ -11,3 +11,12 @@ fields:
 - name: births, deaths, natural change, domestic and international migration, group quarters, residual and their rates
   status: whole_record_only
   reason: Kept in stage.pep_row.raw; type them when a report needs population change.
+- name: county population by five-year age group, sex, race and Hispanic origin (2000-2025)
+  status: typed
+  where: fact.county_population_group
+- name: county population by age and sex, median age (2010-2025), and by single year of age (2020-2025)
+  status: typed
+  where: fact.county_population_age_sex, fact.county_population_single_age
+- name: state files of 2010-2020 and 2020-2025; 2000-2010 tables by age, by race and total
+  status: not_stored
+  reason: They repeat the files that are loaded. The 2010-2025 state files were compared row by row on 2026-12-24 and all are equal; the 2000-2010 tables only add up the state files.

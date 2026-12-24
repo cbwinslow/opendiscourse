@@ -64,9 +64,11 @@ At the end of every command, one row goes to `ingest.command_run` and its timed 
 - `research-db runs prune [--keep-days 90] [--dry-run]`: deletes commands older than the retention window;
   their spans cascade. Minimum 7 days. Facts and retained artifacts are never touched.
 - Scheduling: `scripts/ops/od-command-monitor.{service,timer}` runs daily at 06:30 UTC (plus up to 10 minutes
-  delay): `runs alert`, then `runs status --out logs/command-status.html --force`, then `runs prune --keep-days 90`.
+  delay): the quick data checks (`check-data`), `runs alert`, then `runs status --out logs/command-status.html --force`, then `runs prune --keep-days 90`.
   Linux systemd user units, like the refresh timer; on other platforms call the same three commands from cron or
   the Task Scheduler. The units run `%h/.local/bin/uv` explicitly because a systemd user manager's PATH may not
   include `~/.local/bin`. Installed and enabled on the server on 2026-12-20; its first run fired 8 new alerts
   (all stale datasets), wrote `logs/command-status.html` and pruned 0 commands.
+- `scripts/ops/od-check-data.{service,timer}` runs every data check, including the slow ones that read whole tables, on Sundays at 14:00 UTC (`check-data --slow`).
+  Results are stored in `ingest.data_check`; a failing check stays in `runs anomalies` until it passes.
 - Anomaly flags are deterministic comparisons; they describe evidence quality and never label a dataset or person.

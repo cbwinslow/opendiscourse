@@ -1,6 +1,6 @@
 # National statistics for places
 
-Five official datasets that describe states, counties, school districts, ZIP areas and census tracts. They share one loader and
+Eleven official datasets that describe states, counties, governments, school districts, ZIP areas and census tracts. They share one loader and
 sit next to votes, awards and survey data through the same FIPS codes. Each covers the whole nation and every year published, except the gaps named below.
 
 | Product (`load-statistics` name) | Years | Tables | One row is |
@@ -12,17 +12,31 @@ sit next to votes, awards and survey data through the same FIPS codes. Each cove
 | House prices, FHFA (`house_prices`) | 1975-2025 | `fact.house_price_year` | an area in a year: tract, ZIP5, ZIP3, county, metro area, state, nation |
 | | 1975-2026 | `fact.house_price_period` | a large area in a month or quarter, per kind of index |
 | Regional accounts, BEA (`regional_economy`) | 1929-2025 | `fact.regional_economy_value` | a line of a BEA table for an area and year (a view) |
+| Government finances (`government_finances`) | 1992-2024, except 2004 (in the 2005 folder) | `fact.government_finance_item` | an amount for one government, item and year (none for 1993, 1994 and 2007-2011) |
+| | | `fact.government_finance_total` | the published total of a state, level of government and item |
+| | | `fact.government_finance_unit` | a government in the directory of a year |
+| | 1992, 1997, 2002 | `fact.government_finance_county` | an item for all governments in a county area |
+| Population (`county_population_by_age`) | 2000-2025 | `fact.county_population_group` | a county, date and five-year age group, with columns by sex, race and Hispanic origin |
+| | 2010-2025 | `fact.county_population_age_sex` | a county and date, with columns for age groups by sex, and median age |
+| | 2020-2025 | `fact.county_population_single_age` | a county, date and year of age |
+| Voting survey (`voting_survey`) | even years 2010-2024 | `fact.cps_voting_person` | a surveyed person: whether they registered and voted, and about 390 more answers |
+| | 2014, 2016, 2022, 2024 | `fact.cps_voting_weight` | the 161 weights of that person, for margins of error |
+| Jobs and wages, BLS QCEW (`jobs_and_wages`) | 1990-2025 | `fact.jobs_and_wages` | an area, industry and kind of owner in a year (a view) |
+| | current | `fact.jobs_and_wages_code` | what an area, industry, ownership, level or size code means |
+| Income on tax returns, IRS (`county_income`) | 1989-2023 | `fact.county_income` | a county or state, tax year and class of income, with up to 163 figures |
+| Migration, IRS (`county_migration`) | 1991-2024 | `fact.county_migration` | moves from tax returns between a county and another county or group, by direction and year |
 
 - **Load:** `research-db load-statistics building_permits --year 2025`. It downloads the files when none are kept, compares every stored value with them, and saves the
-  year only if all match. House prices and regional accounts have one release, `--year 2026`, that holds every year.
+  year only if all match. House prices and regional accounts have one release, `--year 2026`, that holds every year. Population has three: `2010`, `2020` and `2025`.
 - **Newer files:** add `--refresh`. A new release replaces the old rows in one step.
 - **Source of a row:** `file_no` points to `fact.statistics_file`, which names the kept file; `source_line` is the line in it.
-- **Checks:** `statistics-years-complete`, `statistics-match-files` and `permits-add-up` in `inventory/checks.yaml`.
+- **Checks:** `statistics-years-complete`, `statistics-match-files`, `permits-add-up`, `government-finances-add-up`, `population-ages-add-up`, `voting-survey-turnout`, `migration-both-ways`, `county-income-adds-up` and `jobs-and-wages-add-up` in `inventory/checks.yaml`.
 
 ## Joins
 County: `state_fips || county_fips` equals the five-digit code used elsewhere; `county_fips = '000'` is the state, and `state_fips = '00'` in the poverty table is the nation.
 House prices use `area_code`: 11 digits for a tract, 5 for a county, and a two-digit state code at level `cbsa` for the part of a state outside metro areas.
 BEA uses `geo_fips` (`01000` is Alabama, `00000` the nation) and its own codes for some Virginia counties joined with independent cities.
+Jobs and wages use `area_fips`: a county code, `01000` for a state, `C` and four digits for a metro area, `US000` for the nation.
 **Use the boundaries of the row's own year.** Connecticut's counties became planning regions in 2022.
 
 ## Traps
@@ -36,8 +50,48 @@ BEA uses `geo_fips` (`01000` is Alabama, `00000` the nation) and its own codes f
 - **Poverty and health figures are estimates.** Use the bounds or margins (90 percent) before calling two places different.
 - **House prices:** an index, not a price. Compare changes of one area, never the levels of two areas.
 - **BEA:** a missing value has the publisher's mark in `note`: `(D)` withheld to protect a business, `(NA)` not available.
+- **Government finances are in thousands of dollars.** `item_code` titles are in `fact.government_finance_code`; the meaning of some codes changed in 2005.
+- **Only years ending in 2 or 7 cover every government.** Other years are a sample: use `fact.government_finance_total` for a state, never a sum of its governments.
+- **Government numbers changed in 2017**, and their first two digits changed from Census's own state numbers to FIPS. Do not follow a government across 2017 by number; use `state_fips`.
+- **Finance totals come in editions:** `edition = ''` is the newest. 2012-2015 also keep the first one as `'first'`. Filter on it. `level_code` 1 is state and local together, 2 state, 3 local.
+- **`data_year` can be older than `year`:** Census reused an earlier answer. It is empty where the file does not give a year.
+- **Population:** `age_from` is empty in the row for all ages. Leave that row out before adding up ages. The races "alone" add up to the total; "in combination" columns overlap.
+- **Population dates repeat:** 2010 and 2020 are in two series with different numbers. Filter on `series_end`, and on `estimate_kind` for April 1 (`census`, `base` or `estimate`).
+- **Ages in 2000-2010:** group 0 is under one year and group 1 is ages 1-4. Census's layout document says otherwise, but the files add up only this way; `age_from` and `age_to` are right.
+- **Puerto Rico** has population by age and sex, not by race.
+- **Voting survey: always add up `pwsswgt`, never count rows.** `pes1 = 1` means voted, `pes2 = 1` registered but did not vote. Codes below zero mean not asked, refused or no answer;
+  Census leaves them in the base of its turnout rate. The base is citizens aged 18 and over: `prcitshp BETWEEN 1 AND 4` and `prtage >= 18` (`peage` in 2010).
+- **What people say is not what they did.** More people report voting than votes were counted. The survey covers people at home: no prisons or barracks. It has states, not districts.
+- **Column names are the publisher's**, listed with their positions in `inventory/cps_voting_layout.csv`. Parents' and earnings columns were renamed in 2020 and 2022.
+  `prsjmj` and `prinusyr` replace the misprints `PRSJMS` (2022) and `PRINUYER` (2024).
+- **Weights in `cps_voting_weight` are in ten-thousandths**: divide by 10,000. `weights[1]` is the full weight.
+- **Jobs and wages overlap: always filter `agglvl_code`.** `70` is the county total and `50` the state total; `74`-`78` split a county by ever finer industries. `own_code` `0` is everyone,
+  `1` federal, `2` state and `3` local government, `5` private. Titles are in `fact.jobs_and_wages_code`.
+- **Withheld is not zero.** BLS prints 0 where a figure would reveal an employer (`disclosure_code = 'N'`, most small industries). `fact.jobs_and_wages` shows NULL;
+  `fact.jobs_and_wages_year` keeps the printed zero. In early years taxable wages and contributions are printed as 0 for everyone.
+- **The national line leaves out Puerto Rico and the Virgin Islands.** Some jobs have no known county: they are in codes ending in `999`.
+- **County income: choose one `agi_class`.** `0` is every return; the others split it by income. The classes changed in 2012, so use `agi_from` and `agi_below` (dollars), not the number.
+  Classes exist only since 2010. `county_fips = '000'` is the state.
+- **County income column names are the publisher's:** `n00200` counts returns with wages, `a00200` is their amount in thousands of dollars. `\d+ fact.county_income` shows every meaning, and
+  `inventory/irs_county_income_columns.csv` also the years. `n1` is returns, `n2` people (exemptions before 2018), `a00100` adjusted gross income.
+- **County income before 2010** has six figures. Its interest is in `interest_all`, which includes tax-exempt interest; `a00300` does not.
+- **Withheld county figures** are empty before 2010 and were added to a neighbouring county. From 2010 they moved to another class (`0.0001` in 2010 and 2011) or were left out (`0`).
+- **`n10971` changes meaning:** the first round of pandemic payments in 2020, the third in 2021.
+- **Migration: `year` is the second of two filing years**, and `direction` says whether `other_*` is where people came from (`in`) or went to (`out`). A return is about a household; `people` counts its exemptions.
+- **Migration rows overlap: always filter `other_state_fips`.** `01`-`56` are counties, and the county itself means people who stayed. Other codes are groups:
+  from 1996 `96 000` all movers, `97 000` within the U.S., `97 001` same state, `97 003` other states, `98 000` abroad, `57` foreign, `58` and `59` flows too small to list.
+  Through 1995 `00 001` is all movers, `63 050` people who stayed, and `63 010`-`63 030` the small flows.
+- **Migration: small flows are withheld** (`withheld = true`, figures empty). The limit rose after 2013, so later years list fewer pairs. Do not read a missing pair as no moves.
+- **Migration income** is in thousands of dollars and is missing for 1991 and 1992. `part = 2` marks a second, different line for the same group in 2012 and 2013; add both.
 
 ## Known gaps
+- County income: two state totals of 2001 have a word in place of a figure (returns of Massachusetts, interest of Kentucky). The 1989 file numbers California 90; it is stored as `06`. In 14 states and years the published counties do not add up to the state, by up to 14 percent
+  (New Mexico and Idaho, 2011); the check `county-income-adds-up` lists them. Use the state's own line for a state.
+- Migration: the state-to-state files and the files by age and income are not loaded. For 2004 the archive has no national rows, and in 2015 the two directions differ in 95 of 36,000 pairs.
+- Jobs and wages: the quarterly files (jobs by month) and the 1975-2000 files with older industry codes are not loaded.
+- Voting survey: files before 2010 are not in the publisher's folder we use. The 2010 civic engagement questions, a second survey of the same people, are kept but not loaded.
+- Government finances: no file of each government for 1993, 1994 and 2007-2011 in these folders. A historical archive holds them and is not loaded yet.
+- Chugach and Copper River, Alaska, have no 2010 census count by age: the areas did not exist. Census prints `X`; the value is empty.
 - Census publishes no poverty file for 1994, only states for 1996, and no school districts for 1993, 1996 and 1998.
 - Census's server refused downloads of poverty 1997, 2006 and 2008 in December 2026, so they are not loaded yet.
 - The 1993 median incomes of Kalawao County, Hawaii, and Yellowstone National Park, Montana, differ between two Census files; the state's own file is kept.
@@ -45,11 +99,29 @@ BEA uses `geo_fips` (`01000` is Alabama, `00000` the nation) and its own codes f
 
 ## Examples
 ```sql
+-- Reported turnout of adult citizens by state, 2024
+SELECT s.gestfips, round(100 * sum(pwsswgt) FILTER (WHERE pes1 = 1) / sum(pwsswgt), 1) AS voted_pct
+FROM fact.cps_voting_person s WHERE year = 2024 AND prtage >= 18 AND prcitshp BETWEEN 1 AND 4 GROUP BY 1 ORDER BY 2 DESC;
+
 -- Children in poverty and people without insurance, by county, 2024
 SELECT p.name, p.postal, p.poor_0_17_pct, h.uninsured_pct
 FROM fact.poverty_estimate p JOIN fact.health_insurance_estimate h USING (year, state_fips, county_fips)
 WHERE p.year = 2024 AND p.county_fips <> '000' AND (h.agecat, h.racecat, h.sexcat, h.iprcat) = (0, 0, 0, 0)
 ORDER BY 3 DESC NULLS LAST LIMIT 10;
+
+-- Counties where the federal government pays the largest share of wages, 2024
+SELECT c.title, round(100.0 * f.total_annual_wages / t.total_annual_wages, 1) AS federal_pct
+FROM fact.jobs_and_wages f JOIN fact.jobs_and_wages t USING (year, area_fips) JOIN fact.jobs_and_wages_code c ON c.kind = 'area' AND c.code = t.area_fips
+WHERE t.year = 2024 AND t.agglvl_code = '70' AND f.agglvl_code = '71' AND f.own_code = '1' ORDER BY 2 DESC NULLS LAST LIMIT 10;
+
+-- Share of returns with the Earned Income Credit, by county, 2023
+SELECT name, postal, round(100 * n59660 / n1, 1) AS pct FROM fact.county_income
+WHERE year = 2023 AND agi_class = 0 AND county_fips <> '000' AND n1 > 0 ORDER BY 3 DESC LIMIT 10;
+
+-- Where new residents of Travis County, Texas, came from, 2024
+SELECT name, postal, returns, people, income_thousands FROM fact.county_migration
+WHERE state_fips = '48' AND county_fips = '453' AND year = 2024 AND direction = 'in' AND other_state_fips <= '56'
+  AND (other_state_fips, other_county_fips) <> (state_fips, county_fips) ORDER BY returns DESC NULLS LAST LIMIT 10;
 
 -- What a BEA table measures, then one line of it for one county
 SELECT line_code, description, unit FROM fact.regional_economy_line WHERE table_name = 'CAINC1' ORDER BY 1;
@@ -57,4 +129,4 @@ SELECT year, value FROM fact.regional_economy_value WHERE table_name = 'CAINC1' 
 ```
 
 Publishers: [SAIPE](https://www.census.gov/programs-surveys/saipe.html), [SAHIE](https://www.census.gov/programs-surveys/sahie.html),
-[Building Permits](https://www.census.gov/construction/bps/), [FHFA](https://www.fhfa.gov/data/hpi), [BEA](https://www.bea.gov/data/economic-accounts/regional).
+[Building Permits](https://www.census.gov/construction/bps/), [FHFA](https://www.fhfa.gov/data/hpi), [BEA](https://www.bea.gov/data/economic-accounts/regional), [BLS QCEW](https://www.bls.gov/cew/).

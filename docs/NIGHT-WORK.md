@@ -12,22 +12,23 @@ official government files (anything else is written up as a question); every loa
 |---|---|---|
 | `od-census-finish` | Full restore test | `journalctl --user -u od-census-finish` |
 | `od-area-tables-2022` | Waits for the test, then loads and checks the 2022 area release | `meta/area-2022.log` |
-| `od-merge-295` | Merges the donations code once GitHub has a Mac machine | `meta/merge-295.log` |
+| `od-lobbying-repair` | Reads the short lobbying days of 1999-2008 again | `meta/lobbying-repair.log` |
 | `od-donations` | Waits for the area checks, then loads every donation cycle | `meta/donations.log` |
 | `od-billtext-backfill` | Older bill text and bills | `journalctl --user -u od-billtext-backfill` |
 
 ## Tasks
 
-- [ ] 1. Loaders for the national datasets that are downloaded but not loaded: poverty and income (SAIPE), health insurance (SAHIE), building permits,
-      voting survey (CPS), government finances, house prices (FHFA), regional economy (BEA), population by age.
-- [ ] 2. FRED: more official national and state series, full history.
+- [x] 1. Loaders for the national datasets that are downloaded but not loaded: poverty and income (SAIPE), health insurance (SAHIE), building permits,
+      voting survey (CPS), government finances, house prices (FHFA), regional economy (BEA), population by age. *All written and checked on a trial database.*
+- [x] 2. FRED: 78 more national series, full history. *State and county series come from the agency that publishes them, not FRED.*
 - [ ] 3. Known gaps: 18,012 lobbying filings, bill text of the 108th Congress, runs marked "running" that ended long ago.
 - [ ] 4. Security warnings: `orjson`, `pillow`.
-- [ ] 5. `check-data` in the daily monitor; award totals for 2007-2011 and 2021 as checks.
-- [ ] 6. A guide for every loaded dataset, and an index page that links them.
+- [x] 5. `check-data` in the daily monitor, slow checks weekly; award totals for 2008-2011 and 2021 as checks. *USAspending's search has no 2007.*
+- [x] 6. A guide for every loaded dataset, and an index page that links them. *Ten guides added; example queries were run live. Three small sources have none yet.*
 - [ ] 7. Donors page reads PostgreSQL and shows totals with and without memo rows (switch on after the full load).
 - [ ] 8. Loaders onto `files.py`, one at a time.
-- [ ] 9. New official sources, by value: county jobs and pay (QCEW), IRS county income and migration, school districts, FEC official election results.
+- [ ] 9. New official sources, by value: county jobs and pay (QCEW, *written*), IRS migration and county income (*written*), school districts, FEC official election results.
+- [ ] 9b. Unemployment by state and county (BLS LAUS): only five national series are held, although the build list said "state".
 - [ ] 10. After the restore test passes: record the three results and drop `stage.acs_pums_record` (approved 2026-12-23).
 
 ## Decisions made without asking
@@ -35,6 +36,15 @@ official government files (anything else is written up as a question); every loa
 | Decision | Why | Undo |
 |---|---|---|
 | Merge the donations code before the area load instead of after | The area load had not started, so the code cannot change under it | Revert the merge |
+| Remove `dlt` and `prefect` | No code used them, and they brought in the package with the critical warning | Revert #297 |
+| Do not store files that repeat others (wide finance tables, state population files) | Every value was compared first; the files are kept | Load them with their own reader |
+| Keep both the first and the revised finance totals of 2012-2015 | They differ, and reports published at the time used the first | Delete `edition = 'first'` |
+| Use the ages the 2000-2010 population files add up to, not those of the layout document | With the document's ages no county adds up | `age_group` keeps the printed code |
+| Leave seven FRED series out | Three are copyrighted; four come from the World Bank or OECD, which are not U.S. government sources | Add them to `inventory/core_fred_series.yaml` |
+| Load yearly jobs and wages before the quarterly files | A quarter of the rows, and they answer most questions | Add a product for the quarterly files |
+| Replace wrong state codes in a few IRS migration rows of 1994 and 2002 | Each file covers one state; the other rows name it, and more than five such rows stop the load | The files are kept |
+| Keep both of two different lines the IRS printed for one county and group | Neither replaces the other (`part` = 1 and 2) | Filter `part = 1` |
+| One wide table for county income, with the IRS's own column names and meanings as comments | 200 figures by 740,000 rows; one row per figure would be about 60 million rows | Unpivot in a view |
 
 ## Questions for the operator
 

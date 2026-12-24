@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Iterator
 from decimal import Decimal
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -19,10 +20,14 @@ import openpyxl
 from opendiscourse_research.catalog import sync_inventory
 from opendiscourse_research.config import settings
 from opendiscourse_research.db import connect
-from opendiscourse_research.files import DamagedFileError, checksum
+from opendiscourse_research.files import DamagedFileError, Member, checksum
+from opendiscourse_research.ingestion import county_income as income
+from opendiscourse_research.ingestion import county_migration as migration
+from opendiscourse_research.ingestion import jobs_and_wages as jobs
 from opendiscourse_research.ingestion import national_statistics as ns
 from opendiscourse_research.ingestion.census_files import STATE_FIPS, products
 from opendiscourse_research.ingestion.connector import run_connector
+from opendiscourse_research.repositories.compression import clear_range
 
 
 def rows(product: str, path: Path, name: str, year: int) -> list[tuple[str, dict[str, Any]]]:
@@ -249,3 +254,361 @@ def test_a_partly_downloaded_release_is_completed_or_refused(keep: Keep) -> None
         load("house_prices", 2026, fetch=lambda product, year: asked.append((product, year)))
     assert asked == [("house_prices", 2026)]
     assert query("SELECT count(*) FROM fact.statistics_file") == [(0,)]
+
+
+def finance(path: Path, name: str, lines: list[str], year: int, archive: str | None = None) -> list[tuple[Any, ...]]:
+    target = path / (archive or name)
+    text = "".join(line + "\r\n" for line in lines)
+    if archive:
+        with ZipFile(target, "w") as z:
+            z.writestr(name, text)
+    else:
+        target.write_text(text, encoding="latin-1", newline="")
+    return [values for member in ns.published_members(target, name) for _, (_, values) in ns.STATISTICS["government_finances"].read(member, year)]
+
+
+@pytest.mark.parametrize(("year", "name", "line", "expected"), [
+    (1992, "92CensusIndUnit.txt", "012004001     E81          9792II02", (1992, "012004001", "01", "E81", 97, None, "II02")),
+    (1995, "FIN95IND.TXT", "0320370030000019X          44959" + "4PY", (1995, "03203700300000", "04", "19X", 44, 1994, "PY")),
+    (1998, "98indunit_0701.txt", "0120360010000019T        8187984GNR", (1998, "01203600100000", "01", "19T", 8187, 1994, "GNR")),
+    (2000, "00indunit_0925.txt", "0100000000000019H     17405520097  ", (2000, "01000000000000", "01", "19H", 1740552, 1997, None)),
+    (2001, "01Indunit_1120.txt", "0100000000000019H     2493130010G", (2001, "01000000000000", "01", "19H", 2493130, 2000, "G")),
+    (2002, "2002FinInddiv24_NoImps.txt", "0100000000000019H     2601431", (2002, "01000000000000", "01", "19H", 2601431, 2002, None)),
+    (2005, "2004FinInddiv7_noimps060308.txt", "5100000000000019X       -6304", (2004, "51000000000000", "56", "19X", -63, 2004, None)),
+    (2016, "2016FinEstDAT_10162019modp_pu.txt", "0300000000000019T      7352842016R", (2016, "03000000000000", "04", "19T", 735284, 2016, "R")),
+    (2024, "2024FinEstDAT_07152026modp.txt", "04000022608519U    108940512024R ", (2024, "040000226085", "04", "19U", 10894051, 2024, "R")),
+])
+def test_an_amount_of_one_government_in_each_layout(tmp_path: Path, year: int, name: str, line: str, expected: tuple[Any, ...]) -> None:
+    if len(line) < 31 and year == 2005:
+        line = line[:17] + line[17:].strip()[:-2].rjust(12) + "04"
+    if year == 2002:
+        line = line[:17] + line[17:].strip().rjust(12)
+    assert finance(tmp_path, name, [line], year) == [expected]
+
+
+def test_finance_totals_in_the_long_wide_and_dotted_layouts(tmp_path: Path) -> None:
+    assert finance(tmp_path, "92CensusStateTypePU.txt", ["031           E23      1338519292TL"], 1992) == [(1992, "", "04", 1, "E23", 133851, None)]
+    assert finance(tmp_path, "98statetypepu_0701.txt", ["092 19A            .         .   98", "001 19A     67189012        0.56 98"], 1998) == [
+        (1998, "", "11", 2, "19A", None, None), (1998, "", "00", 1, "19A", 67189012, Decimal("0.56"))]
+    wide = [",".join(["x", "A01", *map(str, range(156))])]
+    found = finance(tmp_path, "93stlest.txt", [",,U.S. Totals", *wide], 1993)
+    assert (len(found), found[0], found[-1]) == (156, (1993, "", "00", 1, "A01", 0, None), (1993, "", "56", 3, "A01", 155, None))
+    amounts = ",".join(["5"] * 156)
+    assert {row[4] for row in finance(tmp_path, "97CensusStateTypeCD.txt", ["ITE,US", "Pop," + amounts, "A01," + amounts], 1997)} == {"POP"}
+    with pytest.raises(DamagedFileError, match="155 amounts"):
+        finance(tmp_path, "93stlest.txt", ["x,A01," + ",".join(["5"] * 155)], 1993)
+
+
+def test_first_and_revised_state_totals_are_told_apart(tmp_path: Path) -> None:
+    line = ["001 19T    650952584        0.00 12"]
+    assert finance(tmp_path, "12statetypepu.txt", line, 2012, "12statetypepu.zip")[0][1] == "first"
+    assert finance(tmp_path, "12statetypepu.txt", line, 2012, "2012_Individual_Unit_File.zip")[0][1] == ""
+
+
+def test_who_a_government_is(tmp_path: Path) -> None:
+    old = "01100200200000 BALDWIN".ljust(78) + " BALDWIN".ljust(31) + "0100399003516000   43671 00 0930 00"
+    assert finance(tmp_path, "Fin00gid.txt", [old], 2000)[0][1:8] == ("01100200200000", "01", 1, "BALDWIN", "BALDWIN", "003", "99003")
+    documented = "03203700400000EL CAJON CITY".ljust(78) + "San Diego".ljust(35) + "0407321712" + "   101689" + "12" + " " * 13 + "0630" + "12"
+    assert finance(tmp_path, "Fin_GID_2012.txt", [documented], 2012) == [
+        (2012, "03203700400000", "04", 2, "EL CAJON CITY", "San Diego", "073", "21712", 101689, "12", None, None, None, None, "0630", None, None)]
+    with pytest.raises(DamagedFileError, match="state 05 does not belong"):
+        finance(tmp_path, "Fin_GID_2012.txt", [documented.replace("0407321712", "0507321712")], 2012)
+
+
+def test_a_finance_file_of_another_year_or_with_a_bad_year_stops(tmp_path: Path) -> None:
+    line = ["0100000000000019H     293472203"]
+    assert finance(tmp_path, "2003FinInddiv5_noimps030806.txt", line, 2002) == []
+    with pytest.raises(DamagedFileError, match="belongs to 2003"):
+        finance(tmp_path, "2003FinInddiv5_noimps030806.txt", line, 2006)
+    with pytest.raises(DamagedFileError, match="does not start with a year"):
+        finance(tmp_path, "2012FinEstDAT_10162019modp_pu.txt", ["0100000000000019T      7352841912R"], 2012)
+
+
+def population(path: Path, name: str, lines: list[str], year: int) -> list[tuple[str, tuple[Any, ...]]]:
+    (path / name).write_text("".join(line + "\r\n" for line in lines), encoding="latin-1", newline="")
+    return [row for member in ns.published_members(path / name, name) for _, row in ns.STATISTICS["county_population_by_age"].read(member, year)]
+
+
+def test_population_codes_become_dates_and_ages(tmp_path: Path) -> None:
+    head = "SUMLEV,STATE,COUNTY,STNAME,CTYNAME,YEAR,AGEGRP,TOT_POP,TOT_MALE,TOT_FEMALE,WA_MALE"
+    old = population(tmp_path, "co-est00int-alldata-01.csv", [head, *(f"050,01,001,Alabama,Autauga County,{y},{a},9,5,4,3" for y, a in ((1, 0), (12, 1), (13, 99), (2, 18)))], 2010)
+    assert [(str(v[3]), v[4], *v[5:8], v[9], v[13]) for _, v in old] == [
+        ("2000-04-01", "base", 0, 0, 0, 9, None), ("2010-04-01", "census", 1, 1, 4, 9, None), ("2010-07-01", "estimate", 99, None, None, 9, None), ("2000-07-01", "estimate", 18, 85, None, 9, None)]
+    new = population(tmp_path, "CC-EST2020-ALLDATA.csv", [head, "50,2,63,Alaska,Chugach Census Area,1,0,X,X,X,X", "50,2,63,Alaska,Chugach Census Area,13,1,9,5,4,3"], 2020)
+    assert [(v[1], v[2], str(v[3]), v[4], v[6], v[7], v[9]) for _, v in new] == [("02", "063", "2010-04-01", "census", None, None, None), ("02", "063", "2020-07-01", "estimate", 0, 4, 9)]
+    six = population(tmp_path, "CC-EST2020-ALLDATA6.csv", [head, *(f"50,1,1,Alabama,Autauga County,{y},0,9,5,4,3" for y in (12, 13, 14))], 2020)
+    assert [(str(v[3]), v[4]) for _, v in six] == [("2020-04-01", "estimate")]
+    with pytest.raises(DamagedFileError, match="unknown year code 14"):
+        population(tmp_path, "CC-EST2020-ALLDATA.csv", [head, "50,1,1,Alabama,Autauga County,14,0,9,5,4,3"], 2020)
+    with pytest.raises(DamagedFileError, match="unknown columns new_race"):
+        population(tmp_path, "CC-EST2020-ALLDATA.csv", [head + ",NEW_RACE"], 2020)
+
+
+def test_population_by_single_age_with_a_byte_order_mark(tmp_path: Path) -> None:
+    (table, values), = population(tmp_path, "cc-est2025-syasex-72.csv", ['ï»¿"SUMLEV","STATE","COUNTY","STNAME","CTYNAME","YEAR","AGE","TOT_POP","TOT_MALE","TOT_FEMALE"', '050,72,001,"Puerto Rico","Adjuntas Municipio",7,85,9,5,4', ""], 2025)
+    assert (table, values[1:3], str(values[3]), values[5:]) == ("county_population_single_age", ("72", "001"), "2025-07-01", (85, "Adjuntas Municipio", 9, 5, 4))
+
+
+def test_voting_survey_places_codes_and_implied_decimals(tmp_path: Path) -> None:
+    from opendiscourse_research.ingestion.cps_voting import layout
+
+    places = {name: years[2024] for name, years in layout().items() if 2024 in years}
+    line = [" "] * max(last for _, last, _ in places.values())
+    for name, text in {"hrhhid": "000123456789012", "hrhhid2": "00711", "qstnum": "    5", "occurnum": " 1", "gestfips": " 1", "pes1": "-1", "pwsswgt": "  34172275", "pternwa": "      -1"}.items():
+        first, last, _ = places[name]
+        assert len(text) == last - first + 1
+        line[first - 1:last] = text
+    (tmp_path / "nov24pub.dat").write_text("".join(line) + "\n\x1a", encoding="latin-1", newline="")
+    kind = ns.STATISTICS["voting_survey"]
+    member, = ns.published_members(tmp_path / "nov24pub.dat", "nov24pub.dat")
+    (number, (table, values)), = kind.read(member, 2024)
+    row = dict(zip(layout(), values[1:], strict=True))
+    assert (number, table, values[0]) == (1, "cps_voting_person", 2024)
+    assert [row[name] for name in ("hrhhid", "gestfips", "pes1", "pwsswgt", "pternwa", "peage")] == ["000123456789012", 1, -1, Decimal("3417.2275"), -1, None]
+    (tmp_path / "nov24pub.dat").write_text("".join(line)[:-1] + "\n", encoding="latin-1", newline="")
+    with pytest.raises(DamagedFileError, match="characters, expected"):
+        list(kind.read(member, 2024))
+
+
+def test_voting_weights_and_the_other_2010_survey(tmp_path: Path) -> None:
+    path = tmp_path / "nov24rep.dat"
+    path.write_text("    1 2" + "".join(f"{n:>10}" for n in range(161)) + "\n", encoding="latin-1", newline="")
+    kind = ns.STATISTICS["voting_survey"]
+    (_, (table, values)), = kind.read(ns.published_members(path, path.name)[0], 2024)
+    assert (table, values) == ("cps_voting_weight", (2024, 1, 2, tuple(range(161))))
+    assert [kind.wanted(name) for name in ("nov10pub.dat", "nov14rep.dat", "nov10pub_civic.dat", "cps_voting_repwgt_nov24.sas")] == [True, True, False, False]
+
+
+def test_voting_layout_covers_every_character_once() -> None:
+    from opendiscourse_research.ingestion.cps_voting import layout
+
+    for year in range(2010, 2025, 2):
+        places = sorted(years[year][:2] for years in layout().values() if year in years)
+        assert all(before[1] < after[0] for before, after in pairwise(places)), year
+        assert len(places) > 390
+
+
+JOBS_HEADER = ",".join(f'"{name}"' for name in jobs._TYPES)
+
+
+def job(area: str, year: int, level: str, *, wages: int = 1000, industry: str = "10", withheld: bool = False, qtr: str = "A", quotient: str = "1.25") -> str:
+    mark = "N" if withheld else ""
+    numbers = [3, 0, 0, 0, 0, 0, 0] if withheld else [3, 20, wages, 0, 0, 10, 500]
+    changes = [1, "0.5", *([0, "0.0"] * 6)] if withheld else [-1, "-0.5", *([2, "10.0"] * 6)]
+    return ",".join([f'"{area}"', '"0"', f'"{industry}"', f'"{level}"', '"0"', f'"{year}"', f'"{qtr}"', f'"{mark}"', *map(str, numbers), f'"{mark}"',
+                     *[quotient] * 7, f'"{mark}"', *map(str, changes)])
+
+
+def jobs_text(year: int, *extra: str, states: list[str] | None = None, **values: Any) -> str:
+    places = sorted(STATE_FIPS) if states is None else states
+    return "\n".join([JOBS_HEADER, *(job(f"{s}000", year, "50", **values) for s in places), *(job(f"{s}001", year, "70", **values) for s in places), *extra]) + "\n"
+
+
+@pytest.mark.db
+def test_jobs_load_in_bulk_and_withheld_figures_are_not_zero(keep: Keep) -> None:
+    hidden = job("01001", 1990, "74", industry="11", withheld=True)
+    keep("jobs_and_wages", 1990, "1990.annual.singlefile.csv", jobs_text(1990, hidden))
+    result = load("jobs_and_wages", 1990)
+    assert (result["rows"], result["every_value_matches_source"]) == ({"jobs_and_wages_year": 103}, True)
+    assert load("jobs_and_wages", 1990)["already_loaded"]
+    with connect() as conn:  # what a restored backup looks like: the list of files without the compressed rows
+        clear_range(conn, jobs.LAYOUT, 1990)
+        conn.commit()
+    assert load("jobs_and_wages", 1990)["rows"] == {"jobs_and_wages_year": 103}
+    seen = "SELECT annual_avg_estabs, annual_avg_emplvl, total_annual_wages, lq_total_annual_wages, oty_annual_avg_estabs_chg, oty_annual_avg_emplvl_chg FROM fact.{} WHERE industry_code = '11'"
+    assert query(seen.format("jobs_and_wages")) == [(3, None, None, None, 1, None)]
+    assert query(seen.format("jobs_and_wages_year")) == [(3, 0, 0, Decimal("1.25"), 1, 0)]
+    keep("jobs_and_wages", 1991, "1991.annual.singlefile.csv", jobs_text(1991))
+    load("jobs_and_wages", 1991)
+    keep("jobs_and_wages", 1990, "1990.annual.singlefile.csv", jobs_text(1990, wages=2000))
+    load("jobs_and_wages", 1990)
+    assert query("SELECT year, count(*), max(total_annual_wages) FROM fact.jobs_and_wages GROUP BY 1 ORDER BY 1") == [(1990, 102, 2000), (1991, 102, 1000)]
+    assert query("SELECT release_year, row_count FROM fact.statistics_file ORDER BY 1") == [(1990, 102), (1991, 102)]
+
+
+@pytest.mark.db
+@pytest.mark.parametrize(("text", "message"), [
+    (jobs_text(1990, states=sorted(STATE_FIPS)[1:]), "1 states missing: 01"),
+    (jobs_text(1990, quotient="1.256"), "line 2: a value is not a number"),
+    (jobs_text(1990, qtr="1"), "not a 1990 average"),
+    (jobs_text(1991), "not a 1990 average"),
+    (jobs_text(1990).replace("size_code", "size", 1), "unexpected columns"),
+    (jobs_text(1990, '"01001","0"'), "jobs and wages 1990"),
+])
+def test_a_damaged_jobs_file_leaves_the_loaded_year(keep: Keep, text: str, message: str) -> None:
+    keep("jobs_and_wages", 1990, "1990.annual.singlefile.csv", jobs_text(1990))
+    load("jobs_and_wages", 1990)
+    keep("jobs_and_wages", 1990, "1990.annual.singlefile.csv", text)
+    with pytest.raises(Exception, match=message):
+        load("jobs_and_wages", 1990)
+    assert query("SELECT count(*), sum(total_annual_wages) FROM fact.jobs_and_wages") == [(102, 102000)]
+    assert query("SELECT count(*) FROM fact.statistics_file") == [(1,)]
+
+
+def test_job_codes_keep_their_printed_form(tmp_path: Path) -> None:
+    path = written(tmp_path, "industry_titles.csv", '"industry_code","industry_title"\n"31-33","NAICS 31-33 Manufacturing"\n')
+    assert rows("jobs_and_wages_codes", path, "industry_titles.csv", 2026) == [("jobs_and_wages_code", {"kind": "industry", "code": "31-33", "title": "NAICS 31-33 Manufacturing"})]
+
+
+REPORT = """01 001   Autauga Total Migration  Al       40              100
+  01 101 Montgomery               Al        30  75.00        70  70.00
+  57 001 Foreign / Overseas       FR         d      d         d      d
+   Same State                               10  25.00        30  30.00
+      01 001   County Non-Migrants       10785            26703
+48 269   King Total Migration Flo Tx         8               21
+   All Migration Flows                       8-800.00        21*******
+      48 269   County Non-Migrants          -1               -1
+"""
+MOVES_HEAD = "\ufeffy2_statefips,y2_countyfips,y1_statefips,y1_countyfips,y1_state,y1_countyname,n1,n2,agi\n"
+
+
+def test_migration_reports_get_the_codes_of_later_years(tmp_path: Path) -> None:
+    archive = tmp_path / "1990to1991countymigration.zip"
+    with ZipFile(archive, "w") as made:
+        made.writestr("1990to1991CountyMigration/1990to1991CountyMigrationInflow/C9091ali.txt", REPORT)
+    found = [row for _, row in rows("county_migration", archive, archive.name, 1991)]
+    assert [(r["county_fips"], r["other_state_fips"] + r["other_county_fips"], r["returns"], r["withheld"]) for r in found] == [
+        ("001", "00001", 40, False), ("001", "01101", 30, False), ("001", "57001", None, True), ("001", "63010", 10, False), ("001", "63050", 10785, False),
+        ("269", "00001", 8, False), ("269", "63030", 8, False), ("269", "63050", None, True)]
+    assert {r["direction"] for r in found} == {"in"}
+
+
+def test_migration_report_that_does_not_add_up_stops(tmp_path: Path) -> None:
+    text = REPORT.replace("  57 001 Foreign / Overseas       FR         d      d         d      d\n", "").replace("30  75.00", "29  75.00")
+    path = written(tmp_path, "report.txt", text)
+    with pytest.raises(DamagedFileError, match=r"Autauga Total Migration differ from its total by \(1, 0\)"):
+        list(migration._printed(Member(path, "C9091ali.txt", None), 1991, "in"))
+
+
+def test_migration_national_text_keeps_median_income_and_withheld_flows(tmp_path: Path) -> None:
+    text = "01 001 96 000 AL Autauga County Tot Mig-US & For           1844        4662       77171    24833\n01 001 57 009 FR Foreign - Other flows                    -1          -1          -1       -1\n"
+    path = written(tmp_path, "countyout0506.dat", text)
+    first, second = (row for _, row in rows("county_migration", path, "countyout0506.dat", 2006))
+    assert (first["direction"], first["name"], first["people"], first["income_thousands"], first["median_income"]) == ("out", "Autauga County Tot Mig-US & For", 4662, 77171, 24833)
+    assert (second["withheld"], second["returns"], second["income_thousands"], second["median_income"]) == (True, None, None, None)
+
+
+def test_two_different_lines_for_one_group_are_both_kept(tmp_path: Path) -> None:
+    path = tmp_path / "countyinflow1112.csv"
+    line = "53,033,57,009,FR,Foreign - Other flows,"
+    path.write_text(MOVES_HEAD + line + "33,100,756\n" + line + "11,26,893\n" + line + "11,26,893\n", encoding="utf-8")
+    assert [(row["part"], row["returns"]) for _, row in rows("county_migration", path, path.name, 2012)] == [(1, 33), (2, 11), (2, 11)]
+
+
+class _Book:
+    """A workbook as ``xlrd`` shows it."""
+
+    def __init__(self, lines: list[list[Any]]) -> None:
+        self.lines, self.nrows = lines, len(lines)
+
+    def sheets(self) -> list[_Book]:
+        return [self]
+
+    def row_values(self, number: int) -> list[Any]:
+        return self.lines[number]
+
+
+def test_a_workbook_covers_one_state_whatever_a_misprint_says(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import xlrd
+
+    title = ["FIPS Code", "", "", "", "", "and county by county detail", "", "", "income"]
+    flows = [["39", "000", "96", "000", "OH", "Total Mig - US & For", 9.0, 20.0, 5.0], ["39", "001", "39", "003", "OH", "Allen", "r   7", 9.0, -3.0]]
+    misprint = [" ", "000", "97", "000", "OH", "Total Mig - US", 8.0, 19.0, 4.0]
+    path = written(tmp_path, "co102oho.xls", "not opened")
+    monkeypatch.setattr(xlrd, "open_workbook", lambda file_contents: _Book([title, misprint, *flows]))
+    found = [row for _, (_, row) in migration.read_migration(Member(path, "co102oho.xls", None), 2002)]
+    assert [(row[1], row[2], row[9:12]) for row in found] == [("out", "39", ("Total Mig - US", 8, 19)), ("out", "39", ("Total Mig - US & For", 9, 20)), ("out", "39", ("Allen", 7, 9))]
+    monkeypatch.setattr(xlrd, "open_workbook", lambda file_contents: _Book(flows * 3 + [[str(n), *flows[0][1:]] for n in range(10, 17)]))
+    with pytest.raises(DamagedFileError, match="one state expected"):
+        list(migration.read_migration(Member(path, "co102oho.xls", None), 2002))
+
+
+def test_migration_reads_each_archive_once() -> None:
+    kept = ["1992to1993CountyMigration/x/C9293Ali.xls", "countyin0506.dat", "ci0708us.dat", "countyinflow1112.csv", "countyoutflow2324.csv"]
+    left = ["co0506ALi.xls", "countyinflow0809.csv", "countyinflow1011.csv", "county_migration0506.txt", "stateinflow2324.csv"]
+    assert [name for name in kept + left if migration.migration_file(name)] == kept
+
+
+@pytest.mark.db
+def test_migration_loads_and_a_missing_state_leaves_it(keep: Keep) -> None:
+    states = sorted(STATE_FIPS)
+
+    def files(names: list[str]) -> None:
+        for direction in ("in", "out"):
+            own, other = ("y2", "y1") if direction == "in" else ("y1", "y2")
+            head = MOVES_HEAD.lstrip("\ufeff").replace("y2", "own").replace("y1", "other").replace("own", own).replace("other", other)
+            keep("county_migration", 2024, f"county{direction}flow2324.csv", head + "".join(f"{s},001,97,000,XX,Total,20,40,-5\n" for s in names))
+
+    files(states)
+    assert load("county_migration", 2024)["rows"] == {"county_migration": 102}
+    files(states[1:])
+    with pytest.raises(Exception, match="1 states missing: 01"):
+        load("county_migration", 2024)
+    assert query("SELECT count(*), min(income_thousands) FROM fact.county_migration") == [(102, -5)]
+
+
+INCOME_TOP = [["", "", "", "", "", "", "", "", "", ""]] * 4 + [
+    ["", "", "", "", "", "", "", "", "DIVIDENDS", ""], ["", "", "", "", "NUMBER OF", "NUMBER OF", "ADJUSTED", "WAGES &", "BEFORE", "INTEREST"],
+    ["", "CODES", "", "COUNTY", "RETURNS", "EXEMPTIONS", "GROSS INCOME", "SALARIES", "EXCLUSION", "RECEIVED *"]]
+
+
+def old_income(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, year: int, lines: list[list[Any]]) -> list[dict[str, Any]]:
+    import xlrd
+
+    book = _Book(INCOME_TOP + lines)
+    book.ncols, book.cell_value = 10, lambda row, column: book.lines[row][column]  # type: ignore[attr-defined]
+    monkeypatch.setattr(xlrd, "open_workbook", lambda file_contents: book)
+    path = written(tmp_path, "state.xls", "not opened")
+    names = ns._columns("county_income")[2:]
+    return [dict(zip(names, row, strict=True)) for _, (_, row) in income.read_income(Member(path, "state.xls", None), year)]
+
+
+def test_old_county_income_keeps_withheld_and_misprinted_figures_apart(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    total = ["", "", "", "", 30.0, 60.0, 900.0, 700.0, 10.0, 20.0]  # 1990 prints no codes for the state
+    lines = [total, ["", 2.0, 90.0, "Fairbanks North Star Borou", "gh            20", 40.0, 600.0, 500.0, "d", 12.0],
+             ["", 2.0, 100.0, "Haines", 10.0, 20.0, 300.0, 200.0, 4.0, 8.0], ["", 2.0, 105.0, "Kalawao", *[-1.0] * 6]]
+    state, fairbanks, haines, withheld = old_income(tmp_path, monkeypatch, 1990, lines)
+    assert (state["state_fips"], state["county_fips"], state["n1"], state["a00100"]) == ("02", "000", 30, 900)
+    assert (fairbanks["name"], fairbanks["n1"], fairbanks["a00600"], fairbanks["interest_all"]) == ("Fairbanks North Star Borough", 20, None, 12)
+    assert (haines["agi_class"], haines["a00300"], haines["n1"]) == (0, None, 10)
+    assert (withheld["n1"], withheld["a00100"], withheld["interest_all"]) == (None, None, None)
+    [california] = old_income(tmp_path, monkeypatch, 1989, [["", "90", "001", "Alameda", 5.0, 9.0, 40.0, 30.0, 2.0, 1.0]])
+    assert california["state_fips"] == "06"
+
+
+def test_old_county_income_without_a_county_stops_unless_it_is_the_sum(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    lines = [["", 46.0, 0.0, "TOTAL", 5.0, 9.0, 40.0, 30.0, 2.0, 1.0], ["", 46.0, 3.0, "AURORA", 5.0, 9.0, 40.0, 30.0, 2.0, 1.0]]
+    assert len(old_income(tmp_path, monkeypatch, 1991, [*lines, ["", "", "", "", 10.0, 18.0, 80.0, 60.0, 4.0, 2.0]])) == 2
+    with pytest.raises(DamagedFileError, match="figures without a county"):
+        old_income(tmp_path, monkeypatch, 1991, [*lines, ["", "", "", "", 11.0, 18.0, 80.0, 60.0, 4.0, 2.0]])
+
+
+def income_csv(year: int, lines: list[tuple[str, str, str]]) -> str:
+    names = [name for name, (_, years) in income.columns().items() if year in years]
+    figures = "".join(f",{7 if name == 'n1' else 0.0001}" for name in names)
+    return ",".join(["STATEFIPS", "STATE", "COUNTYFIPS", "COUNTYNAME", "agi_stub", *names]) + "\n" + "".join(f"{s},XX,{c},Place,{k}{figures}\n" for s, c, k in lines)
+
+
+def test_county_income_classes_have_the_bounds_of_their_year_and_new_columns_stop(tmp_path: Path) -> None:
+    for year, below in ((2011, 25_000), (2023, 10_000)):
+        path = written(tmp_path, f"{year - 2000}incyallagi.csv", income_csv(year, [("1", "3", "2")]))
+        [(_, row)] = rows("county_income", path, path.name, year)
+        assert (row["state_fips"], row["county_fips"], row["agi_from"], row["agi_below"], row["n1"], str(row["a00100"])) == ("01", "003", 1, below, 7, "0.0001")
+        assert row["interest_all"] is None
+    path = written(tmp_path, "23incyallagi.csv", income_csv(2022, [("1", "3", "2")]))
+    with pytest.raises(DamagedFileError, match="columns differ from the list for 2023"):
+        rows("county_income", path, path.name, 2023)
+    assert [name for name in ("10incyal.xls", "89incyallnoagi.csv", "10incbsa.csv", "ALASKA97ci.xls", "12cyallagi.csv") if income.income_file(name)] == ["ALASKA97ci.xls", "12cyallagi.csv"]
+
+
+@pytest.mark.db
+def test_county_income_loads_only_when_classes_add_up(keep: Keep) -> None:
+    states = sorted(STATE_FIPS)
+    keep("county_income", 2023, "23incyallnoagi.csv", income_csv(2023, [(s, c, "0") for s in states for c in ("000", "001")]))
+    keep("county_income", 2023, "23incyallagi.csv", income_csv(2023, [(s, c, "2") for s in states for c in ("000", "001")]))
+    assert load("county_income", 2023)["rows"] == {"county_income": 204}
+    keep("county_income", 2023, "23incyallagi.csv", income_csv(2023, [(s, c, "2") for s in states for c in ("000", "001")][1:]))
+    with pytest.raises(Exception, match="do not add up to the total in 1 areas, first 01000"):
+        load("county_income", 2023)
+    assert query("SELECT count(*) FROM fact.county_income") == [(204,)]
+    assert query("SELECT col_description('fact.county_income'::regclass, attnum) FROM pg_attribute WHERE attrelid = 'fact.county_income'::regclass AND attname = 'n1'") == [("Number of returns",)]

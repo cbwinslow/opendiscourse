@@ -102,16 +102,24 @@ checks:
       WHERE f.file_no = %(each)s AND (h.n, h.amount) IS DISTINCT FROM (f.row_count::bigint, f.amount_total)
   - id: statistics-years-complete
     dataset: census.saipe
-    title: Every published year of poverty, health insurance and building permits is loaded, and every state is in every year, once any is
+    title: Every published year of poverty, health insurance, building permits and government finances is loaded, and every state is in every year, once any is
     sql: |
       WITH expected AS (
         SELECT 'poverty_and_income' AS product, y FROM generate_series(1993, 2025) y WHERE y <> 1994
         UNION ALL SELECT 'health_insurance', generate_series(2005, 2024)
-        UNION ALL SELECT 'building_permits', generate_series(1980, 2025)),
+        UNION ALL SELECT 'building_permits', generate_series(1980, 2025)
+        UNION ALL SELECT 'government_finances', y FROM generate_series(1992, 2024) y WHERE y NOT IN (2001, 2003)
+        UNION ALL SELECT 'county_migration', generate_series(1991, 2024)
+        UNION ALL SELECT 'county_income', generate_series(1989, 2023)
+        UNION ALL SELECT 'county_population_by_age', unnest(ARRAY[2010, 2020, 2025])),
       states AS (
         SELECT 'poverty_and_income' AS product, year, count(DISTINCT state_fips) AS n FROM fact.poverty_estimate WHERE state_fips <> '00' GROUP BY year
         UNION ALL SELECT 'health_insurance', year, count(DISTINCT state_fips) FROM fact.health_insurance_estimate GROUP BY year
-        UNION ALL SELECT 'building_permits', year, count(DISTINCT state_fips) FROM fact.building_permit WHERE level = 'state' AND state_fips <= '56' AND state_fips NOT IN ('43', '52') GROUP BY year)
+        UNION ALL SELECT 'building_permits', year, count(DISTINCT state_fips) FROM fact.building_permit WHERE level = 'state' AND state_fips <= '56' AND state_fips NOT IN ('43', '52') GROUP BY year
+        UNION ALL SELECT 'government_finances', year, count(DISTINCT state_fips) FROM fact.government_finance_total WHERE state_fips <> '00' GROUP BY year
+        UNION ALL SELECT 'county_income', year, count(DISTINCT state_fips) FROM fact.county_income WHERE county_fips <> '000' GROUP BY year
+        UNION ALL SELECT 'county_migration', year, count(DISTINCT state_fips) FROM fact.county_migration WHERE state_fips <> '00' GROUP BY year
+        UNION ALL SELECT 'county_population_by_age', series_end, count(DISTINCT state_fips) FROM fact.county_population_group GROUP BY series_end)
       SELECT e.product || ' ' || e.y AS item, CASE WHEN s.n IS NULL THEN 'not loaded' ELSE s.n || ' states' END AS detail
       FROM expected e LEFT JOIN states s ON s.product = e.product AND s.year = e.y
       WHERE EXISTS (SELECT 1 FROM fact.statistics_file f WHERE f.product = e.product) AND coalesce(s.n, 0) < 51 ORDER BY 1
@@ -124,7 +132,14 @@ checks:
         SELECT file_no, count(*) AS n FROM fact.poverty_estimate GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.poverty_school_district GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.health_insurance_estimate GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.building_permit GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.house_price_year GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.house_price_period GROUP BY 1
-        UNION ALL SELECT file_no, count(*) FROM fact.regional_economy_line GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.regional_economy GROUP BY 1)
+        UNION ALL SELECT file_no, count(*) FROM fact.regional_economy_line GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.regional_economy GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.government_finance_unit GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.government_finance_item GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.government_finance_total GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.government_finance_county GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.government_finance_county_area GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.county_population_group GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.county_population_single_age GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.county_population_age_sex GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.county_migration GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.county_income GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.cps_voting_person GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.cps_voting_weight GROUP BY 1)
       SELECT f.product || ' ' || f.member AS item, coalesce(sum(h.n), 0) || ' rows held, ' || f.row_count || ' compared' AS detail
       FROM fact.statistics_file f LEFT JOIN held h USING (file_no) GROUP BY f.file_no HAVING coalesce(sum(h.n), 0) <> f.row_count
   - id: permits-add-up
@@ -134,12 +149,92 @@ checks:
       SELECT year || '' AS item, 'states ' || sum(one_unit_homes) FILTER (WHERE state_fips <= '56' AND state_fips NOT IN ('43', '52')) || ', published ' || max(one_unit_homes) FILTER (WHERE state_fips = 'US') AS detail
       FROM fact.building_permit WHERE level = 'state' GROUP BY year
       HAVING abs(sum(one_unit_homes) FILTER (WHERE state_fips <= '56' AND state_fips NOT IN ('43', '52')) - max(one_unit_homes) FILTER (WHERE state_fips = 'US')) > 0 ORDER BY 1
-  - id: awards-match-publisher
-    dataset: usaspending.awards
-    title: Yearly award totals (for loans, their cost to the government) are within 1 percent of USAspending's own (read 2026-12-22, billions of dollars)
+  - id: county-income-adds-up
+    dataset: irs.soi_county
+    title: Returns and income of a state's counties add up to the state's own line within 0.1 percent, except in the 14 states and years listed here, where the published files differ
+    sql: |
+      SELECT year || ' ' || state_fips AS item, 'counties ' || sum(a00100) FILTER (WHERE county_fips <> '000') || ', state ' || max(a00100) FILTER (WHERE county_fips = '000') AS detail
+      FROM fact.county_income WHERE agi_class = 0
+        AND year || ' ' || state_fips <> ALL (ARRAY['1989 01', '1993 02', '1993 08', '1994 02', '2003 55', '2011 06', '2011 08', '2011 16', '2011 28', '2011 30', '2011 31', '2011 35', '2011 37', '2011 50'])
+      GROUP BY year, state_fips
+      HAVING abs(sum(a00100) FILTER (WHERE county_fips <> '000') / max(a00100) FILTER (WHERE county_fips = '000') - 1) > 0.001
+          OR abs(sum(n1) FILTER (WHERE county_fips <> '000') / max(n1) FILTER (WHERE county_fips = '000') - 1) > 0.001 ORDER BY 1
+  - id: migration-both-ways
+    dataset: irs.migration
+    title: A move between two counties is the same in the IRS inflow file and its outflow file, in every year (2015 differs in 95 of 36,000 pairs as published)
     slow: true
     sql: |
-      WITH published (year, family, billions) AS (VALUES (2012,'contracts',520.26), (2013,'contracts',463.18), (2014,'contracts',445.66), (2015,'contracts',438.56), (2016,'contracts',472.86), (2017,'contracts',506.76), (2018,'contracts',554.12), (2019,'contracts',587.91), (2020,'contracts',669.89), (2021,'contracts',644.27), (2022,'contracts',694.17), (2023,'contracts',760.03), (2024,'contracts',755.7), (2025,'contracts',792.93), (2012,'assistance',3343.08), (2013,'assistance',3510.41), (2014,'assistance',2346.83), (2015,'assistance',2510.22), (2016,'assistance',2677.79), (2017,'assistance',2750.27), (2018,'assistance',2831.19), (2020,'assistance',4338.33), (2019,'assistance',2970.35), (2022,'assistance',3918.12), (2023,'assistance',4070.98), (2024,'assistance',4191.17), (2025,'assistance',4521.94)),
+      SELECT i.year || '' AS item, count(*) FILTER (WHERE (i.returns, i.people) IS DISTINCT FROM (o.returns, o.people) OR abs(i.income_thousands - o.income_thousands) > 1) || ' of ' || count(*) || ' pairs differ' AS detail
+      FROM fact.county_migration i JOIN fact.county_migration o ON o.year = i.year AND o.direction = 'out' AND o.state_fips = i.other_state_fips AND o.county_fips = i.other_county_fips
+           AND o.other_state_fips = i.state_fips AND o.other_county_fips = i.county_fips AND o.part = i.part
+      WHERE i.direction = 'in' AND i.other_state_fips BETWEEN '01' AND '56' AND NOT i.withheld AND NOT o.withheld
+      GROUP BY i.year HAVING count(*) FILTER (WHERE (i.returns, i.people) IS DISTINCT FROM (o.returns, o.people) OR abs(i.income_thousands - o.income_thousands) > 1) > CASE i.year WHEN 2015 THEN 95 ELSE 0 END ORDER BY 1
+  - id: jobs-and-wages-add-up
+    dataset: bls.qcew
+    title: Jobs and wages of the 50 states and DC add up to the published national line in every year since 1990, and every loaded row is still there
+    slow: true
+    sql: |
+      WITH files AS (SELECT release_year AS year, row_count FROM fact.statistics_file WHERE product = 'jobs_and_wages'),
+      held AS (
+        SELECT year, count(*) AS n,
+               max(total_annual_wages) FILTER (WHERE agglvl_code = '10') AS nation_wages, max(annual_avg_emplvl) FILTER (WHERE agglvl_code = '10') AS nation_jobs,
+               sum(total_annual_wages) FILTER (WHERE agglvl_code = '50' AND area_fips < '57') AS state_wages,
+               sum(annual_avg_emplvl) FILTER (WHERE agglvl_code = '50' AND area_fips < '57') AS state_jobs
+        FROM fact.jobs_and_wages_year GROUP BY year)
+      SELECT y::text AS item, CASE WHEN f.year IS NULL THEN 'not loaded' WHEN h.n IS DISTINCT FROM f.row_count THEN coalesce(h.n, 0) || ' rows, loaded ' || f.row_count
+               ELSE 'states ' || h.state_wages || ' dollars and ' || h.state_jobs || ' jobs, nation ' || h.nation_wages || ' and ' || h.nation_jobs END AS detail
+      FROM generate_series(1990, 2025) y LEFT JOIN files f ON f.year = y LEFT JOIN held h ON h.year = y
+      WHERE EXISTS (SELECT 1 FROM files) AND (f.year IS NULL OR h.n IS DISTINCT FROM f.row_count
+        OR h.state_wages IS DISTINCT FROM h.nation_wages OR abs(h.state_jobs - h.nation_jobs) > 26 OR h.nation_jobs IS NULL) ORDER BY 1
+  - id: voting-survey-turnout
+    dataset: census.cps_voting
+    title: Weighted adult citizens, registered people and voters equal the Census Bureau's published totals (P20 table 1, in thousands)
+    slow: true
+    sql: |
+      WITH published (year, citizens, registered, voted) AS (VALUES
+        (2010, 210800, 137263, 95987), (2012, 215081, 153157, 132948), (2014, 219941, 142166, 92251), (2016, 224059, 157596, 137537),
+        (2018, 228832, 153066, 122281), (2020, 231593, 168308, 154628), (2022, 233546, 161422, 121916), (2024, 236138, 173854, 154308)),
+      own AS (
+        SELECT year, round(sum(pwsswgt) / 1000) AS citizens, round(sum(pwsswgt) FILTER (WHERE pes1 = 1 OR pes2 = 1) / 1000) AS registered,
+               round(sum(pwsswgt) FILTER (WHERE pes1 = 1) / 1000) AS voted
+        FROM fact.cps_voting_person WHERE coalesce(prtage, peage) >= 18 AND prcitshp BETWEEN 1 AND 4 GROUP BY year)
+      SELECT p.year::text AS item, 'stored ' || concat_ws('/', o.citizens, o.registered, o.voted) || ', published ' || concat_ws('/', p.citizens, p.registered, p.voted) AS detail
+      FROM published p LEFT JOIN own o USING (year) WHERE EXISTS (SELECT 1 FROM own) AND (o.citizens, o.registered, o.voted) IS DISTINCT FROM (p.citizens, p.registered, p.voted) ORDER BY 1
+  - id: population-ages-add-up
+    dataset: census.population_estimates
+    title: The age groups, and the single ages, of every county and date add up to its published total population
+    slow: true
+    sql: |
+      SELECT series_end || ' ' || state_fips || county_fips || ' ' || estimate_date AS item, 'groups ' || coalesce(sum(tot_pop) FILTER (WHERE age_from IS NOT NULL), 0) || ', published ' || max(tot_pop) FILTER (WHERE age_from IS NULL) AS detail
+      FROM fact.county_population_group GROUP BY series_end, state_fips, county_fips, estimate_date, estimate_kind
+      HAVING sum(tot_pop) FILTER (WHERE age_from IS NOT NULL) IS DISTINCT FROM max(tot_pop) FILTER (WHERE age_from IS NULL)
+      UNION ALL
+      SELECT a.series_end || ' ' || a.state_fips || a.county_fips || ' ' || a.estimate_date, 'single ages ' || sum(a.tot_pop) || ', published ' || max(t.popestimate)
+      FROM fact.county_population_single_age a JOIN fact.county_population_age_sex t USING (series_end, state_fips, county_fips, estimate_date, estimate_kind)
+      GROUP BY a.series_end, a.state_fips, a.county_fips, a.estimate_date, a.estimate_kind HAVING sum(a.tot_pop) IS DISTINCT FROM max(t.popestimate) ORDER BY 1
+  - id: government-finances-add-up
+    dataset: census.government_finance
+    title: Each state government's own amounts equal the Census Bureau's published total for that state's government
+    slow: true
+    sql: |
+      WITH own AS (
+        SELECT year, state_fips, item_code, sum(amount) AS amount FROM fact.government_finance_item WHERE substr(government_id, 3, 1) = '0' GROUP BY 1, 2, 3)
+      SELECT o.year || ' ' || o.state_fips AS item, count(*) || ' items differ, such as ' || min(o.item_code) AS detail
+      FROM own o LEFT JOIN fact.government_finance_total t ON (t.year, t.state_fips, t.item_code, t.level_code, t.edition) = (o.year, o.state_fips, o.item_code, 2, '')
+      WHERE o.year NOT IN (2001, 2003) AND o.amount IS DISTINCT FROM t.amount AND NOT (o.amount = 0 AND t.amount IS NULL)
+        -- Census leaves these items out of its state totals, or prints 0 for them (debt detail, employee retirement detail, memo items)
+        AND NOT (coalesce(t.amount, 0) = 0 AND o.item_code IN ('19A', '19B', '19C', '19D', '19H', '19T', '19U', '19X', '61V', 'CGE', 'E27', 'F27', 'M27', 'V98', 'Y10', 'Y15', 'Y50', 'Y54', 'Z61', 'Z91', 'Z96'))
+        AND NOT (o.year BETWEEN 2013 AND 2016 AND abs(o.amount - t.amount) <= 2)  -- rounding of the thousands
+        AND NOT (o.year = 2016 AND o.state_fips = '25' AND o.item_code = 'C21')  -- Massachusetts: the totals file has no such line
+        AND NOT (o.item_code = 'Z00' AND o.year BETWEEN 2012 AND 2021)  -- salaries and wages, a memo item: the two files differ in every state
+        AND NOT (o.year = 2004 AND o.item_code IN ('X11', 'X21', 'X30', 'Z77', 'Z78'))  -- pension items of a few states; the two 2004 files differ
+      GROUP BY o.year, o.state_fips ORDER BY 1
+  - id: awards-match-publisher
+    dataset: usaspending.awards
+    title: Yearly award totals (for loans, their cost to the government) are within 1 percent of USAspending's own (read 2026-12-22 and 2026-12-24, billions of dollars; its search has no 2007)
+    slow: true
+    sql: |
+      WITH published (year, family, billions) AS (VALUES (2008,'contracts',541.71), (2009,'contracts',540.28), (2010,'contracts',560.28), (2011,'contracts',538.61), (2008,'assistance',1506.58), (2009,'assistance',2403.52), (2010,'assistance',1957.31), (2011,'assistance',2780.66), (2021,'assistance',4665.89), (2012,'contracts',520.26), (2013,'contracts',463.18), (2014,'contracts',445.66), (2015,'contracts',438.56), (2016,'contracts',472.86), (2017,'contracts',506.76), (2018,'contracts',554.12), (2019,'contracts',587.91), (2020,'contracts',669.89), (2021,'contracts',644.27), (2022,'contracts',694.17), (2023,'contracts',760.03), (2024,'contracts',755.7), (2025,'contracts',792.93), (2012,'assistance',3343.08), (2013,'assistance',3510.41), (2014,'assistance',2346.83), (2015,'assistance',2510.22), (2016,'assistance',2677.79), (2017,'assistance',2750.27), (2018,'assistance',2831.19), (2020,'assistance',4338.33), (2019,'assistance',2970.35), (2022,'assistance',3918.12), (2023,'assistance',4070.98), (2024,'assistance',4191.17), (2025,'assistance',4521.94)),
       held AS (SELECT fiscal_year AS year, CASE WHEN award_group LIKE 'contract%' THEN 'contracts' ELSE 'assistance' END AS family, sum(
                  CASE WHEN award_group LIKE 'contract%' THEN obligated_amount ELSE coalesce(generated_pragmatic_obligations, obligated_amount) END) / 1e9 AS billions
                FROM fact.federal_award_year GROUP BY 1, 2)

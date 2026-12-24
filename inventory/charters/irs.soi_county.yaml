@@ -1,0 +1,16 @@
+source_id: irs.soi_county
+status: active
+coverage:
+  vintages: ["tax years 1989-2023, every state, DC and county"]
+  publisher_limits: "figures of few returns are withheld and added to a neighbouring county or another income class; people who file no return are missing; six figures a county before 2010"
+grain: county, class of adjusted gross income and tax year
+keys: {person: none, organisation: none, geography: state and county FIPS codes, time: tax year, legislation: none}
+entities: [geography]
+size_estimate_gb: 1
+licence_terms: "U.S. government work; terms page not read for this charter (unverified)"
+storage_tier: hot
+ingest: {connector: "national_statistics.NationalStatisticsConnector (research-db load-statistics county_income)", endpoint: "inventory/census_files.yaml (https://www.irs.gov/pub/irs-soi/)", resume: "each year is one transaction; finished years are skipped", retry: waits as long as the server asks}
+refresh: {cadence: yearly, freshness_check: a new year on the IRS county data page}
+verification: ["every state has its own line and counties", "every stored value is compared with its file", "a file whose columns differ from the list for its year is refused", "income classes add up to the total number of returns", "inventory/checks.yaml: county-income-adds-up"]
+reporting_uses: [income and inequality by county, who claims which deduction or credit, taxes paid by place]
+risks: ["totals and classes are rows too", "the income classes changed in 2012", "interest before 2010 includes tax-exempt interest", "exemptions became individuals in 2018"]

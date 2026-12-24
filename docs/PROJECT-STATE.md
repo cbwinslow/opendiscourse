@@ -1,8 +1,30 @@
 # Project state and handoff
 
+**Restore test of the December 23 backup (2026-12-24).** The backup restored without an unexpected error, but the test reported fewer bills, actions, artifacts and runs than the backup's
+list. The list was counted after the three-hour dump while loaders kept writing: the restored 4,931 runs are exactly those that existed when the dump began. The backup script now
+takes the counts and the dump from one frozen view, and the test server skips crash safety to restore faster. `stage.acs_pums_record` stays until a test passes with the new script.
+
+**Income on tax returns by county (2026-12-24).** `load-statistics county_income` loads the IRS county data of tax years 1989-2023 (migration `e4b7d2a9c581`): six figures a county
+through 2009, up to 163 by class of income since. Meanings come from each year's guide and are column comments. A file whose columns differ from the list for its year is refused.
+
+**Moves between counties (2026-12-24).** `load-statistics county_migration` loads the IRS county-to-county flows 1991-2024 in both directions (migration `d1a6c3f8b249`).
+All 34 years were read, and seven, one per file form, loaded on a trial database with every value equal. Inflow and outflow files agree on returns and people except in 95 pairs
+of 2015. A few printed state codes of 1994 and 2002 are misprints and are replaced by the state the file covers.
+
+**Jobs and wages, more FRED series, daily checks (2026-12-24).** `load-statistics jobs_and_wages` loads the BLS census of jobs and wages 1990-2025 for every area and industry
+(migration `c9f4a1e7b538`, compressed, in bulk through DuckDB). 78 national FRED series were added. `check-data` runs in the daily monitor and, with the slow checks, every Sunday
+(`od-check-data.timer`). A bill whose GovInfo record lacks its number is now read from its package name, which stopped the 108th Congress.
+
+**Voting survey in tables (2026-12-24).** `load-statistics voting_survey` loads every person record 2010-2024 with every column (migration `b3e8f6d1a472`). The columns come from the
+publisher's layouts in `inventory/cps_voting_layout.csv`; weighted voters equal Census's published totals (check `voting-survey-turnout`).
+
 **Why 18,012 lobbying filings were missing (2026-12-24).** Through 2006 thousands of filings share one posting time, and the Senate's pages overlap where the order has ties: 1999
 returned 31,498 rows, but only 28,467 different filings. `load-senate-lda --full-year` now compares each posting day with the publisher's count and reads the short days again
 in other orders until every filing is held.
+
+**Government finances and county population by age (2026-12-24).** Two more `load-statistics` products (migrations `f4b1c8e6a927`, `a7d2e5b9c316`): `government_finances` 1992-2024 and
+`county_population_by_age` 2000-2025. Traps are in `docs/datasets/national-statistics.md`: thousands of dollars, samples outside census years, government numbers that change in 2017,
+and a layout document that gives the wrong ages for 2000-2010.
 
 **National statistics loaded as typed tables (2026-12-24).** `research-db load-statistics PRODUCT --year N` loads poverty, health insurance, building permits, house prices and
 regional accounts (migration `e2f7a9d4c813`), every value compared with its file. Guide: `docs/datasets/national-statistics.md`; all guides: `docs/datasets/README.md`.

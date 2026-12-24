@@ -1,0 +1,31 @@
+dataset: bls.qcew
+audited_on: '2026-12-24'
+origin: https://data.bls.gov/cew/data/files/
+capture:
+  whole_record: null
+  notes: Whole national files are kept unchanged with checksums; every row names its file and line.
+fields:
+- name: area_fips, own_code, industry_code, agglvl_code, size_code, year
+  status: typed
+  where: fact.jobs_and_wages_year
+- name: disclosure_code, lq_disclosure_code, oty_disclosure_code
+  status: typed
+  where: fact.jobs_and_wages_year (N means withheld; the view fact.jobs_and_wages shows those figures as NULL)
+- name: 7 yearly figures (workplaces, jobs, wages, taxable wages, contributions, weekly wage, yearly pay)
+  status: typed
+  where: fact.jobs_and_wages_year
+- name: 7 location quotients (lq_) and 14 changes from the year before (oty_)
+  status: typed
+  where: fact.jobs_and_wages_year
+- name: titles of the area, industry, ownership, level and size codes
+  status: typed
+  where: fact.jobs_and_wages_code
+- name: qtr
+  status: not_stored
+  reason: Always A (annual average); the loader refuses a file with anything else
+- name: quarterly files with monthly jobs (YYYY_qtrly_singlefile.zip)
+  status: not_stored
+  reason: Not downloaded or loaded yet; about four times the rows of the yearly files
+- name: files by the older industry codes (SIC), 1975-2000
+  status: not_stored
+  reason: Not downloaded or loaded yet; their industries do not match those since 1990

@@ -1,0 +1,28 @@
+dataset: irs.soi_county
+audited_on: '2026-12-24'
+origin: https://www.irs.gov/pub/irs-soi/
+capture:
+  whole_record: null
+  notes: The archives and CSV files are kept unchanged with checksums; every row names its file and line.
+fields:
+- name: STATEFIPS, STATE, COUNTYFIPS, COUNTYNAME, agi_stub
+  status: typed
+  where: fact.county_income (state_fips, postal, county_fips, name, agi_class; the bounds of the class are in agi_from and agi_below)
+- name: every figure of the CSV files since 2010 (199 different names)
+  status: typed
+  where: fact.county_income under the publisher's name; meanings and years are in inventory/irs_county_income_columns.csv and in the column comments
+- name: returns, exemptions, adjusted gross income, wages, dividends of 1989-2009
+  status: typed
+  where: fact.county_income (n1, n2, a00100, a00200, a00600)
+- name: interest of 1989-2009
+  status: typed
+  where: fact.county_income.interest_all, because it includes tax-exempt interest
+- name: gross rents, printed for Alaska in 1997
+  status: typed
+  where: fact.county_income.gross_rents
+- name: metro-area files (incbsa)
+  status: not_stored
+  reason: Not downloaded or loaded; the county rows can be added up to the metro areas of any year
+- name: marks for combined income classes (two asterisks in the Excel copies)
+  status: not_stored
+  reason: The CSV files do not have them; 2010 and 2011 print 0.0001 instead, which is kept

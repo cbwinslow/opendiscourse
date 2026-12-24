@@ -42,8 +42,9 @@ fi
 # Rows we do not dump: rebuildable from raw files by their loaders (sizes measured 2026-09-19).
 # A compressed table keeps its rows in hidden tables under _timescaledb_internal, which its own name does not cover.
 # Only rebuildable tables are compressed. fact.acs_area* fact.fec_individual* leaves out the list of loaded tables too, so that a restored
-# database knows the numbers are missing and the loader fills them in again.
-EXCLUDE_DATA="${OPENDISCOURSE_BACKUP_EXCLUDE_DATA:-stage.* fact.acs_bulk_estimate fact.business_pattern fact.acs_table_row* fact.acs_area* fact.fec_individual* fact.acs_pums_person* fact.acs_pums_housing* fact.cvap_estimate fact.cbp_district_estimate fact.irs_soi_district_value fact.lodes_district_measure fact.lodes_district_flow fact.award_district_total core.geography_boundary core.division_boundary _timescaledb_internal._hyper_* _timescaledb_internal.compress_hyper_*}"
+# database knows the numbers are missing and the loader fills them in again. fact.jobs_and_wages_year has its files in the list of all
+# statistics files, which is kept, so its loader looks at the rows themselves.
+EXCLUDE_DATA="${OPENDISCOURSE_BACKUP_EXCLUDE_DATA:-stage.* fact.acs_bulk_estimate fact.business_pattern fact.acs_table_row* fact.acs_area* fact.fec_individual* fact.jobs_and_wages_year fact.acs_pums_person* fact.acs_pums_housing* fact.cvap_estimate fact.cbp_district_estimate fact.irs_soi_district_value fact.lodes_district_measure fact.lodes_district_flow fact.award_district_total core.geography_boundary core.division_boundary _timescaledb_internal._hyper_* _timescaledb_internal.compress_hyper_*}"
 
 # pg_dump must be at least as new as the server; the default one on PATH may be older.
 MIRROR_DIR="${OPENDISCOURSE_BACKUP_MIRROR_DIR:-$(env_value OPENDISCOURSE_BACKUP_MIRROR_DIR)}"
@@ -94,13 +95,17 @@ excludes=()
 for pattern in $EXCLUDE_DATA; do excludes+=(--exclude-table-data="$pattern"); done
 
 started="$(date -u +%FT%TZ)"
-"$PG_DUMP" "$DSN" --format=custom --no-owner --no-acl --no-tablespaces "${excludes[@]}" --file="$PARTIAL"
-"$PG_RESTORE" --list "$PARTIAL" >/dev/null || die "the new dump does not read back; the previous backup was kept"
-
-# What a restore must reproduce, for restore_drill.sh to compare.
-psql "$DSN" -X -Atq -c "select json_build_object(
+# The dump and the counts a restore must reproduce (restore_drill.sh compares them) come from one frozen view of the database. Jobs keep
+# adding rows during the hours a dump takes, and counts taken afterwards made a good backup look incomplete (2026-12-24).
+coproc FROZEN { psql "$DSN" -X -Atq -v ON_ERROR_STOP=1; }
+frozen_pid=$FROZEN_PID
+cat >&"${FROZEN[1]}" <<SQL
+set idle_in_transaction_session_timeout = 0;
+begin isolation level repeatable read;
+select pg_export_snapshot();
+select json_build_object(
   'started_at', '$started'::text,
-  'finished_at', to_char(now() at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'),
+  'finished_at', '@FINISHED@',
   'server_version', current_setting('server_version'),
   'alembic_head', (select version_num from alembic_version),
   'rows_left_out', '$EXCLUDE_DATA',
@@ -112,7 +117,14 @@ psql "$DSN" -X -Atq -c "select json_build_object(
     'core.person', (select count(*) from core.person),
     'core.person_identifier', (select count(*) from core.person_identifier),
     'ingest.artifact', (select count(*) from ingest.artifact),
-    'ingest.run', (select count(*) from ingest.run)))" >"$MANIFEST.partial"
+    'ingest.run', (select count(*) from ingest.run)));
+SQL
+read -r snapshot <&"${FROZEN[0]}" && read -r counts <&"${FROZEN[0]}" || die "could not count the rows"
+"$PG_DUMP" "$DSN" --format=custom --no-owner --no-acl --no-tablespaces --snapshot="$snapshot" "${excludes[@]}" --file="$PARTIAL"
+exec {FROZEN[1]}>&-  # ends the frozen view
+wait "$frozen_pid" || die "the frozen view of the database was lost during the dump"
+"$PG_RESTORE" --list "$PARTIAL" >/dev/null || die "the new dump does not read back; the previous backup was kept"
+printf '%s\n' "${counts/@FINISHED@/$(date -u +%FT%TZ)}" >"$MANIFEST.partial"
 
 mv -f "$PARTIAL" "$FINAL"
 mv -f "$MANIFEST.partial" "$MANIFEST"

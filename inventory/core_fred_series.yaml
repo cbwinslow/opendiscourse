@@ -7,6 +7,10 @@
 # both wound down some years ago. A replacement gold-price and small-cap
 # equity series would be a reasonable future addition once picked
 # deliberately, not restored under their old (dead) IDs.
+#
+# Added 2026-12-24 after asking the FRED API for each one: federal budget, money, trade, wages, households and more. Left out on purpose:
+# copyrighted series (Case-Shiller, existing home sales, household debt to GDP) and those of the World Bank and OECD, which are not
+# U.S. government data. State and county series are not here either: they are loaded from the agency that publishes them.
 series:
   - {series_id: CPIAUCSL, label: CPI all urban consumers, category: inflation, priority: 1}
   - {series_id: CPILFESL, label: Core CPI, category: inflation, priority: 1}
@@ -46,3 +50,86 @@ series:
   - {series_id: DEXJPUS, label: Japanese yen per US dollar, category: fx, priority: 1}
   - {series_id: DEXUSUK, label: US dollars per British pound, category: fx, priority: 1}
   - {series_id: DTWEXBGS, label: Trade-weighted US dollar index, category: fx, priority: 1}
+  - {series_id: FYFSGDA188S, label: "Federal Surplus or Deficit [-] as Percent of Gross Domestic Product (% of GDP)", category: federal_budget, priority: 1}
+  - {series_id: GFDEBTN, label: "Federal Debt: Total Public Debt (Mil. of $)", category: federal_budget, priority: 1}
+  - {series_id: GFDEGDQ188S, label: "Federal Debt: Total Public Debt as Percent of Gross Domestic Product (% of GDP)", category: federal_budget, priority: 1}
+  - {series_id: FYFSD, label: "Federal Surplus or Deficit [-] (Mil. of $)", category: federal_budget, priority: 1}
+  - {series_id: FYONET, label: "Federal Net Outlays (Mil. of $)", category: federal_budget, priority: 1}
+  - {series_id: A091RC1Q027SBEA, label: "Federal interest payments (Bil. of $)", category: federal_budget, priority: 1}
+  - {series_id: FYFR, label: "Federal Receipts (Mil. of $)", category: federal_budget, priority: 1}
+  - {series_id: FYOINT, label: "Federal Outlays: Interest (Mil. of $)", category: federal_budget, priority: 1}
+  - {series_id: FYGFD, label: "Gross Federal Debt (Bil. of $)", category: federal_budget, priority: 1}
+  - {series_id: FYGFDPUN, label: "Federal Debt Held by the Public (Mil. of $)", category: federal_budget, priority: 1}
+  - {series_id: FGEXPND, label: "Federal Government: Current Expenditures (Bil. of $)", category: federal_budget, priority: 1}
+  - {series_id: MTSDS133FMS, label: "Federal surplus or deficit, monthly (Mil. of $)", category: federal_budget, priority: 1}
+  - {series_id: FGRECPT, label: "Federal Government Current Receipts (Bil. of $)", category: federal_budget, priority: 1}
+  - {series_id: W068RCQ027SBEA, label: "Government total expenditures (Bil. of $)", category: federal_budget, priority: 1}
+  - {series_id: B235RC1Q027SBEA, label: "Federal customs duties (taxes on production and imports) (Bil. of $)", category: federal_budget, priority: 1}
+  - {series_id: W006RC1Q027SBEA, label: "Federal government current tax receipts (Bil. of $)", category: federal_budget, priority: 1}
+  - {series_id: FDEFX, label: "National defense consumption and investment (Bil. of $)", category: federal_budget, priority: 1}
+  - {series_id: SLEXPND, label: "State and Local Government Current Expenditures (Bil. of $)", category: federal_budget, priority: 1}
+  - {series_id: SLINV, label: "State and Local Government Gross Investment (Bil. of $)", category: federal_budget, priority: 1}
+  - {series_id: M1SL, label: "M1 (Bil. of $)", category: money_and_banking, priority: 1}
+  - {series_id: M2SL, label: "M2 (Bil. of $)", category: money_and_banking, priority: 1}
+  - {series_id: WALCL, label: "Federal Reserve total assets (Mil. of U.S. $)", category: money_and_banking, priority: 1}
+  - {series_id: TOTRESNS, label: "Reserves of Depository Institutions: Total (Bil. of $)", category: money_and_banking, priority: 1}
+  - {series_id: BUSLOANS, label: "Commercial and Industrial Loans, All Commercial Banks (Bil. of U.S. $)", category: money_and_banking, priority: 1}
+  - {series_id: DRCCLACBS, label: "Delinquency rate on credit card loans (%)", category: money_and_banking, priority: 1}
+  - {series_id: DRSFRMACBS, label: "Delinquency rate on single-family residential mortgages (%)", category: money_and_banking, priority: 1}
+  - {series_id: BOPTEXP, label: "Exports of Goods and Services, Balance of Payments Basis (Mil. of $)", category: trade, priority: 1}
+  - {series_id: BOPGSTB, label: "Trade Balance: Goods and Services, Balance of Payments Basis (Mil. of $)", category: trade, priority: 1}
+  - {series_id: BOPTIMP, label: "Imports of Goods and Services: Balance of Payments Basis (Mil. of $)", category: trade, priority: 1}
+  - {series_id: NETEXP, label: "Net Exports of Goods and Services (Bil. of $)", category: trade, priority: 1}
+  - {series_id: IEABC, label: "Balance on current account (Mil. of $)", category: trade, priority: 1}
+  - {series_id: CES0500000003, label: "Average Hourly Earnings of All Employees, Total Private ($ per Hour)", category: wages_and_productivity, priority: 1}
+  - {series_id: LES1252881600Q, label: "Median usual weekly real earnings, full-time workers (1982-84 CPI Adjusted $)", category: wages_and_productivity, priority: 1}
+  - {series_id: AHETPI, label: "Average hourly earnings, production and nonsupervisory employees ($ per Hour)", category: wages_and_productivity, priority: 1}
+  - {series_id: OPHNFB, label: "Labor productivity, nonfarm business (Index 2017=100)", category: wages_and_productivity, priority: 1}
+  - {series_id: ECIWAG, label: "Employment Cost Index: Wages and Salaries: Private Industry Workers (Index Dec 2005=100)", category: wages_and_productivity, priority: 1}
+  - {series_id: COMPRNFB, label: "Nonfarm Business Sector: Real Hourly Compensation for All Workers (Index 2017=100)", category: wages_and_productivity, priority: 1}
+  - {series_id: ULCNFB, label: "Nonfarm Business Sector: Unit Labor Costs for All Workers (Index 2017=100)", category: wages_and_productivity, priority: 1}
+  - {series_id: PSAVERT, label: "Personal Saving Rate (%)", category: households, priority: 1}
+  - {series_id: DSPIC96, label: "Real Disposable Personal Income (Bil. of Chn. 2017 $)", category: households, priority: 1}
+  - {series_id: PCEC96, label: "Real Personal Consumption Expenditures (Bil. of Chn. 2017 $)", category: households, priority: 1}
+  - {series_id: RSAFS, label: "Advance Retail Sales: Retail Trade and Food Services (Mil. of $)", category: households, priority: 1}
+  - {series_id: TOTALSL, label: "Total Consumer Credit Owned and Securitized (Mil. of U.S. $)", category: households, priority: 1}
+  - {series_id: REVOLSL, label: "Revolving Consumer Credit Owned and Securitized (Mil. of U.S. $)", category: households, priority: 1}
+  - {series_id: TDSP, label: "Household debt service payments as a percent of disposable income (%)", category: households, priority: 1}
+  - {series_id: MEHOINUSA672N, label: "Real Median Household Income in the United States (2025 C-CPI-U $)", category: households, priority: 1}
+  - {series_id: MEPAINUSA672N, label: "Real Median Personal Income in the United States (2025 C-CPI-U $)", category: households, priority: 1}
+  - {series_id: PPAAUS00000A156NCEN, label: "Percent of people in poverty (%)", category: households, priority: 1}
+  - {series_id: GINIALLRF, label: "Income Gini Ratio of Families by Race of Householder, All Races (Ratio)", category: households, priority: 1}
+  - {series_id: POPTHM, label: "Population (Thous.)", category: households, priority: 1}
+  - {series_id: MSPUS, label: "Median Sales Price of New Houses Sold for the United States ($)", category: housing, priority: 1}
+  - {series_id: HOUST1F, label: "New Privately-Owned Housing Units Started: Single-Family Units (Thous. of Units)", category: housing, priority: 1}
+  - {series_id: COMPUTSA, label: "New Privately-Owned Housing Units Completed: Total Units (Thous. of Units)", category: housing, priority: 1}
+  - {series_id: RHORUSQ156N, label: "Homeownership Rate in the United States (%)", category: housing, priority: 1}
+  - {series_id: JTSJOL, label: "Job Openings: Total Nonfarm (Level in Thous.)", category: labor, priority: 1}
+  - {series_id: JTSQUR, label: "Quits: Total Nonfarm (Rate)", category: labor, priority: 1}
+  - {series_id: JTSLDL, label: "Layoffs and Discharges: Total Nonfarm (Level in Thous.)", category: labor, priority: 1}
+  - {series_id: U6RATE, label: "Unemployed, marginally attached and part-time for economic reasons (U-6) (%)", category: labor, priority: 1}
+  - {series_id: LNS11300060, label: "Labor Force Participation Rate - 25-54 Yrs. (%)", category: labor, priority: 1}
+  - {series_id: LNS14000006, label: "Unemployment rate, Black or African American (%)", category: labor, priority: 1}
+  - {series_id: LNS14000009, label: "Unemployment rate, Hispanic or Latino (%)", category: labor, priority: 1}
+  - {series_id: LNS12300060, label: "Employment-Population Ratio - 25-54 Yrs. (%)", category: labor, priority: 1}
+  - {series_id: LNS14000003, label: "Unemployment rate, White (%)", category: labor, priority: 1}
+  - {series_id: MANEMP, label: "All Employees, Manufacturing (Thous. of Persons)", category: labor, priority: 1}
+  - {series_id: USGOVT, label: "All Employees, Government (Thous. of Persons)", category: labor, priority: 1}
+  - {series_id: CES9091000001, label: "All Employees, Federal (Thous. of Persons)", category: labor, priority: 1}
+  - {series_id: CPIAUCNS, label: "CPI all urban consumers, not seasonally adjusted (Index 1982-1984=100)", category: inflation, priority: 1}
+  - {series_id: CPIUFDSL, label: "CPI food (Index 1982-1984=100)", category: inflation, priority: 1}
+  - {series_id: CPIENGSL, label: "CPI energy (Index 1982-1984=100)", category: inflation, priority: 1}
+  - {series_id: CUSR0000SAH1, label: "CPI shelter (Index 1982-1984=100)", category: inflation, priority: 1}
+  - {series_id: CUSR0000SEHA, label: "CPI rent of primary residence (Index 1982-1984=100)", category: inflation, priority: 1}
+  - {series_id: CPIMEDSL, label: "CPI medical care (Index 1982-1984=100)", category: inflation, priority: 1}
+  - {series_id: PPIACO, label: "Producer Price Index by Commodity: All Commodities (Index 1982=100)", category: inflation, priority: 1}
+  - {series_id: APU0000708111, label: "Average price of a dozen large eggs (U.S. $)", category: inflation, priority: 1}
+  - {series_id: GASREGW, label: "US Regular All Formulations Gas Price ($ per Gallon)", category: commodities, priority: 1}
+  - {series_id: DHHNGSP, label: "Henry Hub Natural Gas Spot Price ($ Per Mil. BTU)", category: commodities, priority: 1}
+  - {series_id: A939RX0Q048SBEA, label: "Real gross domestic product per capita (Chn. 2017 $)", category: activity, priority: 1}
+  - {series_id: GPDIC1, label: "Real Gross Private Domestic Investment (Bil. of Chn. 2017 $)", category: activity, priority: 1}
+  - {series_id: GCEC1, label: "Real Government Consumption Expenditures and Gross Investment (Bil. of Chn. 2017 $)", category: activity, priority: 1}
+  - {series_id: CP, label: "Corporate Profits After Tax (without IVA and CCAdj) (Bil. of $)", category: activity, priority: 1}
+  - {series_id: TLRESCONS, label: "Total Construction Spending: Residential in the United States (Mil. of $)", category: activity, priority: 1}
+  - {series_id: TTLCONS, label: "Total Construction Spending: Total Construction in the United States (Mil. of $)", category: activity, priority: 1}
+  - {series_id: DGORDER, label: "Manufacturers' New Orders: Durable Goods (Mil. of $)", category: activity, priority: 1}
