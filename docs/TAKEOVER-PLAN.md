@@ -50,7 +50,7 @@ new accounts or keys; non-government or licensed sources; moving Docker (about 8
 - Rebuild a mart with `research-db build-marts --select <name>`; never replace a table without its dependants.
 - Conflicts in `docs/PROJECT-STATE.md`: keep both entries, and check that no `<<<<<<<`, `|||||||` or `>>>>>>>` line remains.
 - Commands over two minutes go in the background; long loads run as `systemd-run --user --unit=od-...`.
-- Live database: `postgresql:///opendiscourse?port=5434` (PostgreSQL 17, Alembic head `b3f8d1a6e247`). Use `timeout` and `</dev/null`.
+- Live database: `postgresql:///opendiscourse?port=5434` (PostgreSQL 17, Alembic head `a4e9c7b2d156`). Use `timeout` and `</dev/null`.
 
 ## 0. Pick up here (2026-12-24, 06:00 UTC)
 
@@ -61,7 +61,9 @@ new accounts or keys; non-government or licensed sources; moving Docker (about 8
    (`proof/old-table-files.txt`), runs the slow survey checks, and runs the restore drill. It drops nothing.
 4. Compare `old-table-files.txt` with the `PROVEN` lines: every file must be covered, because the proof picks files by address and year. Then record the
    three results in `docs/PROJECT-STATE.md` and drop `stage.acs_pums_record` (approved, section 2), with a `lock_timeout`.
-5. **TimescaleDB is approved** and waits in `od-install-timescaledb`. It creates the extension in no database; that comes with the first compressed table (5.3).
+5. **TimescaleDB 2.32.3 is installed** (2026-12-24, 07:07 UTC). The first run of `load-area-tables` creates the extension in `opendiscourse`.
+6. **Area tables, release 2022:** unit `od-area-tables-2022` (`meta/area-tables.sh 2022`); a rerun continues with the next 50 tables. Afterwards run
+   `research-db check-data` for `area-tables-complete`, `area-tables-add-up` and `area-values-match-list`, and report size and speed to the operator **before** loading 2021, 2023, 2024.
 
 **Watch:** `od-census-refused` still retries poverty and income 1997, 2006 and 2008 and one-year area tables 2005 and 2006; Census's website keeps refusing.
 **The server hung on 2026-12-24 at 06:22 and its watchdog reset it.** Load rose from about 15 to over 70 while the nightly backup, the refresh, bill loads, a four-reader proof
@@ -91,7 +93,7 @@ and other checks ran together. PostgreSQL recovered; that night's backup did not
 | `od-prove-last` | Old survey table proof, 2006, 2005, 2024 (`meta/prove-last.sh`) | main checkout |
 | `od-census-finish` | Then file list, slow checks, restore test (`meta/census-finish-queue.sh`) | main checkout |
 | `od-billtext-backfill` | Refresh, bill text 1999-1993, bills 105th-93rd, failed parts (`meta/bills-resume.sh`) | main checkout |
-| `od-install-timescaledb` | Approved 2026-12-24: after all of these, installs TimescaleDB, restarts only PostgreSQL 17, undoes it if unhealthy (`meta/install-timescaledb.sh`) | - |
+| `od-area-tables-2022` | All of the 2022 area release (`meta/area-tables.sh 2022`) | main checkout |
 | timers | Congress refresh 05:15 UTC, monitor 06:30 UTC | main checkout |
 
 A new migration on the live database must also reach any other checkout that runs loads, or its loads refuse to start.
@@ -140,12 +142,12 @@ A new migration on the live database must also reach any other checkout that run
   Compare each cycle with the FEC's published totals. Then ask before deleting `raw/cold/fec_indiv` (1.3 GB); its source ZIP stays.
 
 ### 5.3 Turn on compression
-- When the big loads are done, ask for a short restart, install TimescaleDB 2.32.3 for PostgreSQL 17 and preload it. Turn telemetry off.
-  Restart only `postgresql@17-main`: the PostgreSQL 16 cluster serves other projects. This one also serves `openstates`, `tarkka` and `streamfusion`.
+- **Done 2026-12-24:** TimescaleDB 2.32.3 installed and preloaded on `postgresql@17-main`, telemetry off. Restarts still need a yes: this cluster also serves `openstates`,
+  `tarkka` and `streamfusion`.
+- **Done:** `repositories/compression.py` compresses a table where the extension exists and leaves it ordinary otherwise; CI tests both. A new compressed table needs only a `Layout`.
 - **Tested 2026-12-24 in a container:** TimescaleDB refuses to convert a table already split by year ("already partitioned"), and also one of its yearly parts. So
   `fact.acs_pums_*`, `fact.acs_table_row` and `fact.federal_award_year` each need a new table, a copy, a comparison and a rename, not a switch.
-- `restore_drill.sh` uses the `postgis/postgis` image; check that it can restore compressed tables, or give it an image with TimescaleDB, before the first one exists.
-- Write one helper that compresses a table if the extension exists and does nothing otherwise; test both in CI.
+- **Done:** `restore_drill.sh` and the nightly backup handle compressed tables. The backup leaves out the rows of **every** compressed table, so compress only rebuildable ones.
 - Measured on samples, bytes per row: survey 2,327 to 247; FEC 624 to 50; business 604 to 22; awards 748 to 132; no value changed. A unique key
   must include the partition column. Order rows for compression by the columns people filter on.
 - Pass a restore drill with compressed tables before dropping anything.
