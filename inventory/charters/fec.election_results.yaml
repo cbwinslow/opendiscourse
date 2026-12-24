@@ -1,0 +1,16 @@
+source_id: fec.election_results
+status: active
+coverage:
+  vintages: ["federal elections of 2002, 2004, ..., 2024: every state, DC and territory in the workbooks"]
+  publisher_limits: "1982-2000 are published as PDF only, except presidential and Senate sheets of 1996 (not loaded); for 2024 the FEC has published votes for President and only the list of candidates for Congress; odd-year special elections appear in some workbooks only"
+grain: published line (candidate, party part of a candidate, total or note), and a round of voting on it
+keys: {person: FEC candidate id as printed, not joined to members, organisation: none, geography: state postal code and district number, time: election year, legislation: none}
+entities: [candidate, contest]
+size_estimate_gb: 0.1
+licence_terms: "U.S. government work; terms page not read for this charter (unverified)"
+storage_tier: hot
+ingest: {connector: "national_statistics.NationalStatisticsConnector (research-db load-statistics election_results)", endpoint: "inventory/census_files.yaml (https://www.fec.gov/documents/)", resume: "each year is one transaction; finished years are skipped", retry: waits as long as the server asks}
+refresh: {cadence: every two years, freshness_check: "https://www.fec.gov/introduction-campaign-finance/election-results-and-voting-information/"}
+verification: ["every stored value is compared with its file", "a sheet with an unknown column is refused", "candidates add up to the printed district and state totals (inventory/checks.yaml: election-results-add-up)"]
+reporting_uses: [how safe a seat is, who ran, primary challenges, turnout with population]
+risks: ["candidates of several parties have a line for each party", "two elections for one seat can be on one day", "votes can be text such as Unopposed", "party labels differ by state and year"]

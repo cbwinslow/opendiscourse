@@ -415,3 +415,52 @@ fact_county_income = _statistics(
     *(Column(name, Numeric, comment=title) for name, (title, _) in income_columns().items()),
     PrimaryKeyConstraint("state_fips", "county_fips", "year", "agi_class"),
 )
+
+#: FEC official results: every line of the published sheets. ``kind`` is candidate, combined (one candidate's parties together), total, repeat or
+#: note; add up only candidate. ``fec_ids`` are the valid ids printed; ``fec_id_printed`` holds anything else the publisher put there.
+fact_election_line = _statistics(
+    "election_line",
+    Column("year", SmallInteger, nullable=False),
+    Column("sheet", Text, nullable=False),
+    Column("entry", Integer, nullable=False),
+    Column("contest", Text, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("state", Text),
+    Column("office", Text),
+    Column("district", Text),
+    Column("term", Text),
+    Column("district_printed", Text),
+    Column("fec_ids", ARRAY(Text)),
+    *(Column(name, Text) for name in ("fec_id_printed", "name", "first_name", "last_name", "party", "incumbent", "label", "primary_winner", "general_winner")),
+    Column("electoral_votes", SmallInteger),
+    Column("election_date", Date),
+    Column("vacancy", Text),
+    Column("notes", Text),
+    PrimaryKeyConstraint("year", "sheet", "entry"),
+    CheckConstraint("kind IN ('candidate', 'combined', 'total', 'repeat', 'note')", name="election_line_kind_check"),
+    CheckConstraint("office IN ('H', 'S', 'P')", name="election_line_office_check"),
+)
+
+#: The votes of a line in one round; ``votes_printed`` is set where the sheet prints more than a number, such as Unopposed or [81,325].
+fact_election_vote = _statistics(
+    "election_vote",
+    Column("year", SmallInteger, nullable=False),
+    Column("sheet", Text, nullable=False),
+    Column("entry", Integer, nullable=False),
+    Column("stage", Text, nullable=False),
+    Column("votes", BigInteger),
+    Column("share", Numeric),
+    Column("votes_printed", Text),
+    Column("share_printed", Text),
+    PrimaryKeyConstraint("year", "sheet", "entry", "stage"),
+)
+
+#: What a party label meant in a year; ``state`` is empty for the national guide and set for the 2024 ballots, whose labels differ by state.
+fact_election_party = _statistics(
+    "election_party",
+    Column("year", SmallInteger, nullable=False),
+    Column("state", Text, nullable=False),
+    Column("code", Text, nullable=False),
+    Column("party_name", Text, nullable=False),
+    PrimaryKeyConstraint("year", "state", "code"),
+)

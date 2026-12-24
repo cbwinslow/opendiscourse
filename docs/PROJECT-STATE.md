@@ -1,5 +1,8 @@
 # Project state and handoff
 
+**Federal election results (2026-12-24).** `load-statistics election_results` loads the FEC's official workbooks of 2002-2024 (migration `f5c8e3b1d694`): every candidate, party line, total and
+note, and each round of voting. Candidates add up to the printed totals, except Texas 2020 (460 votes, as published). Nothing is joined to members: that gate stays closed.
+
 **Restore test of the December 23 backup (2026-12-24).** The backup restored without an unexpected error, but the test reported fewer bills, actions, artifacts and runs than the backup's
 list. The list was counted after the three-hour dump while loaders kept writing: the restored 4,931 runs are exactly those that existed when the dump began. The backup script now
 takes the counts and the dump from one frozen view, and the test server skips crash safety to restore faster. `stage.acs_pums_record` stays until a test passes with the new script.

@@ -1,0 +1,28 @@
+dataset: fec.election_results
+audited_on: '2026-12-24'
+origin: https://www.fec.gov/documents/
+capture:
+  whole_record: null
+  notes: The workbooks are kept unchanged with checksums; every row names its file and the line of its sheet.
+fields:
+- name: candidate, state, district, party, incumbent mark, winner marks, dates, electoral votes, vacancy and footnotes
+  status: typed
+  where: fact.election_line; the district cell as printed is in district_printed
+- name: FEC candidate id
+  status: typed
+  where: fact.election_line.fec_ids; a misprinted id is in fec_id_printed and is not corrected
+- name: votes and percentages of every primary, runoff, general, combined, convention and ranked-choice column
+  status: typed
+  where: fact.election_vote (stage, votes, share); text such as Unopposed is in votes_printed
+- name: guide to party labels
+  status: typed
+  where: fact.election_party
+- name: endnotes and explanations
+  status: typed
+  where: fact.election_line (kind = note)
+- name: summary tables by state and party, primary dates, publication details
+  status: not_stored
+  reason: They add up the result sheets; the workbooks are kept
+- name: line number printed in the first column
+  status: not_stored
+  reason: source_line is the line of the sheet

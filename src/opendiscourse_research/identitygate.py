@@ -22,6 +22,7 @@ PERSON_JOIN_DATASETS = (
     "fec.campaign_finance",
     "disclosures.financial",
     "elections.results",
+    "fec.election_results",
 )
 STATES = ("blocked", "ready")
 # Bridges that are not a ``person_identifier`` namespace: the House seat plus dated terms.

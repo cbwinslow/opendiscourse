@@ -241,6 +241,24 @@ products:
       - {from: 2010, to: 2010, files: ["2010countydata.zip"]}
       - {from: 2012, to: 2012, files: [12cyallagi.csv, 12cyallnoagi.csv]}
       - {from: 2011, except: [2012], files: ["{yy}incyallagi.csv", "{yy}incyallnoagi.csv"]}
+  election_results:
+    dataset: fec.election_results
+    title: Official results of federal elections, every candidate and round, by election year
+    host: "https://www.fec.gov/documents/"
+    years: {from: 2002, to: 2024, step: 2}
+    folders:
+      - {from: 2002, to: 2002, files: [1620/2002fedresults.xls]}
+      - {from: 2004, to: 2004, files: [1633/federalelections2004.xls]}
+      - {from: 2006, to: 2006, files: [1642/federalelections2006.xls]}
+      - {from: 2008, to: 2008, files: [1666/federalelections2008.xls]}
+      - {from: 2010, to: 2010, files: [1675/federalelections2010.xls]}
+      - {from: 2012, to: 2012, files: [1691/federalelections2012.xls]}
+      - {from: 2014, to: 2014, files: [1700/federalelections2014.xls]}
+      - {from: 2016, to: 2016, files: [1890/federalelections2016.xlsx]}
+      - {from: 2018, to: 2018, files: [2706/federalelections2018.xlsx]}
+      - {from: 2020, to: 2020, files: [4228/federalelections2020.xlsx]}
+      - {from: 2022, to: 2022, files: [5676/federalelections2022.xlsx]}
+      - {from: 2024, to: 2024, files: [5645/2024presgeresults.xlsx, 5548/2024congressgecands.xlsx]}
   house_prices:
     dataset: fhfa.house_price_index
     title: House price index by census tract, ZIP area, county, metro area and state
