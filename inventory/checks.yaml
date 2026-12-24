@@ -215,6 +215,15 @@ checks:
       SELECT year || '' AS item, 'states ' || sum(one_unit_homes) FILTER (WHERE state_fips <= '56' AND state_fips NOT IN ('43', '52')) || ', published ' || max(one_unit_homes) FILTER (WHERE state_fips = 'US') AS detail
       FROM fact.building_permit WHERE level = 'state' GROUP BY year
       HAVING abs(sum(one_unit_homes) FILTER (WHERE state_fips <= '56' AND state_fips NOT IN ('43', '52')) - max(one_unit_homes) FILTER (WHERE state_fips = 'US')) > 0 ORDER BY 1
+  - id: nyc-laws-complete
+    dataset: local.nyc_council
+    title: Every New York City bill the last full load counted is held, from every year since 1998
+    sql: |
+      SELECT 'bills' AS item, count(*) || ' held; the city published 11,622 on 2026-12-24' AS detail
+      FROM core.bill WHERE jurisdiction = 'ny_nyc' HAVING count(*) BETWEEN 1 AND 11621
+      UNION ALL SELECT y || '', 'no bills' FROM generate_series(1998, 2024) y
+      WHERE EXISTS (SELECT 1 FROM core.bill WHERE jurisdiction = 'ny_nyc')
+        AND NOT EXISTS (SELECT 1 FROM core.bill WHERE jurisdiction = 'ny_nyc' AND legislative_session = y || '')
   - id: election-survey-complete
     dataset: eac.eavs
     title: Every survey of election offices since 2008 is loaded with all 50 states and DC, once any is

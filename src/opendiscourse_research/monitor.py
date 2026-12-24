@@ -74,7 +74,8 @@ PARTIAL_COMMANDS = frozenset({"refresh-congress", "refresh-openstates"} | {step.
 PARTIAL_STREAK = 7
 STUCK_RUN_HOURS = 24
 # A dataset whose loads are now recorded under another name; the newer date counts for both.
-SUCCESSORS = {"congress.legislation": "congress.govinfo_billstatus", "openstates.legislation": "openstates.dump"}
+# OpenStates is not here: a load of an old monthly copy succeeds, but its bills stay as old as the copy.
+SUCCESSORS = {"congress.legislation": "congress.govinfo_billstatus"}
 
 _COMMANDS = """
 SELECT command_id, command, started_at, seconds, exit_code, left(coalesce(error, ''), 400) AS error

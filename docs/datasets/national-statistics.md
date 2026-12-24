@@ -186,11 +186,13 @@ FROM fact.school_finance s JOIN fact.poverty_school_district p ON p.year = s.yea
 WHERE s.year = 2024 AND s.v33 >= 10000 ORDER BY 4 DESC NULLS LAST LIMIT 10;
 
 -- Counties that rejected the largest share of returned mail ballots, 2024 (look up C1b and C9a first: codes change)
--- An odd figure can be a reporting error: check the office's other answers. The part keeps one row per office, which years before 2016 need.
+-- An odd figure can be a reporting error: check the office's other answers. Before 2016 an office has a row for each
+-- section, so `office` keeps one; it avoids section A, whose names are shifted in 2012.
 SELECT item, title FROM fact.election_survey_item WHERE year = 2024 AND item IN ('C1b', 'C9a');
+WITH office AS (SELECT DISTINCT ON (year, edition, area, copy) * FROM fact.election_survey_area WHERE year = 2024 ORDER BY year, edition, area, copy, (part = 'A'), part)
 SELECT o.name, o.state, r.value AS rejected, b.value AS returned, round(100 * r.value / b.value, 1) AS pct
-FROM fact.election_survey_answer r JOIN fact.election_survey_answer b USING (year, edition, area, copy) JOIN fact.election_survey_area o USING (year, edition, area, copy)
-WHERE o.part IN ('all', 'C') AND year = 2024 AND r.item = 'C9a' AND b.item = 'C1b' AND b.value >= 5000 ORDER BY 5 DESC NULLS LAST LIMIT 10;
+FROM fact.election_survey_answer r JOIN fact.election_survey_answer b USING (year, edition, area, copy) JOIN office o USING (year, edition, area, copy)
+WHERE r.item = 'C9a' AND b.item = 'C1b' AND b.value >= 5000 ORDER BY 5 DESC NULLS LAST LIMIT 10;
 
 -- What a BEA table measures, then one line of it for one county
 SELECT line_code, description, unit FROM fact.regional_economy_line WHERE table_name = 'CAINC1' ORDER BY 1;

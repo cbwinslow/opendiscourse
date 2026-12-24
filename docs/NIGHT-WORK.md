@@ -37,6 +37,7 @@ official government files (anything else is written up as a question); every loa
 - [x] 12. The restore test fails when the restore is cut off; its exit code was ignored before.
 - [ ] 13. The complete 2000, 2010 and 2020 censuses. Only two numbers per state and county of 2020 are held. *Planned in `inventory/charters/census.decennial.yaml`; not started, because the
       13.5 GB of state files, a layout decision and a size trial come first.*
+- [ ] 16. State legislature data is five months old: the monthly job never downloads. *Blocked on question 3.*
 - [ ] 14. `core.geography` types the urban, rural and metro parts of a place as whole states and counties (1,664 of 1,772 "states"). *Explained in the census guide; fix it with task 13.*
 - [x] 15. Every New York City bill: 200 of 11,622 were held. *Written and checked against the city's count; load it after the merge.*
 
@@ -90,3 +91,6 @@ official government files (anything else is written up as a question); every loa
    permission, and may not be used to develop or train AI. The API's own terms (https://fred.stlouisfed.org/docs/api/terms_of_use.html) allow applications but ask for a notice that the project does not show.
    Options: (a) ask the Bank for permission; (b) take the same series from the agencies that publish them (BLS, BEA, Census, Treasury, Federal Reserve Board) and drop FRED; (c) keep the national series for
    private use only. Recommended: (b), and (a) for what no agency publishes in bulk. Nothing already loaded was removed.
+3. **May the state legislature data be brought up to date?** It comes from the July 2026 copy, so state bills stop around the end of June. OpenStates has published a new copy every month since; the
+   newest is of 1 December (10.9 GB). The monthly job skips the download, and loading a new copy means replacing the separate `openstates` database. Recommended: yes. Download it, restore it beside
+   the old one, compare, then switch, and let the job do that each month.

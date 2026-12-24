@@ -638,7 +638,7 @@ providers:
         client: httpx
         grain: matter_id (municipal bill or local law)
         identifiers: [matter_id, file_num, law_number]
-        cadence: daily
+        cadence: weekly
         priority: 3
         notes: >-
           Every bill and local law since 1998 (11,622 on 2026-12-24), into core.jurisdiction

@@ -590,8 +590,9 @@ fact_election_party = _statistics(
 )
 
 #: Offices that answered the Election Administration and Voting Survey, once for each file of a year. ``edition`` 1 is the national file and 2 a
-#: file one state sent later. ``copy`` counts offices with the same code (213 in 2014). Join on year, edition, area and copy, with
-#: ``part IN ('all', 'C')``: before 2016 an office has a row for every section. In 2012 the names in part A are shifted by one line in 736 towns.
+#: file one state sent later. ``copy`` counts offices with the same code (213 in 2014). Join on year, edition, area and copy, after
+#: taking one row per office: before 2016 an office has a row for every section it answered. In 2012 the names in part A are shifted by one line
+#: in 736 towns, so prefer another part.
 fact_election_survey_area = _statistics(
     "election_survey_area",
     Column("year", SmallInteger, nullable=False),

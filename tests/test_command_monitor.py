@@ -154,6 +154,7 @@ class TestPure:
             {"dataset_id": "congress.legislation", "refresh_cadence": "daily", "last_success": old},
             {"dataset_id": "congress.govinfo_billstatus", "refresh_cadence": "daily", "last_success": new},
             {"dataset_id": "openstates.legislation", "refresh_cadence": "daily", "last_success": old},
+            {"dataset_id": "openstates.dump", "refresh_cadence": "monthly", "last_success": new},
         ]
         stale, _ = monitor.stale_datasets(monitor.follow_successors(datasets), NOW)
         assert [s["name"] for s in stale] == ["openstates.legislation"]
