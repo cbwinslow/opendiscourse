@@ -35,10 +35,9 @@ official government files (anything else is written up as a question); every loa
 
 - [x] 11. A joined view of every county and year (`mart_county_year`), so a report on a place needs one query.
 - [x] 12. The restore test fails when the restore is cut off; its exit code was ignored before.
-- [ ] 13. The complete 2000, 2010 and 2020 censuses. Only two numbers per state and county of 2020 are held. *Planned in `inventory/charters/census.decennial.yaml`. 2020 and 2010: loader, checks and guide written ([pull request 304](https://github.com/cbwinslow/opendiscourse/pull/304)); the live load of 2020 follows
-      the donations. 2000: loader and checks written on a second branch, files downloading.*
+- [ ] 13. The complete 2000, 2010 and 2020 censuses. *2010 and 2020: code merged ([pull request 304](https://github.com/cbwinslow/opendiscourse/pull/304)); 2020 loads after the donations, then 2010. On the trial database 87,500 figures of 2010 for 6,000 areas equal Census's API, none differ. 2000: written ([pull request 305](https://github.com/cbwinslow/opendiscourse/pull/305)); 48,670 area codes equal the API's. Its download was refused by Census after 329 of 2,122 files and goes on slower.*
 - [ ] 16. State legislature data is five months old: the monthly job never downloads. *Blocked on question 3.*
-- [ ] 14. `core.geography` types the urban, rural and metro parts of a place as whole states and counties (1,664 of 1,772 "states"). *Explained in the census guide; fix it with task 13. Only `fact.decennial_dhc_value` uses the 11,379 rows of this kind, so both can go once the new 2020 tables are live and proved.*
+- [ ] 14. `core.geography` types the parts of states and counties as whole ones (8,106 rows). *Written on branch `feat/retire-old-dhc`: they get types of their own, and the older two-figure table goes once every figure of it is found in the complete tables. Merge after the 2020 load.*
 - [x] 15. Every New York City bill: 200 of 11,622 were held. *Written and checked against the city's count; load it after the merge.*
 
 ## Decisions made without asking
@@ -60,6 +59,8 @@ official government files (anything else is written up as a question); every loa
 | Load the full 2020 census (14.2 GB of files) without asking | It is an official source below 100 GB, and the operator asked for the census work; it starts only after a trial with California | Empty the four `fact.decennial_` tables |
 | Use the 2012 reissue of the 2010 census, not the files of 2011 | It has every table and area of the first files and more | Change the folder in `inventory/census_files.yaml` |
 | Build the 2010 area codes, which Census does not print | All codes its API gave were equal; without them 2010 and 2020 cannot be joined | None: the printed parts are stored beside them |
+| Retype the parts of states and counties, do not delete them | Deleting searches every table that points at an area, one of them with 281 million rows | Delete them after adding indexes |
+| Wait 5 seconds between the files of the 2000 census | Census answered with a refusal after 329 files in 17 minutes | `pause` in `inventory/census_files.yaml` |
 | Write the census figures compressed at once, without a unique key on the compressed table | On one real table: 50 s instead of 77 s and 60 MB of disk log instead of 915 MB, same contents; the loader already proves every row. TimescaleDB calls this a newer feature | Set `direct` to false in `ingestion/decennial_areas.py` and reload |
 | Test all 34 migration years, not one per file form | A review found that 1997 could not load; now each year was loaded and compared | None needed |
 | Load nominations and treaties next | The Senate's votes already name them by number, so 3,450 votes gain their subject without any name matching | Drop the ten `core.nomination*` and `core.treaty*` tables |
