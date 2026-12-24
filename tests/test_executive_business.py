@@ -36,6 +36,7 @@ class _Congress:
         self.calls: list[str] = []
         self.broken: set[str] = set()
         self.published = 2
+        self.repeated: list[dict[str, Any]] = []  # further entries of the list
         self.updated = {"79-5": "2026-01-01T00:00:00Z", "882": "2026-01-01T00:00:00Z"}
         people = [{"ordinal": n, "firstName": f"First{n}", "lastName": f"Last{n}"} for n in (1, 2, 3)]
         self.replies: dict[str, dict[str, Any]] = {
@@ -68,7 +69,7 @@ class _Congress:
         if path in self.broken:
             return httpx.Response(404)
         if path == "/nomination/117":
-            items = [{**self.replies[f"/nomination/117/{name}"]["nomination"], "updateDate": updated, "url": f"{V3}{path}/{name}?format=json"} for name, updated in self.updated.items()]
+            items = [{**self.replies[f"/nomination/117/{name}"]["nomination"], "updateDate": updated, "url": f"{V3}{path}/{name}?format=json"} for name, updated in self.updated.items()] + self.repeated
             return httpx.Response(200, json={"nominations": items, "pagination": {"count": self.published}})
         body = dict(self.replies[path])
         for name, lines in list(body.items()):
@@ -163,6 +164,17 @@ def test_a_short_list_is_read_again_and_reported(congress: _Congress) -> None:
     assert (result["listed"], result["published"], result["complete"]) == (2, 3, False)
     assert congress.calls.count("/nomination/117") == 3
     assert _query("SELECT status FROM ingest.run WHERE dataset_id = 'congress.nominations' ORDER BY started_at DESC LIMIT 1") == [("partial",)]
+
+
+@pytest.mark.db
+def test_a_record_listed_twice_is_not_a_missing_one(congress: _Congress) -> None:
+    """Congress.gov lists treaty 110-5 twice, once empty, and counts both; two pages that repeat one entry hide another."""
+    congress.published = 3
+    congress.repeated = [{"congress": 117, "number": 882, "updateDate": "2025-01-01T00:00:00Z", "url": f"{V3}/nomination/117/882?format=json"}]
+    result = congress.load()
+    assert (result["listed"], result["published"], result["saved"], result["complete"]) == (2, 3, 2, True)
+    congress.repeated[0]["updateDate"] = congress.updated["882"]
+    assert congress.load()["complete"] is False
 
 
 def test_a_new_field_is_reported() -> None:
