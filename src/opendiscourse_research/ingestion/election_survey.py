@@ -183,12 +183,15 @@ def _area(text: str) -> str:
 
 
 def _geography(area: str, printed: str | None) -> tuple[str | None, str | None]:
-    """County and town from the ten-digit code. In 2008 a second code says it where the first cannot, as in New Hampshire (``NH0001``)."""
+    """County and town from the ten-digit code. In 2008 a second code says it where the first cannot, as in New Hampshire (``NH0001``).
+
+    The first wins where both speak: the second confuses places that share a name, such as St. Louis County with the city.
+    """
     county = town = None
-    for code in (printed, area):  # the second code knows the county better, the first the town
+    for code in (area, printed):
         if code and (found := re.fullmatch(r"(\d{2})(\d{3})(\d{5})", code)):
             county = county or (found[1] + found[2] if found[2] != "000" else None)
-            town = found[3] if found[3] != "00000" else town
+            town = town or (found[3] if found[3] != "00000" else None)
     return county, town or (area if re.fullmatch(r"\d{5}", area) else None)
 
 
