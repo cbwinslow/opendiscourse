@@ -1,14 +1,39 @@
 # Dataset guides
 
-One guide per loaded dataset: what a row is, how to load and join it, its traps and gaps, and an example.
+One guide per subject: what a row is, how to load and join it, its traps and gaps, and an example that was run on the live database.
+
+**People and laws**
 
 | Guide | About |
 |---|---|
+| [Congress](congress.md) | Members, bills, votes and committees |
+| [Texts](legislative-documents.md) | Bill text, laws, reports, hearings, floor debates, court cases |
+| [State legislatures](openstates.md) | Bills, votes and legislators of the states |
+
+**Money and influence**
+
+| Guide | About |
+|---|---|
+| [Campaign finance](fec.campaign_finance.md) | What campaigns raised and spent, and PAC money, since 1980 |
+| [Individual contributions](fec.individual_contributions.md) | Itemized donations to federal committees since 1980 |
+| [Lobbying](senate.lda_lobbying.md) | Who lobbied, for whom, on what, since 1999 |
+| [House disclosures and trades](disclosures.financial.md) | Stock trades reported by House members |
+| [Federal awards](usaspending.awards.md) | Contracts, grants, loans and payments since 2007 |
+| [Organizations](organizations.md) | Companies, nonprofits and lobbying clients, and how they connect |
+
+**Places and people who live there**
+
+| Guide | About |
+|---|---|
+| [Districts](districts.md) | Maps since 1789, and people, jobs and taxes by district |
+| [National statistics for places](national-statistics.md) | Poverty, health insurance, building permits, house prices, regional economy, government finances, population by age, voting survey, jobs and wages |
+| [Economic series and businesses](economy.md) | FRED and BLS series, businesses by county |
 | [Census area tables](census.acs_5_bulk.md) | Every Census survey table for every published area |
 | [Census survey records](census.acs_housing_archive.md) | One row per surveyed home or person |
 | [American Housing Survey](census.american_housing_survey.md) | Condition and cost of homes, 1973-2023 |
-| [National statistics for places](national-statistics.md) | Poverty, health insurance, building permits, house prices, regional economy, government finances, population by age, voting survey, jobs and wages |
-| [Individual contributions](fec.individual_contributions.md) | Itemized donations to federal committees since 1980 |
+
+**Joining them.** People: BioGuide number. Organizations: official numbers in `core.organization_identifier`. Places: `core.geography.geoid`, or the state and county FIPS codes in
+the national statistics tables. Bills: Congress, type and number, or `bill_id`. Never by name.
 
 Related: the [source registry](../../inventory/sources.yaml), [field lists](../../inventory/fields/), [source charters](../../inventory/charters/),
-[data checks](../../inventory/checks.yaml) and [load order](../../inventory/build.yaml). A guide is still missing for each loaded source not in this table.
+[data checks](../../inventory/checks.yaml) and [load order](../../inventory/build.yaml). Still without a guide: the 2020 census counts, presidents, and New York City laws.

@@ -24,10 +24,11 @@ official government files (anything else is written up as a question); every loa
 - [ ] 3. Known gaps: 18,012 lobbying filings, bill text of the 108th Congress, runs marked "running" that ended long ago.
 - [ ] 4. Security warnings: `orjson`, `pillow`.
 - [x] 5. `check-data` in the daily monitor, slow checks weekly; award totals for 2008-2011 and 2021 as checks. *USAspending's search has no 2007.*
-- [ ] 6. A guide for every loaded dataset, and an index page that links them.
+- [x] 6. A guide for every loaded dataset, and an index page that links them. *Ten guides added; example queries were run live. Three small sources have none yet.*
 - [ ] 7. Donors page reads PostgreSQL and shows totals with and without memo rows (switch on after the full load).
 - [ ] 8. Loaders onto `files.py`, one at a time.
 - [ ] 9. New official sources, by value: county jobs and pay (QCEW, *written*), IRS county income and migration, school districts, FEC official election results.
+- [ ] 9b. Unemployment by state and county (BLS LAUS): only five national series are held, although the build list said "state".
 - [ ] 10. After the restore test passes: record the three results and drop `stage.acs_pums_record` (approved 2026-12-23).
 
 ## Decisions made without asking
