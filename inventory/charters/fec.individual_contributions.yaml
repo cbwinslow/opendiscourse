@@ -1,11 +1,8 @@
 source_id: fec.individual_contributions
 status: active
 operator_approval: >-
-  Approved by operator on 2026-12-22 for full historical coverage, subject to
-  keeping at least 300 GB free on /home/cbwinslow/workspace and keeping the hot
-  PostgreSQL 17 warehouse lean via ADR 0007 storage tiering (Zstd Parquet +
-  DuckDB cold tier, or partitioned PostgreSQL with lz4 TOAST if single-engine
-  mode is preferred).
+  Approved by operator on 2026-12-22 for full historical coverage, keeping at least 300 GB free. PostgreSQL holds it
+  (operator, 2026-12-23), as designed in ADR 0011.
 coverage:
   vintages:
     - "indiv (Contributions by Individuals): 1980-2026 (all 24 two-year election cycles)"
@@ -16,7 +13,7 @@ coverage:
     appear only as aggregate line totals in candidate/committee summaries.
 grain: >-
   One row per FEC Schedule A individual contribution transaction keyed by
-  (cycle, sub_id) with retaining artifact_id and source_ordinal.
+  (cycle, sub_id), with its line number and source file.
 keys:
   person: >-
     Recipient candidate joined strictly via committee -> candidate linkage
@@ -32,32 +29,28 @@ entities:
   - individual_contribution
   - committee
 size_estimate_gb: >-
-  Compressed FEC indiv zips across 1980-2026 total roughly 20-35 GB compressed
-  (~150-250 GB uncompressed text, ~250M-400M rows). Storing raw JSONB in
-  stage.fec_row inside Postgres would consume 300+ GB with indexes; storing
-  partitioned Zstd Parquet files (~15-25 GB on disk) queried via DuckDB (or
-  optional pg_duckdb) keeps Postgres lean while preserving 100% of donor history.
+  Measured 2026-12-24: the 24 archives are 21 GB. About 300 million rows take 57-65 bytes each compressed (about 19 GB with
+  TimescaleDB) and 210-280 as an ordinary table with its indexes (about 80 GB).
 licence_terms: >-
   U.S. Federal Election Commission public bulk data (public domain). Notice
   52 U.S.C. 30111(a)(4): contributor names and addresses may NOT be sold or used
   for commercial solicitation or fundraising.
-storage_tier: cold_parquet_duckdb
+storage_tier: postgres_compressed
 ingest:
-  connector: "FecIndivParquetConnector (uv run research-db load-fec-indiv --cycle YYYY [--all-cycles]) writing Zstd Parquet partitioned by cycle under DATA_ROOT/cold/fec_indiv/cycle=YYYY/"
+  connector: "IndividualContributionsConnector (research-db load-fec-indiv --cycle YYYY) into fact.fec_individual_item, read through fact.fec_individual_contribution"
   endpoint: "https://www.fec.gov/files/bulk-downloads/{cycle}/indiv{yy}.zip"
-  resume: "Per-cycle zip SHA-256 registered in ingest.artifact; Parquet partitions written atomically per cycle"
-  retry: "Resumable HTTP download with capacity preview checking >= 300 GB free before each cycle"
+  resume: "blocks of a million lines commit on their own; a rerun continues with the next block; the download resumes"
+  retry: "three attempts per download; a file of the wrong size is refused"
 refresh:
-  cadence: per_cycle
-  freshness_check: "Compare Content-Length / SHA-256 of active cycle zip against latest ingest.artifact"
+  cadence: weekly
+  freshness_check: "Size and Last-Modified of every cycle's archive; the FEC still rewrites cycles that ended years ago"
 verification:
-  - "Cycle row counts match raw pipe-delimited line counts inside retained indiv{yy}.zip"
-  - "Exclude memo_cd='X' rows from aggregate dollar totals; validate transaction_dt ISO parsing"
-  - "Zero name-matching against core.person; recipient joins strictly via official FEC IDs"
+  - "Every block is read back and compared with the file, value by value; the file's row count must match and no sub_id may repeat"
+  - "inventory/checks.yaml: donations-complete and donations-match-ledger"
+  - "The FEC states no total for these files, which are a subset of all itemized contributions"
 reporting_uses:
   - "Donor geography, employer/occupation breakdowns, and longitudinal individual fundraising trends by committee and cycle"
-  - "Cross-cycle committee donor retention analysis without bloating the hot PostgreSQL database"
 risks:
-  - "Massive row volume (~250M-400M rows): never load directly into unpartitioned stage.fec_row JSONB"
+  - "About 300 million rows: never load them into stage.fec_row"
   - "52 U.S.C. 30111(a)(4) statutory notice must accompany any exported contributor data"
   - "Individual contributor names have no government-issued unique ID; never invent synthetic person merges from name strings"

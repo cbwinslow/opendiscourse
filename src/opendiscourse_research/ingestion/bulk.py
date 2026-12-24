@@ -117,8 +117,11 @@ def download_retrying(
     attempts: int = 3,
     backoff_seconds: float = 0.1,
     sleep: Callable[[float], None] = time.sleep,
+    overwrite: bool = False,
 ) -> Path:
     """Download a binary artifact with bounded retries for transient failures.
+
+    ``overwrite`` fetches a newer publication although an older one is kept; the older file stays.
 
     Every failed attempt is retained in the artifact ledger.  The successful
     attempt's metadata says which attempt supplied the immutable bytes.
@@ -128,7 +131,7 @@ def download_retrying(
     for number in range(1, attempts + 1):
         metadata = {**(spec.metadata or {}), "transfer_attempt": number, "transfer_attempts": attempts}
         try:
-            return download(replace(spec, metadata=metadata))
+            return download(replace(spec, metadata=metadata), overwrite=overwrite)
         except Exception as error:
             if number == attempts or not retryable_download_error(error):
                 raise

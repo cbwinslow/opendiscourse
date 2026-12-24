@@ -115,7 +115,6 @@ from .ingestion.dhc_load import load_dhc, stage_dhc
 from .ingestion.division_boundary import link_division_boundaries
 from .ingestion.executives import ExecutivesConnector
 from .ingestion.fec_bulk import preview_family, register_family, stage_family
-from .ingestion.fec_indiv import FecIndivParquetConnector
 from .ingestion.fec_pas2 import FecPas2Connector
 from .ingestion.fec_summary import FecSummaryConnector
 from .ingestion.fred import ingest_manifest, ingest_series
@@ -1196,35 +1195,26 @@ def load_fec_pas2_command(
 
 @app.command("load-fec-indiv")
 def load_fec_indiv_command(
-    cycle: int = typer.Option(
-        2026,
-        "--cycle",
-        help="Even-year FEC election cycle (1980-2026) to stream into cold-tier Zstd Parquet.",
-    ),
-    all_cycles: bool = typer.Option(
-        False,
-        "--all-cycles",
-        help="Load all 24 FEC cycles (1980-2026) sequentially, skipping already-verified partitions.",
-    ),
-    force: bool = typer.Option(
-        False,
-        "--force",
-        help="Re-download and rewrite the Parquet partition even if _manifest.json exists.",
-    ),
+    cycle: int = typer.Option(2026, "--cycle", help="Two-year election cycle, an even year from 1980."),
+    reload: bool = typer.Option(False, "--reload", help="Load the cycle again although the FEC's current file is already loaded."),
+    blocks: int | None = typer.Option(None, "--blocks", min=1, help="Stop after this many blocks of a million rows; a rerun continues."),
 ) -> None:
-    """Download FEC indiv bulk zips into DATA_ROOT and write cold-tier Zstd Parquet partitions."""
-    cycles = list(range(2026, 1978, -2)) if all_cycles else [cycle]
-    results: list[dict[str, Any]] = []
-    for cyc in cycles:
-        connector = FecIndivParquetConnector(cycle=cyc, force=force)
-        try:
+    """Load every itemized contribution by an individual in one cycle, checked value by value against the FEC's file."""
+    try:
+        from .feedback import spinner
+        from .ingestion.fec_individuals import IndividualContributionsConnector
+    except ModuleNotFoundError as exc:
+        typer.secho(f"load-fec-indiv needs {exc.name}; run `uv sync --extra ingest`", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    try:
+        apply_migrations()
+        with spinner(f"Loading contributions {cycle}") as update:
+            connector = IndividualContributionsConnector(cycle, reload=reload, blocks=blocks, report=update)
             run_connector(connector)
-        except (OSError, RuntimeError, ValueError) as exc:
-            typer.secho(f"load-fec-indiv failed for {cyc}: {exc}", err=True, fg=typer.colors.RED)
-            raise typer.Exit(1) from None
-        results.append(connector.result)
-    output: Any = results if all_cycles else results[0]
-    typer.echo(json.dumps(output, indent=2, sort_keys=True, default=str))
+    except Exception as exc:
+        typer.secho(f"load-fec-indiv failed: {exc} (finished blocks are kept; a rerun continues)", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from exc
+    typer.echo(json.dumps(connector.result, default=str))
 
 
 @app.command("load-irs-990")

@@ -519,7 +519,8 @@ providers:
             archives joining strictly through core.person_identifier (namespace='fec')
             into BioGuide-identified members. Never join on candidate or committee names.
             Itemized pas2 rows were approved by the operator on 2026-12-22, by exact
-            cand_id only; itemized indiv rows remain disabled pending separate approval.
+            cand_id only. Itemized indiv rows (operator, 2026-12-22 and 2026-12-24) reach a
+            member only through the receiving committee; contributors are never joined to people.
       - id: disclosures.financial
         title: Congressional financial disclosures and periodic transaction reports
         access: Official House and Senate disclosure portals, where bulk export is offered

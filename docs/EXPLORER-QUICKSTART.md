@@ -97,17 +97,15 @@ uv run research-db mcp-serve
 
 ## 3b. Optional: Cold-Tier FEC Individual Contributions (Parquet + DuckDB)
 
-To explore itemized FEC individual donations without bloating PostgreSQL, install the `analytics` extra and stream one or more election cycles into compressed Zstd Parquet partitions:
+Itemized FEC individual donations load into PostgreSQL, one election cycle at a time (`uv sync --extra ingest`):
 
 ```bash
-uv sync --extra analytics
-uv run research-db build-marts --select mart_member_fec_committees
 uv run research-db load-fec-indiv --cycle 2026
-# Or load all 24 cycles (1980-2026), skipping already-verified partitions:
-uv run research-db load-fec-indiv --all-cycles
 ```
 
-Once at least one cycle is loaded under `DATA_ROOT/cold/fec_indiv/`, the **Individual Donors (Cold Tier)** tab in every federal Politician Dossier and the `get_person_individual_donors` MCP tool activate automatically. Notice `52 U.S.C. 30111(a)(4)`: FEC contributor names and addresses may never be sold or used for commercial solicitation or fundraising.
+Query them through `fact.fec_individual_contribution` ([guide](datasets/fec.individual_contributions.md)). The **Individual Donors (Cold Tier)** tab and the
+`get_person_individual_donors` MCP tool still read older Parquet files under `DATA_ROOT/cold/fec_indiv/`; they switch to this table once all cycles are loaded.
+Notice `52 U.S.C. 30111(a)(4)`: FEC contributor names and addresses may never be sold or used for commercial solicitation or fundraising.
 
 ---
 

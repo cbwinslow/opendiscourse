@@ -42,6 +42,16 @@ class FecBulkClient:
             raise RuntimeError(f"FEC server did not return Content-Length for {url}")
         return int(raw_len)
 
+    def published(self, cycle: int, family: str) -> tuple[int, str]:
+        """Size and ``Last-Modified`` of the archive the FEC serves now; both identify a publication."""
+        url = self.archive_url(cycle, family)
+        resp = self._client.head(url)
+        resp.raise_for_status()
+        size, modified = resp.headers.get("content-length", ""), resp.headers.get("last-modified", "")
+        if not size.isdigit() or not modified:
+            raise RuntimeError(f"FEC server did not state the size and date of {url}")
+        return int(size), modified
+
     def download(self, cycle: int, family: str) -> tuple[str, bytes]:
         url = self.archive_url(cycle, family)
         resp = self._client.get(url)

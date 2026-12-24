@@ -41,9 +41,9 @@ if [ -z "$BACKUP_DIR" ]; then
 fi
 # Rows we do not dump: rebuildable from raw files by their loaders (sizes measured 2026-09-19).
 # A compressed table keeps its rows in hidden tables under _timescaledb_internal, which its own name does not cover.
-# Only rebuildable tables are compressed. fact.acs_area* leaves out the list of loaded tables too, so that a restored
+# Only rebuildable tables are compressed. fact.acs_area* fact.fec_individual* leaves out the list of loaded tables too, so that a restored
 # database knows the numbers are missing and the loader fills them in again.
-EXCLUDE_DATA="${OPENDISCOURSE_BACKUP_EXCLUDE_DATA:-stage.* fact.acs_bulk_estimate fact.business_pattern fact.acs_table_row* fact.acs_area* fact.acs_pums_person* fact.acs_pums_housing* fact.cvap_estimate fact.cbp_district_estimate fact.irs_soi_district_value fact.lodes_district_measure fact.lodes_district_flow fact.award_district_total core.geography_boundary core.division_boundary _timescaledb_internal._hyper_* _timescaledb_internal.compress_hyper_*}"
+EXCLUDE_DATA="${OPENDISCOURSE_BACKUP_EXCLUDE_DATA:-stage.* fact.acs_bulk_estimate fact.business_pattern fact.acs_table_row* fact.acs_area* fact.fec_individual* fact.acs_pums_person* fact.acs_pums_housing* fact.cvap_estimate fact.cbp_district_estimate fact.irs_soi_district_value fact.lodes_district_measure fact.lodes_district_flow fact.award_district_total core.geography_boundary core.division_boundary _timescaledb_internal._hyper_* _timescaledb_internal.compress_hyper_*}"
 
 # pg_dump must be at least as new as the server; the default one on PATH may be older.
 MIRROR_DIR="${OPENDISCOURSE_BACKUP_MIRROR_DIR:-$(env_value OPENDISCOURSE_BACKUP_MIRROR_DIR)}"

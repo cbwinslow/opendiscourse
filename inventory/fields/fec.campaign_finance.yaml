@@ -13,6 +13,9 @@ capture:
     mart.mart_member_campaign_finance use core.person_identifier (namespace='fec')
     strictly, never candidate names.
 fields:
+  - name: "indiv (21 columns: cmte_id, amndt_ind, rpt_tp, transaction_pgi, image_num, transaction_tp, entity_tp, name, city, state, zip_code, employer, occupation, transaction_dt, transaction_amt, other_id, tran_id, file_num, memo_cd, memo_text, sub_id)"
+    status: typed
+    where: fact.fec_individual_contribution (transaction_dt as transaction_date, with the printed text when it is not a date)
   - name: "cn (15 columns: cand_id, cand_name, cand_pty_affiliation, cand_election_yr, cand_office_st, cand_office, cand_office_district, cand_ici, cand_status, cand_pcc, cand_st1, cand_st2, cand_city, cand_st, cand_zip)"
     status: typed
     where: stage.fec_row (family='cn')

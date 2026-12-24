@@ -16,7 +16,8 @@ from ..config import settings
 
 @dataclass(frozen=True)
 class Layout:
-    """How one table is cut into ranges and packed: ``interval`` keys per range, grouped and ordered inside it."""
+    """How one table is cut into ranges and packed: ``interval`` keys per range, ordered inside it and, unless
+    ``segment_by`` is empty, kept apart by that column."""
 
     schema: str
     table: str
@@ -86,7 +87,13 @@ def compress_range(conn: Connection[Any], layout: Layout, value: int) -> None:
 
 def clear_range(conn: Connection[Any], layout: Layout, value: int) -> None:
     """Remove every row of the range holding ``value``."""
-    low, high = layout.span(value)
+    clear_keys(conn, layout, *layout.span(value))
+
+
+def clear_keys(conn: Connection[Any], layout: Layout, low: int, high: int) -> None:
+    """Remove every row from ``low`` up to, not including, ``high``; both must be edges of ranges."""
+    if low % layout.interval or high % layout.interval:
+        raise ValueError(f"{low}-{high} cuts through a range of {layout.name}")
     if is_compressed(conn, layout):
         conn.execute("SELECT drop_chunks(%s::regclass, newer_than => %s::integer, older_than => %s::integer)", (layout.name, low, high))
         return
