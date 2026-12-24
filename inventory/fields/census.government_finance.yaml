@@ -1,0 +1,31 @@
+dataset: census.government_finance
+audited_on: '2026-12-24'
+origin: https://www2.census.gov/programs-surveys/gov-finances/
+capture:
+  whole_record: null
+  notes: Whole files are kept unchanged with checksums; every row names its file and line.
+fields:
+- name: government number, name, type, county, place, population, enrollment, function, school level, end of fiscal year
+  status: typed
+  where: fact.government_finance_unit
+- name: "directories of 1996-2001 after the place code (metro area, population or enrollment, weight; no published layout)"
+  status: typed
+  where: fact.government_finance_unit.printed_after_place
+- name: amount per government and item, year of the data, imputation flag
+  status: typed
+  where: fact.government_finance_item
+- name: amount and coefficient of variation per state, level of government and item
+  status: typed
+  where: fact.government_finance_total
+- name: county area amounts (1992, 1997, 2002) and county directory (1997, 2002)
+  status: typed
+  where: fact.government_finance_county, fact.government_finance_county_area
+- name: item code titles
+  status: typed
+  where: fact.government_finance_code, from inventory/government_finance_items.csv
+- name: other statetypecd tables (1992, 1995-2003)
+  status: not_stored
+  reason: They repeat the long files; every value was compared on 2026-12-24 and all are equal
+- name: summary workbooks, response rates and methodology documents
+  status: not_stored
+  reason: Kept as files. The workbooks add up the item codes that are stored

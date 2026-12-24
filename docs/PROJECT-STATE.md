@@ -4,6 +4,10 @@
 returned 31,498 rows, but only 28,467 different filings. `load-senate-lda --full-year` now compares each posting day with the publisher's count and reads the short days again
 in other orders until every filing is held.
 
+**Government finances and county population by age (2026-12-24).** Two more `load-statistics` products (migrations `f4b1c8e6a927`, `a7d2e5b9c316`): `government_finances` 1992-2024 and
+`county_population_by_age` 2000-2025. Traps are in `docs/datasets/national-statistics.md`: thousands of dollars, samples outside census years, government numbers that change in 2017,
+and a layout document that gives the wrong ages for 2000-2010.
+
 **National statistics loaded as typed tables (2026-12-24).** `research-db load-statistics PRODUCT --year N` loads poverty, health insurance, building permits, house prices and
 regional accounts (migration `e2f7a9d4c813`), every value compared with its file. Guide: `docs/datasets/national-statistics.md`; all guides: `docs/datasets/README.md`.
 Proofs compare the stored value with the value read, so they cannot see a column given the wrong meaning: read the publisher's layout for each year as well.

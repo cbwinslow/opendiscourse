@@ -12,14 +12,14 @@ official government files (anything else is written up as a question); every loa
 |---|---|---|
 | `od-census-finish` | Full restore test | `journalctl --user -u od-census-finish` |
 | `od-area-tables-2022` | Waits for the test, then loads and checks the 2022 area release | `meta/area-2022.log` |
-| `od-merge-295` | Merges the donations code once GitHub has a Mac machine | `meta/merge-295.log` |
+| `od-lobbying-repair` | Reads the short lobbying days of 1999-2008 again | `meta/lobbying-repair.log` |
 | `od-donations` | Waits for the area checks, then loads every donation cycle | `meta/donations.log` |
 | `od-billtext-backfill` | Older bill text and bills | `journalctl --user -u od-billtext-backfill` |
 
 ## Tasks
 
 - [ ] 1. Loaders for the national datasets that are downloaded but not loaded: poverty and income (SAIPE), health insurance (SAHIE), building permits,
-      voting survey (CPS), government finances, house prices (FHFA), regional economy (BEA), population by age.
+      voting survey (CPS), government finances, house prices (FHFA), regional economy (BEA), population by age. *All written except the voting survey.*
 - [ ] 2. FRED: more official national and state series, full history.
 - [ ] 3. Known gaps: 18,012 lobbying filings, bill text of the 108th Congress, runs marked "running" that ended long ago.
 - [ ] 4. Security warnings: `orjson`, `pillow`.
@@ -35,6 +35,10 @@ official government files (anything else is written up as a question); every loa
 | Decision | Why | Undo |
 |---|---|---|
 | Merge the donations code before the area load instead of after | The area load had not started, so the code cannot change under it | Revert the merge |
+| Remove `dlt` and `prefect` | No code used them, and they brought in the package with the critical warning | Revert #297 |
+| Do not store files that repeat others (wide finance tables, state population files) | Every value was compared first; the files are kept | Load them with their own reader |
+| Keep both the first and the revised finance totals of 2012-2015 | They differ, and reports published at the time used the first | Delete `edition = 'first'` |
+| Use the ages the 2000-2010 population files add up to, not those of the layout document | With the document's ages no county adds up | `age_group` keeps the printed code |
 
 ## Questions for the operator
 

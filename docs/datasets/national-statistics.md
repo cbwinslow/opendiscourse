@@ -1,6 +1,6 @@
 # National statistics for places
 
-Five official datasets that describe states, counties, school districts, ZIP areas and census tracts. They share one loader and
+Seven official datasets that describe states, counties, governments, school districts, ZIP areas and census tracts. They share one loader and
 sit next to votes, awards and survey data through the same FIPS codes. Each covers the whole nation and every year published, except the gaps named below.
 
 | Product (`load-statistics` name) | Years | Tables | One row is |
@@ -12,12 +12,19 @@ sit next to votes, awards and survey data through the same FIPS codes. Each cove
 | House prices, FHFA (`house_prices`) | 1975-2025 | `fact.house_price_year` | an area in a year: tract, ZIP5, ZIP3, county, metro area, state, nation |
 | | 1975-2026 | `fact.house_price_period` | a large area in a month or quarter, per kind of index |
 | Regional accounts, BEA (`regional_economy`) | 1929-2025 | `fact.regional_economy_value` | a line of a BEA table for an area and year (a view) |
+| Government finances (`government_finances`) | 1992-2024, except 2004 (in the 2005 folder) | `fact.government_finance_item` | an amount for one government, item and year (none for 1993, 1994 and 2007-2011) |
+| | | `fact.government_finance_total` | the published total of a state, level of government and item |
+| | | `fact.government_finance_unit` | a government in the directory of a year |
+| | 1992, 1997, 2002 | `fact.government_finance_county` | an item for all governments in a county area |
+| Population (`county_population_by_age`) | 2000-2025 | `fact.county_population_group` | a county, date and five-year age group, with columns by sex, race and Hispanic origin |
+| | 2010-2025 | `fact.county_population_age_sex` | a county and date, with columns for age groups by sex, and median age |
+| | 2020-2025 | `fact.county_population_single_age` | a county, date and year of age |
 
 - **Load:** `research-db load-statistics building_permits --year 2025`. It downloads the files when none are kept, compares every stored value with them, and saves the
-  year only if all match. House prices and regional accounts have one release, `--year 2026`, that holds every year.
+  year only if all match. House prices and regional accounts have one release, `--year 2026`, that holds every year. Population has three: `2010`, `2020` and `2025`.
 - **Newer files:** add `--refresh`. A new release replaces the old rows in one step.
 - **Source of a row:** `file_no` points to `fact.statistics_file`, which names the kept file; `source_line` is the line in it.
-- **Checks:** `statistics-years-complete`, `statistics-match-files` and `permits-add-up` in `inventory/checks.yaml`.
+- **Checks:** `statistics-years-complete`, `statistics-match-files`, `permits-add-up`, `government-finances-add-up` and `population-ages-add-up` in `inventory/checks.yaml`.
 
 ## Joins
 County: `state_fips || county_fips` equals the five-digit code used elsewhere; `county_fips = '000'` is the state, and `state_fips = '00'` in the poverty table is the nation.
@@ -36,8 +43,19 @@ BEA uses `geo_fips` (`01000` is Alabama, `00000` the nation) and its own codes f
 - **Poverty and health figures are estimates.** Use the bounds or margins (90 percent) before calling two places different.
 - **House prices:** an index, not a price. Compare changes of one area, never the levels of two areas.
 - **BEA:** a missing value has the publisher's mark in `note`: `(D)` withheld to protect a business, `(NA)` not available.
+- **Government finances are in thousands of dollars.** `item_code` titles are in `fact.government_finance_code`; the meaning of some codes changed in 2005.
+- **Only years ending in 2 or 7 cover every government.** Other years are a sample: use `fact.government_finance_total` for a state, never a sum of its governments.
+- **Government numbers changed in 2017**, and their first two digits changed from Census's own state numbers to FIPS. Do not follow a government across 2017 by number; use `state_fips`.
+- **Finance totals come in editions:** `edition = ''` is the newest. 2012-2015 also keep the first one as `'first'`. Filter on it. `level_code` 1 is state and local together, 2 state, 3 local.
+- **`data_year` can be older than `year`:** Census reused an earlier answer. It is empty where the file does not give a year.
+- **Population:** `age_from` is empty in the row for all ages. Leave that row out before adding up ages. The races "alone" add up to the total; "in combination" columns overlap.
+- **Population dates repeat:** 2010 and 2020 are in two series with different numbers. Filter on `series_end`, and on `estimate_kind` for April 1 (`census`, `base` or `estimate`).
+- **Ages in 2000-2010:** group 0 is under one year and group 1 is ages 1-4. Census's layout document says otherwise, but the files add up only this way; `age_from` and `age_to` are right.
+- **Puerto Rico** has population by age and sex, not by race.
 
 ## Known gaps
+- Government finances: no file of each government for 1993, 1994 and 2007-2011 in these folders. A historical archive holds them and is not loaded yet.
+- Chugach and Copper River, Alaska, have no 2010 census count by age: the areas did not exist. Census prints `X`; the value is empty.
 - Census publishes no poverty file for 1994, only states for 1996, and no school districts for 1993, 1996 and 1998.
 - Census's server refused downloads of poverty 1997, 2006 and 2008 in December 2026, so they are not loaded yet.
 - The 1993 median incomes of Kalawao County, Hawaii, and Yellowstone National Park, Montana, differ between two Census files; the state's own file is kept.

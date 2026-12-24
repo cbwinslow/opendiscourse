@@ -177,6 +177,7 @@ providers:
         identifiers: [government_id, FIPS, fiscal_year]
         cadence: annual
         priority: 2
+        notes: Loaded by `research-db load-statistics government_finances --year N` into fact.government_finance_item and its companions.
   - id: fred
     name: Federal Reserve Bank of St. Louis — FRED and ALFRED
     base_url: https://api.stlouisfed.org

@@ -249,3 +249,96 @@ def test_a_partly_downloaded_release_is_completed_or_refused(keep: Keep) -> None
         load("house_prices", 2026, fetch=lambda product, year: asked.append((product, year)))
     assert asked == [("house_prices", 2026)]
     assert query("SELECT count(*) FROM fact.statistics_file") == [(0,)]
+
+
+def finance(path: Path, name: str, lines: list[str], year: int, archive: str | None = None) -> list[tuple[Any, ...]]:
+    target = path / (archive or name)
+    text = "".join(line + "\r\n" for line in lines)
+    if archive:
+        with ZipFile(target, "w") as z:
+            z.writestr(name, text)
+    else:
+        target.write_text(text, encoding="latin-1", newline="")
+    return [values for member in ns.published_members(target, name) for _, (_, values) in ns.STATISTICS["government_finances"].read(member, year)]
+
+
+@pytest.mark.parametrize(("year", "name", "line", "expected"), [
+    (1992, "92CensusIndUnit.txt", "012004001     E81          9792II02", (1992, "012004001", "01", "E81", 97, None, "II02")),
+    (1995, "FIN95IND.TXT", "0320370030000019X          44959" + "4PY", (1995, "03203700300000", "04", "19X", 44, 1994, "PY")),
+    (1998, "98indunit_0701.txt", "0120360010000019T        8187984GNR", (1998, "01203600100000", "01", "19T", 8187, 1994, "GNR")),
+    (2000, "00indunit_0925.txt", "0100000000000019H     17405520097  ", (2000, "01000000000000", "01", "19H", 1740552, 1997, None)),
+    (2001, "01Indunit_1120.txt", "0100000000000019H     2493130010G", (2001, "01000000000000", "01", "19H", 2493130, 2000, "G")),
+    (2002, "2002FinInddiv24_NoImps.txt", "0100000000000019H     2601431", (2002, "01000000000000", "01", "19H", 2601431, 2002, None)),
+    (2005, "2004FinInddiv7_noimps060308.txt", "5100000000000019X       -6304", (2004, "51000000000000", "56", "19X", -63, 2004, None)),
+    (2016, "2016FinEstDAT_10162019modp_pu.txt", "0300000000000019T      7352842016R", (2016, "03000000000000", "04", "19T", 735284, 2016, "R")),
+    (2024, "2024FinEstDAT_07152026modp.txt", "04000022608519U    108940512024R ", (2024, "040000226085", "04", "19U", 10894051, 2024, "R")),
+])
+def test_an_amount_of_one_government_in_each_layout(tmp_path: Path, year: int, name: str, line: str, expected: tuple[Any, ...]) -> None:
+    if len(line) < 31 and year == 2005:
+        line = line[:17] + line[17:].strip()[:-2].rjust(12) + "04"
+    if year == 2002:
+        line = line[:17] + line[17:].strip().rjust(12)
+    assert finance(tmp_path, name, [line], year) == [expected]
+
+
+def test_finance_totals_in_the_long_wide_and_dotted_layouts(tmp_path: Path) -> None:
+    assert finance(tmp_path, "92CensusStateTypePU.txt", ["031           E23      1338519292TL"], 1992) == [(1992, "", "04", 1, "E23", 133851, None)]
+    assert finance(tmp_path, "98statetypepu_0701.txt", ["092 19A            .         .   98", "001 19A     67189012        0.56 98"], 1998) == [
+        (1998, "", "11", 2, "19A", None, None), (1998, "", "00", 1, "19A", 67189012, Decimal("0.56"))]
+    wide = [",".join(["x", "A01", *map(str, range(156))])]
+    found = finance(tmp_path, "93stlest.txt", [",,U.S. Totals", *wide], 1993)
+    assert (len(found), found[0], found[-1]) == (156, (1993, "", "00", 1, "A01", 0, None), (1993, "", "56", 3, "A01", 155, None))
+    amounts = ",".join(["5"] * 156)
+    assert {row[4] for row in finance(tmp_path, "97CensusStateTypeCD.txt", ["ITE,US", "Pop," + amounts, "A01," + amounts], 1997)} == {"POP"}
+    with pytest.raises(DamagedFileError, match="155 amounts"):
+        finance(tmp_path, "93stlest.txt", ["x,A01," + ",".join(["5"] * 155)], 1993)
+
+
+def test_first_and_revised_state_totals_are_told_apart(tmp_path: Path) -> None:
+    line = ["001 19T    650952584        0.00 12"]
+    assert finance(tmp_path, "12statetypepu.txt", line, 2012, "12statetypepu.zip")[0][1] == "first"
+    assert finance(tmp_path, "12statetypepu.txt", line, 2012, "2012_Individual_Unit_File.zip")[0][1] == ""
+
+
+def test_who_a_government_is(tmp_path: Path) -> None:
+    old = "01100200200000 BALDWIN".ljust(78) + " BALDWIN".ljust(31) + "0100399003516000   43671 00 0930 00"
+    assert finance(tmp_path, "Fin00gid.txt", [old], 2000)[0][1:8] == ("01100200200000", "01", 1, "BALDWIN", "BALDWIN", "003", "99003")
+    documented = "03203700400000EL CAJON CITY".ljust(78) + "San Diego".ljust(35) + "0407321712" + "   101689" + "12" + " " * 13 + "0630" + "12"
+    assert finance(tmp_path, "Fin_GID_2012.txt", [documented], 2012) == [
+        (2012, "03203700400000", "04", 2, "EL CAJON CITY", "San Diego", "073", "21712", 101689, "12", None, None, None, None, "0630", None, None)]
+    with pytest.raises(DamagedFileError, match="state 05 does not belong"):
+        finance(tmp_path, "Fin_GID_2012.txt", [documented.replace("0407321712", "0507321712")], 2012)
+
+
+def test_a_finance_file_of_another_year_or_with_a_bad_year_stops(tmp_path: Path) -> None:
+    line = ["0100000000000019H     293472203"]
+    assert finance(tmp_path, "2003FinInddiv5_noimps030806.txt", line, 2002) == []
+    with pytest.raises(DamagedFileError, match="belongs to 2003"):
+        finance(tmp_path, "2003FinInddiv5_noimps030806.txt", line, 2006)
+    with pytest.raises(DamagedFileError, match="does not start with a year"):
+        finance(tmp_path, "2012FinEstDAT_10162019modp_pu.txt", ["0100000000000019T      7352841912R"], 2012)
+
+
+def population(path: Path, name: str, lines: list[str], year: int) -> list[tuple[str, tuple[Any, ...]]]:
+    (path / name).write_text("".join(line + "\r\n" for line in lines), encoding="latin-1", newline="")
+    return [row for member in ns.published_members(path / name, name) for _, row in ns.STATISTICS["county_population_by_age"].read(member, year)]
+
+
+def test_population_codes_become_dates_and_ages(tmp_path: Path) -> None:
+    head = "SUMLEV,STATE,COUNTY,STNAME,CTYNAME,YEAR,AGEGRP,TOT_POP,TOT_MALE,TOT_FEMALE,WA_MALE"
+    old = population(tmp_path, "co-est00int-alldata-01.csv", [head, *(f"050,01,001,Alabama,Autauga County,{y},{a},9,5,4,3" for y, a in ((1, 0), (12, 1), (13, 99), (2, 18)))], 2010)
+    assert [(str(v[3]), v[4], *v[5:8], v[9], v[13]) for _, v in old] == [
+        ("2000-04-01", "base", 0, 0, 0, 9, None), ("2010-04-01", "census", 1, 1, 4, 9, None), ("2010-07-01", "estimate", 99, None, None, 9, None), ("2000-07-01", "estimate", 18, 85, None, 9, None)]
+    new = population(tmp_path, "CC-EST2020-ALLDATA.csv", [head, "50,2,63,Alaska,Chugach Census Area,1,0,X,X,X,X", "50,2,63,Alaska,Chugach Census Area,13,1,9,5,4,3"], 2020)
+    assert [(v[1], v[2], str(v[3]), v[4], v[6], v[7], v[9]) for _, v in new] == [("02", "063", "2010-04-01", "census", None, None, None), ("02", "063", "2020-07-01", "estimate", 0, 4, 9)]
+    six = population(tmp_path, "CC-EST2020-ALLDATA6.csv", [head, *(f"50,1,1,Alabama,Autauga County,{y},0,9,5,4,3" for y in (12, 13, 14))], 2020)
+    assert [(str(v[3]), v[4]) for _, v in six] == [("2020-04-01", "estimate")]
+    with pytest.raises(DamagedFileError, match="unknown year code 14"):
+        population(tmp_path, "CC-EST2020-ALLDATA.csv", [head, "50,1,1,Alabama,Autauga County,14,0,9,5,4,3"], 2020)
+    with pytest.raises(DamagedFileError, match="unknown columns new_race"):
+        population(tmp_path, "CC-EST2020-ALLDATA.csv", [head + ",NEW_RACE"], 2020)
+
+
+def test_population_by_single_age_with_a_byte_order_mark(tmp_path: Path) -> None:
+    (table, values), = population(tmp_path, "cc-est2025-syasex-72.csv", ['ï»¿"SUMLEV","STATE","COUNTY","STNAME","CTYNAME","YEAR","AGE","TOT_POP","TOT_MALE","TOT_FEMALE"', '050,72,001,"Puerto Rico","Adjuntas Municipio",7,85,9,5,4', ""], 2025)
+    assert (table, values[1:3], str(values[3]), values[5:]) == ("county_population_single_age", ("72", "001"), "2025-07-01", (85, "Adjuntas Municipio", 9, 5, 4))

@@ -1,5 +1,5 @@
-"""Load the national statistics that ``download-census`` keeps: poverty, health insurance, building permits, house prices
-and the regional accounts.
+"""Load the national statistics that ``download-census`` keeps: poverty, health insurance, building permits, house prices,
+the regional accounts, government finances and county population by age.
 
 Each product has one reader that turns its published files into typed rows. Everything else is shared: the files are fetched
 when none are held, the rows go into the database in one transaction, every stored value is compared with the file, and the
@@ -34,6 +34,8 @@ from .census_files import (
     require_whole_country,
 )
 from .connector import BaseConnector, ConnectorContext, run_connector
+from .county_population import check_population, population_file, read_population
+from .government_finance import check_finance, finance_file, read_finance
 
 #: A stored row: table name, then its values after ``file_no`` and ``source_line``.
 Row = tuple[str, tuple[Any, ...]]
@@ -56,6 +58,7 @@ class Statistics:
     read: Callable[[Member, int], Iterator[tuple[int, Row]]]
     whole_history: bool = False
     check: Callable[[Connection[Any], int], None] | None = None
+    national_file: bool = False  # one file may hold every state, so the states inside count and not the file names
 
 
 def number(text: str, where: str, *, missing: tuple[str, ...] = ("", ".")) -> Decimal | None:
@@ -313,11 +316,16 @@ def read_economy(member: Member, year: int) -> Iterator[tuple[int, Row]]:
 
 
 STATISTICS: dict[str, Statistics] = {
-    "poverty_and_income": Statistics(("poverty_estimate", "poverty_school_district"), _poverty_file, read_poverty, check=check_poverty),
+    "poverty_and_income": Statistics(("poverty_estimate", "poverty_school_district"), _poverty_file, read_poverty, check=check_poverty, national_file=True),
     "health_insurance": Statistics(("health_insurance_estimate",), _insurance_file, read_insurance),
     "building_permits": Statistics(("building_permit",), _permit_file, read_permits),
     "house_prices": Statistics(("house_price_year", "house_price_period"), _price_file, read_prices, whole_history=True),
     "regional_economy": Statistics(("regional_economy_line", "regional_economy"), _economy_file, read_economy, whole_history=True),
+    "government_finances": Statistics(
+        ("government_finance_unit", "government_finance_item", "government_finance_total", "government_finance_county", "government_finance_county_area"),
+        finance_file, read_finance, check=check_finance),
+    "county_population_by_age": Statistics(
+        ("county_population_group", "county_population_single_age", "county_population_age_sex"), population_file, read_population, check=check_population),
 }
 
 
@@ -463,7 +471,7 @@ class NationalStatisticsConnector(BaseConnector):
                 names.append(key.rsplit("/", 1)[-1])
                 found += [Source(row["artifact_id"], member) for member in published_members(Path(row["local_path"]), names[-1]) if wanted(member.name)]
         self._incomplete = None
-        if found and not STATISTICS[self.product].check:  # a product with its own check looks at the states inside the files
+        if found and not STATISTICS[self.product].national_file:
             try:
                 for folder in products()[self.product].folders_for(self.year):
                     require_whole_country(names, folder, f"{self.product} {self.year}")

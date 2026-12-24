@@ -10,6 +10,7 @@ from sqlalchemy import (
     BigInteger,
     CheckConstraint,
     Column,
+    Date,
     DateTime,
     ForeignKey,
     Identity,
@@ -176,4 +177,132 @@ fact_regional_economy = _statistics(
     Column("notes", ARRAY(Text)),
     PrimaryKeyConstraint("geo_fips", "table_name", "line_code"),
     CheckConstraint("notes IS NULL OR cardinality(notes) = cardinality(\"values\")", name="regional_economy_notes_check"),
+)
+
+#: State and local government finances. Amounts are thousands of dollars. ``government_id`` is the Census Bureau's own number:
+#: 14 characters before 2017 (9 in 1992), 12 since, and the two kinds do not join. ``state_fips`` is translated for the years before 2017.
+fact_government_finance_unit = _statistics(
+    "government_finance_unit",
+    Column("year", SmallInteger, nullable=False),
+    Column("government_id", Text, nullable=False),
+    Column("state_fips", Text, nullable=False),
+    Column("government_type", SmallInteger, nullable=False),
+    Column("name", Text, nullable=False),
+    Column("county_name", Text),
+    Column("county_fips", Text),
+    Column("place_fips", Text),
+    Column("population", Integer),
+    Column("population_year", Text),
+    Column("enrollment", Integer),
+    Column("enrollment_year", Text),
+    Column("district_function", Text),
+    Column("school_level", Text),
+    Column("fiscal_year_end", Text),
+    Column("unexplained", Text),
+    Column("printed_after_place", Text),
+    PrimaryKeyConstraint("year", "government_id"),
+)
+
+fact_government_finance_item = _statistics(
+    "government_finance_item",
+    Column("year", SmallInteger, nullable=False),
+    Column("government_id", Text, nullable=False),
+    Column("state_fips", Text, nullable=False),
+    Column("item_code", Text, nullable=False),
+    Column("amount", BigInteger, nullable=False),
+    Column("data_year", SmallInteger),
+    Column("flag", Text),
+    PrimaryKeyConstraint("year", "government_id", "item_code"),
+)
+
+#: ``level_code``: 0 federal (1992), 1 state and local, 2 state, 3 local, 5 county, 6 city, 7 township, 8 special district, 9 school district.
+fact_government_finance_total = _statistics(
+    "government_finance_total",
+    Column("year", SmallInteger, nullable=False),
+    Column("edition", Text, nullable=False),
+    Column("state_fips", Text, nullable=False),
+    Column("level_code", SmallInteger, nullable=False),
+    Column("item_code", Text, nullable=False),
+    Column("amount", BigInteger),
+    Column("variation_pct", Numeric(12, 2)),
+    PrimaryKeyConstraint("year", "edition", "state_fips", "level_code", "item_code"),
+)
+
+fact_government_finance_county = _statistics(
+    "government_finance_county",
+    Column("year", SmallInteger, nullable=False),
+    Column("census_county", Text, nullable=False),
+    Column("state_fips", Text, nullable=False),
+    Column("item_code", Text, nullable=False),
+    Column("amount", BigInteger, nullable=False),
+    PrimaryKeyConstraint("year", "census_county", "item_code"),
+)
+
+fact_government_finance_county_area = _statistics(
+    "government_finance_county_area",
+    Column("year", SmallInteger, nullable=False),
+    Column("census_county", Text, nullable=False),
+    Column("name", Text, nullable=False),
+    Column("postal", Text, nullable=False),
+    Column("population_year", SmallInteger, nullable=False),
+    Column("population", Integer),
+    Column("county_geoid", Text, nullable=False),
+    PrimaryKeyConstraint("year", "census_county"),
+)
+
+fact_government_finance_code = Table(
+    "government_finance_code",
+    SQLModel.metadata,
+    Column("item_code", Text, primary_key=True),
+    Column("title", Text, nullable=False),
+    Column("documented_in", SmallInteger, nullable=False),
+    schema="fact",
+)
+
+
+def _population(name: str, *columns: Column, key: tuple[str, ...] = ()) -> Table:
+    """County population. ``series_end`` names the series: 2010, 2020 or 2025. A date near a census is in two series with different numbers."""
+    return _statistics(
+        name,
+        Column("series_end", SmallInteger, nullable=False),
+        Column("state_fips", Text, nullable=False),
+        Column("county_fips", Text, nullable=False),
+        Column("estimate_date", Date, nullable=False),
+        Column("estimate_kind", Text, nullable=False),
+        *columns,
+        PrimaryKeyConstraint("series_end", "state_fips", "county_fips", "estimate_date", "estimate_kind", *key),
+    )
+
+
+_RACES = ("wa", "ba", "ia", "aa", "na", "tom", "wac", "bac", "iac", "aac", "nac")
+_AGES = ("under5", "age513", "age1417", "age1824", "age16plus", "age18plus", "age1544", "age2544", "age4564", "age65plus", "age04", "age59", *(f"age{a}{a + 4}" for a in range(10, 85, 5)), "age85plus")
+
+#: Races: w white, b Black, i American Indian or Alaska Native, a Asian, n Pacific Islander; ``a`` alone, ``ac`` alone or in combination,
+#: ``tom`` two or more. ``nh`` not Hispanic, ``h`` Hispanic. ``age_from`` is empty in the row for all ages.
+fact_county_population_group = _population(
+    "county_population_group",
+    Column("age_group", SmallInteger, nullable=False),
+    Column("age_from", SmallInteger),
+    Column("age_to", SmallInteger),
+    Column("name", Text, nullable=False),
+    *(Column(name, Integer) for name in ("tot_pop", "tot_male", "tot_female")),
+    *(Column(f"{origin}{race}_{sex}", Integer) for origin, races in (("", _RACES), ("nh", ("", *_RACES)), ("h", ("", *_RACES))) for race in races for sex in ("male", "female")),
+    key=("age_group",),
+)
+
+#: ``age`` 85 means 85 and older.
+fact_county_population_single_age = _population(
+    "county_population_single_age",
+    Column("age", SmallInteger, nullable=False),
+    Column("name", Text, nullable=False),
+    *(Column(name, Integer) for name in ("tot_pop", "tot_male", "tot_female")),
+    key=("age",),
+)
+
+fact_county_population_age_sex = _population(
+    "county_population_age_sex",
+    Column("name", Text, nullable=False),
+    *(Column(name, Integer) for name in ("popestimate", "popest_male", "popest_fem")),
+    *(Column(f"{age}_{sex}", Integer) for age in _AGES for sex in ("tot", "male", "fem")),
+    *(Column(f"median_age_{sex}", Numeric(4, 1)) for sex in ("tot", "male", "fem")),
 )

@@ -171,8 +171,8 @@ the publisher's documentation. 36 field lists exist; none of these guides do.
 About 25 modules handle ZIP on their own, 17 CSV, 22 XML. Add XML, Excel and PDF readers when the first loader needs them. One loader per PR.
 
 ### 5.8 Reports and new data
-- **Built 2026-12-24:** `load-statistics` for poverty, health insurance, permits, house prices and regional accounts. Same pattern next: government finances, the voting
-  survey and population by age, whose files are kept but not loaded. A new product needs one reader in `ingestion/national_statistics.py` and its table.
+- **Built 2026-12-24:** `load-statistics` for poverty, health insurance, permits, house prices and regional accounts. Government finances and
+  population by age followed the same day. Next: the voting survey, and the historical finance archive (1967-2012), whose files are kept but not loaded. A new product needs one reader in `ingestion/national_statistics.py` and its table.
 - Company report joining contracts, lobbying, PACs and trades: **measure match accuracy first**.
 - Senate stock trades; text recognition for the 29 percent of House trade reports that are scans (small trial first); court opinion text;
   more state and local data; population estimates 2000-2019.
