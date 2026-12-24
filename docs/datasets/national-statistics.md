@@ -46,7 +46,8 @@ House prices use `area_code`: 11 digits for a tract, 5 for a county, and a two-d
 BEA uses `geo_fips` (`01000` is Alabama, `00000` the nation) and its own codes for some Virginia counties joined with independent cities.
 Jobs and wages use `area_fips`: a county code, `01000` for a state, `C` and four digits for a metro area, `US000` for the nation.
 School finances use `nces_id`, which is the code of the district's boundary (`core.geography`, type `school_district_combined`) and `state_fips || district_id` in `fact.poverty_school_district`.
-The election survey uses `county_fips`. In New England, Wisconsin and Michigan offices are towns, so a county has many; `local_code` is the town.
+The election survey uses `county_fips`. In New England, and in Wisconsin since 2012, offices are towns, so a county has many; `local_code` is the town.
+**Wisconsin has no `county_fips` from 2016 on** (about 1,850 offices a year): its codes name only the town, so a join by county leaves the state out. The county stands in most office names.
 **Use the boundaries of the row's own year.** Connecticut's counties became planning regions in 2022.
 
 ## Traps
@@ -114,9 +115,9 @@ The election survey uses `county_fips`. In New England, Wisconsin and Michigan o
   Census does not explain `P` (1999, some New York cities) and `O` (2006).
 - **Election survey: look the question up for each year.** The same code can ask something else: `C1a` is civilian absentee ballots sent in 2014 and mail ballots sent
   in 2024. `fact.election_survey_item` has the wording. It is empty for 2008 and for sections C to F of 2010 and 2012, for which we found no code book.
-- **Election survey: missing is not zero.** `reason` says `not_available`, `not_applicable` or `skipped`; a blank cell has no row. Many offices leave questions out, so give
-  the number of offices behind every sum. `edition` 2 is a file a state sent later: use it in place of edition 1 for Illinois and Texas (section A) in 2010, and for
-  Illinois in 2008. Kentucky's of 2008 holds only the sum of its counties.
+- **Election survey: missing is not zero.** `reason` says `not_available`, `not_applicable`, `skipped`, or `unexplained` for about 40 odd codes such as `-6666666` in 2016; a blank cell has no row. Many offices leave questions out, so give
+  the number of offices behind every sum. `edition` 2 is a file a state sent later: use it in place of edition 1 for Illinois and Texas (section A) in 2010.
+  Illinois's own file of 2008 needs more work: its offices have names but no codes, and its questions are `IL_01` to `IL_101`, whose titles carry the usual code, such as "(A5)". Kentucky's of 2008 holds only the sum of its counties.
 - **Election survey, 2012:** in section A the names of 736 towns in Maine and New Hampshire are shifted by a line. The codes are right: by code the figures fit 2010
   and 2014, by name they do not. Take names from another `part`.
 - **Migration: `year` is the second of two filing years**, and `direction` says whether `other_*` is where people came from (`in`) or went to (`out`). A return is about a household; `people` counts its exemptions.
@@ -173,10 +174,11 @@ FROM fact.school_finance s JOIN fact.poverty_school_district p ON p.year = s.yea
 WHERE s.year = 2024 AND s.v33 >= 10000 ORDER BY 4 DESC NULLS LAST LIMIT 10;
 
 -- Counties that rejected the largest share of returned mail ballots, 2024 (look up C1b and C9a first: codes change)
+-- An odd figure can be a reporting error: check the office's other answers. The part keeps one row per office, which years before 2016 need.
 SELECT item, title FROM fact.election_survey_item WHERE year = 2024 AND item IN ('C1b', 'C9a');
 SELECT o.name, o.state, r.value AS rejected, b.value AS returned, round(100 * r.value / b.value, 1) AS pct
 FROM fact.election_survey_answer r JOIN fact.election_survey_answer b USING (year, edition, area, copy) JOIN fact.election_survey_area o USING (year, edition, area, copy)
-WHERE year = 2024 AND r.item = 'C9a' AND b.item = 'C1b' AND b.value >= 5000 ORDER BY 5 DESC NULLS LAST LIMIT 10;
+WHERE o.part IN ('all', 'C') AND year = 2024 AND r.item = 'C9a' AND b.item = 'C1b' AND b.value >= 5000 ORDER BY 5 DESC NULLS LAST LIMIT 10;
 
 -- What a BEA table measures, then one line of it for one county
 SELECT line_code, description, unit FROM fact.regional_economy_line WHERE table_name = 'CAINC1' ORDER BY 1;

@@ -222,6 +222,14 @@ checks:
       SELECT y || '' AS item, count(DISTINCT a.state) || ' states' AS detail
       FROM generate_series(2008, 2024, 2) y LEFT JOIN fact.election_survey_area a ON a.year = y AND a.state NOT IN ('AS', 'GU', 'MP', 'PR', 'VI')
       WHERE EXISTS (SELECT 1 FROM fact.election_survey_area) GROUP BY y HAVING count(DISTINCT a.state) FILTER (WHERE a.state <> '') <> 51 ORDER BY 1
+  - id: election-survey-numbers-read
+    dataset: eac.eavs
+    title: No answer of the election survey that looks like a number was stored as text, and no missing-answer sign as a number
+    slow: true
+    sql: |
+      SELECT year || ' ' || item AS item, count(*) || ' cells such as ' || min(coalesce(printed, value::text)) AS detail FROM fact.election_survey_answer
+      WHERE (value IS NULL AND reason IS NULL AND printed ~ '^-?[0-9][0-9,]*[.]?[0-9]*$' AND printed !~ '^[0-9]+(,[0-9]+)+$') OR value <= -99990
+      GROUP BY year, item ORDER BY 1
   - id: election-survey-matches-code-book
     dataset: eac.eavs
     title: As many offices answered each numeric question since 2018 as the code book counts (up to 40 differ where a state corrected its figures later)

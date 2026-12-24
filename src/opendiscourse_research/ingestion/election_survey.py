@@ -33,7 +33,7 @@ _CODE = ("FIPSCode", "JurisID")
 _NAME = ("Jurisdiction", "JurisName", "JurisdictionName", "Jurisdiction_Name")
 _STATE = ("State_Abbr", "STATE_", "State")
 _NOT_ASKED = {*_CODE, *_NAME, *_STATE, "STATE_NAME", "State_Full", "FIPS_CODE", "FIPS_2Digit", "PreferredOrder", "PK_ID", "ANSICode", "JURISDICTION_COUNT"}
-_NUMBER = re.compile(r"-?(\d{1,3}(,\d{3})+|\d+)(\.\d+)?")
+_NUMBER = re.compile(r"-?(\d{1,3}(,\d{3})+|\d+)(\.\d*)?")  # 2016 prints whole numbers as "12."
 _REASONS = {"data not available": "not_available", "not applicable": "not_applicable", "does not apply": "not_applicable", "valid skip": "skipped"}
 _SIGNS = {-99: "not_available", -88: "not_applicable", -77: "skipped"}
 #: Files of one state. Kentucky's holds only the sum of its counties.
@@ -85,13 +85,12 @@ def _sheets(member: Member) -> Iterator[list[list[Any]]]:
 
 
 def _text(value: Any) -> str:
-    """The cell as text. The 2010 and 2014 workbooks write ``None`` for an empty cell."""
+    """The cell as text, with the word ``None`` kept: some offices answer that, and an empty cell is really empty."""
     if value is None:
         return ""
     if isinstance(value, float) and value.is_integer():
         return str(int(value))
-    text = " ".join(str(value).split())
-    return "" if text == "None" else text
+    return " ".join(str(value).split())
 
 
 def answer(text: str, year: int) -> tuple[Decimal | None, str | None, str | None]:
@@ -105,8 +104,11 @@ def answer(text: str, year: int) -> tuple[Decimal | None, str | None, str | None
     number = Decimal(text.replace(",", ""))
     if year >= 2018 and number in _SIGNS:
         return None, _SIGNS[int(number)], None
-    if year < 2018 and re.fullmatch(r"-(9{5,}|8{5,})", text):  # -999999 and -888888, with a digit too few or too many in 2016
-        return None, "not_available" if text[1] == "9" else "not_applicable", None if len(text) == 7 else text
+    whole = text.rstrip(".")
+    if year < 2018 and re.fullmatch(r"-(9{5,}|8{5,})", whole):  # -999999 and -888888, with a digit too few or too many in 2016
+        return None, "not_available" if whole[1] == "9" else "not_applicable", None if len(whole) == 7 else text
+    if number <= -99_990 or (year == 2016 and number in (-8, -88)):  # -6666666 and the like: no code book explains them, and no count is so negative
+        return None, "unexplained", text
     return number, None, None if str(number) == text else text
 
 
@@ -165,7 +167,7 @@ def read_survey(member: Member, year: int) -> Iterator[tuple[int, Row]]:
             printed = cells[second] if second is not None else None
             yield line, ("election_survey_area", (
                 year, edition, part, area, seen[area], postal, cells[name] if name is not None else None,
-                *_geography(area, printed), printed))
+                *_geography(area, printed, postal), printed))
             for column, item in questions.items():
                 if column < len(cells) and cells[column]:
                     yield line, ("election_survey_answer", (year, edition, area, seen[area], item, *answer(cells[column], year)))
@@ -182,7 +184,7 @@ def _area(text: str) -> str:
     return text.zfill(10) if re.fullmatch(r"\d{9}", text) else text
 
 
-def _geography(area: str, printed: str | None) -> tuple[str | None, str | None]:
+def _geography(area: str, printed: str | None, state: str) -> tuple[str | None, str | None]:
     """County and town from the ten-digit code. In 2008 a second code says it where the first cannot, as in New Hampshire (``NH0001``).
 
     The first wins where both speak: the second confuses places that share a name, such as St. Louis County with the city.
@@ -192,7 +194,7 @@ def _geography(area: str, printed: str | None) -> tuple[str | None, str | None]:
         if code and (found := re.fullmatch(r"(\d{2})(\d{3})(\d{5})", code)):
             county = county or (found[1] + found[2] if found[2] != "000" else None)
             town = town or (found[3] if found[3] != "00000" else None)
-    return county, town or (area if re.fullmatch(r"\d{5}", area) else None)
+    return county, town or (area if state == "WI" and re.fullmatch(r"\d{5}", area) else None)
 
 
 def _heading(rows: list[list[Any]]) -> tuple[list[str] | None, int]:

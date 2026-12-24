@@ -590,8 +590,8 @@ fact_election_party = _statistics(
 )
 
 #: Offices that answered the Election Administration and Voting Survey, once for each file of a year. ``edition`` 1 is the national file and 2 a
-#: file one state sent later. ``copy`` counts offices with the same code (213 in 2014). Join on year, edition, area and copy; in 2012 take the
-#: name from any part but A, whose names are shifted by one line in 736 towns of Maine and New Hampshire.
+#: file one state sent later. ``copy`` counts offices with the same code (213 in 2014). Join on year, edition, area and copy, with
+#: ``part IN ('all', 'C')``: before 2016 an office has a row for every section. In 2012 the names in part A are shifted by one line in 736 towns.
 fact_election_survey_area = _statistics(
     "election_survey_area",
     Column("year", SmallInteger, nullable=False),
@@ -621,7 +621,7 @@ fact_election_survey_answer = _statistics(
     Column("reason", Text),
     Column("printed", Text),
     PrimaryKeyConstraint("year", "item", "area", "copy", "edition"),
-    CheckConstraint("reason IN ('not_available', 'not_applicable', 'skipped')", name="election_survey_answer_reason_check"),
+    CheckConstraint("reason IN ('not_available', 'not_applicable', 'skipped', 'unexplained')", name="election_survey_answer_reason_check"),
     CheckConstraint("num_nonnulls(value, reason, printed) > 0 AND num_nonnulls(value, reason) < 2", name="election_survey_answer_one_check"),
 )
 

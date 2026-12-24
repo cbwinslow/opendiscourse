@@ -56,7 +56,9 @@ def read(tmp_path: Path, name: str, year: int, content: bytes | list[list[Any]])
     ("33806", 2014, (Decimal(33806), None, None)), ("1,040", 2010, (Decimal(1040), None, "1,040")), ("04", 2014, (Decimal(4), None, "04")), ("12.5", 2010, (Decimal("12.5"), None, None)),
     ("-999999", 2014, (None, "not_available", None)), ("-888888: Not Applicable", 2016, (None, "not_applicable", None)), ("-9999999", 2016, (None, "not_available", "-9999999")),
     ("-99", 2024, (None, "not_available", None)), ("-88", 2020, (None, "not_applicable", None)), ("-77", 2022, (None, "skipped", None)), ("VALID SKIP", 2024, (None, "skipped", None)),
-    ("Does not apply", 2018, (None, "not_applicable", None)), ("-23", 2010, (Decimal(-23), None, None)), ("N/A", 2012, (None, None, "N/A")), ("INFINITY", 2010, (None, None, "INFINITY")),
+    ("Does not apply", 2018, (None, "not_applicable", None)), ("-23", 2010, (Decimal(-23), None, None)), ("0.", 2016, (Decimal(0), None, "0.")), ("-888888.", 2016, (None, "not_applicable", None)),
+    ("-6666666", 2016, (None, "unexplained", "-6666666")), ("-8", 2016, (None, "unexplained", "-8")), ("-8", 2010, (Decimal(-8), None, None)), ("None", 2016, (None, None, "None")),
+    ("-2146826259", 2014, (None, "unexplained", "-2146826259")), ("N/A", 2012, (None, None, "N/A")), ("INFINITY", 2010, (None, None, "INFINITY")),
 ])
 def test_an_answer_is_a_number_a_reason_or_text(cell: str, year: int, expected: tuple[Any, ...]) -> None:
     assert es.answer(cell, year) == expected
@@ -78,7 +80,7 @@ def test_a_workbook_called_xls_and_old_text_are_read(tmp_path: Path) -> None:
     head = ["State", "Jurisdiction", "FIPSCode", "QA1a", "QA1_Comment"]
     found = read(tmp_path, "2010EAVS_A_Final.xls", 2010, [head, ["AK", "ALASKA", "0200000000", 494876.0, "None"], [None] * 5])
     assert [(row["part"], row["edition"], row["state"], row["county_fips"]) for row in found["area"]] == [("A", 1, "AK", None)]
-    assert [(row["item"], row["value"]) for row in found["answer"]] == [("A1a", 494876)]
+    assert [(row["item"], row["value"]) for row in found["answer"]] == [("A1a", 494876), ("A1_Comment", None)]
     old = read(tmp_path, "2016.csv", 2016, text([["FIPSCode", "State", "JurisdictionName", "A1a", "A1Comments"], ["0100100000", "AL", "AUTAUGA", "1", "\u201cactive\u201d"]], "cp1252"))
     assert old["answer"][1]["printed"] == "\u201cactive\u201d"
 

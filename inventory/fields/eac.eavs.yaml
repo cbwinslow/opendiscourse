@@ -13,10 +13,10 @@ fields:
   where: fact.election_survey_answer; what was asked is in fact.election_survey_item and inventory/election_survey_items.csv
 - name: signs for a missing answer (-999999, -888888, -99, -88, -77 and their words)
   status: typed
-  where: fact.election_survey_answer.reason
+  where: fact.election_survey_answer.reason; codes no code book explains (-6666666, -8 in 2016) get the reason 'unexplained' and stay in printed
 - name: empty cells
   status: not_stored
-  reason: A blank says nothing; the office and the question are both listed
+  reason: A blank says nothing, and the word None is kept as text; the office and the question are both listed
 - name: FIPS_CODE of 2008
   status: typed
   where: fact.election_survey_area.fips_code_printed; county_fips and local_code use it where the office code is not a FIPS code (New Hampshire)

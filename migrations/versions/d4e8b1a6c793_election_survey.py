@@ -30,7 +30,7 @@ STATEMENTS = (
     CREATE TABLE IF NOT EXISTS fact.election_survey_answer ( file_no INTEGER NOT NULL, source_line INTEGER NOT NULL, year SMALLINT NOT NULL,
     edition SMALLINT NOT NULL, area TEXT NOT NULL, copy SMALLINT NOT NULL, item TEXT NOT NULL, value NUMERIC, reason TEXT, printed TEXT, PRIMARY
     KEY (year, item, area, copy, edition), CONSTRAINT election_survey_answer_reason_check CHECK (reason IN ('not_available', 'not_applicable',
-    'skipped')), CONSTRAINT election_survey_answer_one_check CHECK (num_nonnulls(value, reason, printed) > 0 AND num_nonnulls(value, reason) <
+    'skipped', 'unexplained')), CONSTRAINT election_survey_answer_one_check CHECK (num_nonnulls(value, reason, printed) > 0 AND num_nonnulls(value, reason) <
     2), FOREIGN KEY(file_no) REFERENCES fact.statistics_file (file_no) )
     """,
     """
