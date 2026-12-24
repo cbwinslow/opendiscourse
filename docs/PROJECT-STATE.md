@@ -1,5 +1,9 @@
 # Project state and handoff
 
+**Nominations and treaties (2026-12-24).** `sync-executive-business nomination|treaty --congress N` loads them from Congress.gov (migration `a9c5e2d7f431`, ten `core` tables):
+nominations since 1981 with every nominee, action, committee and hearing, and treaties since 1949. `mart_senate_executive_votes` joins about 3,450 Senate votes to them by
+number. Nominees stay names as printed. The whole history needs about 225,000 requests, 12 hours at the pace Congress.gov answers.
+
 **Federal election results (2026-12-24).** `load-statistics election_results` loads the FEC's official workbooks of 2002-2024 (migration `f5c8e3b1d694`): every candidate, party line, total and
 note, and each round of voting. Candidates add up to the printed totals, except Texas 2020 (460 votes, as published). Nothing is joined to members: that gate stays closed.
 

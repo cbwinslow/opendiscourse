@@ -27,7 +27,8 @@ official government files (anything else is written up as a question); every loa
 - [x] 7. Donors page reads PostgreSQL and shows totals with and without memo rows. *Merge after the full load.*
 - [ ] 8. Loaders onto `files.py`, one at a time.
 - [ ] 9. New official sources, by value: county jobs and pay (QCEW, *written*), IRS migration and county income (*written*), FEC official election results (*written*), school districts.
-- [ ] 9a. Presidential nominations and treaties from Congress.gov, 1981 on, linked to the Senate votes by number.
+- [ ] 9a. Presidential nominations (1981 on) and treaties (1949 on) from Congress.gov, linked to the Senate votes by number. *Written and tested; the full load needs about 12 hours of requests.*
+- [ ] 9c. Amendments of 1981-2002: none are held before the 108th Congress, although Congress.gov lists about 57,000. Many roll calls are about them.
 - [ ] 9b. Unemployment by state and county (BLS LAUS): only five national series are held, although the build list said "state".
 - [ ] 10. After the restore test passes: record the three results and drop `stage.acs_pums_record` (approved 2026-12-23).
 
@@ -48,6 +49,7 @@ official government files (anything else is written up as a question); every loa
 | Load election results although the roadmap keeps elections for Epic 7 | The rows are results, not people, and nothing is joined to members | Remove the roadmap row and the product |
 | Keep misprinted FEC ids as printed instead of correcting them | A guess could point at another candidate | `fec_id_printed` lists them |
 | Test all 34 migration years, not one per file form | A review found that 1997 could not load; now each year was loaded and compared | None needed |
+| Load nominations and treaties next | The Senate's votes already name them by number, so 3,450 votes gain their subject without any name matching | Drop the ten `core.nomination*` and `core.treaty*` tables |
 | Count a backup's rows in the same frozen view as the dump | Counting later made a good backup look incomplete | Revert `backup_opendiscourse.sh` |
 
 ## Questions for the operator
