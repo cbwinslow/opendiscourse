@@ -147,6 +147,7 @@ checks:
         UNION ALL SELECT 'government_finances', y FROM generate_series(1992, 2024) y WHERE y NOT IN (2001, 2003)
         UNION ALL SELECT 'county_migration', generate_series(1991, 2024)
         UNION ALL SELECT 'county_income', generate_series(1989, 2023)
+        UNION ALL SELECT 'school_finances', generate_series(1992, 2024)
         UNION ALL SELECT 'county_population_by_age', unnest(ARRAY[2010, 2020, 2025])),
       states AS (
         SELECT 'poverty_and_income' AS product, year, count(DISTINCT state_fips) AS n FROM fact.poverty_estimate WHERE state_fips <> '00' GROUP BY year
@@ -154,6 +155,7 @@ checks:
         UNION ALL SELECT 'building_permits', year, count(DISTINCT state_fips) FROM fact.building_permit WHERE level = 'state' AND state_fips <= '56' AND state_fips NOT IN ('43', '52') GROUP BY year
         UNION ALL SELECT 'government_finances', year, count(DISTINCT state_fips) FROM fact.government_finance_total WHERE state_fips <> '00' GROUP BY year
         UNION ALL SELECT 'county_income', year, count(DISTINCT state_fips) FROM fact.county_income WHERE county_fips <> '000' GROUP BY year
+        UNION ALL SELECT 'school_finances', year, count(DISTINCT state_fips) FROM fact.school_finance GROUP BY year
         UNION ALL SELECT 'county_migration', year, min(n) FROM (SELECT year, direction, count(DISTINCT state_fips) AS n FROM fact.county_migration
           WHERE state_fips BETWEEN '01' AND '56' GROUP BY year, direction) d GROUP BY year HAVING count(*) = 2
         UNION ALL SELECT 'county_population_by_age', series_end, count(DISTINCT state_fips) FROM fact.county_population_group GROUP BY series_end)
@@ -176,6 +178,7 @@ checks:
         UNION ALL SELECT file_no, count(*) FROM fact.county_population_group GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.county_population_single_age GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.county_population_age_sex GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.county_migration GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.county_income GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.school_finance GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.school_finance_flag GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.election_line GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.election_vote GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.election_party GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.cps_voting_person GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.cps_voting_weight GROUP BY 1)
@@ -217,6 +220,19 @@ checks:
       GROUP BY year, state_fips
       HAVING abs(sum(a00100) FILTER (WHERE county_fips <> '000') / max(a00100) FILTER (WHERE county_fips = '000') - 1) > 0.001
           OR abs(sum(n1) FILTER (WHERE county_fips <> '000') / max(n1) FILTER (WHERE county_fips = '000') - 1) > 0.001 ORDER BY 1
+  - id: school-finances-match-published-totals
+    dataset: census.school_finances
+    title: Federal and state revenue of all school systems add up to the national totals in table 1 of Census's yearly report, 2002-2024
+    sql: |
+      WITH published(year, federal, state) AS (VALUES
+          (2002, 32703469, 207374637), (2003, 36805859, 215551319), (2004, 41300957, 218098876), (2005, 44355247, 229525854), (2006, 47100781,
+          242785457), (2007, 46433892, 264801609), (2008, 47071391, 280926633), (2009, 55900112, 276153850), (2010, 73967088, 257746984), (2011,
+          73706700, 266249667), (2012, 59532214, 270431959), (2013, 54388642, 273802559), (2014, 52901812, 288836201), (2015, 53307387, 301425772),
+          (2016, 54144067, 318011212), (2017, 55377552, 327082594), (2018, 55322196, 335083644), (2019, 57878962, 350913041), (2020, 57778738,
+          362376969), (2021, 85299748, 367110588), (2022, 119089043, 384004748), (2023, 120325926, 422683696), (2024, 115084579, 450044318))
+      SELECT p.year || '' AS item, 'federal ' || sum(s.tfedrev) || ' (published ' || p.federal || '), state ' || sum(s.tstrev) || ' (published ' || p.state || ')' AS detail
+      FROM published p JOIN fact.school_finance s USING (year) GROUP BY p.year, p.federal, p.state
+      HAVING (sum(s.tfedrev), sum(s.tstrev)) IS DISTINCT FROM (p.federal, p.state) ORDER BY 1
   - id: migration-both-ways
     dataset: irs.migration
     title: A move between two counties that both the IRS inflow file and its outflow file print has the same figures in both (2015 differs in 95 of 36,000 pairs as published)

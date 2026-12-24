@@ -1,0 +1,16 @@
+source_id: census.school_finances
+status: active
+coverage:
+  vintages: ["fiscal years 1992-2024, every public school system"]
+  publisher_limits: "1993 (nine states) and 1994 (seven states) are samples with weights; California 1994 is incomplete without weights; no yearly file per system before 1992; flags since 1999"
+grain: public school system and fiscal year
+keys: {person: none, organisation: "Census government number (new series since 2022)", geography: "NCES district code = school district GEOID; county FIPS", time: fiscal year, legislation: none}
+entities: [geography, organisation]
+size_estimate_gb: 1
+licence_terms: "Work of the U.S. Census Bureau, a federal agency. Its citation page (read 2026-12-24, https://www.census.gov/about/policies/citation.html) asks users to cite the Bureau as the source of the original data only."
+storage_tier: hot
+ingest: {connector: "national_statistics.NationalStatisticsConnector (research-db load-statistics school_finances)", endpoint: "inventory/census_files.yaml (https://www2.census.gov/programs-surveys/school-finances/tables/)", resume: "each year is one transaction; finished years are skipped", retry: waits as long as the server asks}
+refresh: {cadence: yearly, freshness_check: a new year in the publisher's folder}
+verification: ["50 states and DC in every year", "every stored value is compared with its file", "a file whose columns differ from the list for its year is refused", "revenue adds up in every system except 102 of 2000", "inventory/checks.yaml: school-finances-match-published-totals"]
+reporting_uses: [spending per pupil and pupil poverty, federal programs and pandemic aid by district, school debt, state share of school money]
+risks: ["service agencies and districts pay each other, so totals count some money twice", "missing figures can look like zero; read the flags", "government numbers changed in 2022"]

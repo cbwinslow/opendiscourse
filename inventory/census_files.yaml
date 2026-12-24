@@ -241,6 +241,17 @@ products:
       - {from: 2010, to: 2010, files: ["2010countydata.zip"]}
       - {from: 2012, to: 2012, files: [12cyallagi.csv, 12cyallnoagi.csv]}
       - {from: 2011, except: [2012], files: ["{yy}incyallagi.csv", "{yy}incyallnoagi.csv"]}
+  school_finances:
+    dataset: census.school_finances
+    title: Revenue, spending and debt of every public school system, by fiscal year
+    years: {from: 1992, to: 2024}
+    folders:
+      - {to: 1998, path: "programs-surveys/school-finances/tables/{year}/secondary-education-finance/", include: ['elsec{yy}\.txt'], expect: ['elsec{yy}\.txt']}
+      - {from: 1999, to: 1999, path: "programs-surveys/school-finances/tables/1998/secondary-education-finance/", include: ['elsec99\.txt'], expect: ['elsec99\.txt']}
+      - {from: 2000, to: 2001, path: "programs-surveys/school-finances/tables/{year}/secondary-education-finance/", include: ['elsec{yy}\.txt'], expect: ['elsec{yy}\.txt']}
+      - {from: 2002, except: [2022], path: "programs-surveys/school-finances/tables/{year}/secondary-education-finance/", include: ['elsec{yy}f?\.txt'], expect: ['elsec{yy}\.txt', 'elsec{yy}f\.txt']}
+      # The publisher's text file of 2022 stops after 1,729 of 14,105 systems (seen 2026-12-24); the workbook is whole.
+      - {from: 2022, to: 2022, path: "programs-surveys/school-finances/tables/2022/secondary-education-finance/", include: ['elsec22\.xlsx', 'elsec22f\.txt'], expect: ['elsec22\.xlsx', 'elsec22f\.txt']}
   election_results:
     dataset: fec.election_results
     title: Official results of federal elections, every candidate and round, by election year

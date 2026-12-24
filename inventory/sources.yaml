@@ -160,6 +160,15 @@ providers:
         cadence: annual
         priority: 1
         notes: Loaded by `research-db load-statistics building_permits --year N` into fact.building_permit.
+      - id: census.school_finances
+        title: Annual Survey of School System Finances
+        access: Public Census Bureau files (https://www2.census.gov/programs-surveys/school-finances/tables/), one national file per fiscal year since 1992
+        client: httpx; openpyxl for 2022
+        grain: public school system x fiscal year
+        identifiers: [nces_id, state_fips, system_id, year]
+        cadence: annual
+        priority: 1
+        notes: Loaded by `research-db load-statistics school_finances --year N` into `fact.school_finance` and `fact.school_finance_flag`.
       - id: census.cps_voting
         title: Current Population Survey voting and registration supplement
         access: Official Census file folders

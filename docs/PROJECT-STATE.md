@@ -1,5 +1,9 @@
 # Project state and handoff
 
+**School finances (2026-12-24).** `load-statistics school_finances` loads Census's survey of every public school system, fiscal years 1992-2024 (migration `b6f1d4c8a392`): up to 172 figures a system and
+the flags of figures the state did not simply report. `nces_id` joins them to district boundaries and child poverty. Census's own text file of 2022 is cut off after 1,729 of 14,105 systems; the
+workbook is used. Federal and state revenue are checked against the published national totals of 2002-2024.
+
 **Nominations and treaties (2026-12-24).** `sync-executive-business nomination|treaty --congress N` loads them from Congress.gov (migration `a9c5e2d7f431`, ten `core` tables):
 nominations since 1981 with every nominee, action, committee and hearing, and treaties since 1949. `mart_senate_executive_votes` joins about 3,450 Senate votes to them by
 number. `sync-executive-business amendment` adds the amendments of 1981-2002, which were missing, with the roll calls they name. Nominees stay names as printed. The whole history needs about 225,000 requests, 12 hours at the pace Congress.gov answers.

@@ -41,6 +41,7 @@ from .cps_voting import check_voting, read_voting, voting_file
 from .election_results import check_results, read_results, results_file
 from .government_finance import check_finance, finance_file, read_finance
 from .jobs_and_wages import check_jobs, code_file, jobs_file, load_jobs, read_codes
+from .school_finance import check_schools, read_schools, school_file
 
 #: A stored row: table name, then its values after ``file_no`` and ``source_line``.
 Row = tuple[str, tuple[Any, ...]]
@@ -337,6 +338,7 @@ STATISTICS: dict[str, Statistics] = {
     "county_migration": Statistics(("county_migration",), migration_file, read_migration, check=check_migration, national_file=True),
     "county_income": Statistics(("county_income",), income_file, read_income, check=check_income, national_file=True),
     "election_results": Statistics(("election_line", "election_vote", "election_party"), results_file, read_results, check=check_results, national_file=True),
+    "school_finances": Statistics(("school_finance", "school_finance_flag"), school_file, read_schools, check=check_schools, national_file=True),
     "jobs_and_wages_codes": Statistics(("jobs_and_wages_code",), code_file, read_codes, whole_history=True),
 }
 

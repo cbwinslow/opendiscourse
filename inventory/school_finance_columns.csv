@@ -1,0 +1,189 @@
+name,title,years
+v33,Fall membership (pupils),1992-2024
+totalrev,Total elementary-secondary revenue,1992-2024
+tfedrev,Total revenue from federal sources,1992-2024
+c14,Federal revenue through the state - Title I,1992-2024
+c15,"Federal revenue through the state - IDEA, Part B, Sections 611 and 619 - Special Education Grants to States and Preschool Grants",1992-2024
+c19,Federal revenue through the state - Career and technical education,1992-2024
+c22,"Federal revenue through the state - Title II, Part A - Supporting Effective Instruction",2020-2024
+c23,"Federal revenue through the state - Title IV, Part A, Subpart 1, Section 4105 - Student Support and Academic Enrichment Grants",2020-2024
+c26,"Federal revenue through the state - Title IV, Part B - 21st Century Community Learning Centers",2020-2024
+c27,"Federal revenue through the state - Title V, Part B, Subpart 2 - Rural and Low-Income School Program",2020-2024
+b11,"Federal revenue through the state - Title III, Part A - English Language Acquisition State Grants",1992-2024
+c20,Federal revenue through the state - All other,1992-2024
+c25,Federal revenue through the state - School meal programs - Child Nutrition Act,1992-2024
+c36,Federal revenue - Nonspecified,1992-2024
+b10,Direct federal revenue - Title VII - Impact Aid,1992-2024
+b12,"Direct federal revenue - Title VI - Indian, Native Hawaiian, and Alaska Native Education",1992-2024
+b14,"Direct federal revenue - Title V, Part B, Subpart 1 - Small, Rural School Achievement Program",2020-2024
+b13,Direct federal revenue - All other,1992-2024
+tstrev,Total revenue from state sources,1992-2024
+c01,State revenue - General formula assistance,1992-2024
+c04,State revenue - Staff improvement programs,1992-2024
+c05,State revenue - Special education programs,1992-2024
+c06,State revenue - Compensatory and basic skills attainment programs,1992-2024
+c07,State revenue - Bilingual education programs,1992-2024
+c08,State revenue - Gifted and talented programs,1992-2024
+c09,State revenue - Career and technical education programs,1992-2024
+c10,State revenue - School meal programs,1992-2024
+c11,State revenue - Capital outlay and debt service programs,1992-2024
+c12,State revenue - Transportation programs,1992-2024
+c13,State revenue - All other revenues from state sources,1992-2024
+c24,"Census state, NCES local revenue",1992-2024
+c35,State revenue - Nonspecified,1992-2024
+c38,State payments on behalf - Benefits,1992-2024
+c39,State payments on behalf - Nonbenefits,1992-2024
+tlocrev,Total revenue from local sources,1992-2024
+t02,Local revenue - Parent government contributions,1992-2024
+t06,Local revenue - Property taxes,1992-2024
+t09,Local revenue - General sales or gross receipts taxes,1992-2024
+t15,Local revenue - Public utility taxes,1992-2024
+t40,Local revenue - Individual and corporate income taxes,1992-2024
+t99,Local revenue - All other taxes,1992-2024
+d11,Local revenue - Revenue from other school systems,1992-2024
+d23,Local revenue - Revenue from cities and counties,1992-2024
+a07,"Local revenue - Tuition fees from pupils, parents, and other private sources",1992-2024
+a08,"Local revenue - Transportation fees from pupils, parents, and other private sources",1992-2024
+a09,Local revenue - School meal programs,1992-2024
+a11,Local revenue - Textbook sales and rentals,1992-2024
+a13,Local revenue - District activity receipts,1992-2024
+a15,"Local revenue - Student fees, nonspecified",1992-2024
+a20,Local revenue - Other sales and service revenues,1992-2024
+a40,Local revenue - Rents and royalties,2006-2024
+u11,Local revenue - Sale of property,2006-2024
+u22,Local revenue - Interest earnings,1992-2024
+u30,Local revenue - Fines and forfeits,2006-2024
+u50,Local revenue - Private contributions,2006-2024
+u97,Local revenue - Miscellaneous other local revenues,1992-2024
+totalexp,Total elementary-secondary expenditure,1992-2024
+tcurelsc,Total current spending for elementary-secondary programs,1992-2024
+tcurinst,Total current spending for instruction,1992-2024
+e13,Current operation expenditure - Instruction,1992-2024
+j13,State payments on behalf - Instruction benefits,1992-2024
+j12,Own retirement system transfer - Instruction,1992-2024
+j14,State payments on behalf - Instruction nonbenefits,2000-2024
+v91,Exhibit - Payments to private schools,1997-2024
+v92,Exhibit - Payments to charter schools,1997-2024
+tcurssvc,Total current spending for support services,1992-2024
+e17,Current operation expenditure - Student support,1992-2024
+e07,Current operation expenditure - Instructional staff support,1992-2024
+e08,Current operation expenditure - General administration,1992-2024
+e09,Current operation expenditure - School administration,1992-2024
+v40,Current operation expenditure - Operation and maintenance of plant,1992-2024
+v45,Current operation expenditure - Student transportation,1992-2024
+v90,Current operation expenditure - Business/central/other support services,1997-2024
+v85,Current operation expenditure - Nonspecified support services,1992-2024
+j17,State payments on behalf - Student support benefits,1997-2024
+j07,State payments on behalf - Instructional staff support benefits,1997-2024
+j08,State payments on behalf - General administration benefits,1997-2024
+j09,State payments on behalf - School administration benefits,1997-2024
+j40,State payments on behalf - Operation and maintenance of plant benefits,1997-2024
+j45,State payments on behalf - Student transportation benefits,1997-2024
+j90,State payments on behalf - Business/central/other support services benefits,1997-2024
+j11,Own retirement system transfer - Support services,1992-1996 2000-2024
+j96,"State payments on behalf - Support services, nonbenefits",2000-2024
+tcuroth,Total current spending for other elementary-secondary programs,1992-2024
+e11,Current operation expenditure - Food services,1992-2024
+v60,Current operation expenditure - Enterprise operations,1992-2024
+v65,Current operation expenditure - Other elementary-secondary programs,1992-2024
+j10,State payments on behalf - Other benefits,1992-2024
+j97,State payments on behalf - Noninstructional and nonbenefits,2000-2024
+nonelsec,Total current spending for nonelementary-secondary programs,1992-2024
+v70,Current operation expenditure - Community services,1992-2024
+v75,Current operation expenditure - Adult education,1992-2024
+v80,Current operation expenditure - Other nonelementary-secondary programs,1992-2024
+j98,State payments on behalf - Nonelementary-secondary programs,2000-2024
+tcapout,Total capital outlay expenditure,1992-2024
+f12,Capital outlay - Construction,1992-2024
+g15,Capital outlay - Purchase of land and existing structures,1992-2024
+k09,Capital outlay - Instructional equipment,1992-2024
+k10,Capital outlay - Other equipment,1992-2024
+k11,Capital outlay - Nonspecified equipment,1992-2024
+j99,State payments on behalf - Capital outlay,2000-2024
+l12,Payments to state governments,1992-2024
+m12,Payments to local governments,1992-2024
+q11,Payments to other school systems,1992-2024
+i86,Interest on school system debt,1992-2024
+z32,Total salaries and wages,1992-2024
+z33,Total salaries and wages - Instruction,1992-2024
+v11,Total salaries and wages - Student support,1992-2024
+v13,Total salaries and wages - Instructional staff support,1992-2024
+v15,Total salaries and wages - General administration,1992-2024
+v17,Total salaries and wages - School administration,1992-2024
+v21,Total salaries and wages - Operation and maintenance of plant,1992-2024
+v23,Total salaries and wages - Student transportation,1992-2024
+v37,Total salaries and wages - Business/central/other support services,1997-2024
+v29,Total salaries and wages - Food services,1992-2024
+z34,Total employee benefit payments,1992-2024
+v10,Total employee benefit payments - Instruction,1992-2024
+v12,Total employee benefit payments - Student support,1992-2024
+v14,Total employee benefit payments - Instructional staff,1992-2024
+v16,Total employee benefit payments - General administration,1992-2024
+v18,Total employee benefit payments - School administration,1992-2024
+v22,Total employee benefit payments - Operation and maintenance of plant,1992-2024
+v24,Total employee benefit payments - Student transportation,1992-2024
+v38,Total employee benefit payments - Business/central/other support services,1997-2024
+v30,Total employee benefit payments - Food services,1992-2024
+v32,Total employee benefit payments - Enterprise operations,1992-2024
+_19h,Long-term debt outstanding at beginning of the fiscal year,1992-2024
+_21f,Long-term debt issued during the fiscal year,1992-2024
+_31f,Long-term debt retired during the fiscal year,1992-2024
+_41f,Long-term debt outstanding at end of fiscal year,1992-2024
+_61v,Short-term debt outstanding at beginning of the fiscal year,1992-2024
+_66v,Short-term debt outstanding at end of the fiscal year,1992-2024
+w01,"Cash and deposits, held at end of fiscal year - Debt service funds",1992-2024
+w31,"Cash and deposits, held at end of fiscal year - Bond funds",1992-2024
+w61,"Cash and deposits, held at end of fiscal year - Other funds",1992-2024
+ar1,COVID-19 Federal Assistance Funds - Revenue - CARES Act Elementary and Secondary School Emergency Relief (ESSER I) Fund,2020-2024
+ar1a,COVID-19 Federal Assistance Funds - Revenue - CRRSA Elementary and Secondary School Emergency Relief (ESSER II) Fund,2021-2024
+ar1b,COVID-19 Federal Assistance Funds - Revenue - ARP Act Elementary and Secondary School Emergency Relief (ARP ESSER) Fund,2021-2024
+ar2,COVID-19 Federal Assistance Funds - Revenue - CARES Act Governor's Emergency Education Relief (GEER I) Fund,2020-2024
+ar2a,COVID-19 Federal Assistance Funds - Revenue - CRRSA Act Governor's Emergency Education Relief (GEER II) Fund,2021-2024
+ar3,COVID-19 Federal Assistance Funds - Revenue - Education Stabilization Fund - Reimagine Workforce Preparation (ESF-RWP) Discretionary Grant,2020-2024
+ar6,COVID-19 Federal Assistance Funds - Revenue - Coronavirus Relief Fund (CRF),2020-2024
+ar6a,COVID-19 Federal Assistance Funds - Revenue - ARP Act Coronavirus State and Local Fiscal Recovery Funds (SLFRF),2021-2024
+ae1,COVID-19 Federal Assistance Funds - Expenditure - Current spending,2020-2024
+ae1a,COVID-19 Federal Assistance Funds - Expenditure - Current spending from ESSER I Funds,2022-2024
+ae1b,COVID-19 Federal Assistance Funds - Expenditure - Current spending from ESSER II Funds,2022-2024
+ae1c,COVID-19 Federal Assistance Funds - Expenditure - Current spending from ARP ESSER Funds,2022-2024
+ae1d,COVID-19 Federal Assistance Funds - Expenditure - Current spending from GEER I Funds,2022-2024
+ae1e,COVID-19 Federal Assistance Funds - Expenditure - Current spending from GEER II Funds,2022-2024
+ae1f,COVID-19 Federal Assistance Funds - Expenditure - Current spending from CRF,2022-2024
+ae1g,COVID-19 Federal Assistance Funds - Expenditure - Current spending from SLFRF,2022-2024
+ae2,COVID-19 Federal Assistance Funds - Expenditure - Instructional,2020-2024
+ae2a,COVID-19 Federal Assistance Funds - Expenditure - Instructional spending from ESSER I Funds,2022-2024
+ae2b,COVID-19 Federal Assistance Funds - Expenditure - Instructional spending from ESSER II Funds,2022-2024
+ae2c,COVID-19 Federal Assistance Funds - Expenditure - Instructional spending from ARP ESSER Funds,2022-2024
+ae2d,COVID-19 Federal Assistance Funds - Expenditure - Instructional spending from GEER I Funds,2022-2024
+ae2e,COVID-19 Federal Assistance Funds - Expenditure - Instructional spending from GEER II Funds,2022-2024
+ae2f,COVID-19 Federal Assistance Funds - Expenditure - Instructional spending from CRF,2022-2024
+ae2g,COVID-19 Federal Assistance Funds - Expenditure - Instructional spending from SLFRF,2022-2024
+ae3,COVID-19 Federal Assistance Funds - Expenditure - Support services,2020-2024
+ae4,COVID-19 Federal Assistance Funds - Expenditure - Capital outlay,2020-2024
+ae4a,COVID-19 Federal Assistance Funds - Expenditure - Capital outlay spending from ESSER I Funds,2022-2024
+ae4b,COVID-19 Federal Assistance Funds - Expenditure - Capital outlay spending from ESSER II Funds,2022-2024
+ae4c,COVID-19 Federal Assistance Funds - Expenditure - Capital outlay spending from ARP ESSER Funds,2022-2024
+ae4d,COVID-19 Federal Assistance Funds - Expenditure - Capital outlay spending from GEER I Funds,2022-2024
+ae4e,COVID-19 Federal Assistance Funds - Expenditure - Capital outlay spending from GEER II Funds,2022-2024
+ae4f,COVID-19 Federal Assistance Funds - Expenditure - Capital outlay spending from CRF,2022-2024
+ae4g,COVID-19 Federal Assistance Funds - Expenditure - Capital outlay spending from SLFRF,2022-2024
+ae5,COVID-19 Federal Assistance Funds - Expenditure - Technology-related supplies and purchased services,2020-2024
+ae6,COVID-19 Federal Assistance Funds - Expenditure - Technology-related equipment,2020-2024
+ae7,COVID-19 Federal Assistance Funds - Expenditure - Operation and maintenance of plant,2021-2024
+ae8,COVID-19 Federal Assistance Funds - Expenditure - Food services,2021-2024
+ar4,COVID-19 Federal Assistance Funds - Revenue - Education Stabilization Fund - Rethink K-12 Education Models (ESF-REM) Discretionary Grant,2020
+ar5,COVID-19 Federal Assistance Funds - Revenue - Project School Emergency Response to Violence (Project SERV),2020
+c16,"Federal revenue through the state - Math, science, and teacher quality",1992-2019
+c17,Federal revenue through the state - Safe and drug-free schools,1992-2019
+c18,"Federal revenue through the state - Title V, Part A",1992-2009
+j85,State payments on behalf - Nonspecified benefits,1999-2006
+v35,Current operation expenditure - Business support services,1992-1996
+v50,Current operation expenditure - Central support services,1992-1996
+v55,Current operation expenditure - Other support services,1992-1996
+j15,State payments on behalf - Support services,1992-1996
+v19,Total salaries and wages - Business support services,1992-1996
+v25,Total salaries and wages - Central support services,1992-1996
+v27,Total salaries and wages - All other support services,1992-1996
+v20,Total employee benefit payments - Business support services,1992-1996
+v26,Total employee benefit payments - Central support services,1992-1996
+v28,Total employee benefit payments - All other support services,1992-1996

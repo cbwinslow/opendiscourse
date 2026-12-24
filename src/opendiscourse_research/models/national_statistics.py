@@ -33,6 +33,7 @@ from sqlmodel import SQLModel
 
 from ..ingestion.county_income import columns as income_columns
 from ..ingestion.cps_voting import TEXT_COLUMNS, layout
+from ..ingestion.school_finance import columns as school_columns
 
 fact_statistics_file = Table(
     "statistics_file",
@@ -414,6 +415,40 @@ fact_county_income = _statistics(
     Column("name", Text),
     *(Column(name, Numeric, comment=title) for name, (title, _) in income_columns().items()),
     PrimaryKeyConstraint("state_fips", "county_fips", "year", "agi_class"),
+)
+
+#: Census survey of school system finances by fiscal year. Figures keep the publisher's codes, each with its meaning as a comment; amounts are
+#: thousands of dollars. ``system_id`` is the survey's own number (a new one since 2022, where ``idcensus`` still has the old); ``nces_id``
+#: equals the code of a school district's boundary. ``data_year`` is the two-digit year the figures are from: some of 1992 and 1993 are older.
+fact_school_finance = _statistics(
+    "school_finance",
+    Column("year", SmallInteger, nullable=False),
+    Column("state_fips", Text, nullable=False),
+    Column("system_id", Text, nullable=False),
+    Column("idcensus", Text),
+    Column("name", Text, nullable=False),
+    Column("county_fips", Text),
+    Column("nces_id", Text),
+    Column("government_type", Text, nullable=False),
+    Column("school_level", Text),
+    Column("cbsa", Text),
+    Column("csa", Text),
+    Column("data_year", Text),
+    Column("weight", Numeric),
+    *(Column(name, Integer, comment=title) for name, (title, _) in school_columns().items()),
+    PrimaryKeyConstraint("state_fips", "system_id", "year"),
+    Index("school_finance_nces_idx", "nces_id", "year"),
+)
+
+#: Which figures of a system were not simply reported by the state: S other source, A adjusted, I imputed, M missing, N not applicable.
+fact_school_finance_flag = _statistics(
+    "school_finance_flag",
+    Column("year", SmallInteger, nullable=False),
+    Column("state_fips", Text, nullable=False),
+    Column("system_id", Text, nullable=False),
+    Column("flag", Text, nullable=False),
+    Column("items", ARRAY(Text), nullable=False),
+    PrimaryKeyConstraint("state_fips", "system_id", "year", "flag"),
 )
 
 #: FEC official results: every line of the published sheets. ``kind`` is candidate, combined (one candidate's parties together), total, repeat or

@@ -1,6 +1,6 @@
 # National statistics for places
 
-Eleven official datasets that describe states, counties, governments, school districts, ZIP areas and census tracts. They share one loader and
+Twelve official datasets that describe states, counties, governments, school districts, ZIP areas and census tracts. They share one loader and
 sit next to votes, awards and survey data through the same FIPS codes. Each covers the whole nation and every year published, except the gaps named below.
 
 | Product (`load-statistics` name) | Years | Tables | One row is |
@@ -24,19 +24,22 @@ sit next to votes, awards and survey data through the same FIPS codes. Each cove
 | Jobs and wages, BLS QCEW (`jobs_and_wages`) | 1990-2025 | `fact.jobs_and_wages` | an area, industry and kind of owner in a year (a view) |
 | | current | `fact.jobs_and_wages_code` | what an area, industry, ownership, level or size code means |
 | Income on tax returns, IRS (`county_income`) | 1989-2023 | `fact.county_income` | a county or state, tax year and class of income, with up to 163 figures |
+| School finances, Census (`school_finances`) | 1992-2024 | `fact.school_finance` | a public school system and fiscal year, with up to 172 figures |
+| | 1999-2024 | `fact.school_finance_flag` | the figures of that system that the state did not simply report, by kind |
 | Migration, IRS (`county_migration`) | 1991-2024 | `fact.county_migration` | moves from tax returns between a county and another county or group, by direction and year |
 
 - **Load:** `research-db load-statistics building_permits --year 2025`. It downloads the files when none are kept, compares every stored value with them, and saves the
   year only if all match. House prices and regional accounts have one release, `--year 2026`, that holds every year. Population has three: `2010`, `2020` and `2025`.
 - **Newer files:** add `--refresh`. A new release replaces the old rows in one step.
 - **Source of a row:** `file_no` points to `fact.statistics_file`, which names the kept file; `source_line` is the line in it.
-- **Checks:** `statistics-years-complete`, `statistics-match-files`, `permits-add-up`, `government-finances-add-up`, `population-ages-add-up`, `voting-survey-turnout`, `migration-both-ways`, `county-income-adds-up` and `jobs-and-wages-add-up` in `inventory/checks.yaml`.
+- **Checks:** `statistics-years-complete`, `statistics-match-files`, `permits-add-up`, `government-finances-add-up`, `population-ages-add-up`, `voting-survey-turnout`, `migration-both-ways`, `county-income-adds-up`, `school-finances-match-published-totals` and `jobs-and-wages-add-up` in `inventory/checks.yaml`.
 
 ## Joins
 County: `state_fips || county_fips` equals the five-digit code used elsewhere; `county_fips = '000'` is the state, and `state_fips = '00'` in the poverty table is the nation.
 House prices use `area_code`: 11 digits for a tract, 5 for a county, and a two-digit state code at level `cbsa` for the part of a state outside metro areas.
 BEA uses `geo_fips` (`01000` is Alabama, `00000` the nation) and its own codes for some Virginia counties joined with independent cities.
 Jobs and wages use `area_fips`: a county code, `01000` for a state, `C` and four digits for a metro area, `US000` for the nation.
+School finances use `nces_id`, which is the code of the district's boundary (`core.geography`, type `school_district_combined`) and `state_fips || district_id` in `fact.poverty_school_district`.
 **Use the boundaries of the row's own year.** Connecticut's counties became planning regions in 2022.
 
 ## Traps
@@ -77,6 +80,13 @@ Jobs and wages use `area_fips`: a county code, `01000` for a state, `C` and four
 - **County income before 2010** has six figures. Its interest is in `interest_all`, which includes tax-exempt interest; `a00300` does not.
 - **Withheld county figures** are empty before 2010 and were added to a neighbouring county. From 2010 they moved to another class (`0.0001` in 2010 and 2011) or were left out (`0`).
 - **`n10971` changes meaning:** the first round of pandemic payments in 2020, the third in 2021.
+- **School finances are in thousands of dollars; `v33` is the number of pupils.** The year is the fiscal year: 2024 is the school year 2023-24. `\d+ fact.school_finance` shows every meaning, and
+  `inventory/school_finance_columns.csv` also the years. Program names follow the newest guide, so `c14` is Title I also when it was called Chapter 1.
+- **School systems are not only districts.** `government_type` is `5` for an independent system and `0`-`3` for one run by a state, county, city or township. `school_level` `01` is elementary, `02` secondary, `03` both, `04` college, `05` vocational or special, `06` no schools of its own, `07` a service agency. Agencies and
+  districts pay each other, so adding up total revenue, local revenue or total spending counts some money twice; federal and state revenue add up exactly.
+- **Do not follow a school system by `system_id` across 2022**, when Census changed its numbers. Use `nces_id`; a few systems have a placeholder (`09D0001`) or none. Rivendell, on a state line, is counted in Vermont but lies in New Hampshire.
+- **School flags:** `S` another source (through 2006: state payments added), `A` adjusted by an analyst, `I` imputed, `M` missing, `N` not applicable. **A missing figure is printed as 0**, so check for `M` before reading a zero.
+  Census does not explain `P` (1999, some New York cities) and `O` (2006).
 - **Migration: `year` is the second of two filing years**, and `direction` says whether `other_*` is where people came from (`in`) or went to (`out`). A return is about a household; `people` counts its exemptions.
 - **Migration rows overlap: always filter `other_state_fips`.** `01`-`56` are counties, and the county itself means people who stayed. Other codes are groups:
   from 1996 `96 000` all movers, `97 000` within the U.S., `97 001` same state, `97 003` other states, `98 000` abroad, `57` foreign, `58` and `59` flows too small to list.
@@ -87,6 +97,8 @@ Jobs and wages use `area_fips`: a county code, `01000` for a state, `C` and four
 ## Known gaps
 - County income: two state totals of 2001 have a word in place of a figure (returns of Massachusetts, interest of Kentucky). The 1989 file numbers California 90; it is stored as `06`. In 14 states and years the published counties do not add up to the state, by up to 14 percent
   (New Mexico and Idaho, 2011); the check `county-income-adds-up` lists them. Use the state's own line for a state.
+- School finances: 1993 is a sample in nine states and 1994 in seven, with `weight`; California 1994 is incomplete and has no weights. Census's text file of 2022 stops after 1,729 of 14,105 systems, so the
+  workbook is loaded instead. In 102 systems of 2000 the three kinds of revenue do not add up to the total, as published.
 - Migration: the state-to-state files and the files by age and income are not loaded. For 2004 the archive has no national rows, and in 2015 the two directions differ in 95 of 36,000 pairs.
 - Jobs and wages: the quarterly files (jobs by month) and the 1975-2000 files with older industry codes are not loaded.
 - Voting survey: files before 2010 are not in the publisher's folder we use. The 2010 civic engagement questions, a second survey of the same people, are kept but not loaded.
@@ -122,6 +134,11 @@ WHERE year = 2023 AND agi_class = 0 AND county_fips <> '000' AND n1 > 0 ORDER BY
 SELECT name, postal, returns, people, income_thousands FROM fact.county_migration
 WHERE state_fips = '48' AND county_fips = '453' AND year = 2024 AND direction = 'in' AND other_state_fips <= '56'
   AND (other_state_fips, other_county_fips) <> (state_fips, county_fips) ORDER BY returns DESC NULLS LAST LIMIT 10;
+
+-- Spending per pupil next to child poverty, by school district, 2024
+SELECT s.name, s.state_fips, round(1000.0 * s.tcurelsc / s.v33) AS spent_per_pupil, round(100.0 * p.poor_children_5_17 / nullif(p.children_5_17, 0), 1) AS poor_pct
+FROM fact.school_finance s JOIN fact.poverty_school_district p ON p.year = s.year AND p.state_fips || p.district_id = s.nces_id
+WHERE s.year = 2024 AND s.v33 >= 10000 ORDER BY 4 DESC NULLS LAST LIMIT 10;
 
 -- What a BEA table measures, then one line of it for one county
 SELECT line_code, description, unit FROM fact.regional_economy_line WHERE table_name = 'CAINC1' ORDER BY 1;
