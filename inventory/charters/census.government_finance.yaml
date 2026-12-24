@@ -6,7 +6,7 @@ coverage:
 grain: government (or state and level, or county area) by item code and year
 keys: {person: none, organisation: "Census government number; changed in 2017 and not joined across", geography: "state FIPS, county FIPS and place FIPS", time: fiscal year, legislation: none}
 entities: [organisation, geography]
-size_estimate_gb: 18
+size_estimate_gb: 12
 licence_terms: "U.S. government work; terms page not read for this charter (unverified)"
 storage_tier: hot
 ingest: {connector: "NationalStatisticsConnector (research-db load-statistics government_finances, and government_finances_history for the archive); files by download-census", endpoint: inventory/census_files.yaml, resume: "finished files are kept; a year is one transaction", retry: waits as long as the server asks}
