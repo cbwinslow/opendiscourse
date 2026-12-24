@@ -114,7 +114,7 @@ fact_building_permit = _statistics(
     Column("county_fips", Text, nullable=False),
     Column("permit_office_id", Text, nullable=False),
     Column("name", Text, nullable=False),
-    *(Column(name, Text) for name in ("region", "division", "census_place", "fips_place", "fips_mcd", "cmsa", "pmsa", "csa", "cbsa", "footnote", "central_city", "zip_code")),
+    *(Column(name, Text) for name in ("region", "division", "census_place", "fips_place", "fips_mcd", "msa_or_cmsa", "pmsa", "csa", "cbsa", "footnote", "central_city", "zip_code")),
     Column("place_population", Integer),
     Column("months_reported", SmallInteger),
     Column("months_reported_second", SmallInteger),

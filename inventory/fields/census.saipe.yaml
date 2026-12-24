@@ -20,6 +20,6 @@ fields:
 - name: file name and creation date printed at the end of each line
   status: not_stored
   reason: It names the file, which fact.statistics_file already does
-- name: 1995 revisions.xls and correction.txt
+- name: 2003 revisions.xls and 1995 correction.txt
   status: not_stored
-  reason: Kept as files; explanations of changes and not a full table
+  reason: Kept as files. revisions.xls compares the first 2003 district figures with the revised ones; the loaded 2003 file holds the revised figures

@@ -31,6 +31,7 @@ from .census_files import (
     CensusFilesConnector,
     IncompleteCoverageError,
     products,
+    require_whole_country,
 )
 from .connector import BaseConnector, ConnectorContext, run_connector
 
@@ -154,6 +155,8 @@ def _insurance_2005(member: Member) -> Iterator[tuple[int, dict[str, str]]]:
         started = False
         for line, text in enumerate(io.TextIOWrapper(raw, encoding="latin-1"), start=1):
             if started and text.strip():
+                if len(text.rstrip("\r\n")) < _SAHIE_2005[-1][1] + _SAHIE_2005[-1][2] - 1:
+                    raise DamagedFileError(f"{member.name} line {line}: the line is cut short")
                 yield line, {name: text[start - 1 : start - 1 + width] for name, start, width in _SAHIE_2005}
             started = started or text.startswith("Datalines Follow")
     if not started:
@@ -182,12 +185,12 @@ def _insurance_csv(member: Member) -> Iterator[tuple[int, dict[str, str]]]:
 _PERMIT_COLUMNS: dict[str, tuple[str, int]] = {
     "state code": ("state_fips", 2), "fips state": ("state_fips", 2), "6-digit id": ("permit_office_id", 6), "county code": ("county_fips", 3),
     "fips county": ("county_fips", 3), "place code": ("census_place", 4), "census place code": ("census_place", 4), "fips place code": ("fips_place", 5),
-    "fips mcd code": ("fips_mcd", 5), "pop": ("place_population", 0), "msa/ cmsa": ("cmsa", 4), "pmsa code": ("pmsa", 4), "csa csa": ("csa", 3),
+    "fips mcd code": ("fips_mcd", 5), "pop": ("place_population", 0), "msa/ cmsa": ("msa_or_cmsa", 4), "pmsa code": ("pmsa", 4), "csa csa": ("csa", 3),
     "csa code": ("csa", 3), "cbsa code": ("cbsa", 5), "footnote code": ("footnote", 0), "central city": ("central_city", 0), "zip code": ("zip_code", 0),
     "region code": ("region", 0), "division code": ("division", 0), "number of months rep": ("months_reported", 0), "": ("months_reported_second", 0),
     "place name": ("name", 0), "state name": ("name", 0), "county name": ("name", 0), "survey date": ("date", 0),
 }
-_PERMIT_TEXT = ("region", "division", "census_place", "fips_place", "fips_mcd", "cmsa", "pmsa", "csa", "cbsa", "footnote", "central_city", "zip_code")
+_PERMIT_TEXT = ("region", "division", "census_place", "fips_place", "fips_mcd", "msa_or_cmsa", "pmsa", "csa", "cbsa", "footnote", "central_city", "zip_code")
 _LEVELS = {"st": "state", "co": "county"}
 
 
@@ -446,26 +449,37 @@ class NationalStatisticsConnector(BaseConnector):
         self._report = report or (lambda text: None)
         self._fetch = fetch or (lambda name, when: run_connector(CensusFilesConnector(catalog[name], when, report=self._report)) and None)
         self.sources: list[Source] = []
+        self._incomplete: IncompleteCoverageError | None = None
 
     def run_parameters(self) -> dict[str, Any]:
         return {"product": self.product, "year": self.year, "step": "load"}
 
     def _held(self) -> list[Source]:
         wanted = STATISTICS[self.product].wanted
-        found = []
+        found, names = [], []
         for key, row in sorted(current_artifacts(self.source_id).items()):
             note = row["metadata"] or {}
             if note.get("product") == self.product and note.get("year") == self.year:
-                found += [Source(row["artifact_id"], member) for member in published_members(Path(row["local_path"]), key.rsplit("/", 1)[-1]) if wanted(member.name)]
+                names.append(key.rsplit("/", 1)[-1])
+                found += [Source(row["artifact_id"], member) for member in published_members(Path(row["local_path"]), names[-1]) if wanted(member.name)]
+        self._incomplete = None
+        if found and not STATISTICS[self.product].check:  # a product with its own check looks at the states inside the files
+            try:
+                for folder in products()[self.product].folders_for(self.year):
+                    require_whole_country(names, folder, f"{self.product} {self.year}")
+            except IncompleteCoverageError as exc:
+                self._incomplete = exc
         return found
 
     def extract(self, ctx: ConnectorContext) -> ConnectorContext:
         self.sources = [] if self.refresh else self._held()
-        if not self.sources:
+        if not self.sources or self._incomplete:
             self._fetch(self.product, self.year)
             self.sources = self._held()
         if not self.sources:
             raise RuntimeError(f"no {self.product} files for {self.year} are held; run `research-db download-census {self.product} --year {self.year}`")
+        if self._incomplete:
+            raise self._incomplete
         return ctx
 
     def publish(self, ctx: ConnectorContext) -> ConnectorContext:

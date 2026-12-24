@@ -69,7 +69,7 @@ STATEMENTS = (
     CREATE TABLE IF NOT EXISTS fact.building_permit (
         file_no INTEGER NOT NULL, source_line INTEGER NOT NULL, year SMALLINT NOT NULL, level TEXT NOT NULL, state_fips TEXT NOT NULL,
         county_fips TEXT NOT NULL, permit_office_id TEXT NOT NULL, name TEXT NOT NULL, region TEXT, division TEXT, census_place TEXT, fips_place TEXT,
-        fips_mcd TEXT, cmsa TEXT, pmsa TEXT, csa TEXT, cbsa TEXT, footnote TEXT, central_city TEXT, zip_code TEXT, place_population INTEGER,
+        fips_mcd TEXT, msa_or_cmsa TEXT, pmsa TEXT, csa TEXT, cbsa TEXT, footnote TEXT, central_city TEXT, zip_code TEXT, place_population INTEGER,
         months_reported SMALLINT, months_reported_second SMALLINT, one_unit_buildings BIGINT, one_unit_homes BIGINT, one_unit_value BIGINT,
         two_units_buildings BIGINT, two_units_homes BIGINT, two_units_value BIGINT, three_four_units_buildings BIGINT, three_four_units_homes BIGINT,
         three_four_units_value BIGINT, five_plus_units_buildings BIGINT, five_plus_units_homes BIGINT, five_plus_units_value BIGINT,

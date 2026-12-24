@@ -219,7 +219,7 @@ def test_a_missing_state_or_a_contradiction_leaves_the_loaded_year(keep: Keep) -
 @pytest.mark.db
 def test_a_new_release_replaces_the_whole_history_and_an_older_one_is_refused(keep: Keep, monkeypatch: pytest.MonkeyPatch) -> None:
     published = products()
-    monkeypatch.setattr(ns, "products", lambda: {**published, "house_prices": type(published["house_prices"])(**{**vars(published["house_prices"]), "years": (2026, 2027)})})
+    monkeypatch.setattr(ns, "products", lambda: {**published, "house_prices": type(published["house_prices"])(**{**vars(published["house_prices"]), "years": (2026, 2027), "folders": ({"files": ["annual/hpi_at_tract.csv", "monthly/hpi_master.csv"]},)})})
     tract = "tract,state_abbr,year,annual_change,hpi,hpi1990,hpi2000\n01001020100,AL,2024,1.5,{},,\n"
     master = "hpi_type,hpi_flavor,frequency,level,place_name,place_id,yr,period,index_nsa,index_sa,rstderr,note\ntraditional,all,quarterly,State,Alabama,AL,2024,1,100,,,\n"
     for year, price in ((2026, "110.25"), (2027, "111.00")):
@@ -239,3 +239,13 @@ def test_files_are_fetched_when_none_are_held(keep: Keep) -> None:
     assert asked == [("poverty_and_income", 1998)]
     with pytest.raises(ValueError, match="has no 1994 release"):
         ns.NationalStatisticsConnector("poverty_and_income", 1994)
+
+
+@pytest.mark.db
+def test_a_partly_downloaded_release_is_completed_or_refused(keep: Keep) -> None:
+    keep("house_prices", 2026, "hpi_at_tract.csv", "tract,state_abbr,year,annual_change,hpi,hpi1990,hpi2000\n01001020100,AL,2024,1.5,110,,\n")
+    asked: list[tuple[str, int]] = []
+    with pytest.raises(Exception, match="files missing: hpi_at_zip5.xlsx"):
+        load("house_prices", 2026, fetch=lambda product, year: asked.append((product, year)))
+    assert asked == [("house_prices", 2026)]
+    assert query("SELECT count(*) FROM fact.statistics_file") == [(0,)]

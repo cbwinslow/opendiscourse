@@ -1,7 +1,7 @@
 # National statistics for places
 
 Five official datasets that describe states, counties, school districts, ZIP areas and census tracts. They share one loader and
-sit next to votes, awards and survey data through the same FIPS codes. All of them are complete: the whole nation, every year published.
+sit next to votes, awards and survey data through the same FIPS codes. Each covers the whole nation and every year published, except the gaps named below.
 
 | Product (`load-statistics` name) | Years | Tables | One row is |
 |---|---|---|---|
@@ -28,8 +28,10 @@ BEA uses `geo_fips` (`01000` is Alabama, `00000` the nation) and its own codes f
 ## Traps
 - **Permit values:** state rows are in thousands of dollars, county and place rows in dollars.
 - **Permits:** the plain columns include estimates for offices that did not report; `_reported` columns do not. State rows also hold totals: `state_fips` is `R1`-`R4` for regions, `D1`-`D9` for divisions and `US` for the nation. Leave them out before adding up states.
+- **Metro codes in permits:** `msa_or_cmsa` holds an ordinary metro area or a consolidated one, as printed; `cbsa` and `csa` replace it from 2003.
+- **Puerto Rico 2022:** Census printed its state row in dollars, not thousands. The row is stored as printed.
 - **Territories in permits:** through 2021 the state code is `43` for Puerto Rico and `52` for the Virgin Islands; from 2022 the usual `72` and `78`. The `US` line leaves them out.
-- **Health insurance:** filter all four categories. `0` means everyone: `agecat = 0` (under 65), `racecat = 0`, `sexcat = 0`, `iprcat = 0`. Income groups 1, 2, 3 and 4 overlap.
+- **Health insurance:** filter all four categories. `0` means everyone: `agecat = 0` (under 65), `racecat = 0`, `sexcat = 0`, `iprcat = 0`. The income groups overlap.
   The year 2013 has two versions, `Original` and `Updated`. 2005 prints `people_all_incomes` instead of `people`.
 - **Poverty and health figures are estimates.** Use the bounds or margins (90 percent) before calling two places different.
 - **House prices:** an index, not a price. Compare changes of one area, never the levels of two areas.
@@ -39,7 +41,7 @@ BEA uses `geo_fips` (`01000` is Alabama, `00000` the nation) and its own codes f
 - Census publishes no poverty file for 1994, only states for 1996, and no school districts for 1993, 1996 and 1998.
 - Census's server refused downloads of poverty 1997, 2006 and 2008 in December 2026, so they are not loaded yet.
 - The 1993 median incomes of Kalawao County, Hawaii, and Yellowstone National Park, Montana, differ between two Census files; the state's own file is kept.
-- 2014 and 2015 county permits list five Alaska areas twice under two names; one is kept.
+- 2014 and 2015 county permits list four Alaska areas and St. Mary's County, Maryland, twice under two names; one is kept.
 
 ## Examples
 ```sql
