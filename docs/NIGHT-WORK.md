@@ -35,10 +35,10 @@ official government files (anything else is written up as a question); every loa
 
 - [x] 11. A joined view of every county and year (`mart_county_year`), so a report on a place needs one query.
 - [x] 12. The restore test fails when the restore is cut off; its exit code was ignored before.
-- [ ] 13. The complete 2000, 2010 and 2020 censuses. Only two numbers per state and county of 2020 are held. *Planned in `inventory/charters/census.decennial.yaml`; not started, because the
-      13.5 GB of state files, a layout decision and a size trial come first.*
+- [ ] 13. The complete 2000, 2010 and 2020 censuses. Only two numbers per state and county of 2020 are held. *Planned in `inventory/charters/census.decennial.yaml`. 2020 and 2010: loader, checks and guide written ([pull request 304](https://github.com/cbwinslow/opendiscourse/pull/304)); the live load of 2020 follows
+      the donations. 2000 is next: not examined.*
 - [ ] 16. State legislature data is five months old: the monthly job never downloads. *Blocked on question 3.*
-- [ ] 14. `core.geography` types the urban, rural and metro parts of a place as whole states and counties (1,664 of 1,772 "states"). *Explained in the census guide; fix it with task 13.*
+- [ ] 14. `core.geography` types the urban, rural and metro parts of a place as whole states and counties (1,664 of 1,772 "states"). *Explained in the census guide; fix it with task 13. Only `fact.decennial_dhc_value` uses the 11,379 rows of this kind, so both can go once the new 2020 tables are live and proved.*
 - [x] 15. Every New York City bill: 200 of 11,622 were held. *Written and checked against the city's count; load it after the merge.*
 
 ## Decisions made without asking
@@ -57,6 +57,10 @@ official government files (anything else is written up as a question); every loa
 | One wide table for county income, with the IRS's own column names and meanings as comments | 200 figures by 740,000 rows; one row per figure would be about 60 million rows | Unpivot in a view |
 | Load election results although the roadmap keeps elections for Epic 7 | The rows are results, not people, and nothing is joined to members | Remove the roadmap row and the product |
 | Keep misprinted FEC ids as printed instead of correcting them | A guess could point at another candidate | `fec_id_printed` lists them |
+| Load the full 2020 census (14.2 GB of files) without asking | It is an official source below 100 GB, and the operator asked for the census work; it starts only after a trial with California | Empty the four `fact.decennial_` tables |
+| Use the 2012 reissue of the 2010 census, not the files of 2011 | It has every table and area of the first files and more | Change the folder in `inventory/census_files.yaml` |
+| Build the 2010 area codes, which Census does not print | All codes its API gave were equal; without them 2010 and 2020 cannot be joined | None: the printed parts are stored beside them |
+| Write the census figures compressed at once, without a unique key on the compressed table | On one real table: 50 s instead of 77 s and 60 MB of disk log instead of 915 MB, same contents; the loader already proves every row. TimescaleDB calls this a newer feature | Set `direct` to false in `ingestion/decennial_areas.py` and reload |
 | Test all 34 migration years, not one per file form | A review found that 1997 could not load; now each year was loaded and compared | None needed |
 | Load nominations and treaties next | The Senate's votes already name them by number, so 3,450 votes gain their subject without any name matching | Drop the ten `core.nomination*` and `core.treaty*` tables |
 | Load no more FRED series, the 78 added tonight included | The FRED Services terms (read 2026-12-24) do not allow its content in another database without written permission | Answer question 2, then `bootstrap fred-core` |
@@ -73,10 +77,14 @@ official government files (anything else is written up as a question); every loa
 | Keep survey codes nobody explains (`-6666666`, `-8`) as printed, with the reason `unexplained` | As numbers they would spoil every sum; a guess at their meaning could be wrong | Change `answer` in `election_survey.py` |
 | Leave Wisconsin's survey offices of 2016-2024 without a county | The county stands only in the office name, and a join by name needs measuring first | Add a measured rule |
 | Do not relabel the partial areas in `core.geography` tonight | Many loaders read that table; it belongs with the full census | Task 14 |
+- **2020 census layout:** one row per area and table, compressed (ADR 0012). Measured on one state only. To undo: reload from the kept files.
 
 ## Results of the night
 
-- **Checked on a trial database, not yet in the live one:** election results, county migration, nominations and treaties, school finances 1987-2024, the finance archive since 1967,
+- **Census area tables of 2022 are complete and checked:** 1,182 tables, 384 million rows, 20 GB (131 before compression), 4 hours 50 minutes. Releases 2021, 2023 and 2024 wait for the operator.
+- **Election results 2002-2024 and county migration 1991-2024 are live** and pass their checks. The first donation cycle (1980, 308,696 rows) is live; the others follow by themselves.
+
+- **Checked on a trial database, not yet in the live one:** nominations and treaties, school finances 1987-2024, the finance archive since 1967,
   the election survey 2008-2024 and the county view. The complete tests pass: 1,330 fast and 613 with a database.
 - **A review found that a fifth of the 2016 survey answers were stored as text** (`0.` instead of `0`). The "every value matches" test missed it, because it compared the loader with its own
   reader. Fixed, and a check that reads the stored rows now looks for it.

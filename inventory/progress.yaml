@@ -358,7 +358,7 @@ items:
     provenance: authoritative_api_metadata_verified
     sensitivity: public
     validate: research-db census-health; LOGRECNO-joined GEO records retain source segment/member and row ordinal.
-    next: Additional DHC tables or summary levels require an explicit new approval; not planned unless requested.
+    next: Superseded by load-decennial (every table and area of 2010 and 2020). Remove these two figures once it is live and proved.
   - id: openstatesdump
     dataset: openstates.dump
     state: loaded

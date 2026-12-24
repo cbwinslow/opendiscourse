@@ -1,6 +1,6 @@
-# Planning only (2026-12-24): no loader is written. Layout and order follow docs/superpowers/specs/2026-12-23-census-overhaul-design.md.
+# Download products `decennial_dhc` (2020; 54 files, 14.2 GB) and `decennial_sf1` (2010; 55 files) added 2026-12-24; both loaded by `load-decennial`. Layout and order follow docs/superpowers/specs/2026-12-23-census-overhaul-design.md.
 source_id: census.decennial
-status: planned
+status: in_progress   # 2020 DHC and 2010 SF1: loader written; 2000: planned
 coverage:
   vintages: [2000, 2010, 2020]
   publisher_limits: >-
@@ -9,10 +9,17 @@ coverage:
 grain: one table for one area and census year
 keys: {person: "", organisation: "", geography: "GEOID, with summary level and geographic component", time: census year, legislation: ""}
 entities: [area, table, cell]
-size_estimate_gb: null   # 2020 DHC is 13.5 GB zipped in 53 files (measured 2026-12-24). 2010 SF1, 2000 and PL 94-171 are not measured: the server answered 429.
-licence_terms: "unverified"
+size_estimate_gb: 21   # 2020 DHC only, compressed, scaled from Vermont (ADR 0012); about 590 uncompressed. The 2020 DHC is 13.5 GB zipped in 53 files (measured 2026-12-24). 2010 SF1, 2000 and PL 94-171 are not measured: the server answered 429.
+licence_terms: "Work of the U.S. Census Bureau, a federal agency. Its citation page (read 2026-12-24, https://www.census.gov/about/policies/citation.html) asks users to cite the Bureau as the source of the original data only."
 storage_tier: hot
-ingest: {connector: "to be written on BaseConnector, like acs_areas.py", endpoint: "https://www2.census.gov/programs-surveys/decennial/", resume: "by file", retry: "slow: the server refuses quick listings (429)"}
+ingest: {connector: "decennial_areas.DecennialAreasConnector (research-db load-decennial), after research-db download-census decennial_dhc", endpoint: "https://www2.census.gov/programs-surveys/decennial/", resume: "by file", retry: "slow: the server refuses quick listings (429)"}
+not_loaded:              # other folders of https://www2.census.gov/programs-surveys/decennial/2020/data/, listed 2026-12-24
+  - 01-Redistricting_File--PL_94-171 (population by race and age 18+ for blocks; next)
+  - 118th and 119th-congressional-district-summary-file (the same tables for newer district lines; next)
+  - detailed-dhc-a and detailed-dhc-b (detailed race, ethnicity and tribe groups; next)
+  - island-areas (American Samoa, Guam, Northern Marianas, Virgin Islands; next)
+  - apportionment, blockgroup, 2020map, redistricting-supplementary-tables, operational-quality-metrics, tracking-response-rates (small; contents not examined)
+  - privacy-protected-microdata-file and the noisy measurement file (inputs and tests of the privacy method, not counts of places)
 refresh: {cadence: "every ten years; corrections are possible", freshness_check: "file dates in the folder"}
 verification:
   - 331,449,281 people in the 50 states and DC in 2020
@@ -23,13 +30,25 @@ measured:                # from the kept 2020 national file and its table list, 
   figures_per_area: 9067 # P 2472, H 622, PCT 5588, PCO 324, HCT 61
   national_areas: 603898 # of these 3,221 counties, 36,568 county subdivisions, 31,909 places and 440 congressional districts are whole areas
   parts_of_areas: "urban, rural, in a metro area and so on are printed as extra rows: 1,664 beside 52 states, 6,442 beside 3,221 counties"
-  not_measured: how many blocks there are, which tables stop above the block, and the size in PostgreSQL
-layout_options:          # decide in an ADR after a trial of one state file
-  - one row per area and table with a list of whole numbers, compressed (as fact.acs_area_value does). Recommended; same queries as the survey tables, but blocks mean very many rows.
+  vermont: 34,474 areas, 24,611 of them blocks; blocks appear in 14 of 44 file parts, tracts in 42
+  not_measured: how many blocks the country has, and 2010, 2000 and PL 94-171
+census_2010:             # Summary File 1, examined 2026-12-24 on the national file and Vermont
+  files: "https://www2.census.gov/census_2010/04-Summary_File_1/Urban_Rural_Update/<State>/<st>2010.ur1.zip, one per state, and National/us2010.ur1.zip"
+  releases: >-
+    The Urban/Rural Update is a complete reissue of the files of 2011: Vermont has 41,537 areas instead of 38,692 and 333 tables instead of 331
+    (PCT23 and PCT24 are new). Only the update is loaded. 28 of the 53 first files were downloaded before this was found; they are kept and not used.
+  layout: 48 parts with commas instead of bars; the area list is fixed width, positions in chapter 2 of https://www.census.gov/prod/cen2010/doc/sf1.pdf
+  tables: "333, 8,959 figures an area; labels from https://api.census.gov/data/2010/dec/sf1/variables.json, places from the packing list in each zip; the sizes agree"
+  geoid: >-
+    The area list has none. It is put together from the level and its codes (inventory/census_2010.yaml). About 42,000 GEO_IDs that Census's API
+    gave for 25 kinds of area were all built the same; the other levels follow the pattern of 2020 and were not compared.
+  repeated_areas: Vermont shares 2,057 areas with the national file, described alike
+layout_options:          # decided in docs/adr/0012-decennial-census-in-table-rows.md: the first one
+  - one row per area and table with a list of numbers, compressed (as fact.acs_area_value does). Chosen; same queries as the survey tables, but blocks mean very many rows.
   - one row per area and segment, all its figures in one list. Far fewer rows; a reader has to find the position of a table in the list.
   - blocks in a table of their own with only the tables printed for blocks. Keeps the common queries small; two places to look.
 reporting_uses: [exact counts for small areas, district populations, change since 2000]
 risks:
   - National and state files overlap; the repeated areas must be proven equal before one copy is left out.
   - Rows for parts of an area (urban, rural, in a metro area) must not be typed as whole areas, as they are in core.geography today.
-  - Blocks make up most of the rows; measure the size on a trial before loading.
+  - Blocks make up most of the rows. The size is scaled from one small state; measure again on a large one.

@@ -15,7 +15,7 @@ from pathlib import Path
 import httpx
 import pytest
 from alembic import command
-from db_cluster import cloned_database
+from db_cluster import cloned_database, newest_migration
 from typer.testing import CliRunner
 
 from opendiscourse_research.catalog import sync_inventory
@@ -45,7 +45,7 @@ from opendiscourse_research.repositories.voteview import publish_voteview
 ORIGIN = "https://example.test/voteview"
 MODIFIED = "Tue, 22 Sep 2026 06:18:49 GMT"
 LATER = "Wed, 23 Sep 2026 06:18:49 GMT"
-HEAD = "d4e8b1a6c793"
+HEAD = newest_migration()
 CONGRESS = 998
 
 MEMBER_FIELDS = (

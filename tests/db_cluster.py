@@ -21,10 +21,19 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 
 import psycopg
+from alembic.script import ScriptDirectory
 from sqlalchemy.engine import make_url
 
 from opendiscourse_research.config import settings
-from opendiscourse_research.db import _engine, apply_migrations, engine
+from opendiscourse_research.db import _alembic_config, _engine, apply_migrations, engine
+
+
+def newest_migration() -> str:
+    """The one newest schema version; two branches of migrations raise here."""
+    head = ScriptDirectory.from_config(_alembic_config()).get_current_head()
+    assert head
+    return head
+
 
 _NAME = re.compile(r"[a-z][a-z0-9_]{0,62}")
 

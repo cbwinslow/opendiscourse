@@ -109,6 +109,28 @@ def load_area_tables(
     typer.echo(json.dumps(connector.result, default=str))
 
 
+def load_decennial(
+    year: int = typer.Option(2020, "--year", help="Census year: 2010 or 2020."),
+    reload: bool = typer.Option(False, "--reload", help="Replace a census that is already loaded."),
+    parts: int | None = typer.Option(None, "--parts", min=1, help="Stop after this many of the 44 (2010: 47) file parts; a rerun continues."),
+) -> None:
+    """Load every table of the decennial census for every area down to the block, checked figure by figure against the files."""
+    try:
+        from .ingestion.decennial_areas import DecennialAreasConnector
+    except ModuleNotFoundError as exc:
+        typer.secho(f"load-decennial needs {exc.name}; run `uv sync --extra ingest`", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    try:
+        apply_migrations()
+        with spinner(f"Loading the {year} census") as update:
+            connector = DecennialAreasConnector(year, reload=reload, parts=parts, report=update)
+            run_connector(connector)
+    except Exception as exc:
+        typer.secho(f"load-decennial failed: {exc} (finished tables are kept; a rerun continues)", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from exc
+    typer.echo(json.dumps(connector.result, default=str))
+
+
 def load_test_counties(reload: bool = typer.Option(False, "--reload", help="Replace the records already loaded.")) -> None:
     """Load the Census survey's 1996-1998 test counties: seven county areas, never the whole country."""
     from .ingestion.test_counties import TestCountiesConnector

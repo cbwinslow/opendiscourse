@@ -17,7 +17,12 @@ from ..config import settings
 @dataclass(frozen=True)
 class Layout:
     """How one table is cut into ranges and packed: ``interval`` keys per range, ordered inside it and, unless
-    ``segment_by`` is empty, kept apart by that column."""
+    ``segment_by`` is empty, kept apart by that column.
+
+    ``direct`` lets sorted rows be written in compressed form at once: about a third faster and a fifteenth of the disk
+    log. TimescaleDB does so only for a table without a unique key, so ``prepare`` drops the primary key there, and the
+    loader has to prove that no row is repeated. An ordinary table keeps its key.
+    """
 
     schema: str
     table: str
@@ -25,6 +30,7 @@ class Layout:
     interval: int
     segment_by: str
     order_by: str
+    direct: bool = False
 
     @property
     def name(self) -> str:
@@ -64,6 +70,8 @@ def prepare(conn: Connection[Any], layout: Layout) -> bool:
     if not available(conn) or conn.execute(sql.SQL("SELECT 1 FROM {} LIMIT 1").format(table)).fetchone():
         return False  # a table that already has rows keeps the form it was loaded in
     conn.execute("CREATE EXTENSION IF NOT EXISTS timescaledb")
+    if layout.direct:
+        conn.execute(sql.SQL("ALTER TABLE {} DROP CONSTRAINT IF EXISTS {}").format(table, sql.Identifier(f"{layout.table}_pkey")))
     conn.execute(
         "SELECT create_hypertable(%s::regclass, by_range(%s, %s::bigint), create_default_indexes => false)", (layout.name, layout.key, layout.interval)
     )
@@ -72,6 +80,18 @@ def prepare(conn: Connection[Any], layout: Layout) -> bool:
             table, sql.Literal(layout.segment_by), sql.Literal(layout.order_by))
     )
     return True
+
+
+def write_direct(conn: Connection[Any], layout: Layout) -> None:
+    """For the rest of this transaction, let COPY write rows that arrive in ``order_by`` order compressed at once.
+
+    A server without the setting (TimescaleDB before 2.21) stores them plainly and ``compress_range`` packs them.
+    """
+    if layout.direct and is_compressed(conn, layout):
+        conn.execute(
+            "SELECT set_config(name, 'on', true) FROM pg_settings "
+            "WHERE name IN ('timescaledb.enable_direct_compress_copy', 'timescaledb.enable_direct_compress_copy_client_sorted')"
+        )
 
 
 def compress_range(conn: Connection[Any], layout: Layout, value: int) -> None:

@@ -23,6 +23,9 @@ One release has about 1,180 tables for up to 619,000 places. In the layout of `f
 - **Portable.** The migration makes ordinary tables. `repositories/compression.py` compresses them where TimescaleDB is loaded; `TABLE_COMPRESSION=off` keeps
   them ordinary. The same tests run both ways.
 
+## Result (2026-12-24)
+All 1,182 tables of 2022: 384,423,336 rows, 20 GB compressed, 131 GB before. The load took 4 hours 50 minutes beside other work, and its three checks passed.
+
 ## Consequences
 - The nightly backup leaves out these rows, and the list of loaded tables with them, so a restored database reloads them from the retained files.
 - A dump with compressed tables restores with one worker, between `timescaledb_pre_restore()` and `timescaledb_post_restore()`.

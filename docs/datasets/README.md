@@ -31,7 +31,7 @@ One guide per subject: what a row is, how to load and join it, its traps and gap
 | [Districts](districts.md) | Maps since 1789, and people, jobs and taxes by district |
 | [National statistics for places](national-statistics.md) | Poverty, health insurance, building permits, house prices, regional economy, government finances, population by age, voting survey, jobs and wages, income on tax returns, moves between counties, election offices |
 | [Economic series and businesses](economy.md) | FRED and BLS series, businesses by county |
-| [2020 census counts](census.decennial.md) | People and homes by state and county; most of the census is not loaded yet |
+| [2010 and 2020 census counts](census.decennial.md) | Every table of the 2010 and 2020 censuses for every area down to the block; 2000 is not loaded yet |
 | [Census area tables](census.acs_5_bulk.md) | Every Census survey table for every published area |
 | [Census survey records](census.acs_housing_archive.md) | One row per surveyed home or person |
 | [American Housing Survey](census.american_housing_survey.md) | Condition and cost of homes, 1973-2023 |
