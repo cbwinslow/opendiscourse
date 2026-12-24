@@ -28,7 +28,7 @@ official government files (anything else is written up as a question); every loa
 - [ ] 8. Loaders onto `files.py`, one at a time.
 - [ ] 9. New official sources, by value: county jobs and pay (QCEW, *written*), IRS migration and county income (*written*), FEC official election results (*written*), school districts.
 - [ ] 9a. Presidential nominations (1981 on) and treaties (1949 on) from Congress.gov, linked to the Senate votes by number. *Written and tested; the full load needs about 12 hours of requests.*
-- [ ] 9c. Amendments of 1981-2002: none are held before the 108th Congress, although Congress.gov lists about 57,000. Many roll calls are about them.
+- [ ] 9c. Amendments of 1981-2002: none are held before the 108th Congress, although Congress.gov lists them back to the 97th. *Written and tested; loads after the older bills.*
 - [ ] 9b. Unemployment by state and county (BLS LAUS): only five national series are held, although the build list said "state".
 - [ ] 10. After the restore test passes: record the three results and drop `stage.acs_pums_record` (approved 2026-12-23).
 

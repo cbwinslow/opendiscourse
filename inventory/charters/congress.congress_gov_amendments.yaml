@@ -1,0 +1,14 @@
+source_id: congress.congress_gov_amendments
+status: active
+coverage: {vintages: ["97th to 107th Congress (1981-2002); later amendments come from govinfo's bill files"], publisher_limits: "Congress.gov lists no amendments before the 97th Congress"}
+grain: amendment; its actions, cosponsors and text versions
+keys: {person: BioGuide of sponsor and cosponsors, organisation: none, geography: none, time: dates of submission and action, legislation: the amended bill and the roll call each action names}
+entities: [amendment, bill, member, roll_call]
+size_estimate_gb: 1
+licence_terms: "U.S. government work; https://github.com/LibraryOfCongress/api.congress.gov states the hourly request limit and no licence (terms unverified)"
+storage_tier: hot
+ingest: {connector: "executive_business.ExecutiveBusinessConnector (research-db sync-executive-business amendment)", endpoint: "https://api.congress.gov/v3/amendment", resume: "each amendment is saved on its own; unchanged ones are skipped by update date", retry: "the shared hourly allowance and waits of providers/congress_api.py"}
+refresh: {cadence: none, freshness_check: the update date of each record in the list}
+verification: ["amendments listed against the count Congress.gov states", "every roll call since 1990 that an amendment names is loaded (inventory/checks.yaml)", "unknown fields are reported"]
+reporting_uses: [votes on amendments with the bill and purpose, who offers amendments, how many succeed]
+risks: ["an amendment whose bill is not loaded is reported and waits for the bill", "older amendments often have no purpose or text"]

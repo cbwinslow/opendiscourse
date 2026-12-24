@@ -46,6 +46,21 @@ checks:
       FROM core.nomination_position p JOIN core.nomination n USING (congress, number, part)
       LEFT JOIN core.nominee m ON (m.congress, m.number, m.part, m.position_entry) = (p.congress, p.number, p.part, p.entry)
       GROUP BY n.citation, p.congress, p.number, p.part, p.entry, p.nominee_count HAVING count(m.entry) <> p.nominee_count ORDER BY 1
+  - id: amendments-every-congress
+    dataset: congress.congress_gov_amendments
+    title: Every Congress since the 97th has amendments, once any before the 108th are loaded
+    sql: |
+      SELECT 'Congress ' || c AS item, 'no amendments' AS detail FROM generate_series(97, 119) c
+      WHERE EXISTS (SELECT 1 FROM core.bill_amendment WHERE amendment_congress < 108)
+        AND NOT EXISTS (SELECT 1 FROM core.bill_amendment WHERE amendment_congress = c) ORDER BY c
+  - id: amendment-votes-exist
+    dataset: congress.congress_gov_amendments
+    title: Every roll call since 1990 that an amendment names is loaded
+    sql: |
+      SELECT v.amendment_congress || ' ' || v.amendment_type || ' ' || v.amendment_number AS item, v.vote_chamber || ' vote ' || v.vote_roll || ' of session ' || v.vote_session AS detail
+      FROM core.amendment_action v WHERE v.vote_roll IS NOT NULL AND v.vote_at >= '1990-01-01' AND NOT EXISTS (SELECT 1 FROM core.roll_call r
+        WHERE r.jurisdiction = 'us' AND r.legislative_session = v.vote_congress::text AND r.chamber = v.vote_chamber
+          AND left(r.congress_session, 1) = v.vote_session::text AND r.roll_number = v.vote_roll) ORDER BY 1
   - id: executive-votes-have-their-record
     dataset: congress.nominations
     title: Every Senate vote that names a nomination or treaty finds it, once they are loaded

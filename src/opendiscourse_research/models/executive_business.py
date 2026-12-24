@@ -1,7 +1,8 @@
-"""What the President sends to the Senate: nominations and treaties, as Congress.gov publishes them.
+"""Nominations and treaties the President sends to the Senate, and what happened to amendments, as Congress.gov publishes them.
 
 A nomination is known by its Congress, number and part ("PN79-5" is part 5 of number 79; part 0 is an undivided one). A treaty is
 known by the Congress that received it, its number and a letter for a part. Nominees are names as printed, not joined to persons.
+The amendments themselves are in ``core.bill_amendment`` whatever their source; the tables here hold their actions, cosponsors and texts.
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ from sqlmodel import SQLModel
 
 NOMINATION = ("congress", "number", "part")
 TREATY = ("congress_received", "number", "suffix")
+AMENDMENT = ("amendment_congress", "amendment_type", "amendment_number")
 
 
 def _key(names: tuple[str, ...]) -> list[Column]:
@@ -128,7 +130,39 @@ core_treaty_title = _part("treaty_title", "treaty", TREATY, Column("title_type",
 core_treaty_action = _part("treaty_action", "treaty", TREATY, *_action())
 core_treaty_committee = _part("treaty_committee", "treaty", TREATY, *_committee())
 
+
+
+def _amendment_part(name: str, *columns: Column | Index) -> Table:
+    """Lines about one amendment. ``core.bill_amendment`` has no unique key over the three columns, so nothing points at it."""
+    return Table(
+        name,
+        SQLModel.metadata,
+        Column("amendment_congress", Integer, nullable=False),
+        Column("amendment_type", Text, nullable=False),
+        Column("amendment_number", Text, nullable=False),
+        Column("entry", Integer, nullable=False),
+        *columns,
+        Column("source_artifact_id", PostgreSQLUUID(as_uuid=True), ForeignKey("ingest.artifact.artifact_id"), nullable=False),
+        PrimaryKeyConstraint(*AMENDMENT, "entry"),
+        schema="core",
+    )
+
+
+#: ``vote_*`` name the roll call that decided the action, where one did.
+core_amendment_action = _amendment_part(
+    "amendment_action",
+    Column("action_date", Date), Column("action_time", Text), Column("action_code", Text), Column("action_type", Text), Column("text", Text),
+    Column("committee_codes", ARRAY(Text)), Column("vote_chamber", Text), Column("vote_congress", SmallInteger), Column("vote_session", SmallInteger), Column("vote_roll", Integer), Column("vote_at", DateTime(timezone=True)),
+    Index("amendment_action_vote_idx", "vote_congress", "vote_chamber", "vote_session", "vote_roll", postgresql_where=text("vote_roll IS NOT NULL")),
+)
+core_amendment_cosponsor = _amendment_part(
+    "amendment_cosponsor",
+    Column("bioguide_id", Text), Column("name", Text), Column("party", Text), Column("state", Text), Column("district", SmallInteger), Column("sponsored_on", Date),
+    Column("is_original", Boolean), Column("withdrawn_on", Date), Index("amendment_cosponsor_bioguide_idx", "bioguide_id"),
+)
+core_amendment_text = _amendment_part("amendment_text", Column("version_type", Text), Column("published_at", DateTime(timezone=True)), Column("format", Text), Column("url", Text))
+
 TABLES = (
     core_nomination, core_nomination_position, core_nominee, core_nomination_action, core_nomination_committee, core_nomination_hearing,
-    core_treaty, core_treaty_title, core_treaty_action, core_treaty_committee,
+    core_treaty, core_treaty_title, core_treaty_action, core_treaty_committee, core_amendment_action, core_amendment_cosponsor, core_amendment_text,
 )

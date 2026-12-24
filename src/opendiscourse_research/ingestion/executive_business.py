@@ -1,4 +1,4 @@
-"""Load nominations and treaties from Congress.gov, with their actions, committees, nominees and hearings.
+"""Load nominations, treaties and the amendments of 1981-2002 from Congress.gov, with everything Congress.gov lists under each.
 
 One retained file holds every reply about one record, as sent. A rerun reads the lists again and fetches only the records whose
 update date changed, so the same command backfills and refreshes. Replies are checked against the fields we know: a new field does
@@ -16,18 +16,24 @@ from pathlib import Path
 from typing import Any
 
 from psycopg import Connection, sql
+from psycopg.types.json import Jsonb
 
 from ..artifact_storage import retain_downloaded_bytes, retained_path
 from ..config import settings
 from ..db import connect
-from ..models.executive_business import NOMINATION, TREATY
+from ..models.executive_business import AMENDMENT, NOMINATION, TREATY
 from ..providers.congress_api import CongressServerError
 from ..providers.congress_bills import ORIGIN, CongressBillClient
 from ..repositories.artifacts import current_artifacts
 from ..repositories.legislation import register_artifact
 from .connector import BaseConnector, ConnectorContext
 
-FIRST = {"nomination": 97, "treaty": 81}  # the oldest Congress with a record at Congress.gov
+CONGRESSES = {"nomination": range(97, 1000), "treaty": range(81, 1000), "amendment": range(97, 108)}  # later amendments come with GovInfo's bill files
+SOURCES = {"nomination": "congress.nominations", "treaty": "congress.treaties", "amendment": "congress.congress_gov_amendments"}
+LISTS = {"nomination": "nominations", "treaty": "treaties", "amendment": "amendments"}
+#: Lists under a record. A treaty's committees are asked for always, because its reply does not say whether there are any.
+PARTS = {"nomination": ("actions", "committees", "hearings"), "treaty": ("actions", "committees"), "amendment": ("actions", "cosponsors", "textVersions")}
+ADDRESSES = {"textVersions": "text"}
 WINDOW = 24  # records fetched at once; the shared hourly allowance sets the real pace
 Rows = dict[str, list[dict[str, Any]]]
 
@@ -122,6 +128,53 @@ def read_treaty(replies: dict[str, Any], base: str, fields: Fields) -> Rows:
     }
 
 
+def read_amendment(replies: dict[str, Any], base: str, fields: Fields) -> Rows:
+    """The rows of one amendment. ``bill`` names the bill it changes; it is empty when the amendment changes a treaty."""
+    item = replies[base]["amendment"]
+    bill, latest, sponsors, amended = item.get("amendedBill") or {}, item.get("latestAction") or {}, item.get("sponsors") or [], item.get("amendedAmendment")
+    treaty = item.get("amendedTreaty") or {}
+    treaty_congress, treaty_number = fields.take(treaty, "amendment.amendedTreaty", "congress", "treatyNumber", ignore=("url",))
+    chamber, purpose, description, submitted, proposed, updated, links = fields.take(
+        item, "amendment", "chamber", "purpose", "description", "submittedDate", "proposedDate", "updateDate", "links",
+        ignore=("congress", "type", "number", "amendedBill", "amendedTreaty", "latestAction", "sponsors", "amendedAmendment", "actions", "cosponsors", "textVersions", "amendmentsToAmendment"))
+    day, action = fields.take(latest, "amendment.latestAction", "actionDate", "text", ignore=("actionTime", "links"))
+    metadata: dict[str, Any] = {"amended_amendment": {name: str(amended[name]) for name in ("congress", "type", "number")}} if amended else {}
+    if names := [sponsor.get("fullName") or sponsor.get("name") for sponsor in sponsors if not sponsor.get("bioguideId")]:
+        metadata["sponsors_without_id"] = names
+    if others := [sponsor["bioguideId"] for sponsor in sponsors if sponsor.get("bioguideId")][1:]:
+        metadata["further_sponsors"] = others
+    if links:
+        metadata["links"] = [link["name"] for link in links]
+    rows: Rows = {
+        "bill": [{"congress": str(bill.get("congress")), "type": str(bill.get("type")).lower(), "number": str(bill.get("number"))}] if bill else [],
+        "bill_amendment": [{
+            "chamber": chamber, "purpose": purpose, "description": description, "submitted_at": submitted, "proposed_at": proposed, "update_date": updated,
+            "latest_action_date": _day(day), "latest_action_text": action, "sponsor_bioguide_id": next((s["bioguideId"] for s in sponsors if s.get("bioguideId")), None), "metadata": metadata,
+            "treaty_congress": treaty_congress, "treaty_number": treaty_number}],
+        "amendment_action": [], "amendment_cosponsor": [], "amendment_text": []}
+    for line in _list(replies, f"{base}/actions", "actions"):
+        day, time, code, kind, text, votes, committees = fields.take(
+            line, "amendment.action", "actionDate", "actionTime", "actionCode", "type", "text", "recordedVotes", "committees", ignore=("sourceSystem",))
+        codes = [committee.get("systemCode") or committee["name"] for committee in committees or []] or None
+        for vote in votes or [{}]:
+            chamber, congress, session, roll, at = fields.take(vote, "amendment.vote", "chamber", "congress", "sessionNumber", "rollNumber", "date", ignore=("url",))
+            rows["amendment_action"].append({
+                "action_date": _day(day), "action_time": time, "action_code": code, "action_type": kind, "text": text, "committee_codes": codes, "vote_chamber": chamber.lower() if chamber else None,
+                "vote_congress": congress, "vote_session": session, "vote_roll": roll, "vote_at": at})
+    for person in _list(replies, f"{base}/cosponsors", "cosponsors"):
+        bioguide, name, party, state, district, since, original, withdrawn = fields.take(
+            person, "amendment.cosponsor", "bioguideId", "fullName", "party", "state", "district", "sponsorshipDate", "isOriginalCosponsor", "sponsorshipWithdrawnDate",
+            ignore=("firstName", "middleName", "lastName", "url"))
+        rows["amendment_cosponsor"].append({
+            "bioguide_id": bioguide, "name": name, "party": party, "state": state, "district": district, "sponsored_on": _day(since), "is_original": original, "withdrawn_on": _day(withdrawn)})
+    for version in _list(replies, f"{base}/text", "textVersions"):
+        kind, at, formats = fields.take(version, "amendment.text", "type", "date", "formats")
+        for form in formats or [{}]:
+            shape, url = fields.take(form, "amendment.text.formats", "type", "url")
+            rows["amendment_text"].append({"version_type": kind, "published_at": at, "format": shape, "url": url})
+    return rows
+
+
 def _list(replies: dict[str, Any], address: str, name: str) -> list[dict[str, Any]]:
     return (replies.get(address) or {}).get(name) or []
 
@@ -152,20 +205,33 @@ def fetch(client: CongressBillClient, kind: str, base: str) -> tuple[bytes, dict
 
     item = read(base)[kind]
     item = item[0] if isinstance(item, list) else item
-    for part in ("actions", "committees", "hearings"):
+    for part in PARTS[kind]:
         if (item.get(part) or {}).get("count") or (kind == "treaty" and part == "committees"):
-            read(f"{base}/{part}")
+            read(f"{base}/{ADDRESSES.get(part, part)}")
     for position in item.get("nominees") or [] if kind == "nomination" else []:
         if position.get("url"):
             read(_address(position["url"]))
     return json.dumps(kept, indent=0).encode(), replies
 
 
-def save(conn: Connection[Any], kind: str, key: dict[str, Any], rows: Rows, artifact_id: str) -> None:
-    """Replace one record and its lines."""
+def save(conn: Connection[Any], kind: str, key: dict[str, Any], rows: Rows, artifact_id: str) -> bool:
+    """Replace one record and its lines. False when it changes a bill that is not loaded, or names nothing; the database is then as it was."""
     match = sql.SQL(" AND ").join(sql.SQL("{} = {}").format(sql.Identifier(name), sql.Placeholder(name)) for name in key)
-    conn.execute(sql.SQL("DELETE FROM core.{} WHERE ").format(sql.Identifier(kind)) + match, key)
-    rows[kind][0]["source_artifact_id"] = artifact_id
+    if kind == "amendment":
+        bill = conn.execute("SELECT bill_id FROM core.bill WHERE jurisdiction = 'us' AND legislative_session = %(congress)s AND bill_type = %(type)s AND bill_number = %(number)s",
+                            rows["bill"][0]).fetchone() if rows["bill"] else None
+        amendment = rows["bill_amendment"][0]
+        if bill is None and (rows["bill"] or amendment["treaty_number"] is None):
+            return False
+        rows = {**{table: [{**line, "source_artifact_id": artifact_id} for line in lines] for table, lines in rows.items() if table.startswith("amendment_")},
+                "bill_amendment": [{**amendment, "bill_id": bill["bill_id"] if bill else None, "source_artifact_id": artifact_id, "source_member": "/".join(map(str, key.values())), "source_ordinal": 1,
+                                    "metadata": Jsonb(amendment["metadata"])}]}
+        kind = "bill_amendment"
+        for table in rows:
+            conn.execute(sql.SQL("DELETE FROM core.{} WHERE ").format(sql.Identifier(table)) + match, key)
+    else:
+        conn.execute(sql.SQL("DELETE FROM core.{} WHERE ").format(sql.Identifier(kind)) + match, key)
+        rows[kind][0]["source_artifact_id"] = artifact_id
     for table, lines in rows.items():
         if not lines:
             continue
@@ -174,16 +240,18 @@ def save(conn: Connection[Any], kind: str, key: dict[str, Any], rows: Rows, arti
         with conn.cursor() as cursor:
             cursor.executemany(sql.SQL("INSERT INTO core.{} ({}) VALUES ({})").format(
                 sql.Identifier(table), sql.SQL(", ").join(map(sql.Identifier, names)), sql.SQL(", ").join(map(sql.Placeholder, names))), numbered)
+    return True
 
 
 class ExecutiveBusinessConnector(BaseConnector):
-    """Nominations or treaties of one Congress."""
+    """Nominations, treaties or amendments of one Congress."""
 
     def __init__(self, kind: str, congress: int, *, client: CongressBillClient | None = None, report: Callable[[str], None] | None = None) -> None:
         super().__init__()
-        if kind not in FIRST or congress < FIRST[kind]:
-            raise ValueError(f"Congress.gov has nominations from the 97th Congress and treaties from the 81st, not {kind} {congress}")
-        self.kind, self.congress, self.source_id = kind, congress, f"congress.{'nominations' if kind == 'nomination' else 'treaties'}"
+        if congress not in CONGRESSES.get(kind, ()):
+            raise ValueError("Congress.gov has nominations from the 97th Congress and treaties from the 81st; amendments are read here for the 97th to 107th, "
+                             f"because GovInfo's bill files hold the later ones; not {kind} {congress}")
+        self.kind, self.congress, self.source_id = kind, congress, SOURCES[kind]
         self.client, self._owned, self.report = client or CongressBillClient(), client is None, report or (lambda _text: None)
         self.fields, self.published, self.items = Fields(), 0, {}
 
@@ -198,7 +266,7 @@ class ExecutiveBusinessConnector(BaseConnector):
         for order in ("", "?sort=updateDate+asc", "?sort=updateDate+desc"):
             pages = [json.loads(body) for body in self.client.pages(f"/{self.kind}/{self.congress}{order}")]
             self.published = max(int(page["pagination"]["count"]) for page in pages)
-            self.items.update({self._base(item): item for page in pages for item in page["nominations" if self.kind == "nomination" else "treaties"]})
+            self.items.update({self._base(item): item for page in pages for item in page[LISTS[self.kind]]})
             if len(self.items) >= self.published:
                 break
         return ctx
@@ -227,6 +295,8 @@ class ExecutiveBusinessConnector(BaseConnector):
     def _key(self, item: dict[str, Any]) -> dict[str, Any]:
         if self.kind == "nomination":
             return dict(zip(NOMINATION, (item["congress"], item["number"], int(item["partNumber"])), strict=True))
+        if self.kind == "amendment":
+            return dict(zip(AMENDMENT, (item["congress"], item["type"], str(item["number"])), strict=True))
         return dict(zip(TREATY, (item["congressReceived"], item["number"], item["suffix"] or ""), strict=True))
 
     def publish(self, ctx: ConnectorContext) -> ConnectorContext:
@@ -241,7 +311,9 @@ class ExecutiveBusinessConnector(BaseConnector):
                     except CongressServerError as exc:
                         failed.append(f"{base}: {exc}")
                         continue
-                    self._save(conn, base, content, replies, folder)
+                    if not self._save(conn, base, content, replies, folder):
+                        failed.append(f"{base}: the bill it amends is not loaded")
+                        continue
                     saved += 1
                     if saved % 50 == 0:
                         self.report(f"{self.congress}: {saved:,} of {len(ctx.selected_ids):,} {self.kind} records")
@@ -253,18 +325,21 @@ class ExecutiveBusinessConnector(BaseConnector):
         if failed or unknown or missing:
             run.mark_partial()
         run.record_count = saved
-        run.record_target(f"core.{self.kind}", f"congress={self.congress}", inserted=saved, skipped=len(self.items) - len(ctx.selected_ids), rejected=len(failed),
+        run.record_target(f"core.{'bill_amendment' if self.kind == 'amendment' else self.kind}", f"congress={self.congress}", inserted=saved, skipped=len(self.items) - len(ctx.selected_ids), rejected=len(failed),
                           status="partial" if failed or missing else "succeeded")
         self.result = {"congress": self.congress, "kind": self.kind, "published": self.published, "listed": len(self.items), "saved": saved,
                        "unchanged": len(self.items) - len(ctx.selected_ids), "failed": failed, "unknown_fields": unknown, "complete": not (failed or missing)}
         return ctx
 
-    def _save(self, conn: Connection[Any], base: str, content: bytes, replies: dict[str, Any], folder: Path) -> None:
+    def _save(self, conn: Connection[Any], base: str, content: bytes, replies: dict[str, Any], folder: Path) -> bool:
         item, checksum = self.items[base], hashlib.sha256(content).hexdigest()
-        rows = (read_nomination if self.kind == "nomination" else read_treaty)(replies, base, self.fields)
+        rows = {"nomination": read_nomination, "treaty": read_treaty, "amendment": read_amendment}[self.kind](replies, base, self.fields)
         path = retained_path(folder / f"{base.strip('/').replace('/', '-')}.json", checksum)
         retain_downloaded_bytes(content, checksum, path)
         artifact = register_artifact(self.source_id, f"{ORIGIN}{base}", str(path), base.strip("/"), status="loaded", checksum_sha256=checksum, bytes_downloaded=len(content),
                                      content_type="application/json", metadata={"congress": self.congress, "update_date": item.get("updateDate")}, conn=conn)
-        save(conn, self.kind, self._key(item), rows, str(artifact["artifact_id"]))
+        if not save(conn, self.kind, self._key(item), rows, str(artifact["artifact_id"])):
+            conn.rollback()
+            return False
         conn.commit()
+        return True

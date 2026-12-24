@@ -816,10 +816,10 @@ def sync_congress_bills_command(
 
 @app.command("sync-executive-business")
 def sync_executive_business_command(
-    kind: str = typer.Argument(..., help="nomination or treaty."),
-    congress: list[int] = typer.Option(..., help="Congress to sync (repeatable): nominations from 97, treaties from 81."),
+    kind: str = typer.Argument(..., help="nomination, treaty or amendment."),
+    congress: list[int] = typer.Option(..., help="Congress to sync (repeatable): nominations from 97, treaties from 81, amendments 97 to 107."),
 ) -> None:
-    """Load or refresh the nominations or treaties of a Congress from Congress.gov. Records that did not change are skipped.
+    """Load or refresh the nominations, treaties or older amendments of a Congress from Congress.gov. Records that did not change are skipped.
 
     Exit code 0: complete. 1: failed; a rerun goes on where it stopped. 2: finished, but a record could not be read or a new field appeared.
     """

@@ -453,6 +453,17 @@ providers:
         cadence: weekly
         priority: 2
         notes: "`research-db sync-executive-business treaty --congress 119`. Requires CONGRESS_API_KEY."
+      - id: congress.congress_gov_amendments
+        title: Amendments of 1981 to 2002 (97th to 107th Congress)
+        access: https://api.congress.gov/v3/amendment/{congress}
+        client: httpx
+        grain: amendment
+        identifiers: [amendment_congress, amendment_type, amendment_number]
+        cadence: historical_backfill
+        priority: 2
+        notes: >-
+          `research-db sync-executive-business amendment --congress 107`, after the bills of that Congress. They join the later amendments in
+          `core.bill_amendment`, which come from GovInfo's bill files. Requires CONGRESS_API_KEY.
       - id: congress.voteview
         title: Voteview member ideology (DW-NOMINATE) and roll-call index
         access: >-

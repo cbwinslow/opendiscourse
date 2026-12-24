@@ -9,6 +9,8 @@ sources:
       - name: bill_law
       - name: document
       - name: document_chunk
+      - name: amendment_action
+      - name: bill_amendment
       - name: nomination
       - name: treaty
       - name: treaty_title

@@ -77,17 +77,52 @@ STATEMENTS = (
     TIME ZONE, PRIMARY KEY (congress_received, number, suffix, entry), FOREIGN KEY(congress_received, number, suffix) REFERENCES core.treaty
     (congress_received, number, suffix) ON DELETE CASCADE )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS core.amendment_action ( amendment_congress INTEGER NOT NULL, amendment_type TEXT NOT NULL, amendment_number TEXT
+    NOT NULL, entry INTEGER NOT NULL, action_date DATE, action_time TEXT, action_code TEXT, action_type TEXT, text TEXT, committee_codes TEXT[],
+    vote_chamber TEXT,
+    vote_congress SMALLINT, vote_session SMALLINT, vote_roll INTEGER, vote_at TIMESTAMP WITH TIME ZONE, source_artifact_id UUID NOT NULL,
+    PRIMARY KEY (amendment_congress, amendment_type, amendment_number, entry), FOREIGN KEY(source_artifact_id) REFERENCES ingest.artifact
+    (artifact_id) )
+    """,
+    """
+    CREATE INDEX IF NOT EXISTS amendment_action_vote_idx ON core.amendment_action (vote_congress, vote_chamber, vote_session, vote_roll) WHERE
+    vote_roll IS NOT NULL
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS core.amendment_cosponsor ( amendment_congress INTEGER NOT NULL, amendment_type TEXT NOT NULL, amendment_number
+    TEXT NOT NULL, entry INTEGER NOT NULL, bioguide_id TEXT, name TEXT, party TEXT, state TEXT, district SMALLINT, sponsored_on DATE,
+    is_original BOOLEAN, withdrawn_on DATE, source_artifact_id UUID NOT NULL, PRIMARY KEY (amendment_congress, amendment_type, amendment_number,
+    entry), FOREIGN KEY(source_artifact_id) REFERENCES ingest.artifact (artifact_id) )
+    """,
+    """
+    CREATE INDEX IF NOT EXISTS amendment_cosponsor_bioguide_idx ON core.amendment_cosponsor (bioguide_id)
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS core.amendment_text ( amendment_congress INTEGER NOT NULL, amendment_type TEXT NOT NULL, amendment_number TEXT
+    NOT NULL, entry INTEGER NOT NULL, version_type TEXT, published_at TIMESTAMP WITH TIME ZONE, format TEXT, url TEXT, source_artifact_id UUID
+    NOT NULL, PRIMARY KEY (amendment_congress, amendment_type, amendment_number, entry), FOREIGN KEY(source_artifact_id) REFERENCES
+    ingest.artifact (artifact_id) )
+    """,
 )
-TABLES = ("treaty_committee", "treaty_action", "treaty_title", "treaty", "nomination_hearing", "nomination_committee", "nomination_action", "nominee", "nomination_position", "nomination")
+TABLES = ("amendment_text", "amendment_cosponsor", "amendment_action", "treaty_committee", "treaty_action", "treaty_title", "treaty", "nomination_hearing", "nomination_committee", "nomination_action", "nominee", "nomination_position", "nomination")
 
 
 def upgrade() -> None:
-    """Create the tables, empty."""
+    """Create the tables, empty, and let an amendment change a treaty instead of a bill."""
+    op.execute("ALTER TABLE core.bill_amendment ALTER COLUMN bill_id DROP NOT NULL, ADD COLUMN IF NOT EXISTS treaty_congress INTEGER, ADD COLUMN IF NOT EXISTS treaty_number INTEGER")
+    op.execute("ALTER TABLE core.bill_amendment DROP CONSTRAINT IF EXISTS bill_amendment_changes_something")
+    op.execute(
+        "ALTER TABLE core.bill_amendment ADD CONSTRAINT bill_amendment_changes_something "
+        "CHECK (bill_id IS NOT NULL OR (treaty_congress IS NOT NULL AND treaty_number IS NOT NULL))"
+    )
     for statement in STATEMENTS:
         op.execute(statement)
 
 
 def downgrade() -> None:
-    """Remove them; the retained replies stay."""
+    """Remove them and the amendments to treaties; the retained replies stay."""
+    op.execute("DELETE FROM core.bill_amendment WHERE bill_id IS NULL")
+    op.execute("ALTER TABLE core.bill_amendment DROP CONSTRAINT bill_amendment_changes_something, DROP COLUMN treaty_congress, DROP COLUMN treaty_number, ALTER COLUMN bill_id SET NOT NULL")
     for table in TABLES:
         op.execute(f"DROP TABLE IF EXISTS core.{table}")

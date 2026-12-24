@@ -70,6 +70,7 @@ steps:
   - {id: nominations, title: "Nominations to the Senate since 1981", group: congress, profile: standard, key: CONGRESS_API_KEY, run: "sync-executive-business nomination --congress {n}", each: {from: this_congress, to: 97}, refresh_days: 1, gb: 1}
   - {id: treaties, title: "Treaties sent to the Senate since 1949", group: congress, profile: standard, key: CONGRESS_API_KEY, run: "sync-executive-business treaty --congress {n}", each: {from: this_congress, to: 81}, refresh_days: 7, gb: 0.1}
   - {id: old-bills, title: "Bills, 1973-1998", group: congress, profile: full, needs: [members], key: CONGRESS_API_KEY, run: "sync-congress-bills --congress {n}", each: {from: 105, to: 93}, gb: 5, gaps: true}
+  - {id: old-amendments, title: "Amendments, 1981-2002", group: congress, profile: full, needs: [old-bills], key: CONGRESS_API_KEY, run: "sync-executive-business amendment --congress {n}", each: {from: 107, to: 97}, gb: 1}
   - {id: small-area-maps, title: "Tract, block group and place maps, 2020", group: geography, profile: full, run: load-boundaries --package small-areas --year 2020, gb: 8}
 
   - {id: early-house-votes, title: "How House members voted, 1990-2002", group: derived, profile: core, needs: [house-votes, voteview], run: load-early-house-votes, gb: 1}

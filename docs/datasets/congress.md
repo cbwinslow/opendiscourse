@@ -10,6 +10,7 @@ Every U.S. Senator and Representative, the bills they sponsored and how they vot
 | `core.bill_action`, `bill_sponsorship`, `bill_committee`, `bill_subject`, `bill_summary`, `bill_law`, `bill_amendment`, `bill_related_bill`, `bill_cbo_cost_estimate` | one of each, per bill | same |
 | `core.roll_call` | a recorded vote with its question, result and totals | `sync-votes` |
 | `fact.member_vote` | how one person voted in it | `sync-votes`, `load-early-house-votes` (1990-2002) |
+| `core.bill_amendment`, with `amendment_action`, `amendment_cosponsor`, `amendment_text` (these three for 1981-2002) | an amendment offered to a bill, 1981 on | `sync-executive-business amendment` through 2002; bill files since |
 | `core.nomination`, with `nomination_position`, `nominee`, `nomination_action`, `nomination_committee`, `nomination_hearing` | a nomination by the President, or one part of a divided one, 1981 on | `sync-executive-business nomination` |
 | `core.treaty`, with `treaty_title`, `treaty_action`, `treaty_committee` | a treaty, or one lettered part, 1949 on | `sync-executive-business treaty` |
 | `core.committee`, `core.committee_assignment` | a committee; a current seat on it | `sync-committee-membership` |
@@ -23,6 +24,7 @@ Ready-made summaries: `mart.mart_member_overview` (a career), `mart.mart_member_
 ## Joins
 - Congress number: `legislative_session` holds it as text (`'119'`).
 - Vote to bill: `core.roll_call.bill_id`, set by `link-vote-bills`. Nominations, treaties and elections of a Speaker have no bill.
+- Vote to amendment, 1981-2002: `mart.mart_amendment_votes`. The amendment's own record names the roll call. An amendment changes a bill (`bill_id`) or a treaty (`treaty_congress`, `treaty_number`).
 - Senate vote to nomination or treaty: `mart.mart_senate_executive_votes`. The vote's `document_number` is the nomination's `citation` without `PN`.
 - Person: `core.person_identifier` with `namespace = 'bioguide'`. **Never join people by name.**
 

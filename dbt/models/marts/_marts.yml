@@ -15,6 +15,12 @@ models:
                 to: ref('stg_bills')
                 field: bill_id
 
+  - name: mart_amendment_votes
+    description: One row per roll call and amendment of 1981-2002 that it decided, with the bill.
+    columns:
+      - name: roll_call_id
+        tests: [not_null]
+
   - name: mart_senate_executive_votes
     description: One row per Senate roll call on a nomination or treaty, with the record it was about.
     columns:

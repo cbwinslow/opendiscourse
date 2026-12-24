@@ -18,8 +18,10 @@ from opendiscourse_research.ingestion.connector import run_connector
 from opendiscourse_research.ingestion.executive_business import (
     ExecutiveBusinessConnector,
     Fields,
+    read_amendment,
     read_nomination,
     read_treaty,
+    save,
 )
 from opendiscourse_research.providers.congress_bills import CongressBillClient
 
@@ -167,7 +169,60 @@ def test_a_treaty_reads_its_countries_titles_and_committees() -> None:
     assert fields.unknown == set()
 
 
-@pytest.mark.parametrize(("kind", "number"), [("nomination", 96), ("treaty", 80), ("bill", 119)])
+def _amendment(**more: Any) -> dict[str, Any]:
+    base = "/amendment/107/samdt/17"
+    item = {"congress": 107, "type": "SAMDT", "number": "17", "chamber": "Senate", "purpose": "To test.", "submittedDate": "2001-03-01T05:00:00Z", "updateDate": "2026-01-01T00:00:00Z",
+            "latestAction": {"actionDate": "2001-03-02", "text": "Agreed to.", "links": []}, "sponsors": [{"bioguideId": "A000001", "fullName": "Sen. A"}, {"name": "Agriculture Committee"}],
+            "amendedBill": {"congress": 107, "type": "HR", "number": "10"}, "amendedAmendment": {"congress": 107, "type": "SAMDT", "number": "9"}, "actions": {"count": 2}, **more}
+    return {base: {"amendment": item},
+            f"{base}/actions": {"actions": [
+                {"actionDate": "2001-03-02", "text": "Agreed to by Yea-Nay Vote.", "type": "Floor", "recordedVotes": [{"chamber": "Senate", "congress": 107, "sessionNumber": 1, "rollNumber": 20, "date": "2001-03-02T15:00:00Z", "url": "x"}]},
+                {"actionDate": "2001-03-01", "text": "Proposed.", "type": "Floor"}]},
+            f"{base}/cosponsors": {"cosponsors": [{"bioguideId": "B000002", "fullName": "Sen. B", "party": "D", "state": "NY", "sponsorshipDate": "2001-03-01", "isOriginalCosponsor": True}]},
+            f"{base}/text": {"textVersions": [{"type": "Submitted", "date": "2001-03-01T05:00:00Z", "formats": [{"type": "HTML", "url": "u1"}, {"type": "PDF", "url": "u2"}]}]}}
+
+
+def test_an_amendment_keeps_its_votes_sponsors_and_every_text() -> None:
+    fields = Fields()
+    rows = read_amendment(_amendment(), "/amendment/107/samdt/17", fields)
+    line = rows["bill_amendment"][0]
+    assert rows["bill"] == [{"congress": "107", "type": "hr", "number": "10"}]
+    assert (line["sponsor_bioguide_id"], line["metadata"]) == ("A000001", {"amended_amendment": {"congress": "107", "type": "SAMDT", "number": "9"}, "sponsors_without_id": ["Agriculture Committee"]})
+    assert [(a["vote_chamber"], a["vote_roll"]) for a in rows["amendment_action"]] == [("senate", 20), (None, None)]
+    assert [t["url"] for t in rows["amendment_text"]] == ["u1", "u2"]
+    assert fields.unknown == set()
+
+
+@pytest.mark.db
+def test_an_amendment_waits_for_its_bill_and_is_replaced_not_repeated(congress: _Congress) -> None:
+    key = {"amendment_congress": 107, "amendment_type": "SAMDT", "amendment_number": "17"}
+    replies, base = _amendment(), "/amendment/107/samdt/17"
+    congress.load()
+    [(artifact,)] = _query("SELECT artifact_id FROM ingest.artifact LIMIT 1")
+    with connect() as conn:
+        assert not save(conn, "amendment", key, read_amendment(replies, base, Fields()), str(artifact))
+        conn.execute("INSERT INTO core.bill (jurisdiction, legislative_session, bill_type, bill_number, title) VALUES ('us', '107', 'hr', '10', 'A bill')")
+        for _ in range(2):
+            assert save(conn, "amendment", key, read_amendment(replies, base, Fields()), str(artifact))
+        conn.commit()
+    assert _query("SELECT b.bill_number, a.purpose FROM core.bill_amendment a JOIN core.bill b USING (bill_id)") == [("10", "To test.")]
+    assert [_query(f"SELECT count(*) FROM core.amendment_{part}") for part in ("action", "cosponsor", "text")] == [[(2,)], [(1,)], [(2,)]]
+
+
+@pytest.mark.db
+def test_an_amendment_to_a_treaty_names_the_treaty(congress: _Congress) -> None:
+    replies, base = _amendment(amendedBill=None, amendedTreaty={"congress": 100, "treatyNumber": 11, "url": "x"}), "/amendment/107/samdt/17"
+    congress.load()
+    [(artifact,)] = _query("SELECT artifact_id FROM ingest.artifact LIMIT 1")
+    fields = Fields()
+    with connect() as conn:
+        assert save(conn, "amendment", {"amendment_congress": 107, "amendment_type": "SAMDT", "amendment_number": "17"}, read_amendment(replies, base, fields), str(artifact))
+        conn.commit()
+    assert _query("SELECT bill_id, treaty_congress, treaty_number FROM core.bill_amendment") == [(None, 100, 11)]
+    assert fields.unknown == set()
+
+
+@pytest.mark.parametrize(("kind", "number"), [("nomination", 96), ("treaty", 80), ("amendment", 96), ("amendment", 108), ("bill", 119)])
 def test_a_congress_without_records_is_refused(kind: str, number: int) -> None:
     with pytest.raises(ValueError, match="97th"):
         ExecutiveBusinessConnector(kind, number)
