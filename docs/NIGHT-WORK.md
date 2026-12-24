@@ -24,7 +24,7 @@ official government files (anything else is written up as a question); every loa
 - [ ] 3. Known gaps: 18,012 lobbying filings (*1999-2007 now match the Senate's count exactly; 2008 was 5 short through a date error, fixed*), bill text of the 108th Congress (*fixed in code, waits for the merge*), runs marked "running" that ended long ago.
 - [x] 4. Security warnings: `orjson` left with the unused packages. *`pillow` has no fixed version yet.*
 - [x] 5. `check-data` in the daily monitor, slow checks weekly; award totals for 2008-2011 and 2021 as checks. *USAspending's search has no 2007.*
-- [x] 6. A guide for every loaded dataset, and an index page that links them. *Ten guides added; example queries were run live. Three small sources have none yet.*
+- [x] 6. A guide for every loaded dataset, and an index page that links them. *Ten guides added; example queries were run live. The last three followed later.*
 - [x] 7. Donors page reads PostgreSQL and shows totals with and without memo rows. *Merge after the full load.*
 - [x] 8. Loaders onto `files.py`: six moved (LODES, voting-age citizens, IRS districts, block assignments, award archives, column check). *The rest write archives, or read thousands of small XML files from one open archive, which the shared reader would reopen each time.*
 - [ ] 9. New official sources, by value: county jobs and pay (QCEW, *written*), IRS migration and county income (*written*), FEC official election results (*written*), school districts (*written: finances 1987-2024*), finances of each government 1967-2012 (*written*).
@@ -35,6 +35,10 @@ official government files (anything else is written up as a question); every loa
 
 - [x] 11. A joined view of every county and year (`mart_county_year`), so a report on a place needs one query.
 - [x] 12. The restore test fails when the restore is cut off; its exit code was ignored before.
+- [ ] 13. The complete 2000, 2010 and 2020 censuses. Only two numbers per state and county of 2020 are held. *Planned in `inventory/charters/census.decennial.yaml`; not started, because the
+      13.5 GB of state files, a layout decision and a size trial come first.*
+- [ ] 14. `core.geography` types the urban, rural and metro parts of a place as whole states and counties (1,664 of 1,772 "states"). *Explained in the census guide; fix it with task 13.*
+- [x] 15. Every New York City bill: 200 of 11,622 were held. *Written and checked against the city's count; load it after the merge.*
 
 ## Decisions made without asking
 
@@ -62,6 +66,9 @@ official government files (anything else is written up as a question); every loa
 | Load the federal survey of election offices (2008-2024) | It answers how each county runs elections, and it names offices, not people | Drop the three `fact.election_survey_*` tables |
 | Keep corrected state files of that survey beside the national ones | Researchers may need what was first published | Filter `edition` |
 | Count a backup's rows in the same frozen view as the dump | Counting later made a good backup look incomplete | Revert `backup_opendiscourse.sh` |
+| Trust a survey office's own code before the second one printed in 2008 | They differ in ten rows, where the second takes a place with the same name | Swap the order in `_geography` |
+| Plan the 2020 census instead of loading its national file tonight | That file has no tracts or blocks, so it could not be called complete | Load it from the kept file |
+| Do not check free text and one 2018 question against the survey's code book | The publisher counts blanks and refusals there in its own way | Remove the exception in `inventory/checks.yaml` |
 
 ## Questions for the operator
 
