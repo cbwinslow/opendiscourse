@@ -110,9 +110,9 @@ def load_area_tables(
 
 
 def load_decennial(
-    year: int = typer.Option(2020, "--year", help="Census year: 2010 or 2020."),
+    year: int = typer.Option(2020, "--year", help="Census year: 2000, 2010 or 2020."),
     reload: bool = typer.Option(False, "--reload", help="Replace a census that is already loaded."),
-    parts: int | None = typer.Option(None, "--parts", min=1, help="Stop after this many of the 44 (2010: 47) file parts; a rerun continues."),
+    parts: int | None = typer.Option(None, "--parts", min=1, help="Stop after this many of the 44 (2010: 48, 2000: 39) file parts; a rerun continues."),
 ) -> None:
     """Load every table of the decennial census for every area down to the block, checked figure by figure against the files."""
     try:

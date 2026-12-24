@@ -1,6 +1,6 @@
 dataset: census.decennial
 audited_on: '2026-12-24'
-origin: https://www2.census.gov/programs-surveys/decennial/2020/data/demographic-and-housing-characteristics-file/ and https://www2.census.gov/census_2010/04-Summary_File_1/Urban_Rural_Update/
+origin: https://www2.census.gov/programs-surveys/decennial/2020/data/demographic-and-housing-characteristics-file/ and https://www2.census.gov/census_2010/04-Summary_File_1/Urban_Rural_Update/ and https://www2.census.gov/census_2000/datasets/Summary_File_1/
 capture:
   whole_record: fact.decennial_value (every figure of every table and area), fact.decennial_area (every column of the area list)
   notes: >-
@@ -15,7 +15,15 @@ fields:
 - name: 2010 columns IUC, RESERVE2, RESERVE3, RESERVED, CIFSN, CD113 to CD115, SLDU2 to SLDU4, SLDL2 to SLDL4
   status: not_stored
   reason: Blank in every file; the loader stops if one of them has text.
-- name: every figure of the 249 tables of 2020 and the 333 of 2010
+- name: 2000 area list (76 used columns)
+  status: typed
+  where: >-
+    fact.decennial_area. Metro areas of that time (msacmsa, cmsa, pmsa, necma and their sizes), central cities (macci, macc, necmacci, uacp), statece, placedc, exi, zcta3, taz,
+    puma1 and the districts cd106, sldu00 and sldl00 have their own columns. Latitude and longitude are printed without a decimal point and stored in degrees
+- name: 2000 columns IUC, RESERVE2, RESERVED, CIFSN, CD108 to CD110
+  status: not_stored
+  reason: Blank in every file; the loader stops if one of them has text.
+- name: every figure of the 249 tables of 2020, the 333 of 2010 and the 286 of 2000
   status: typed
   where: fact.decennial_value.figures, in the order of fact.decennial_field.position; the marker "." (no figure) is NULL
 - name: geographic header (97 columns, among them level, codes, name, land and water, total people and homes, a point inside the area)

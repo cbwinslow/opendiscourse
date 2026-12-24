@@ -1,9 +1,9 @@
 # Project state and handoff
 
-**Complete 2010 and 2020 censuses (2026-12-24).** `load-decennial --year 2020` and `--year 2010` (migrations `e2b7f4a9c156`, `f8d2a6b3e071`) load every table for every area down to the
-block: 249 tables of the 2020 Demographic and Housing Characteristics file (14.2 GB) and 333 of 2010 Summary File 1, whose Urban/Rural Update replaces the files of 2011. Every figure is compared
+**Complete 2000, 2010 and 2020 censuses (2026-12-24).** `load-decennial --year` 2020, 2010 and 2000 (migrations `e2b7f4a9c156`, `f8d2a6b3e071`, `a4c9e1f7b382`) load every table for every area down to the
+block: 249 tables of the 2020 Demographic and Housing Characteristics file (14.2 GB) and 333 of 2010 Summary File 1, whose Urban/Rural Update replaces the files of 2011, and 286 of 2000 Summary File 1. Every figure is compared
 with the files before a table is kept. The 53 area lists of 2020 were read together: 11,263,667 areas, and states, counties, tracts, block groups and blocks each add up to 331,449,281 people.
-The 2010 list has no GEOID; ours were compared with Census's API. The older `fact.decennial_dhc_value` and the 11,379 rows for parts of areas in `core.geography` that only it uses can go once
+The lists of 2010 and 2000 have no GEOID; ours were compared with Census's API. The older `fact.decennial_dhc_value` and the 11,379 rows for parts of areas in `core.geography` that only it uses can go once
 the new tables are live. Tests read the newest schema version from the migrations instead of a constant.
 
 **Every New York City bill (2026-12-24).** `load-local-nyc` now loads all bills since 1998 (11,622) instead of the newest 200, checked against the city's own count. Guides were added for these, for
