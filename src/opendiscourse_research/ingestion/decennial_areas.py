@@ -1,14 +1,15 @@
-"""Every table of a decennial census for every published area, down to the block (2020 so far).
+"""Every table of the 2010 and 2020 censuses for every published area, down to the block.
 
-Reads the 53 files kept by ``download-census decennial_dhc``: one for the nation and one for each state, DC and Puerto
-Rico. Every file has an area list and 44 parts; a part holds the figures of up to 37 tables side by side, without a
+Reads the 53 files kept by ``download-census`` (``decennial_sf1``, ``decennial_dhc``): one for the nation and one for each state, DC and Puerto
+Rico. Every file has an area list and 44 or 47 parts; a part holds the figures of up to 37 tables side by side, without a
 header, so the publisher's table list says where each table starts. One part is read from all files at once, and its
 tables are then copied, compressed where TimescaleDB is installed, proved and committed one by one. An interrupted load
 loses at most one table, and a rerun continues.
 
 What is proved before a table is committed:
 
-* the publisher's two table lists agree on every table's part, size and order;
+* the publisher's two table lists agree on every table's part, size and order (for 2010, the packing list in each file and the API's list);
+* a 2010 part has as many lines as the packing lists say;
 * a part states its own number, and every line has exactly the figures its tables need;
 * a table about all people or all homes opens with the total that the area list prints for that area, which would
   expose figures shifted into the wrong table;
@@ -16,10 +17,13 @@ What is proved before a table is committed:
 * the figures read back from the database equal those in the files, in order, for every area.
 
 Figures stay as published. The one marker is ``.`` (no figure), which becomes NULL; anything else stops the load.
+
+The area list of 2010 has no GEOID. ``inventory/census_2010.yaml`` says which codes make it up for each level.
 """
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import tempfile
@@ -32,13 +36,14 @@ from typing import Any
 
 import duckdb
 import openpyxl
+import yaml
 from psycopg import Connection
 
 from ..capacity import GiB, RemoteObject, storage_preview
-from ..config import settings
+from ..config import PROJECT_ROOT, settings
 from ..db import connect
 from ..files import DamagedFileError, members
-from ..models.decennial_area import AREA_COLUMNS, AREA_NUMBERS
+from ..models.decennial_area import AREA_COLUMNS_2020, AREA_NUMBERS
 from ..repositories.artifacts import current_artifacts
 from ..repositories.compression import (
     Layout,
@@ -52,10 +57,9 @@ from ..spans import traced
 from .connector import BaseConnector, ConnectorContext
 
 SOURCE_ID = "census.decennial"
-PRODUCT = "decennial_dhc"
-YEARS = (2020,)
 FREE_SPACE_FLOOR = 300 * GiB
 MATRIX = "2020-dhc-table-matrix.xlsx"
+FACTS_2010 = PROJECT_ROOT / "inventory" / "census_2010.yaml"
 #: One table is one compressed range, so the uncompressed copy never holds more than one table.
 VALUES = Layout("fact", "decennial_value", "table_key", 1, "table_key", "area_no")
 #: File code to state number; 0 is the national file.
@@ -91,11 +95,94 @@ class CensusTable:
         return _TOTALS.get(self.universe.lower()) if self.fields[0][1].lower().startswith("total") else None
 
 
+@dataclass(frozen=True)
+class Census:
+    """How the files of one census are named and written."""
+
+    product: str
+    ending: str  # of the file names inside an archive
+    archive: str
+    lists: tuple[str, ...]  # files that name the tables
+    separator: str
+
+    def archive_of(self, code: str) -> str:
+        return f"{code}{self.archive}"
+
+
+CENSUSES = {
+    2010: Census("decennial_sf1", "2010.sf1", "2010.sf1.zip", ("groups.json", "variables.json"), ","),
+    2020: Census("decennial_dhc", "2020.dhc", "2020.dhc.zip", (MATRIX,), "|"),
+}
+#: Columns and widths of the 2010 area list, from chapter 2 of its documentation; ``-`` marks columns that are blank in every file.
+_WIDTHS_2010 = """
+    fileid:6 stusab:2 sumlev:3 geocomp:2 chariter:3 -cifsn:2 logrecno:7 region:1 division:1 state:2 county:3 countycc:2 countysc:2 cousub:5
+    cousubcc:2 cousubsc:2 place:5 placecc:2 placesc:2 tract:6 blkgrp:1 block:4 -iuc:2 concit:5 concitcc:2 concitsc:2 aianhh:4 aianhhfp:5
+    aianhhcc:2 aihhtli:1 aitsce:3 aitsfp:5 aitscc:2 ttract:6 btbg:1 anrc:5 anrccc:2 cbsa:5 cbsasc:2 metdiv:5 csa:3 necta:5 nectasc:2 nectadiv:5
+    cnecta:3 cbsapci:1 nectapci:1 ua:5 -uasc:2 uatype:1 ur:1 cd111:2 sldu10:3 sldl10:3 vtd:6 vtdi:1 -reserve2:3 zcta:5 submcd:5 submcdcc:2
+    sdelm:5 sdsec:5 sduni:5 arealand:14 areawatr:14 name:90 funcstat:1 gcuni:1 pop100:9 hu100:9 intptlat:11 intptlon:12 lsadc:2 partflag:1
+    -reserve3:6 uga:5 statens:8 countyns:8 cousubns:8 placens:8 concitns:8 aianhhns:8 aitsns:8 anrcns:8 submcdns:8 -cd113:2 -cd114:2 -cd115:2
+    -sldu2:3 -sldu3:3 -sldu4:3 -sldl2:3 -sldl3:3 -sldl4:3 aianhhsc:2 csasc:2 cnectasc:2 memi:1 nmemi:1 -puma:5 -reserved:18
+"""
+
+
 def table_key(year: int, part: int, order: int) -> int:
     """Census year, file part and place in the part: table 3 of part 6 in 2020 gives 2020006003."""
     if not (0 < part < 1000 and 0 < order < 1000):
         raise ValueError(f"part {part}, table {order} does not fit the key")
     return year * 1_000_000 + part * 1000 + order
+
+
+def packing_list(archive: Path) -> tuple[dict[str, tuple[int, int]], dict[int, int]]:
+    """What a 2010 file says of itself: part and size of every table in printed order, and the number of lines of every part."""
+    [note] = members(archive, lambda name: name.lower().endswith("packinglist.txt"))
+    with note.open() as handle:
+        text = handle.read().decode("latin-1")
+    tables = {name.upper(): (int(part), int(size)) for name, part, size in re.findall(r"^([a-z]+\d+[a-z]*)\|(\d+):(\d+)\|\s*$", text, re.MULTILINE)}
+    lines = {int(part): int(count) for part, count in re.findall(r"^[a-z]{2}(\d{5})2010\.sf1\|[^|]*\|\d+\|(\d+)\|\s*$", text, re.MULTILINE)}
+    if not tables or lines.keys() != {part for part, _ in tables.values()}:
+        raise DamagedFileError(f"{archive.name}: its packing list is not in the known form")
+    return tables, lines
+
+
+def read_tables_2010(groups: Path, variables: Path, packed: dict[str, tuple[int, int]]) -> list[CensusTable]:
+    """Every table of 2010: names and labels from the API's list, places from the packing list; both must give the same sizes."""
+    titles = {g["name"]: " ".join(g["description"].split()) for g in json.loads(groups.read_text("utf-8"))["groups"]}
+    figures: dict[str, dict[int, tuple[str, str]]] = defaultdict(dict)
+    for field, about in json.loads(variables.read_text("utf-8"))["variables"].items():
+        if re.fullmatch(r"[A-Z]+\d{3}[A-Z]?\d{3}", field):
+            figures[about["group"]][int(field[-3:])] = (field, about["label"])
+    universes = {table: text for text, tables in yaml.safe_load(FACTS_2010.read_text("utf-8"))["universes"].items() for table in tables}
+    found: list[CensusTable] = []
+    place: dict[int, int] = defaultdict(lambda: 1)
+    order: dict[int, int] = defaultdict(int)
+    for name, (part, count) in packed.items():
+        if name not in titles or name not in universes or sorted(figures[name]) != list(range(1, count + 1)):
+            raise DamagedFileError(f"the packing list and the list of figures disagree about table {name}")
+        order[part] += 1
+        fields = tuple(figures[name][n] for n in range(1, count + 1))
+        found.append(CensusTable(table_key(2010, part, order[part]), name, titles[name], universes[name], part, fields, place[part]))
+        place[part] += count
+    return sorted(found, key=lambda table: table.key)
+
+
+def _areas_2010(path_list: str) -> str:
+    """The fixed-width area lists of 2010 as columns, with the GEOID put together the way Census's API writes it."""
+    start, columns = 1, []
+    for item in _WIDTHS_2010.split():
+        name, width = item.split(":")
+        value = f"nullif(trim(substr(line, {start}, {width})), '')"
+        columns.append(f"{value} AS {name}" if name[0] != "-" else f"{value} AS blank_{name[1:]}")
+        start += int(width)
+    codes = " ".join(
+        f"WHEN sumlev IN ({', '.join(repr(level) for level in levels)}) THEN {' || '.join(parts.split()) if parts != 'nation' else repr('')}"
+        for parts, levels in yaml.safe_load(FACTS_2010.read_text("utf-8"))["area_codes"].items())
+    version = ("CASE WHEN left(sumlev, 1) = '3' THEN 'M1' WHEN left(sumlev, 1) = '4' THEN 'C1' WHEN left(sumlev, 1) = '5' THEN '11' "
+               "WHEN sldu10 IS NOT NULL AND left(sumlev, 1) = '6' THEN 'U2' WHEN sldl10 IS NOT NULL AND left(sumlev, 1) = '6' THEN 'L2' ELSE '00' END")
+    blanks = ", ".join(f"blank_{item[1:].split(':')[0]}" for item in _WIDTHS_2010.split() if item[0] == "-")
+    return (f"(SELECT CASE WHEN sumlev = '101' THEN '100' ELSE sumlev END || {version} || geocomp || 'US' || CASE {codes} END AS geoid, "
+            f"* EXCLUDE ({blanks}), concat_ws('', length(line) - {start - 1}, {blanks}) <> '0' AS odd "
+            f"FROM (SELECT line, {', '.join(columns)} FROM read_csv([{path_list}], auto_detect = false, header = false, delim = '\x01', quote = '', "
+            "escape = '', ignore_errors = false, encoding = 'latin-1', columns = {'line': 'VARCHAR'})))")
 
 
 def read_tables(path: Path, year: int) -> list[CensusTable]:
@@ -141,23 +228,25 @@ class DecennialAreasConnector(BaseConnector):
 
     def __init__(self, year: int, *, reload: bool = False, parts: int | None = None, report: Callable[[str], None] | None = None) -> None:
         super().__init__()
-        if year not in YEARS:
-            raise ValueError(f"this reader covers the census of {', '.join(map(str, YEARS))}, not {year}")
+        if year not in CENSUSES:
+            raise ValueError(f"this reader covers the censuses of {', '.join(map(str, CENSUSES))}, not {year}")
+        self.census = CENSUSES[year]
+        self._lines: dict[int, int] = {}
         self.year, self.reload, self.parts = year, reload, parts
         self._report = report or (lambda text: None)
         self._kept: dict[str, dict[str, Any]] = {}
         self._digest = ""
 
     def run_parameters(self) -> dict[str, Any]:
-        return {"census_year": self.year, "product": PRODUCT}
+        return {"census_year": self.year, "product": self.census.product}
 
     def discover(self, ctx: ConnectorContext) -> ConnectorContext:
         """Find the table list and the file of the nation and of every state; a missing one stops the load."""
-        kept = {key.rsplit("/", 1)[-1]: row for key, row in current_artifacts(SOURCE_ID).items() if key.startswith(f"{PRODUCT}:{self.year}:")}
-        wanted = {"tables": MATRIX} | {code: f"{code}{self.year}.dhc.zip" for code in FILES}
+        kept = {key.rsplit("/", 1)[-1]: row for key, row in current_artifacts(SOURCE_ID).items() if key.startswith(f"{self.census.product}:{self.year}:")}
+        wanted = {name: name for name in self.census.lists} | {code: self.census.archive_of(code) for code in FILES}
         missing = [name for name in wanted.values() if not (name in kept and kept[name]["local_path"] and Path(kept[name]["local_path"]).is_file())]
         if missing:
-            raise FileNotFoundError(f"{len(missing)} files are not kept ({', '.join(missing[:5])}): run `research-db download-census {PRODUCT} --year {self.year}` first")
+            raise FileNotFoundError(f"{len(missing)} files are not kept ({', '.join(missing[:5])}): run `research-db download-census {self.census.product} --year {self.year}` first")
         self._kept = {part: kept[name] for part, name in wanted.items()}
         self._digest = sha256("\n".join(sorted(str(row["checksum_sha256"]) for row in self._kept.values())).encode()).hexdigest()
         ctx.artifact_urls = tuple(row["remote_url"] for row in self._kept.values())
@@ -181,7 +270,7 @@ class DecennialAreasConnector(BaseConnector):
 
     def publish(self, ctx: ConnectorContext) -> ConnectorContext:
         run = self.start_run()
-        tables = read_tables(self._path("tables"), self.year)
+        tables = self._tables()
         by_part: dict[int, list[CensusTable]] = defaultdict(list)
         for table in tables:
             by_part[table.part].append(table)
@@ -227,10 +316,21 @@ class DecennialAreasConnector(BaseConnector):
         }
         return ctx
 
+    def _tables(self) -> list[CensusTable]:
+        """The publisher's list of tables; for 2010 every one of the 53 packing lists must say the same."""
+        if self.year == 2020:
+            return read_tables(self._path(MATRIX), self.year)
+        lists = {code: packing_list(self._path(code)) for code in FILES}
+        packed = lists["us"][0]
+        if differing := [code for code, (tables, _) in lists.items() if list(tables.items()) != list(packed.items())]:
+            raise DamagedFileError(f"the packing lists of {differing[:5]} name other tables than the national one")
+        self._lines = {part: sum(lines[part] for _, lines in lists.values()) for part in lists["us"][1]}
+        return read_tables_2010(self._path("groups.json"), self._path("variables.json"), packed)
+
     def _held(self, conn: Connection[Any]) -> set[str]:
         """Tables already loaded and proved from these very files."""
         return {row["table_id"] for row in conn.execute(
-            "SELECT table_id FROM fact.decennial_table WHERE census_year = %s AND product = %s AND source_digest = %s", (self.year, PRODUCT, self._digest))}
+            "SELECT table_id FROM fact.decennial_table WHERE census_year = %s AND product = %s AND source_digest = %s", (self.year, self.census.product, self._digest))}
 
     def _clear_older(self, conn: Connection[Any]) -> None:
         """Other files, or ``reload``, clear the census: line numbers may have moved."""
@@ -259,23 +359,30 @@ class DecennialAreasConnector(BaseConnector):
         return paths
 
     @staticmethod
-    def _reader(paths: list[str], columns: dict[str, str], extra: str = "") -> str:
+    def _reader(paths: list[str], columns: dict[str, str], extra: str = "", separator: str = "|") -> str:
         """A strict DuckDB reader: a line with another number of values is an error."""
         names = ", ".join(f"'{name}': '{kind}'" for name, kind in columns.items())
-        return (f"read_csv([{', '.join(repr(path) for path in paths)}], auto_detect = false, header = false, delim = '|', quote = '', escape = '', "
+        return (f"read_csv([{', '.join(repr(path) for path in paths)}], auto_detect = false, header = false, delim = '{separator}', quote = '', escape = '', "
                 f"null_padding = false, ignore_errors = false, columns = {{{names}}}{extra})")
 
     @traced()
     def _load_areas(self, conn: Connection[Any], db: duckdb.DuckDBPyConnection, work: Path) -> tuple[int, int]:
         """Read the 53 area lists; keep each area once, and store them unless they are already held."""
         self._report(f"{self.year}: reading the area lists")
-        paths = self._extract(f"geo{self.year}.dhc", work)
+        paths = self._extract(f"geo{self.census.ending}", work)
         # The lists are in the older Latin-1 text encoding: Doña Ana County would be unreadable otherwise.
-        source = self._reader(paths, dict.fromkeys(AREA_COLUMNS, "VARCHAR"), ", encoding = 'latin-1'")
+        if self.year == 2010:
+            columns = ["geoid", *(item.split(":")[0] for item in _WIDTHS_2010.split() if item[0] != "-")]
+            source = _areas_2010(", ".join(repr(path) for path in paths))
+            if odd := db.execute(f"SELECT count(*) FROM {source} WHERE odd").fetchone()[0]:  # type: ignore[index]
+                raise DamagedFileError(f"area lists: {odd} lines of another width, or with text in a column that is documented as empty")
+        else:
+            columns = AREA_COLUMNS_2020
+            source = self._reader(paths, dict.fromkeys(columns, "VARCHAR"), ", encoding = 'latin-1'")
         codes = ", ".join(f"('{code.upper()}', {number}, '{self._kept[code]['artifact_id']}')" for code, number in FILES.items())
-        db.execute(f"CREATE TABLE area AS SELECT f.no * 10000000 + g.logrecno::INTEGER AS area_no, f.no AS file_no, f.artifact, g.* "
+        db.execute(f"CREATE TABLE area AS SELECT f.no * 10000000 + g.logrecno::INTEGER AS area_no, f.no AS file_no, f.artifact, {', '.join('g.' + c for c in columns)} "
                    f"FROM {source} g JOIN (VALUES {codes}) f (code, no, artifact) ON f.code = g.stusab")
-        described = ", ".join(c for c in AREA_COLUMNS if c not in _IDENTITY)
+        described = ", ".join(c for c in columns if c not in _IDENTITY)
         counts = db.execute(
             f"""SELECT (SELECT count(*) FROM {source}), (SELECT count(*) FROM area), (SELECT count(DISTINCT area_no) FROM area),
                        (SELECT count(DISTINCT file_no) FROM area), (SELECT count(*) FROM area WHERE geoid IS NULL OR strpos(concat_ws('|', {described}), '\\') > 0),
@@ -293,10 +400,10 @@ class DecennialAreasConnector(BaseConnector):
         if stored and stored["n"] != kept:
             self._report(f"{self.year}: storing {kept:,} areas")
             conn.execute("DELETE FROM fact.decennial_area WHERE census_year = %s", (self.year,))
-            chosen = f"SELECT a.area_no, a.artifact, {', '.join('a.' + c for c in AREA_COLUMNS)} FROM area a JOIN keep k USING (area_no) WHERE k.twin IS NULL ORDER BY 1"
+            chosen = f"SELECT a.area_no, a.artifact, {', '.join('a.' + c for c in columns)} FROM area a JOIN keep k USING (area_no) WHERE k.twin IS NULL ORDER BY 1"
             path = work / "areas.txt"
             db.execute(f"COPY ({chosen}) TO '{path}' (FORMAT csv, HEADER false, DELIMITER '|', QUOTE '', ESCAPE '', NULLSTR '')")
-            names = ["area_no", "source_artifact_id", *AREA_COLUMNS]
+            names = ["area_no", "source_artifact_id", *columns]
             conn.execute(f"ALTER TABLE fact.decennial_area ALTER COLUMN census_year SET DEFAULT {self.year}")  # type: ignore[arg-type]
             self._copy_in(conn, f"COPY fact.decennial_area ({', '.join(names)}) FROM STDIN (DELIMITER '|', NULL '')", path)
             conn.execute("ALTER TABLE fact.decennial_area ALTER COLUMN census_year DROP DEFAULT")
@@ -333,9 +440,9 @@ class DecennialAreasConnector(BaseConnector):
     def _read_part(self, db: duckdb.DuckDBPyConnection, part: int, group: list[CensusTable], work: Path, title: str) -> dict[int, tuple[int, int]]:
         """Read one part of every file, test it, and checksum each of its tables for the later proof."""
         self._report(f"{title}, reading {len(FILES)} files")
-        paths = self._extract(f"{part:05d}{self.year}.dhc", work)
+        paths = self._extract(f"{part:05d}{self.census.ending}", work)
         cells = [column for table in group for column in table.columns]
-        source = self._reader(paths, dict.fromkeys(_IDENTITY, "VARCHAR") | dict.fromkeys(cells, "VARCHAR"))
+        source = self._reader(paths, dict.fromkeys(_IDENTITY, "VARCHAR") | dict.fromkeys(cells, "VARCHAR"), separator=self.census.separator)
         db.execute(f"CREATE TABLE part AS SELECT k.area_no, k.twin, k.geoid, s.cifsn, {', '.join('s.' + c for c in cells)} "
                    f"FROM {source} s JOIN keep k USING (stusab, logrecno)")
         same = f"hash({', '.join('s.' + c for c in cells)}) = hash({', '.join('n.' + c for c in cells)})"
@@ -348,6 +455,8 @@ class DecennialAreasConnector(BaseConnector):
         if found[0] != found[1] or found[1] != found[2] or not found[0] or found[3] or found[4]:
             raise DamagedFileError(f"part {part}: {found[0]} lines, {found[1]} of listed areas, {found[2]} different, {found[3]} from another part, "
                                    f"{found[4]} areas whose figures differ between the nation and a state")
+        if found[0] != self._lines.get(part, found[0]):
+            raise DamagedFileError(f"part {part}: {found[0]} lines, but the packing lists promise {self._lines[part]}")
         if totals:
             wrong = db.execute(f"SELECT {', '.join(totals)} FROM part p JOIN keep k USING (area_no)").fetchone()
             assert wrong is not None
@@ -355,7 +464,7 @@ class DecennialAreasConnector(BaseConnector):
                 names = [t.table_id for t in group if t.total]
                 raise DamagedFileError(f"part {part}: the first figure is not the area's printed total: {dict(zip(names, wrong, strict=True))}")
         # Read the files a second time, as numbers: the rows above go to the database as text, so the proof does not repeat their path.
-        numbers = self._reader(paths, dict.fromkeys(_IDENTITY, "VARCHAR") | dict.fromkeys(cells, "DOUBLE"), ", nullstr = '.'")
+        numbers = self._reader(paths, dict.fromkeys(_IDENTITY, "VARCHAR") | dict.fromkeys(cells, "DOUBLE"), ", nullstr = '.'", self.census.separator)
         sums = ", ".join(f"sum(hash(k.geoid, {', '.join('s.' + c for c in table.columns)}))" for table in group)
         row = db.execute(f"SELECT count(*), {sums} FROM {numbers} s JOIN keep k USING (stusab, logrecno) WHERE k.twin IS NULL").fetchone()
         assert row is not None
@@ -384,8 +493,8 @@ class DecennialAreasConnector(BaseConnector):
         conn.execute(
             "INSERT INTO fact.decennial_table (table_key, census_year, product, table_id, title, universe, file_part, field_count, area_count, source_digest, "
             "source_artifact_id) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-            (table.key, self.year, PRODUCT, table.table_id, table.title, table.universe, table.part, len(table.fields), proof[0], self._digest,
-             self._kept["tables"]["artifact_id"]))
+            (table.key, self.year, self.census.product, table.table_id, table.title, table.universe, table.part, len(table.fields), proof[0], self._digest,
+             self._kept[self.census.lists[-1]]["artifact_id"]))
         with conn.cursor() as cur:
             cur.executemany("INSERT INTO fact.decennial_field (table_key, position, field_id, label) VALUES (%s, %s, %s, %s)",
                             [(table.key, n, field, label) for n, (field, label) in enumerate(table.fields, 1)])

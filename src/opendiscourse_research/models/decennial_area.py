@@ -26,7 +26,7 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import UUID as PostgreSQLUUID
 from sqlmodel import SQLModel
 
-#: The publisher's area list (2020 geographic header), column for column, in lower case; names from Census's own SAS program.
+#: The publisher's area list (geographic header of 2020), column for column, in lower case; names from Census's own SAS program.
 _COLUMNS = """
     fileid stusab sumlev geovar geocomp chariter cifsn logrecno geoid geocode region division state statens county countycc countyns
     cousub cousubcc cousubns submcd submcdcc submcdns estatefp estatecc estatens concit concitcc concitns place placecc placens tract blkgrp
@@ -35,7 +35,10 @@ _COLUMNS = """
     sldl26 sldl28 vtd vtdi zcta sdelm sdsec sduni puma arealand areawatr basename name funcstat gcuni pop100 hu100 intptlat intptlon lsadc
     partflag uga
 """
-AREA_COLUMNS = _COLUMNS.split()
+AREA_COLUMNS_2020 = _COLUMNS.split()
+#: What only the area list of 2010 has: size classes, the number of a tribal subdivision, and the districts in force then.
+_ONLY_2010 = ["countysc", "cousubsc", "placesc", "concitsc", "aitsce", "cbsasc", "nectasc", "aianhhsc", "csasc", "cnectasc", "cd111", "sldu10", "sldl10"]
+AREA_COLUMNS = [*AREA_COLUMNS_2020, *_ONLY_2010]
 #: Columns that are numbers; every other one is a code or a name. Land and water are square metres.
 AREA_NUMBERS = {"logrecno": "integer", "arealand": "bigint", "areawatr": "bigint", "pop100": "integer", "hu100": "integer",
                 "intptlat": "numeric", "intptlon": "numeric"}

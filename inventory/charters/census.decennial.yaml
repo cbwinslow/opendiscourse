@@ -35,11 +35,13 @@ measured:                # from the kept 2020 national file and its table list, 
 census_2010:             # Summary File 1, examined 2026-12-24 on Vermont (28 MB zipped, 358 MB unpacked, 38,692 areas)
   files: "https://www2.census.gov/census_2010/04-Summary_File_1/<State>/<st>2010.sf1.zip, one per state, and National/us2010.sf1.zip"
   layout: 47 parts with commas instead of bars; the area list is fixed width, positions in chapter 2 of Census's sf1.pdf
-  tables: "333 in Census's API list, with labels (https://api.census.gov/data/2010/dec/sf1/variables.json); each zip has a packing list with the part and size of every table and the lines of every file"
+  tables: "331, with labels in Census's API list (https://api.census.gov/data/2010/dec/sf1/variables.json; two more there, PCT23 and PCT24, are not in the files); each zip has a packing list with the part and size of every table and the lines of every file"
   differs_from_2020:
-    - the area list has no GEOID; it has to be put together from the level and its codes, and tested against the API's GEO_ID
+    - the area list has no GEOID; it is put together from the level and its codes (inventory/census_2010.yaml); all of about 42,000 GEO_IDs the API gave for 25 levels were equal
     - size classes, extra school and legislative district years, and no names for areas inside a place
-  not_examined: how the national and state files overlap, and the markers for a missing figure
+    - blocks are level 101, not 100
+  repeated_areas: Vermont shares 1,014 areas with the national file, described alike
+  empty_columns: urban areas are blank in these files; a later Urban_Rural_Update folder has them (not loaded)
 layout_options:          # decided in docs/adr/0012-decennial-census-in-table-rows.md: the first one
   - one row per area and table with a list of numbers, compressed (as fact.acs_area_value does). Chosen; same queries as the survey tables, but blocks mean very many rows.
   - one row per area and segment, all its figures in one list. Far fewer rows; a reader has to find the position of a table in the list.
