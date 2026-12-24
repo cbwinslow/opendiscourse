@@ -1,5 +1,9 @@
 # Project state and handoff
 
+**Moves between counties (2026-12-24).** `load-statistics county_migration` loads the IRS county-to-county flows 1991-2024 in both directions (migration `d1a6c3f8b249`).
+All 34 years were read, and seven, one per file form, loaded on a trial database with every value equal. Inflow and outflow files agree on returns and people except in 95 pairs
+of 2015. A few printed state codes of 1994 and 2002 are misprints and are replaced by the state the file covers.
+
 **Jobs and wages, more FRED series, daily checks (2026-12-24).** `load-statistics jobs_and_wages` loads the BLS census of jobs and wages 1990-2025 for every area and industry
 (migration `c9f4a1e7b538`, compressed, in bulk through DuckDB). 78 national FRED series were added. `check-data` runs in the daily monitor and, with the slow checks, every Sunday
 (`od-check-data.timer`). A bill whose GovInfo record lacks its number is now read from its package name, which stopped the 108th Congress.

@@ -222,6 +222,15 @@ products:
     years: [2026]                 # current lists
     folders:
       - files: [area/area_titles.csv, industry/industry_titles.csv, agglevel/agglevel_titles.csv, ownership/ownership_titles.csv, size/size_titles.csv]
+  county_migration:
+    dataset: irs.migration
+    title: Tax returns that moved from county to county, by pair of years; the year is the second one
+    host: "https://www.irs.gov/pub/irs-soi/"
+    years: {from: 1991, to: 2024}
+    folders:
+      - {to: 2004, files: ["{before}to{year}countymigration.zip"]}
+      - {from: 2005, to: 2011, files: ["county{bb}{yy}.zip"]}
+      - {from: 2012, files: ["countyinflow{bb}{yy}.csv", "countyoutflow{bb}{yy}.csv"]}
   house_prices:
     dataset: fhfa.house_price_index
     title: House price index by census tract, ZIP area, county, metro area and state

@@ -1,0 +1,28 @@
+dataset: irs.migration
+audited_on: '2026-12-24'
+origin: https://www.irs.gov/pub/irs-soi/
+capture:
+  whole_record: null
+  notes: The archives and CSV files are kept unchanged with checksums; every row names its file and line.
+fields:
+- name: state and county codes of both places
+  status: typed
+  where: fact.county_migration (state_fips, county_fips, other_state_fips, other_county_fips)
+- name: abbreviation and name of the other place, or of the total
+  status: typed
+  where: fact.county_migration (postal, name)
+- name: number of returns, number of exemptions (individuals), aggregate adjusted gross income in thousands
+  status: typed
+  where: fact.county_migration (returns, people, income_thousands); a withheld figure (-1 or d) is NULL with withheld = true
+- name: median adjusted gross income
+  status: typed
+  where: fact.county_migration.median_income (2005-2008, and the national rows of 1999-2002); the printed 1 means over 100,000 dollars
+- name: percentages in the text reports of 1991 and 1992
+  status: not_stored
+  reason: Each is a count divided by the county's total, and both are stored
+- name: workbooks and CSV copies in the 2005-2011 archives
+  status: not_stored
+  reason: The national text file of the same archive is read; the copies stay in the kept archive and have not been compared with it
+- name: separate state-to-state files, and the gross migration files by age and income
+  status: not_stored
+  reason: Not downloaded or loaded yet; the county files hold each state's totals from 1995-1996

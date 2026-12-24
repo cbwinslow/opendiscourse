@@ -10,6 +10,7 @@ from collections.abc import Iterator
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     Column,
     Date,
@@ -376,4 +377,24 @@ fact_jobs_and_wages_code = _statistics(
     Column("code", Text, nullable=False),
     Column("title", Text, nullable=False),
     PrimaryKeyConstraint("kind", "code"),
+)
+
+#: IRS: tax returns that changed county between two filing years; ``year`` is the second. ``other_*`` is where they came from
+#: (``direction`` in) or went to (out): a county, or a group of places whose codes the dataset guide lists.
+#: ``part`` is 2 for the second of two different lines the IRS printed for one county and group (2012 and 2013).
+fact_county_migration = _statistics(
+    "county_migration",
+    Column("year", SmallInteger, nullable=False),
+    Column("direction", Text, nullable=False),
+    *(Column(name, Text, nullable=False) for name in ("state_fips", "county_fips", "other_state_fips", "other_county_fips")),
+    Column("part", SmallInteger, nullable=False),
+    Column("withheld", Boolean, nullable=False),
+    Column("postal", Text, nullable=False),
+    Column("name", Text, nullable=False),
+    Column("returns", Integer),
+    Column("people", Integer),
+    Column("income_thousands", BigInteger),
+    Column("median_income", Integer),
+    PrimaryKeyConstraint("state_fips", "county_fips", "year", "direction", "other_state_fips", "other_county_fips", "part"),
+    CheckConstraint("direction IN ('in', 'out')", name="county_migration_direction_check"),
 )

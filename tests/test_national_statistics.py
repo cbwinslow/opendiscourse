@@ -20,7 +20,8 @@ import openpyxl
 from opendiscourse_research.catalog import sync_inventory
 from opendiscourse_research.config import settings
 from opendiscourse_research.db import connect
-from opendiscourse_research.files import DamagedFileError, checksum
+from opendiscourse_research.files import DamagedFileError, Member, checksum
+from opendiscourse_research.ingestion import county_migration as migration
 from opendiscourse_research.ingestion import jobs_and_wages as jobs
 from opendiscourse_research.ingestion import national_statistics as ns
 from opendiscourse_research.ingestion.census_files import STATE_FIPS, products
@@ -446,3 +447,100 @@ def test_a_damaged_jobs_file_leaves_the_loaded_year(keep: Keep, text: str, messa
 def test_job_codes_keep_their_printed_form(tmp_path: Path) -> None:
     path = written(tmp_path, "industry_titles.csv", '"industry_code","industry_title"\n"31-33","NAICS 31-33 Manufacturing"\n')
     assert rows("jobs_and_wages_codes", path, "industry_titles.csv", 2026) == [("jobs_and_wages_code", {"kind": "industry", "code": "31-33", "title": "NAICS 31-33 Manufacturing"})]
+
+
+REPORT = """01 001   Autauga Total Migration  Al       40              100
+  01 101 Montgomery               Al        30  75.00        70  70.00
+  57 001 Foreign / Overseas       FR         d      d         d      d
+   Same State                               10  25.00        30  30.00
+      01 001   County Non-Migrants       10785            26703
+48 269   King Total Migration Flo Tx         8               21
+   All Migration Flows                       8-800.00        21*******
+      48 269   County Non-Migrants          -1               -1
+"""
+MOVES_HEAD = "\ufeffy2_statefips,y2_countyfips,y1_statefips,y1_countyfips,y1_state,y1_countyname,n1,n2,agi\n"
+
+
+def test_migration_reports_get_the_codes_of_later_years(tmp_path: Path) -> None:
+    archive = tmp_path / "1990to1991countymigration.zip"
+    with ZipFile(archive, "w") as made:
+        made.writestr("1990to1991CountyMigration/1990to1991CountyMigrationInflow/C9091ali.txt", REPORT)
+    found = [row for _, row in rows("county_migration", archive, archive.name, 1991)]
+    assert [(r["county_fips"], r["other_state_fips"] + r["other_county_fips"], r["returns"], r["withheld"]) for r in found] == [
+        ("001", "00001", 40, False), ("001", "01101", 30, False), ("001", "57001", None, True), ("001", "63010", 10, False), ("001", "63050", 10785, False),
+        ("269", "00001", 8, False), ("269", "63030", 8, False), ("269", "63050", None, True)]
+    assert {r["direction"] for r in found} == {"in"}
+
+
+def test_migration_report_that_does_not_add_up_stops(tmp_path: Path) -> None:
+    text = REPORT.replace("  57 001 Foreign / Overseas       FR         d      d         d      d\n", "").replace("30  75.00", "29  75.00")
+    path = written(tmp_path, "report.txt", text)
+    with pytest.raises(DamagedFileError, match=r"Autauga Total Migration differ from its total by \(1, 0\)"):
+        list(migration._printed(Member(path, "C9091ali.txt", None), 1991, "in"))
+
+
+def test_migration_national_text_keeps_median_income_and_withheld_flows(tmp_path: Path) -> None:
+    text = "01 001 96 000 AL Autauga County Tot Mig-US & For           1844        4662       77171    24833\n01 001 57 009 FR Foreign - Other flows                    -1          -1          -1       -1\n"
+    path = written(tmp_path, "countyout0506.dat", text)
+    first, second = (row for _, row in rows("county_migration", path, "countyout0506.dat", 2006))
+    assert (first["direction"], first["name"], first["people"], first["income_thousands"], first["median_income"]) == ("out", "Autauga County Tot Mig-US & For", 4662, 77171, 24833)
+    assert (second["withheld"], second["returns"], second["income_thousands"], second["median_income"]) == (True, None, None, None)
+
+
+def test_two_different_lines_for_one_group_are_both_kept(tmp_path: Path) -> None:
+    path = tmp_path / "countyinflow1112.csv"
+    line = "53,033,57,009,FR,Foreign - Other flows,"
+    path.write_text(MOVES_HEAD + line + "33,100,756\n" + line + "11,26,893\n" + line + "11,26,893\n", encoding="utf-8")
+    assert [(row["part"], row["returns"]) for _, row in rows("county_migration", path, path.name, 2012)] == [(1, 33), (2, 11), (2, 11)]
+
+
+class _Book:
+    """A workbook as ``xlrd`` shows it."""
+
+    def __init__(self, lines: list[list[Any]]) -> None:
+        self.lines, self.nrows = lines, len(lines)
+
+    def sheets(self) -> list[_Book]:
+        return [self]
+
+    def row_values(self, number: int) -> list[Any]:
+        return self.lines[number]
+
+
+def test_a_workbook_covers_one_state_whatever_a_misprint_says(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import xlrd
+
+    title = ["FIPS Code", "", "", "", "", "and county by county detail", "", "", "income"]
+    flows = [["39", "000", "96", "000", "OH", "Total Mig - US & For", 9.0, 20.0, 5.0], ["39", "001", "39", "003", "OH", "Allen", "r   7", 9.0, -3.0]]
+    misprint = [" ", "000", "97", "000", "OH", "Total Mig - US", 8.0, 19.0, 4.0]
+    path = written(tmp_path, "co102oho.xls", "not opened")
+    monkeypatch.setattr(xlrd, "open_workbook", lambda file_contents: _Book([title, misprint, *flows]))
+    found = [row for _, (_, row) in migration.read_migration(Member(path, "co102oho.xls", None), 2002)]
+    assert [(row[1], row[2], row[9:12]) for row in found] == [("out", "39", ("Total Mig - US", 8, 19)), ("out", "39", ("Total Mig - US & For", 9, 20)), ("out", "39", ("Allen", 7, 9))]
+    monkeypatch.setattr(xlrd, "open_workbook", lambda file_contents: _Book(flows * 3 + [[str(n), *flows[0][1:]] for n in range(10, 17)]))
+    with pytest.raises(DamagedFileError, match="one state expected"):
+        list(migration.read_migration(Member(path, "co102oho.xls", None), 2002))
+
+
+def test_migration_reads_each_archive_once() -> None:
+    kept = ["1992to1993CountyMigration/x/C9293Ali.xls", "countyin0506.dat", "ci0708us.dat", "countyinflow1112.csv", "countyoutflow2324.csv"]
+    left = ["co0506ALi.xls", "countyinflow0809.csv", "countyinflow1011.csv", "county_migration0506.txt", "stateinflow2324.csv"]
+    assert [name for name in kept + left if migration.migration_file(name)] == kept
+
+
+@pytest.mark.db
+def test_migration_loads_and_a_missing_state_leaves_it(keep: Keep) -> None:
+    states = sorted(STATE_FIPS)
+
+    def files(names: list[str]) -> None:
+        for direction in ("in", "out"):
+            own, other = ("y2", "y1") if direction == "in" else ("y1", "y2")
+            head = MOVES_HEAD.lstrip("\ufeff").replace("y2", "own").replace("y1", "other").replace("own", own).replace("other", other)
+            keep("county_migration", 2024, f"county{direction}flow2324.csv", head + "".join(f"{s},001,97,000,XX,Total,20,40,-5\n" for s in names))
+
+    files(states)
+    assert load("county_migration", 2024)["rows"] == {"county_migration": 102}
+    files(states[1:])
+    with pytest.raises(Exception, match="1 states missing: 01"):
+        load("county_migration", 2024)
+    assert query("SELECT count(*), min(income_thousands) FROM fact.county_migration") == [(102, -5)]

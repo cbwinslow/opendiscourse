@@ -38,6 +38,7 @@ search, or export code. Wrap behind provenance.
 | USAspending, SAM.gov, Federal Register, Regulations.gov, eCFR, CourtListener | Candidates, gate `later`: use the publisher's own bulk files or API; not scheduled |
 | House Clerk and Senate eFD financial disclosures | Official sources are canonical; store disclosed ranges, never a midpoint. House trades link by seat and dated terms (approved 2026-12-22); Senate not started |
 | `pdfplumber` | ADOPTED for House trade reports: pure Python, found 354 of 354 trades in 27 sample reports; `pypdf` found 328 |
+| `xlrd` 2 | ADOPTED for old `.xls` workbooks (IRS migration 1993-2004): BSD licence, pure Python, reads only `.xls`; `openpyxl` cannot open that format |
 | `congress-trading-pipeline`, PoliTracker, Quantgress, `us-congress-stock-transactions-retrieval`, `pyCFR` | EVALUATE when the source's story starts; keep what is maintained and correct (ADR-0004) |
 | Pandera | Adopt when the first loader needs frame validation before promotion |
 | Parquet/DuckDB "normalized lake" | Benchmark story planned (size); if it wins, a derived rebuildable layer, never the authority (ADR-0004) |

@@ -713,6 +713,15 @@ providers:
           Nonprofits/NGOs resolve strictly by official 9-digit EIN into
           core.organization + core.organization_identifier (namespace='ein').
           Never name-matches NGO officers or directors to core.person.
+      - id: irs.migration
+        title: IRS Statistics of Income county-to-county migration
+        access: Public unauthenticated IRS files (https://www.irs.gov/pub/irs-soi/), one set per pair of filing years
+        client: httpx; xlrd for the workbooks of 1993-2004
+        grain: county x other county or group x direction x pair of years
+        identifiers: [state_fips, county_fips, year]
+        cadence: annual
+        priority: 2
+        notes: Loaded by `research-db load-statistics county_migration` into `fact.county_migration`; the separate state files and the files by age and income are not loaded yet.
       - id: irs.soi_congressional
         title: IRS Statistics of Income congressional-district tax statistics
         access: Public unauthenticated IRS CSV and documentation guide (https://www.irs.gov/pub/irs-soi/{yy}incd.csv)

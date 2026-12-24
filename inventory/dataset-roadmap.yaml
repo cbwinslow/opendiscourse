@@ -340,13 +340,15 @@ datasets:
     verified: false
     notes: Postal ZIP, labelled approximation.
   - id: irs.migration
+    existing: irs.migration
     priority: P1
     stage: 7
     native: [county, state]
     rule: context_only
     gate: slice_proven
-    status: planned
-    verified: false
+    status: loading
+    verified: true
+    connector: ingestion/county_migration.py (county files 1991-2024; state files not loaded)
   - id: census.lehd_lodes
     priority: P1
     stage: 8

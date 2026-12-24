@@ -26,7 +26,7 @@ One guide per subject: what a row is, how to load and join it, its traps and gap
 | Guide | About |
 |---|---|
 | [Districts](districts.md) | Maps since 1789, and people, jobs and taxes by district |
-| [National statistics for places](national-statistics.md) | Poverty, health insurance, building permits, house prices, regional economy, government finances, population by age, voting survey, jobs and wages |
+| [National statistics for places](national-statistics.md) | Poverty, health insurance, building permits, house prices, regional economy, government finances, population by age, voting survey, jobs and wages, moves between counties |
 | [Economic series and businesses](economy.md) | FRED and BLS series, businesses by county |
 | [Census area tables](census.acs_5_bulk.md) | Every Census survey table for every published area |
 | [Census survey records](census.acs_housing_archive.md) | One row per surveyed home or person |

@@ -27,7 +27,7 @@ official government files (anything else is written up as a question); every loa
 - [x] 6. A guide for every loaded dataset, and an index page that links them. *Ten guides added; example queries were run live. Three small sources have none yet.*
 - [ ] 7. Donors page reads PostgreSQL and shows totals with and without memo rows (switch on after the full load).
 - [ ] 8. Loaders onto `files.py`, one at a time.
-- [ ] 9. New official sources, by value: county jobs and pay (QCEW, *written*), IRS county income and migration, school districts, FEC official election results.
+- [ ] 9. New official sources, by value: county jobs and pay (QCEW, *written*), IRS migration (*written*), IRS county income, school districts, FEC official election results.
 - [ ] 9b. Unemployment by state and county (BLS LAUS): only five national series are held, although the build list said "state".
 - [ ] 10. After the restore test passes: record the three results and drop `stage.acs_pums_record` (approved 2026-12-23).
 
@@ -42,6 +42,8 @@ official government files (anything else is written up as a question); every loa
 | Use the ages the 2000-2010 population files add up to, not those of the layout document | With the document's ages no county adds up | `age_group` keeps the printed code |
 | Leave seven FRED series out | Three are copyrighted; four come from the World Bank or OECD, which are not U.S. government sources | Add them to `inventory/core_fred_series.yaml` |
 | Load yearly jobs and wages before the quarterly files | A quarter of the rows, and they answer most questions | Add a product for the quarterly files |
+| Replace wrong state codes in a few IRS migration rows of 1994 and 2002 | Each file covers one state; the other rows name it, and more than five such rows stop the load | The files are kept |
+| Keep both of two different lines the IRS printed for one county and group | Neither replaces the other (`part` = 1 and 2) | Filter `part = 1` |
 
 ## Questions for the operator
 
