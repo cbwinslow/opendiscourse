@@ -641,8 +641,8 @@ providers:
         cadence: daily
         priority: 3
         notes: >-
-          Zero-auth municipal legislation pilot proving the local government layer
-          in core.jurisdiction and core.bill. Primary sponsor is a last-name string
+          Every bill and local law since 1998 (11,622 on 2026-12-24), into core.jurisdiction
+          and core.bill, checked against the count the city publishes. Primary sponsor is a last-name string
           only and is preserved in metadata without person_id name-matching.
   - id: senate_lda
     name: U.S. Senate Office of Public Records (LDA)

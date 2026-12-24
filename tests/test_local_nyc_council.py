@@ -12,7 +12,7 @@ from db_cluster import cloned_database
 from opendiscourse_research.catalog import sync_inventory
 from opendiscourse_research.config import settings
 from opendiscourse_research.db import connect
-from opendiscourse_research.ingestion.connector import run_connector
+from opendiscourse_research.ingestion.connector import ConnectorContext, run_connector
 from opendiscourse_research.ingestion.local_nyc_council import (
     NYC_JURISDICTION_CODE,
     NYC_JURISDICTION_OCD,
@@ -55,8 +55,9 @@ SAMPLE_BYTES = json.dumps(SAMPLE_ROWS).encode("utf-8")
 
 
 class _FakeNycClient:
-    def __init__(self, payload: bytes) -> None:
+    def __init__(self, payload: bytes, published: int = 2) -> None:
         self._payload = payload
+        self.published = published
 
     def build_url(self, *, limit: int = 200, offset: int = 0) -> str:
         return f"https://data.cityofnewyork.us/resource/6ctv-n46c.json?$limit={limit}&$offset={offset}"
@@ -66,6 +67,9 @@ class _FakeNycClient:
 
     def fetch_legislation_json(self, *, limit: int = 200, offset: int = 0) -> tuple[str, bytes]:
         return self.build_url(limit=limit, offset=offset), self._payload
+
+    def count(self) -> int:
+        return self.published
 
     def close(self) -> None:
         pass
@@ -100,7 +104,26 @@ def test_connector_refuses_invalid_bounds() -> None:
     with pytest.raises(ValueError, match="limit must be between"):
         NycCouncilConnector(limit=0)
     with pytest.raises(ValueError, match="limit must be between"):
-        NycCouncilConnector(limit=5001)
+        NycCouncilConnector(limit=50_001)
+
+
+def _checked(payload: bytes, published: int, **options: int) -> None:
+    connector = NycCouncilConnector(client=_FakeNycClient(payload, published), **options)  # type: ignore[arg-type]
+    context = connector.extract(ConnectorContext(source_id="local.nyc_council"))
+    connector.validate(connector.stage(context))
+
+
+def test_a_full_load_must_hold_every_published_bill() -> None:
+    _checked(SAMPLE_BYTES, 2)
+    with pytest.raises(ValueError, match="2 of the 3 bills"):
+        _checked(SAMPLE_BYTES, 3)
+    _checked(SAMPLE_BYTES, 3, limit=2)
+
+
+def test_bills_that_would_overwrite_each_other_are_refused() -> None:
+    twice = json.dumps([SAMPLE_ROWS[0], {**SAMPLE_ROWS[0], "matter_id": "1"}]).encode()
+    with pytest.raises(ValueError, match="share a year and file number"):
+        _checked(twice, 2)
 
 
 @pytest.fixture(scope="module")

@@ -1,0 +1,25 @@
+# Planning only (2026-12-24): no loader is written. Layout and order follow docs/superpowers/specs/2026-12-23-census-overhaul-design.md.
+source_id: census.decennial
+status: planned
+coverage:
+  vintages: [2000, 2010, 2020]
+  publisher_limits: >-
+    unverified. The 2020 national file has 603,898 areas but no tracts, block groups or blocks; those are in the 52 state files.
+    Held today: two numbers (P1, H1) for states and counties of 2020. 2000 and 2010 are not held.
+grain: one table for one area and census year
+keys: {person: "", organisation: "", geography: "GEOID, with summary level and geographic component", time: census year, legislation: ""}
+entities: [area, table, cell]
+size_estimate_gb: null   # 2020 DHC is 13.5 GB zipped in 53 files (measured 2026-12-24). 2010 SF1, 2000 and PL 94-171 are not measured: the server answered 429.
+licence_terms: "unverified"
+storage_tier: hot
+ingest: {connector: "to be written on BaseConnector, like acs_areas.py", endpoint: "https://www2.census.gov/programs-surveys/decennial/", resume: "by file", retry: "slow: the server refuses quick listings (429)"}
+refresh: {cadence: "every ten years; corrections are possible", freshness_check: "file dates in the folder"}
+verification:
+  - 331,449,281 people in the 50 states and DC in 2020
+  - counties, tracts and blocks of a state add up to the state
+  - every table of the published matrix is held for every area
+reporting_uses: [exact counts for small areas, district populations, change since 2000]
+risks:
+  - National and state files overlap; the repeated areas must be proven equal before one copy is left out.
+  - Rows for parts of an area (urban, rural, in a metro area) must not be typed as whole areas, as they are in core.geography today.
+  - Blocks make up most of the rows; measure the size on a trial before loading.

@@ -15,7 +15,7 @@ class NycOpenDataClient:
         self,
         *,
         base_url: str = DEFAULT_BASE_URL,
-        timeout: float = 30.0,
+        timeout: float = 120.0,
         client: httpx.Client | None = None,
     ) -> None:
         self.base_url = base_url
@@ -44,6 +44,12 @@ class NycOpenDataClient:
         response = self._client.get(url)
         response.raise_for_status()
         return url, response.content
+
+    def count(self) -> int:
+        """How many bills and local laws the city publishes now."""
+        response = self._client.get(f"{self.base_url}?$select=count(*)")
+        response.raise_for_status()
+        return int(response.json()[0]["count"])
 
     def close(self) -> None:
         if self._owns_client:

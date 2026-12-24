@@ -32,7 +32,7 @@ SOURCE_ID = "local.nyc_council"
 NYC_JURISDICTION_OCD = "ocd-jurisdiction/country:us/state:ny/place:new_york/government"
 NYC_JURISDICTION_CODE = "ny_nyc"
 CAPACITY_RESERVE_BYTES = 1 * GiB
-MAX_PILOT_LIMIT = 5000
+MAX_LIMIT = 50_000  # the most rows the publisher returns at once
 _FILE_NUM_RE = re.compile(r"^\s*([A-Za-z][A-Za-z0-9.\- ]*?)\s+([0-9][A-Za-z0-9\-]*)\s*$")
 _YEAR_RE = re.compile(r"(19|20)\d{2}")
 
@@ -132,16 +132,18 @@ class NycCouncilConnector:
     def __init__(
         self,
         *,
-        limit: int = 200,
+        limit: int | None = None,
         offset: int = 0,
         client: NycOpenDataClient | None = None,
         retain_dir: Path | None = None,
     ) -> None:
-        if limit < 1 or limit > MAX_PILOT_LIMIT:
-            raise ValueError(f"limit must be between 1 and {MAX_PILOT_LIMIT}, got {limit}")
+        """Load every bill; ``limit`` is only for trying the loader on a few."""
+        if limit is not None and not 1 <= limit <= MAX_LIMIT:
+            raise ValueError(f"limit must be between 1 and {MAX_LIMIT}, got {limit}")
         if offset < 0:
             raise ValueError(f"offset must be >= 0, got {offset}")
-        self.limit = limit
+        self.everything = limit is None
+        self.limit = limit or MAX_LIMIT
         self.offset = offset
         self._client = client or NycOpenDataClient()
         self._owns_client = client is None
@@ -151,6 +153,7 @@ class NycCouncilConnector:
         self._checksum = ""
         self._artifact_id = ""
         self._records: list[NycBillRecord] = []
+        self._published: int | None = None
         self._run: IngestionRun | None = None
         self.result: dict[str, Any] = {}
 
@@ -182,6 +185,8 @@ class NycCouncilConnector:
 
     def extract(self, ctx: ConnectorContext) -> ConnectorContext:
         try:
+            if self.everything:
+                self._published = self._client.count()
             self._url, self._content = self._client.fetch_legislation_json(
                 limit=self.limit, offset=self.offset
             )
@@ -222,6 +227,11 @@ class NycCouncilConnector:
     def validate(self, ctx: ConnectorContext) -> ConnectorContext:
         if not self._records:
             raise ValueError("NYC Open Data returned zero legislation records")
+        if self._published is not None and len(self._records) < self._published:
+            raise ValueError(f"received {len(self._records)} of the {self._published} bills the city publishes")
+        keys = {(record.legislative_session, record.bill_type, record.bill_number) for record in self._records}
+        if len(keys) != len(self._records):  # one would overwrite the other
+            raise ValueError(f"{len(self._records) - len(keys)} bills share a year and file number with another")
         return ctx
 
     def publish(self, ctx: ConnectorContext) -> ConnectorContext:

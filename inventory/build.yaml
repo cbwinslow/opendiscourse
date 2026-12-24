@@ -22,6 +22,7 @@ steps:
   - {id: laws, title: Public laws, group: congress, profile: standard, run: "backfill-govinfo-collection --collection PLAW --from-year {n} --to-year {n}", each: {from: this_year, to: 1995}, refresh_days: 7, gb: 1, hours: 2}
   - {id: committee-reports, title: Committee reports, group: congress, profile: standard, run: "backfill-govinfo-collection --collection CRPT --from-year {n} --to-year {n}", each: {from: this_year, to: 1995}, refresh_days: 7, gb: 3, hours: 7.5}
   - {id: congressional-documents, title: House and Senate documents, group: congress, profile: standard, run: "backfill-govinfo-collection --collection CDOC --from-year {n} --to-year {n}", each: {from: this_year, to: 1995}, refresh_days: 7, gb: 1, hours: 1.5}
+  - {id: nyc-laws, title: "New York City Council bills and local laws since 1998", group: congress, profile: standard, run: load-local-nyc, refresh_days: 30, gb: 0.1}
   - {id: historical-district-maps, title: "District maps for every Congress, 1789-2024", group: geography, profile: standard, run: load-historical-districts, gb: 6}
   - {id: core-maps, title: "State, county, metro and ZIP-area maps, 2016-2025", group: geography, profile: standard, run: "load-boundaries --package core --year {n}", each: {from: 2025, to: 2016}, gb: 25}
   - {id: district-crosswalk, title: How old and new districts overlap, group: geography, profile: standard, needs: [district-maps], run: load-district-crosswalk, gb: 1}
@@ -89,5 +90,5 @@ not_included:
   - Senate stock trades and the scanned paper forms of House members - not read yet
   - The full set of Census survey tables for 2009-2020 (the chosen 65 load) - an older file format without a reader yet
   - State legislatures (OpenStates) - restored from a monthly database dump, see docs/runbook.md
-  - The text of court opinions, Supreme Court cases and New York City laws - small samples only
+  - The text of court opinions and Supreme Court cases - small samples only
   - 2020 census block-level tables (DHC) - still need the separate ingest dhc-bulk commands

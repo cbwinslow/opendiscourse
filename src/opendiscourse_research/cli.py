@@ -2030,21 +2030,10 @@ def load_house_fd_command(
 
 @app.command("load-local-nyc")
 def load_local_nyc_command(
-    limit: int = typer.Option(
-        200,
-        "--limit",
-        min=1,
-        max=5000,
-        help="Maximum number of recent NYC Council bills/local laws to fetch.",
-    ),
-    offset: int = typer.Option(
-        0,
-        "--offset",
-        min=0,
-        help="Pagination offset into NYC Open Data dataset 6ctv-n46c.",
-    ),
+    limit: int | None = typer.Option(None, "--limit", min=1, max=50_000, help="Fetch only the newest N bills, to try the loader."),
+    offset: int = typer.Option(0, "--offset", min=0, help="Skip this many bills; only with --limit."),
 ) -> None:
-    """Download NYC City Council bills and local laws from NYC Open Data (zero-auth local pilot)."""
+    """Download every New York City Council bill and local law since 1998 (11,622 in 2026-12, about 11 MB)."""
     connector = NycCouncilConnector(limit=limit, offset=offset)
     try:
         run_connector(connector)
