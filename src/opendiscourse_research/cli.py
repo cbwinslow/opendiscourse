@@ -36,6 +36,7 @@ from .catalog import seed_federal_organizations, sync_inventory, validate_invent
 from .census_files_cli import (
     download_census,
     load_area_tables,
+    load_decennial,
     load_housing_survey,
     load_survey_records,
     load_test_counties,
@@ -192,6 +193,7 @@ app.command("download-census")(download_census)
 app.command("load-survey-records")(load_survey_records)
 app.command("load-housing-survey")(load_housing_survey)
 app.command("load-area-tables")(load_area_tables)
+app.command("load-decennial")(load_decennial)
 app.command("load-statistics")(load_statistics)
 app.command("load-test-counties")(load_test_counties)
 # Compatibility entry point for earlier scripts. The normal operator surface is

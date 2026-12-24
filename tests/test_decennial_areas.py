@@ -1,0 +1,224 @@
+"""The decennial census: figures kept exactly, table boundaries proved, one copy of repeated areas, safe reruns."""
+
+from __future__ import annotations
+
+import os
+import shutil
+import zipfile
+from collections.abc import Iterator
+from hashlib import sha256
+from pathlib import Path
+
+import pytest
+from db_cluster import cloned_database
+
+pytest.importorskip("duckdb", reason="needs the ingest extra")
+pytest.importorskip("openpyxl", reason="needs the ingest extra")
+import openpyxl
+
+from opendiscourse_research.artifact_storage import retained_path
+from opendiscourse_research.catalog import sync_inventory
+from opendiscourse_research.config import settings
+from opendiscourse_research.db import connect
+from opendiscourse_research.files import DamagedFileError
+from opendiscourse_research.ingestion import decennial_areas as da
+from opendiscourse_research.ingestion.census_files import products
+from opendiscourse_research.ingestion.connector import run_connector
+from opendiscourse_research.models.decennial_area import AREA_COLUMNS
+from opendiscourse_research.repositories import compression
+from opendiscourse_research.repositories.legislation import register_artifact
+
+# (table, universe, title, part, order, names, labels)
+TABLES = [
+    ("H1", "Housing units", "HOUSING UNITS [1]", 1, 1, ["H0010001"], ["Total:"]),
+    ("P1", "Total population", "TOTAL POPULATION [1]", 1, 2, ["P0010001"], ["Total"]),
+    ("P12AA", "Total population", "SEX [3]", 1, 3, ["P012AA01", "P012AA02", "P012AA03"], ["Total:", "Male:", "Female:"]),
+    ("P13", "Total population", "MEDIAN AGE [2]", 2, 1, ["P0130001", "P0130002"], ["Both sexes", "Male"]),
+]
+US = [("0000001", "0100000US", "010", "United States", 30, 12), ("0000002", "0400000US50", "040", "Vermont", 20, 7), ("0000003", "0500000US50001", "050", "Doña County", 20, 7)]
+VT = [("0000001", "0400000US50", "040", "Vermont", 20, 7), ("0000002", "0500000US50001", "050", "Doña County", 20, 7), ("0000003", "1000000US500010001001000", "100", "Block 1000", 5, 0)]
+#: Part 1 is H1, P1, P12AA; part 2 has no block, as in the real file.
+PARTS = {
+    ("us", 1): ["12|30|30|14|16", "7|20|20|9|11", "7|20|20|9|11"], ("vt", 1): ["7|20|20|9|11", "7|20|20|9|11", "0|5|5|5|0"],
+    ("us", 2): ["38.8|37.5", "42.9|41.0", ".|."], ("vt", 2): ["42.9|41.0", ".|."],
+}
+
+
+def _workbook(path: Path, tables: list[tuple[object, ...]] = TABLES) -> None:  # type: ignore[assignment]
+    book = openpyxl.Workbook()
+    matrix = book.active
+    matrix.title = "DHC Table Matrix"
+    matrix.append(["2020 Census"])
+    matrix.append(["Person (P) or Housing (H)", "Table number", "Data dictionary reference name", "Segment", "Max size", "Table contents"])
+    sizes = book.create_sheet("DHC Table_Segments")
+    sizes.append(["TABLE_ID", "SEGMENT", "RECORDS", "ORDER"])
+    for table, universe, title, part, order, names, labels in tables:
+        matrix.append(["P ", table, None, None, None, title] if table != "P12AA" else [None] * 5 + [title])  # as printed for PCT9G
+        matrix.append(["P ", table, None, None, None, f"Universe: {universe}"])
+        for name, label in zip(names, labels, strict=True):  # type: ignore[call-overload]
+            matrix.append(["P ", table, name, part, 9, label])
+        matrix.append([])
+        sizes.append([f"{table}   ", str(part), str(len(names)), str(order)])  # type: ignore[arg-type]
+    book.save(path)
+
+
+def _package(folder: Path, parts: dict[tuple[str, int], list[str]] | None = None, **changes: object) -> None:
+    folder.mkdir(exist_ok=True)
+    _workbook(folder / da.MATRIX, changes.get("tables", TABLES))  # type: ignore[arg-type]
+    for code, areas in (("us", US), ("vt", changes.get("vt", VT))):
+        with zipfile.ZipFile(folder / f"{code}2020.dhc.zip", "w") as out:
+            lines = []
+            for line, geoid, level, name, people, homes in areas:  # type: ignore[attr-defined]
+                row = dict.fromkeys(AREA_COLUMNS, "") | {
+                    "fileid": "DHCST", "stusab": code.upper(), "sumlev": level, "geovar": "00", "geocomp": "00", "chariter": "000", "cifsn": "00", "logrecno": line,
+                    "geoid": geoid, "name": name, "state": geoid.split("US")[1][:2], "pop100": str(people), "hu100": str(homes), "intptlat": "+44.05895361",
+                    "arealand": "23873081385"}
+                lines.append("|".join(row.values()))
+            out.writestr(f"{code}geo2020.dhc", ("\n".join(lines) + "\n").encode("latin-1"))
+            for (file, part), figures in (parts or PARTS).items():
+                if file == code:
+                    out.writestr(f"{code}{part:05d}2020.dhc", "".join(f"DHCST|{code.upper()}|000|{part:02d}|{n:07d}|{text}\n" for n, text in enumerate(figures, 1)))
+    for name in (da.MATRIX, "us2020.dhc.zip", "vt2020.dhc.zip"):
+        path = folder / name
+        digest = sha256(path.read_bytes()).hexdigest()
+        kept = retained_path(path, digest)
+        shutil.copy(path, kept)
+        register_artifact(da.SOURCE_ID, f"https://www2.census.gov/x/{name}", str(kept), f"{da.PRODUCT}:2020:/x/{name}", status="downloaded",
+                          checksum_sha256=digest, bytes_downloaded=kept.stat().st_size)
+
+
+@pytest.fixture(params=["off", "auto"])
+def database(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[bool]:
+    """A private database, once with ordinary tables and once compressed; yields whether it is compressed."""
+    monkeypatch.setattr(da, "FREE_SPACE_FLOOR", 0)
+    monkeypatch.setattr(da, "FILES", {"us": 0, "vt": 50})
+    monkeypatch.setattr(settings, "table_compression", request.param)
+    monkeypatch.setattr(settings, "data_root", str(tmp_path / "raw"))
+    with cloned_database():
+        with connect() as conn:
+            packed = compression.available(conn)
+        if request.param == "auto" and not packed:
+            assert not os.environ.get("OPENDISCOURSE_REQUIRE_TIMESCALEDB"), "this server should have TimescaleDB"
+            pytest.skip("this PostgreSQL server has no TimescaleDB")
+        sync_inventory()
+        yield packed
+
+
+def _load(**options: object) -> dict[str, object]:
+    connector = da.DecennialAreasConnector(2020, **options)  # type: ignore[arg-type]
+    run_connector(connector)
+    return connector.result
+
+
+def _rows(query: str) -> list[tuple[object, ...]]:
+    with connect() as conn:
+        return [tuple(row.values()) for row in conn.execute(query)]
+
+
+STORED = "SELECT t.table_id, a.geoid, v.figures FROM fact.decennial_value v JOIN fact.decennial_table t USING (table_key) JOIN fact.decennial_area a USING (area_no) ORDER BY v.table_key, v.area_no"
+
+
+def test_the_table_list(tmp_path: Path) -> None:
+    path = tmp_path / "m.xlsx"
+    _workbook(path)
+    tables = da.read_tables(path, 2020)
+    assert [(t.key, t.table_id, t.title, t.first, t.total) for t in tables] == [
+        (2020001001, "H1", "HOUSING UNITS", 1, "hu100"), (2020001002, "P1", "TOTAL POPULATION", 2, "pop100"),
+        (2020001003, "P12AA", "SEX", 3, "pop100"), (2020002001, "P13", "MEDIAN AGE", 1, None)]
+    wrong = [*TABLES[:3], (*TABLES[3][:5], ["P0130001", "P0130003"], ["Both sexes", "Male"])]
+    _workbook(path, wrong)
+    with pytest.raises(DamagedFileError, match="disagree about table P13"):
+        da.read_tables(path, 2020)
+
+
+def test_every_state_is_asked_for() -> None:
+    names = {name.rsplit("/", 1)[-1] for name in products()[da.PRODUCT].folders[0]["files"]}
+    assert names == {f"{code}2020.dhc.zip" for code in da.FILES} | {da.MATRIX} and len(da.FILES) == 53
+    with pytest.raises(ValueError, match="census of 2020"):
+        da.DecennialAreasConnector(2010)
+
+
+@pytest.mark.db
+def test_every_figure_is_kept_once(database: bool, tmp_path: Path) -> None:
+    _package(tmp_path / "in")
+    result = _load()
+    assert (result["tables_loaded"], result["areas"], result["areas_printed_twice_and_equal"], result["rows_loaded"], result["compressed"]) == (4, 4, 2, 15, database)
+    stored = _rows(STORED)
+    assert stored[3] == ("H1", "1000000US500010001001000", [0])
+    assert [row[2] for row in stored if row[0] == "P12AA"] == [[30, 14, 16], [20, 9, 11], [20, 9, 11], [5, 5, 0]]
+    assert [row for row in stored if row[0] == "P13"] == [("P13", "0100000US", [38.8, 37.5]), ("P13", "0400000US50", [42.9, 41.0]), ("P13", "0500000US50001", [None, None])]
+    assert _rows("SELECT area_no, name, pop100, arealand, intptlat::text FROM fact.decennial_area WHERE sumlev IN ('050', '100') ORDER BY 1") == [
+        (3, "Doña County", 20, 23873081385, "44.05895361"), (500000003, "Block 1000", 5, 23873081385, "44.05895361")]
+    assert _rows("SELECT * FROM fact.decennial_numbers('P012AA02', 2020, '050', '50')") == [("0500000US50001", "Doña County", 9)]
+    assert _rows("SELECT table_id, figures FROM fact.decennial_profile('1000000US500010001001000', 2020) ORDER BY table_key") == [("H1", [0]), ("P1", [5]), ("P12AA", [5, 5, 0])]
+    if database:
+        assert _rows("SELECT count(*) FROM timescaledb_information.chunks WHERE is_compressed AND hypertable_name = 'decennial_value'") == [(4,)]
+    with connect() as conn, pytest.raises(Exception, match="no field P0990001"):
+        conn.execute("SELECT * FROM fact.decennial_numbers('P0990001', 2020, '050')")
+
+
+@pytest.mark.db
+def test_reruns_continue_reload_and_replace(database: bool, tmp_path: Path) -> None:
+    _package(tmp_path / "in")
+    assert _load(parts=1)["tables_held"] == 3
+    assert _load()["tables_loaded"] == 1
+    assert _load()["tables_loaded"] == 0
+    before = _rows(STORED)
+    assert _load(reload=True)["tables_loaded"] == 4
+    assert _rows(STORED) == before
+    _package(tmp_path / "new", {**PARTS, ("vt", 1): [*PARTS["vt", 1][:2], "0|5|5|4|1"]})
+    assert _load()["tables_loaded"] == 4  # one corrected state file replaces the whole census
+    assert _rows("SELECT figure FROM fact.decennial_numbers('P012AA03', 2020, '100')") == [(1,)]
+
+
+@pytest.mark.db
+def test_a_difference_undoes_only_its_table(database: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _package(tmp_path / "in")
+    real = da.compress_range
+
+    def spoil(conn: object, layout: compression.Layout, key: int) -> None:
+        if key == 2020001003:
+            conn.execute("UPDATE fact.decennial_value SET figures[2] = figures[2] + 1 WHERE table_key = %s AND area_no = 3", (key,))  # type: ignore[attr-defined]
+        real(conn, layout, key)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(da, "compress_range", spoil)
+    with pytest.raises(RuntimeError, match="P12AA: stored figures differ"):
+        _load()
+    assert _rows("SELECT table_id FROM fact.decennial_table ORDER BY 1") == [("H1",), ("P1",)]
+    assert _rows("SELECT count(*) FROM fact.decennial_value WHERE table_key = 2020001003") == [(0,)]
+    monkeypatch.setattr(da, "compress_range", real)
+    assert _load()["tables_held"] == 4
+
+
+@pytest.mark.db
+@pytest.mark.parametrize(("change", "message"), [
+    ({("vt", 1): ["7|20|20|9|11", "7|20|20|9|12", "0|5|5|5|0"]}, "1 areas whose figures differ"),
+    ({("us", 1): ["30|12|30|14|16", *PARTS["us", 1][1:]]}, "not the area's printed total"),
+    ({("vt", 1): [*PARTS["vt", 1][:2], "0|5|5|5"]}, "(?i)column"),
+    ({("vt", 1): [*PARTS["vt", 1][:2], "0|5|5|x|0"]}, "(?i)convert|invalid input"),
+    ({("vt", 1): [*PARTS["vt", 1][:2], "0|5|5||0"]}, "(?i)malformed|convert|array"),
+    ({("vt", 1): [*PARTS["vt", 1], "0|1|1|1|0"]}, "4 lines|7 lines"),
+])
+def test_damaged_files_stop_the_load(database: bool, tmp_path: Path, change: dict[tuple[str, int], list[str]], message: str) -> None:
+    _package(tmp_path / "in", {**PARTS, **change})
+    with pytest.raises(Exception, match=message):
+        _load()
+    assert _rows("SELECT count(*) FROM fact.decennial_value WHERE table_key > 2020001002") == [(0,)]
+
+
+@pytest.mark.db
+def test_areas_described_differently_stop_the_load(database: bool, tmp_path: Path) -> None:
+    _package(tmp_path / "in", vt=[VT[0], (*VT[1][:3], "Dona County", 20, 7), VT[2]])
+    with pytest.raises(DamagedFileError, match="1 described differently"):
+        _load()
+    assert _rows("SELECT count(*) FROM fact.decennial_area") == [(0,)]
+
+
+@pytest.mark.db
+def test_missing_files_and_full_disks_are_refused(database: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with pytest.raises(FileNotFoundError, match="download-census decennial_dhc --year 2020"):
+        _load()
+    _package(tmp_path / "in")
+    monkeypatch.setattr(da, "FREE_SPACE_FLOOR", 10**18)
+    with pytest.raises(RuntimeError, match="capacity gate"):
+        _load()
