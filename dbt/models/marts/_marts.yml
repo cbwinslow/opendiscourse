@@ -15,6 +15,28 @@ models:
                 to: ref('stg_bills')
                 field: bill_id
 
+  - name: mart_amendment_votes
+    description: One row per roll call and amendment of 1981-2002 that it decided, with the bill.
+    columns:
+      - name: roll_call_id
+        tests: [not_null]
+
+  - name: mart_senate_executive_votes
+    description: One row per Senate roll call on a nomination or treaty, with the record it was about.
+    columns:
+      - name: roll_call_id
+        tests: [not_null, unique]
+
+  - name: mart_county_year
+    description: >
+      One row per county and year since 1969: income, population, poverty, health insurance, homes, jobs, tax returns and moves, each from its
+      own publisher. An empty figure means the source has none for that county and year.
+    columns:
+      - name: county_geoid
+        tests: [not_null]
+      - name: year
+        tests: [not_null]
+
   - name: mart_geography_year_measurement
     description: >
       Geography x year panel pivoted from fact.measurement, for joining

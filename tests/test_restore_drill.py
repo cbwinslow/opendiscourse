@@ -22,7 +22,8 @@ echo "$*" >> "$FAKE_RESTORE_LOG.calls"
 case "$*" in
   logs*) echo 'ready to accept connections'; echo 'ready to accept connections';;
   *'pg_restore --list'*) echo "$FAKE_LISTING";;
-  *pg_restore*) cat "$FAKE_RESTORE_LOG" >&2; exit 1;;
+  *pg_restore*) cat "$FAKE_RESTORE_LOG" >&2; [ -n "$FAKE_KILLED" ] && exit "$FAKE_KILLED"
+    echo 'pg_restore: warning: errors ignored on restore: 2' >&2; exit 1;;
   *alembic_version*) echo head1;;
   *'count(*)'*) echo 5;;
 esac
@@ -103,3 +104,11 @@ def test_any_other_restore_error_fails_the_drill_even_when_counts_match(tmp_path
 
     assert done.returncode == 1, done.stdout
     assert unexpected.splitlines()[0] in done.stdout and "DRILL PASSED" not in done.stdout
+
+
+@pytest.mark.parametrize("log", ["", _MISSING_PGVECTOR], ids=["silent", "after expected errors"])
+def test_a_restore_that_was_killed_fails_even_when_counts_match(tmp_path: Path, log: str) -> None:
+    done = _drill(tmp_path, log, FAKE_KILLED="137")
+
+    assert done.returncode == 1 and "DRILL PASSED" not in done.stdout
+    assert "stopped before the end (exit code 137)" in done.stdout

@@ -26,6 +26,30 @@ fields:
 - name: other statetypecd tables (1992, 1995-2003)
   status: not_stored
   reason: They repeat the long files; every value was compared on 2026-12-24 and all are equal
+- name: archive of 1967-2012 (IndFin files a, b and c)
+  status: typed
+  where: fact.finance_history, finance_history_functions and finance_history_debt; headings, codes and meanings are in inventory/finance_history_columns.csv and in the column comments
+- name: SortCode, SurveyYr, FIPS Code-State (archive)
+  status: not_stored
+  reason: SortCode is the line number and SurveyYr repeats Year4; the FIPS code is compared with the State Code, which is stored as state_fips
+- name: ALLids.csv, IDxWalk.Txt (archive)
+  status: typed
+  where: fact.finance_history_government, fact.finance_history_id_change
+- name: GOVS_ID_to_FIPS_Place_Codes 2002 and 2012, GOVS_to_FIPS_Codes_State_&_County 2007 and 2012, records_added_after_mailout_2012 (archive)
+  status: not_stored
+  reason: Kept as files, not loaded yet; needed to join these governments to places and to name 1,202 governments of 2012 that print no name
+- name: elsec87.dat to elsec91.dat (school systems and colleges)
+  status: typed
+  where: fact.school_finance_early; codes and meanings are in inventory/school_finance_early_columns.csv
+- name: places the guides call blank (positions 103, 120-158, 161-163, 168-200) and the figures after the last one
+  status: not_stored
+  reason: The guides do not say what the digits printed there mean; the figures after the last one are all zero, which the loader checks
+- name: FY 1987-1991 F-33 workbooks; INDFID school file 1967-1991 (SAS)
+  status: not_stored
+  reason: The workbooks of 1987-1990 repeat the text files, compared value by value on 2026-12-24 (three names with a plus sign are cut in two in the workbooks), and 1991's leaves out 1,598 colleges. The SAS file is kept, not loaded yet
+- name: other historical archives (city, county, state and school finances, employment, organisation)
+  status: not_stored
+  reason: Kept as files, not loaded yet
 - name: summary workbooks, response rates and methodology documents
   status: not_stored
   reason: Kept as files. The workbooks add up the item codes that are stored

@@ -1,0 +1,25 @@
+dataset: congress.treaties
+audited_on: '2026-12-24'
+origin: https://api.congress.gov/v3/treaty
+capture:
+  whole_record: null
+  notes: Every reply about a record is kept unchanged in one file with its checksum. A field that is not listed here is reported by the loader.
+fields:
+- name: 'congressReceived, number, suffix, congressConsidered, topic, transmittedDate, inForceDate, resolutionText, oldNumber, oldNumberDisplayName, updateDate'
+  status: typed
+  where: core.treaty
+- name: 'countriesParties, indexTerms, relatedDocs'
+  status: typed
+  where: core.treaty.countries, index_terms, related_documents (names and citations)
+- name: 'titles'
+  status: typed
+  where: core.treaty_title
+- name: 'actions'
+  status: typed
+  where: core.treaty_action
+- name: 'treatyCommittees'
+  status: typed
+  where: core.treaty_committee
+- name: counts, addresses of further replies and the list of a treaty's parts
+  status: not_stored
+  reason: They only lead to the replies that are loaded

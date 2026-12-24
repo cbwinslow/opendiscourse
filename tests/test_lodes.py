@@ -13,6 +13,7 @@ from db_cluster import cloned_database
 
 from opendiscourse_research.catalog import sync_inventory
 from opendiscourse_research.db import connect
+from opendiscourse_research.files import DamagedFileError
 from opendiscourse_research.ingestion import lodes
 from opendiscourse_research.ingestion.connector import run_connector
 
@@ -183,3 +184,11 @@ def test_water_blocks_in_no_district_are_left_out_and_counted_but_never_many() -
     connector._measures[("workplace", (lodes.NO_DISTRICT, "C000"))] = [500, 1]
     with pytest.raises(lodes.LodesError, match="are in no district"):
         connector._drop_blocks_without_district()
+
+
+def test_a_file_that_is_cut_short_stops_the_load(tmp_path: Path) -> None:
+    path = tmp_path / "x.csv.gz"
+    whole = gzip.compress(("tabblk2020,stcd119\n" + "".join(f"{n:015d},0101\n" for n in range(5000))).encode())
+    path.write_bytes(whole[: len(whole) // 2])
+    with pytest.raises(DamagedFileError):
+        lodes.read_crosswalk(path)

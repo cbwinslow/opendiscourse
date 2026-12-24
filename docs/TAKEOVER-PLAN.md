@@ -168,7 +168,7 @@ Fix, add checks, and write `docs/datasets/<source>.md`: what it is, years, grain
 the publisher's documentation. 36 field lists exist; none of these guides do.
 
 ### 5.7 Move loaders to `files.py`
-About 25 modules handle ZIP on their own, 17 CSV, 22 XML. Add XML, Excel and PDF readers when the first loader needs them. One loader per PR.
+Six more loaders moved on 2026-12-24. Those left write archives or read thousands of small XML files from one open archive; move them only if `files.py` gains a reader that keeps the archive open. 17 modules handle CSV on their own, 22 XML. Add XML, Excel and PDF readers when the first loader needs them. One loader per PR.
 
 ### 5.8 Reports and new data
 - **Built 2026-12-24:** `load-statistics` for poverty, health insurance, permits, house prices and regional accounts. Government finances and

@@ -1,5 +1,31 @@
 # Project state and handoff
 
+**Every New York City bill (2026-12-24).** `load-local-nyc` now loads all bills since 1998 (11,622) instead of the newest 200, checked against the city's own count. Guides were added for these, for
+presidents and for the 2020 census, which is nearly empty: two numbers per state and county, and most of its rows are parts of an area (urban, rural) typed as whole ones in `core.geography`.
+The plan for the full censuses is in `inventory/charters/census.decennial.yaml`.
+
+**One view of a county (2026-12-24).** `mart.mart_county_year` joins ten national tables into one row per county and year since 1969: income, population, poverty, insurance, jobs, homes,
+house prices, tax returns and moves. It is a view, so it follows the tables. Checked on real data: 2013 adds up to 989,979 homes permitted, and people moving in equal people moving out within 0.01%.
+
+**Survey of election offices (2026-12-24).** `load-statistics election_survey` loads the Election Assistance Commission's survey of 2008-2024 (migration `d4e8b1a6c793`): registration, mail and
+provisional ballots, polling places and turnout of about 6,500 offices a year, near 20 million answers. The newest corrected file of each year is used. Answers per question equal the code books of
+2018-2024 except where a state corrected later. In 2012 one section prints the names of 736 towns a line off; the codes are right. Wisconsin has
+no county code from 2016 on, and about 40 codes no code book explains are kept as printed.
+
+**Finances of each government since 1967 (2026-12-24).** `load-statistics government_finances_history --year 2012` loads Census's historical archive (migration `c7a2e9f4b581`): 1,702,111 yearly
+records of governments, 1967 and 1970-2012, with 529 figures each, in three tables like the three published files, plus the archive's list of governments and of changed numbers. It fills 1993, 1994
+and 2007-2011, which the yearly files lack. It is a restated version, so it is kept apart from `fact.government_finance_item`; no join between the two numbering schemes has been tested.
+The same command loads the school finances of 1987-1991 into `fact.school_finance_early` (81,356 systems and colleges, as many as the guides count). In 1991 four taxes and charges are printed
+in other places than the guide says; they are stored under what they are.
+
+**School finances (2026-12-24).** `load-statistics school_finances` loads Census's survey of every public school system, fiscal years 1992-2024 (migration `b6f1d4c8a392`): up to 172 figures a system and
+the flags of figures the state did not simply report. `nces_id` joins them to district boundaries and child poverty. Census's own text file of 2022 is cut off after 1,729 of 14,105 systems; the
+workbook is used. Federal and state revenue equal the published national totals of 2002-2024, except 2007, 2019 and 2021, where Census's files differ from its own report by 0.1% or less.
+
+**Nominations and treaties (2026-12-24).** `sync-executive-business nomination|treaty --congress N` loads them from Congress.gov (migration `a9c5e2d7f431`, ten `core` tables):
+nominations since 1981 with every nominee, action, committee and hearing, and treaties since 1949. `mart_senate_executive_votes` joins about 3,450 Senate votes to them by
+number. `sync-executive-business amendment` adds the amendments of 1981-2002, which were missing, with the roll calls they name. Nominees stay names as printed. The whole history needs about 225,000 requests, 12 hours at the pace Congress.gov answers.
+
 **Federal election results (2026-12-24).** `load-statistics election_results` loads the FEC's official workbooks of 2002-2024 (migration `f5c8e3b1d694`): every candidate, party line, total and
 note, and each round of voting. Candidates add up to the printed totals, except Texas 2020 (460 votes, as published). Nothing is joined to members: that gate stays closed.
 

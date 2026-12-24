@@ -1,0 +1,25 @@
+dataset: congress.congress_gov_amendments
+audited_on: '2026-12-24'
+origin: https://api.congress.gov/v3/amendment
+capture:
+  whole_record: null
+  notes: Every reply about an amendment is kept unchanged in one file with its checksum. A field that is not listed here is reported by the loader.
+fields:
+- name: 'congress, type, number, chamber, purpose, description, submittedDate, proposedDate, updateDate, latestAction, first sponsor, amendedBill, amendedTreaty'
+  status: typed
+  where: core.bill_amendment
+- name: 'amendedAmendment, further sponsors, sponsors without an identifier (committees), links'
+  status: typed
+  where: core.bill_amendment.metadata
+- name: 'actions and the roll calls they name'
+  status: typed
+  where: core.amendment_action
+- name: 'cosponsors'
+  status: typed
+  where: core.amendment_cosponsor
+- name: 'textVersions and their formats'
+  status: typed
+  where: core.amendment_text (addresses; the text itself is not downloaded)
+- name: sourceSystem, amendmentsToAmendment, the time of the latest action, sponsors' names and party
+  status: not_stored
+  reason: Each is in another row (the other amendment, the action, the member) or in the kept file

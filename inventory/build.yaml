@@ -22,6 +22,7 @@ steps:
   - {id: laws, title: Public laws, group: congress, profile: standard, run: "backfill-govinfo-collection --collection PLAW --from-year {n} --to-year {n}", each: {from: this_year, to: 1995}, refresh_days: 7, gb: 1, hours: 2}
   - {id: committee-reports, title: Committee reports, group: congress, profile: standard, run: "backfill-govinfo-collection --collection CRPT --from-year {n} --to-year {n}", each: {from: this_year, to: 1995}, refresh_days: 7, gb: 3, hours: 7.5}
   - {id: congressional-documents, title: House and Senate documents, group: congress, profile: standard, run: "backfill-govinfo-collection --collection CDOC --from-year {n} --to-year {n}", each: {from: this_year, to: 1995}, refresh_days: 7, gb: 1, hours: 1.5}
+  - {id: nyc-laws, title: "New York City Council bills and local laws since 1998", group: congress, profile: standard, run: load-local-nyc, refresh_days: 7, gb: 0.1}
   - {id: historical-district-maps, title: "District maps for every Congress, 1789-2024", group: geography, profile: standard, run: load-historical-districts, gb: 6}
   - {id: core-maps, title: "State, county, metro and ZIP-area maps, 2016-2025", group: geography, profile: standard, run: "load-boundaries --package core --year {n}", each: {from: 2025, to: 2016}, gb: 25}
   - {id: district-crosswalk, title: How old and new districts overlap, group: geography, profile: standard, needs: [district-maps], run: load-district-crosswalk, gb: 1}
@@ -35,12 +36,15 @@ steps:
   - {id: house-prices, title: "House price index from census tracts to the nation, 1975-2025", group: economy, profile: standard, run: "load-statistics house_prices --year 2026", gb: 0.5}
   - {id: regional-economy, title: "GDP, income, jobs and prices by state, county and metro area, 1929-2025", group: economy, profile: standard, run: "load-statistics regional_economy --year 2026", gb: 1.5}
   - {id: government-finances, title: "Income, spending and debt of states, counties, cities and districts, 1992-2024", group: economy, profile: standard, run: "load-statistics government_finances --year {n}", each: {from: 2024, to: 1992, except: [2004]}, gb: 5}
+  - {id: government-finance-history, title: "Income, spending and debt of each government, 1967 and 1970-2012, and of school systems, 1987-1991", group: economy, profile: full, run: "load-statistics government_finances_history --year 2012", gb: 9}
   - {id: population-by-age, title: "County population by age, sex, race and Hispanic origin, 2000-2025", group: economy, profile: standard, run: "load-statistics county_population_by_age --year {n}", each: {from: 2025, to: 2010, step: 5, except: [2015]}, gb: 2}
   - {id: voting-survey, title: "Who registered and voted: every surveyed person, 2010-2024", group: economy, profile: standard, run: "load-statistics voting_survey --year {n}", each: {from: 2024, to: 2010, step: 2}, gb: 3}
   - {id: jobs-and-wages, title: "Jobs, wages and workplaces by county, industry and ownership, 1990-2025", group: economy, profile: standard, run: "load-statistics jobs_and_wages --year {n}", each: {from: 2025, to: 1990}, gb: 15}
   - {id: jobs-and-wages-codes, title: "What the codes of the jobs and wages table mean", group: economy, profile: standard, run: "load-statistics jobs_and_wages_codes --year 2026", gb: 0.1}
   - {id: county-income, title: "Income, credits and taxes by county and size of income, from tax returns, 1989-2023", group: economy, profile: standard, run: "load-statistics county_income --year {n}", each: {from: 2023, to: 1989}, gb: 1}
+  - {id: school-finances, title: "Revenue, spending and debt of every public school system, 1992-2024", group: economy, profile: standard, run: "load-statistics school_finances --year {n}", each: {from: 2024, to: 1992}, gb: 1}
   - {id: election-results, title: "Official federal election results by candidate, 2002-2024", group: money, profile: standard, run: "load-statistics election_results --year {n}", each: {from: 2024, to: 2002, step: 2}, gb: 0.1}
+  - {id: election-survey, title: "Registration, mail ballots and polling places of every election office, 2008-2024", group: money, profile: standard, run: "load-statistics election_survey --year {n}", each: {from: 2024, to: 2008, step: 2}, gb: 3}
   - {id: county-migration, title: "Who moved from which county to which, from tax returns, 1991-2024", group: economy, profile: standard, run: "load-statistics county_migration --year {n}", each: {from: 2024, to: 1991}, gb: 3}
   - {id: survey-area-files, title: "Census survey tables for every area, files, 2021-2024", group: economy, profile: full, run: "download-census acs5_areas --year {n}", each: {from: 2024, to: 2021}, gb: 50}
   - {id: survey-areas, title: "Every Census survey table for every area down to block groups, 2021-2024", group: economy, profile: full, needs: [survey-area-files], run: "load-area-tables --year {n}", each: {from: 2024, to: 2021}, gb: 120}
@@ -67,7 +71,10 @@ steps:
   - {id: hearings, title: Committee hearings since 1993, group: congress, profile: full, run: "load-govinfo-hearings --year {n} --full-year", each: {from: this_year, to: 1993}, refresh_days: 7, gb: 5, hours: 12.5}
   - {id: floor-debates, title: Congressional Record since 1994, group: congress, profile: full, run: "backfill-govinfo-record --from-year {n} --to-year {n}", each: {from: this_year, to: 1994}, refresh_days: 7, gb: 15, hours: 18}
   - {id: old-bill-text, title: "Bill text, 1993-2012", group: congress, profile: full, needs: [bills], run: "backfill-govinfo-collection --collection BILLS --from-year {n} --to-year {n}", each: {from: 2012, to: 1993}, gb: 8}
+  - {id: nominations, title: "Nominations to the Senate since 1981", group: congress, profile: standard, key: CONGRESS_API_KEY, run: "sync-executive-business nomination --congress {n}", each: {from: this_congress, to: 97}, refresh_days: 1, gb: 1, gaps: true}
+  - {id: treaties, title: "Treaties sent to the Senate since 1949", group: congress, profile: standard, key: CONGRESS_API_KEY, run: "sync-executive-business treaty --congress {n}", each: {from: this_congress, to: 81}, refresh_days: 7, gb: 0.1, gaps: true}
   - {id: old-bills, title: "Bills, 1973-1998", group: congress, profile: full, needs: [members], key: CONGRESS_API_KEY, run: "sync-congress-bills --congress {n}", each: {from: 105, to: 93}, gb: 5, gaps: true}
+  - {id: old-amendments, title: "Amendments, 1981-2002", group: congress, profile: full, needs: [old-bills, bills-2000], key: CONGRESS_API_KEY, run: "sync-executive-business amendment --congress {n}", each: {from: 107, to: 97}, gb: 1, gaps: true}
   - {id: small-area-maps, title: "Tract, block group and place maps, 2020", group: geography, profile: full, run: load-boundaries --package small-areas --year 2020, gb: 8}
 
   - {id: early-house-votes, title: "How House members voted, 1990-2002", group: derived, profile: core, needs: [house-votes, voteview], run: load-early-house-votes, gb: 1}
@@ -83,5 +90,5 @@ not_included:
   - Senate stock trades and the scanned paper forms of House members - not read yet
   - The full set of Census survey tables for 2009-2020 (the chosen 65 load) - an older file format without a reader yet
   - State legislatures (OpenStates) - restored from a monthly database dump, see docs/runbook.md
-  - The text of court opinions, Supreme Court cases and New York City laws - small samples only
+  - The text of court opinions and Supreme Court cases - small samples only
   - 2020 census block-level tables (DHC) - still need the separate ingest dhc-bulk commands

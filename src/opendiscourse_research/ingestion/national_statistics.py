@@ -39,8 +39,11 @@ from .county_migration import check_migration, migration_file, read_migration
 from .county_population import check_population, population_file, read_population
 from .cps_voting import check_voting, read_voting, voting_file
 from .election_results import check_results, read_results, results_file
+from .election_survey import check_survey, read_survey, survey_file
+from .finance_history import check_history, history_file, read_history
 from .government_finance import check_finance, finance_file, read_finance
 from .jobs_and_wages import check_jobs, code_file, jobs_file, load_jobs, read_codes
+from .school_finance import check_schools, read_schools, school_file
 
 #: A stored row: table name, then its values after ``file_no`` and ``source_line``.
 Row = tuple[str, tuple[Any, ...]]
@@ -337,6 +340,11 @@ STATISTICS: dict[str, Statistics] = {
     "county_migration": Statistics(("county_migration",), migration_file, read_migration, check=check_migration, national_file=True),
     "county_income": Statistics(("county_income",), income_file, read_income, check=check_income, national_file=True),
     "election_results": Statistics(("election_line", "election_vote", "election_party"), results_file, read_results, check=check_results, national_file=True),
+    "election_survey": Statistics(("election_survey_area", "election_survey_answer", "election_survey_item"), survey_file, read_survey, check=check_survey, national_file=True),
+    "school_finances": Statistics(("school_finance", "school_finance_flag"), school_file, read_schools, check=check_schools, national_file=True),
+    "government_finances_history": Statistics(
+        ("finance_history", "finance_history_functions", "finance_history_debt", "finance_history_government", "finance_history_id_change", "school_finance_early"),
+        history_file, read_history, whole_history=True, check=check_history, national_file=True),
     "jobs_and_wages_codes": Statistics(("jobs_and_wages_code",), code_file, read_codes, whole_history=True),
 }
 
@@ -427,6 +435,7 @@ def load(conn: Connection[Any], product: str, year: int, sources: list[Source], 
     if not kind.check and not all(counts.values()):
         raise IncompleteCoverageError(f"{product} {year}: no rows for {[table for table, n in counts.items() if not n]}")
     for table in kind.tables:
+        report(f"{product} {year}: comparing fact.{table} with the files")
         found = total = 0
         with conn.cursor(name=f"proof_{table}", row_factory=tuple_row) as cur:
             cur.itersize = 20_000
@@ -439,6 +448,7 @@ def load(conn: Connection[Any], product: str, year: int, sources: list[Source], 
     if kind.check:
         for table in kind.tables:  # new rows have no statistics yet, and a check that joins them would get a very slow plan
             conn.execute(sql.SQL("ANALYZE fact.{}").format(sql.Identifier(table)))
+        report(f"{product} {year}: checking the totals")
         kind.check(conn, year)
     return {"product": product, "year": year, "files": len(sources), "rows": counts, "repeated_rows_left_out": keys.repeats, "repeats_that_differ": keys.other_names[:20], "every_value_matches_source": True}
 
@@ -492,7 +502,7 @@ class NationalStatisticsConnector(BaseConnector):
         self.source_id = catalog[product].dataset
         self.product, self.year, self.reload, self.refresh = product, year, reload, refresh
         self._report = report or (lambda text: None)
-        self._fetch = fetch or (lambda name, when: run_connector(CensusFilesConnector(catalog[name], when, report=self._report)) and None)
+        self._fetch = fetch or (lambda name, when: run_connector(CensusFilesConnector(catalog[name], when, report=self._report, refresh=refresh)) and None)
         self.sources: list[Source] = []
         self._incomplete: IncompleteCoverageError | None = None
 

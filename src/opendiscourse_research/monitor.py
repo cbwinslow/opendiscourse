@@ -22,6 +22,7 @@ from typing import Any
 
 from psycopg import Connection
 
+from .build import load_manifest
 from .command_tracker import current_command_id, read_events
 
 # Maximum days since a dataset's last success before it counts as stale, by catalog
@@ -67,11 +68,14 @@ SLOW_BASELINE = 20
 ROW_FACTOR = 2.0
 ROW_MIN_PRIOR = 3
 FAILURE_STREAK = 2
-# These exit 2 when a publisher lags (say, an archive two bills behind its own list). One such day
-# is normal; a week of them means something is stuck.
-PARTIAL_COMMANDS = frozenset({"refresh-congress", "refresh-openstates"})
+# These exit 2 when a publisher lags (say, an archive two bills behind its own list) or a record could not be linked.
+# One such day is normal; a week of them means something is stuck. The build list says which commands do so.
+PARTIAL_COMMANDS = frozenset({"refresh-congress", "refresh-openstates"} | {step.commands[0][0] for step in load_manifest() if step.gaps})
 PARTIAL_STREAK = 7
 STUCK_RUN_HOURS = 24
+# A dataset whose loads are now recorded under another name; the newer date counts for both.
+# OpenStates is not here: a load of an old monthly copy succeeds, but its bills stay as old as the copy.
+SUCCESSORS = {"congress.legislation": "congress.govinfo_billstatus"}
 
 _COMMANDS = """
 SELECT command_id, command, started_at, seconds, exit_code, left(coalesce(error, ''), 400) AS error
@@ -216,6 +220,13 @@ def row_band_anomalies(targets: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 }
             )
     return found
+
+
+def follow_successors(datasets: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Give a replaced dataset the last success of the one that replaced it, if that is newer."""
+    last = {row["dataset_id"]: row["last_success"] for row in datasets}
+    dates = {old: [when for when in (last.get(old), last.get(new)) if when] for old, new in SUCCESSORS.items()}
+    return [{**row, "last_success": max(dates[row["dataset_id"]])} if dates.get(row["dataset_id"]) else row for row in datasets]
 
 
 def stale_datasets(
@@ -404,7 +415,7 @@ def build_anomalies(conn: Connection, *, days: int = 30, now: datetime | None = 
     window = {"days": days, "hours": STUCK_RUN_HOURS}
     commands = conn.execute(_COMMANDS, window).fetchall()
     targets = conn.execute(_TARGETS, window).fetchall()
-    datasets = conn.execute(_DATASETS, window).fetchall()
+    datasets = follow_successors(conn.execute(_DATASETS, window).fetchall())
     stuck = conn.execute(_STUCK, window).fetchall()
     stale, unassessed = stale_datasets(datasets, now)
     events = list(read_events(now - timedelta(days=days)))
@@ -469,7 +480,7 @@ def build_status(conn: Connection, *, days: int = 30, limit: int = 20) -> dict[s
     """Everything the static status page shows: anomalies, recent commands, dataset freshness."""
     now = datetime.now(UTC)
     anomalies = build_anomalies(conn, days=days, now=now)
-    datasets = conn.execute(_DATASETS).fetchall()
+    datasets = follow_successors(conn.execute(_DATASETS).fetchall())
     return {
         **anomalies,
         "commands": conn.execute(_RECENT_COMMANDS, {"days": days, "limit": limit}).fetchall(),

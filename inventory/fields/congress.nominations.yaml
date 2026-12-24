@@ -1,0 +1,28 @@
+dataset: congress.nominations
+audited_on: '2026-12-24'
+origin: https://api.congress.gov/v3/nomination
+capture:
+  whole_record: null
+  notes: Every reply about a record is kept unchanged in one file with its checksum. A field that is not listed here is reported by the loader.
+fields:
+- name: 'congress, number, partNumber, citation, description, organization, receivedDate, authorityDate, executiveCalendarNumber, nominationType, isPrivileged, isList, latestAction, updateDate'
+  status: typed
+  where: core.nomination
+- name: 'nominees: positionTitle, organization, division, introText, nomineeCount'
+  status: typed
+  where: core.nomination_position
+- name: 'nominees of a position: names, state, effective date, predecessor, corps code'
+  status: typed
+  where: core.nominee
+- name: 'actions'
+  status: typed
+  where: core.nomination_action (committee names are kept as codes)
+- name: 'committees and their activities'
+  status: typed
+  where: core.nomination_committee
+- name: 'hearings'
+  status: typed
+  where: core.nomination_hearing
+- name: counts, addresses of further replies and the list of a treaty's parts
+  status: not_stored
+  reason: They only lead to the replies that are loaded

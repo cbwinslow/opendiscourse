@@ -33,6 +33,9 @@ from sqlmodel import SQLModel
 
 from ..ingestion.county_income import columns as income_columns
 from ..ingestion.cps_voting import TEXT_COLUMNS, layout
+from ..ingestion.finance_history import columns as history_columns
+from ..ingestion.school_finance import columns as school_columns
+from ..ingestion.school_finance_early import columns as early_school_columns
 
 fact_statistics_file = Table(
     "statistics_file",
@@ -416,6 +419,127 @@ fact_county_income = _statistics(
     PrimaryKeyConstraint("state_fips", "county_fips", "year", "agi_class"),
 )
 
+#: Census survey of school system finances by fiscal year. Figures keep the publisher's codes, each with its meaning as a comment; amounts are
+#: thousands of dollars. ``system_id`` is the survey's own number (a new one since 2022, where ``idcensus`` still has the old); ``nces_id``
+#: equals the code of a school district's boundary. ``data_year`` is the two-digit year the figures are from: some of 1992 and 1993 are older.
+fact_school_finance = _statistics(
+    "school_finance",
+    Column("year", SmallInteger, nullable=False),
+    Column("state_fips", Text, nullable=False),
+    Column("system_id", Text, nullable=False),
+    Column("idcensus", Text),
+    Column("name", Text, nullable=False),
+    Column("county_fips", Text),
+    Column("nces_id", Text),
+    Column("government_type", Text, nullable=False),
+    Column("school_level", Text),
+    Column("cbsa", Text),
+    Column("csa", Text),
+    Column("data_year", Text),
+    Column("weight", Numeric),
+    *(Column(name, Integer, comment=title) for name, (title, _) in school_columns().items()),
+    PrimaryKeyConstraint("state_fips", "system_id", "year"),
+    Index("school_finance_nces_idx", "nces_id", "year"),
+)
+
+#: Which figures of a system were not simply reported by the state: S other source, A adjusted, I imputed, M missing, N not applicable.
+fact_school_finance_flag = _statistics(
+    "school_finance_flag",
+    Column("year", SmallInteger, nullable=False),
+    Column("state_fips", Text, nullable=False),
+    Column("system_id", Text, nullable=False),
+    Column("flag", Text, nullable=False),
+    Column("items", ARRAY(Text), nullable=False),
+    PrimaryKeyConstraint("state_fips", "system_id", "year", "flag"),
+)
+
+#: Census's archive of each government's finances, 1967 and 1970-2012, on one classification; thousands of dollars. The three files of a year
+#: are three tables with the same governments: revenue and totals, spending by function, and the rest with debt and holdings.
+#: ``government_id`` is the nine-digit number valid in 2006, not the longer one of ``government_finance_item``.
+fact_finance_history = _statistics(
+    "finance_history",
+    Column("year", SmallInteger, nullable=False),
+    Column("government_id", Text, nullable=False),
+    Column("id_changes", SmallInteger, nullable=False),
+    Column("state_fips", Text, nullable=False),
+    Column("government_type", SmallInteger, nullable=False),
+    Column("census_county", Text),
+    Column("name", Text),
+    Column("census_region", Text),
+    Column("weight", Integer, nullable=False),
+    *(Column(name, Text) for name in (
+        "fiscal_year_end", "data_year", "population_year", "dependent_school_year", "retirement_year", "school_level", "version", "revised",
+        "data_flag", "jacket_unit", "zero_data", "imputed")),
+    Column("population", Integer),
+    *(Column(name, BigInteger, nullable=False, comment=title) for name, (_, title) in history_columns("a").items()),
+    PrimaryKeyConstraint("government_id", "year"),
+    Index("finance_history_year_idx", "year", "state_fips", "government_type"),
+)
+
+fact_finance_history_functions, fact_finance_history_debt = (
+    _statistics(
+        table,
+        Column("year", SmallInteger, nullable=False),
+        Column("government_id", Text, nullable=False),
+        *(Column(name, BigInteger, nullable=False, comment=title) for name, (_, title) in history_columns(part).items()),
+        PrimaryKeyConstraint("government_id", "year"),
+    )
+    for table, part in (("finance_history_functions", "b"), ("finance_history_debt", "c"))
+)
+
+fact_finance_history_government = _statistics(
+    "finance_history_government",
+    Column("government_id", Text, primary_key=True),
+    Column("id_changes", SmallInteger, nullable=False),
+    Column("state_fips", Text, nullable=False),
+    Column("government_type", SmallInteger, nullable=False),
+    Column("census_county", Text, nullable=False),
+    Column("name", Text, nullable=False),
+    Column("census_region", Text),
+    Column("version", Text, nullable=False),
+    Column("jacket_unit", Text, nullable=False),
+    Column("zero_data", Text, nullable=False),
+    Column("population", Integer, nullable=False),
+    Column("first_year", SmallInteger, nullable=False),
+    Column("last_year", SmallInteger, nullable=False),
+)
+
+fact_finance_history_id_change = _statistics(
+    "finance_history_id_change",
+    Column("government_id", Text, nullable=False),
+    Column("previous_id", Text, nullable=False),
+    Column("change_number", SmallInteger, nullable=False),
+    Column("changes", SmallInteger, nullable=False),
+    Column("previous_id_reused", SmallInteger, nullable=False),
+    Column("name", Text, nullable=False),
+    Column("version", Text, nullable=False),
+    Column("jacket_unit", Text, nullable=False),
+    Column("first_year", SmallInteger, nullable=False),
+    Column("last_year", SmallInteger, nullable=False),
+    Column("added_on", Date, nullable=False),
+    Column("applied_on", Date),
+    Column("reason", SmallInteger, nullable=False),
+    Column("note", Text),
+    PrimaryKeyConstraint("government_id", "change_number", "previous_id"),
+)
+
+#: Finances of school systems and public colleges, fiscal years 1987-1991; thousands of dollars. ``system_id`` is Census's number then, up to 17
+#: characters; codes and weights are kept as printed. NULL: the figure is not in the file of that year.
+fact_school_finance_early = _statistics(
+    "school_finance_early",
+    Column("year", SmallInteger, nullable=False),
+    Column("state_fips", Text, nullable=False),
+    Column("system_id", Text, nullable=False),
+    Column("name", Text),
+    Column("government_type", Text, nullable=False),
+    *(Column(name, Text) for name in ("school_level", "region", "county_name", "fips_code", "nces_code")),
+    Column("reference_enrollment", Integer),
+    *(Column(name, Text) for name in ("reference_enrollment_year", "sample_weight", "weight_code", "fiscal_year_end", "data_year", "data_year_dependent")),
+    *(Column(name, BigInteger, comment=title) for name, (title, _) in early_school_columns().items()),
+    PrimaryKeyConstraint("system_id", "year"),
+    Index("school_finance_early_year_idx", "year", "state_fips"),
+)
+
 #: FEC official results: every line of the published sheets. ``kind`` is candidate, combined (one candidate's parties together), total, repeat or
 #: note; add up only candidate. ``fec_ids`` are the valid ids printed; ``fec_id_printed`` holds anything else the publisher put there.
 fact_election_line = _statistics(
@@ -463,4 +587,52 @@ fact_election_party = _statistics(
     Column("code", Text, nullable=False),
     Column("party_name", Text, nullable=False),
     PrimaryKeyConstraint("year", "state", "code"),
+)
+
+#: Offices that answered the Election Administration and Voting Survey, once for each file of a year. ``edition`` 1 is the national file and 2 a
+#: file one state sent later. ``copy`` counts offices with the same code (213 in 2014). Join on year, edition, area and copy, after
+#: taking one row per office: before 2016 an office has a row for every section it answered. In 2012 the names in part A are shifted by one line
+#: in 736 towns, so prefer another part.
+fact_election_survey_area = _statistics(
+    "election_survey_area",
+    Column("year", SmallInteger, nullable=False),
+    Column("edition", SmallInteger, nullable=False),
+    Column("part", Text, nullable=False),
+    Column("area", Text, nullable=False),
+    Column("copy", SmallInteger, nullable=False),
+    Column("state", Text, nullable=False),
+    Column("name", Text),
+    Column("county_fips", Text),
+    Column("local_code", Text),
+    Column("fips_code_printed", Text),
+    PrimaryKeyConstraint("year", "edition", "part", "area", "copy"),
+    CheckConstraint("edition IN (1, 2)", name="election_survey_area_edition_check"),
+    Index("election_survey_area_county_idx", "county_fips", "year"),
+)
+
+#: One answer: a number, a reason for having none, or text. ``printed`` is set where the cell says more than the number or reason. A blank is no row.
+fact_election_survey_answer = _statistics(
+    "election_survey_answer",
+    Column("year", SmallInteger, nullable=False),
+    Column("edition", SmallInteger, nullable=False),
+    Column("area", Text, nullable=False),
+    Column("copy", SmallInteger, nullable=False),
+    Column("item", Text, nullable=False),
+    Column("value", Numeric),
+    Column("reason", Text),
+    Column("printed", Text),
+    PrimaryKeyConstraint("year", "item", "area", "copy", "edition"),
+    CheckConstraint("reason IN ('not_available', 'not_applicable', 'skipped', 'unexplained')", name="election_survey_answer_reason_check"),
+    CheckConstraint("num_nonnulls(value, reason, printed) > 0 AND num_nonnulls(value, reason) < 2", name="election_survey_answer_one_check"),
+)
+
+#: What a question was in a year: the same code can ask something else in another year. ``title`` is empty where the code book has none.
+fact_election_survey_item = _statistics(
+    "election_survey_item",
+    Column("year", SmallInteger, nullable=False),
+    Column("item", Text, nullable=False),
+    Column("title", Text),
+    Column("answers", Text),
+    Column("published_valid", Integer),
+    PrimaryKeyConstraint("year", "item"),
 )

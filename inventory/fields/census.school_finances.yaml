@@ -1,0 +1,40 @@
+dataset: census.school_finances
+audited_on: '2026-12-24'
+origin: https://www2.census.gov/programs-surveys/school-finances/tables/
+capture:
+  whole_record: null
+  notes: The text files and the 2022 workbook are kept unchanged with checksums; every row names its file and line.
+fields:
+- name: STATE, FIPST
+  status: typed
+  where: fact.school_finance.state_fips (STATE is Census's own alphabetical number and is translated to FIPS; FIPST repeats it)
+- name: ID, IDCENSUS, PID6
+  status: typed
+  where: fact.school_finance.system_id (the number of the year) and idcensus
+- name: NAME, NCESID, SCHLEV, CSA, CBSA, WEIGHT
+  status: typed
+  where: fact.school_finance (name, nces_id, school_level, csa, cbsa, weight; WEIGHT of 1992 and 1993 is divided by 10,000)
+- name: CONUM, FIPS
+  status: typed
+  where: fact.school_finance.county_fips (the first five digits)
+- name: YRDATA, YRDAT, YRDATIND, YRDATDEP
+  status: typed
+  where: fact.school_finance.data_year
+- name: every figure (188 different codes)
+  status: typed
+  where: fact.school_finance under the publisher's code; meanings and years are in inventory/school_finance_columns.csv and in the column comments
+- name: flags (FL_ columns)
+  status: typed
+  where: fact.school_finance_flag, except R (reported by the state)
+- name: UNIT_TYPE
+  status: typed
+  where: fact.school_finance.government_type (before 2022 the third digit of the Census number; 7, 8, 9 of 1992 and 1993 are 1, 2, 3 since 1994)
+- name: SUPID
+  status: not_stored
+  reason: The publisher calls it a supplemental ID without explaining it; printed in 1992 and 1993 only and in the kept file
+- name: metro codes inside FIPS (1992-2002)
+  status: not_stored
+  reason: Old metro areas follow from the county; the full code is in the kept file
+- name: summary tables and elsec..t files
+  status: not_stored
+  reason: Added up from the same figures by the publisher; the national totals are used as a check

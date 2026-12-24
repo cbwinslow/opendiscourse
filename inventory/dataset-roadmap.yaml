@@ -322,6 +322,16 @@ datasets:
     verified: true
     connector: ingestion/irs_soi.py (tax year 2023, 118th-Congress districts, not linked to 119th boundaries)
     notes: Verified 2026-12-18 - IRS lists tax years 2017-2023; the 2023 guide says districts are based on the 118th Congress, so a 118th boundary vintage is needed before joining to district marts.
+  - id: census.school_finances
+    existing: census.school_finances
+    priority: P1
+    stage: 7
+    native: [school_district]
+    rule: direct
+    gate: slice_proven
+    status: loading
+    verified: true
+    connector: ingestion/school_finance.py (fiscal years 1992-2024)
   - id: irs.soi_county
     existing: irs.soi_county
     priority: P1
@@ -484,13 +494,16 @@ datasets:
     verified: false
     notes: Validate against official state results; Redistricting Data Hub is a comparison source.
   - id: eac.eavs
+    existing: eac.eavs
     priority: P1
     stage: 11
     native: [state, local_jurisdiction]
     rule: weighted_crosswalk
-    gate: epic7
-    status: planned
-    verified: false
+    gate: slice_proven
+    status: loading
+    verified: true
+    connector: ingestion/election_survey.py (surveys of 2008-2024)
+    notes: Opened 2026-12-24 under the operator's night-work instruction. 2004 and 2006 and the state policy surveys are not loaded.
   - id: fec.campaign_finance
     existing: fec.campaign_finance
     priority: P1

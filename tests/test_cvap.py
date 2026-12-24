@@ -13,6 +13,7 @@ from db_cluster import cloned_database
 
 from opendiscourse_research.catalog import sync_inventory
 from opendiscourse_research.db import connect
+from opendiscourse_research.files import Member, members
 from opendiscourse_research.ingestion import cvap
 from opendiscourse_research.ingestion.connector import run_connector
 
@@ -39,22 +40,26 @@ def _zip(skip_line: int | None = None) -> bytes:
     return buf.getvalue()
 
 
+def _member(folder: Path, content: bytes, name: str = "CD.csv") -> Member:
+    path = folder / "cvap.zip"
+    path.write_bytes(content)
+    return members(path, name)[0]
+
+
 def test_number_parsing() -> None:
     assert cvap.number("12") == 12.0 and cvap.number("") is None
     with pytest.raises(cvap.CvapError):
         cvap.number("N/A")
 
 
-def test_incomplete_geography_is_rejected() -> None:
-    with zipfile.ZipFile(io.BytesIO(_zip(skip_line=5))) as z:
-        rows = cvap.read_layer(z, "CD.csv")
+def test_incomplete_geography_is_rejected(tmp_path: Path) -> None:
+    rows = cvap.read_layer(_member(tmp_path, _zip(skip_line=5)))
     with pytest.raises(cvap.CvapError, match="lack some"):
         cvap.check_complete("CD.csv", rows)
 
 
-def test_read_layer_maps_values_in_order() -> None:
-    with zipfile.ZipFile(io.BytesIO(_zip())) as z:
-        rows = cvap.read_layer(z, "CD.csv")
+def test_read_layer_maps_values_in_order(tmp_path: Path) -> None:
+    rows = cvap.read_layer(_member(tmp_path, _zip()))
     first = rows[0]
     assert first["geoid"] == "9901" and first["line"] == 1 and first["ordinal"] == 2
     assert first["values"] == [101.0, 1.0, 81.0, 2.0, 91.0, 3.0, 71.0, 4.0]
@@ -149,13 +154,12 @@ def test_unapproved_release_is_refused() -> None:
         cvap.CvapConnector(release=2015)
 
 
-def test_older_release_reads_upper_case_headers_and_its_stated_congress() -> None:
+def test_older_release_reads_upper_case_headers_and_its_stated_congress(tmp_path: Path) -> None:
     text = _csv("50000US", "9901").replace(CD_HEADER, CD_HEADER.upper()).replace('"Place"', '"Congressional District 1 (115th Congress), X"')
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:
         z.writestr("CD.csv", text)
-    with zipfile.ZipFile(io.BytesIO(buf.getvalue())) as z:
-        rows = cvap.read_layer(z, "CD.csv")
+    rows = cvap.read_layer(_member(tmp_path, buf.getvalue()))
     assert rows[0]["geoid"] == "9901" and cvap.stated_congress("CD.csv", rows) == 115
     rows[3]["name"] = "Congressional District 1 (116th Congress), X"
     with pytest.raises(cvap.CvapError, match="one Congress"):

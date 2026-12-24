@@ -160,6 +160,15 @@ providers:
         cadence: annual
         priority: 1
         notes: Loaded by `research-db load-statistics building_permits --year N` into fact.building_permit.
+      - id: census.school_finances
+        title: Annual Survey of School System Finances
+        access: Public Census Bureau files (https://www2.census.gov/programs-surveys/school-finances/tables/), one national file per fiscal year since 1992
+        client: httpx; openpyxl for 2022
+        grain: public school system x fiscal year
+        identifiers: [nces_id, state_fips, system_id, year]
+        cadence: annual
+        priority: 1
+        notes: Loaded by `research-db load-statistics school_finances --year N` into `fact.school_finance` and `fact.school_finance_flag`.
       - id: census.cps_voting
         title: Current Population Survey voting and registration supplement
         access: Official Census file folders
@@ -177,7 +186,7 @@ providers:
         identifiers: [government_id, FIPS, fiscal_year]
         cadence: annual
         priority: 2
-        notes: Loaded by `research-db load-statistics government_finances --year N` into fact.government_finance_item and its companions.
+        notes: Loaded by `research-db load-statistics government_finances --year N` into fact.government_finance_item and its companions; the 1967-2012 archive by `load-statistics government_finances_history --year 2012` into fact.finance_history and its companions.
   - id: fred
     name: Federal Reserve Bank of St. Louis — FRED and ALFRED
     base_url: https://api.stlouisfed.org
@@ -433,6 +442,37 @@ providers:
           earlier Congresses, default 106 and 107 (2000-2002), and saves it
           into the same bill tables. It refuses Congress 108 and later.
           Requires CONGRESS_API_KEY.
+      - id: congress.nominations
+        title: Presidential nominations to the Senate (97th Congress on)
+        access: https://api.congress.gov/v3/nomination/{congress}
+        client: httpx
+        grain: nomination (or one part of a divided nomination)
+        identifiers: [congress, nomination_number, part_number]
+        cadence: daily
+        priority: 1
+        notes: >-
+          `research-db sync-executive-business nomination --congress 119`. A Senate vote names its nomination: `core.roll_call.document_number`
+          is the citation without "PN". Nominees are names as printed, not joined to persons. Requires CONGRESS_API_KEY.
+      - id: congress.treaties
+        title: Treaties submitted to the Senate (81st Congress on)
+        access: https://api.congress.gov/v3/treaty/{congress}
+        client: httpx
+        grain: treaty (or one lettered part)
+        identifiers: [congress_received, treaty_number, suffix]
+        cadence: weekly
+        priority: 2
+        notes: "`research-db sync-executive-business treaty --congress 119`. Requires CONGRESS_API_KEY."
+      - id: congress.congress_gov_amendments
+        title: Amendments of 1981 to 2002 (97th to 107th Congress)
+        access: https://api.congress.gov/v3/amendment/{congress}
+        client: httpx
+        grain: amendment
+        identifiers: [amendment_congress, amendment_type, amendment_number]
+        cadence: historical_backfill
+        priority: 2
+        notes: >-
+          `research-db sync-executive-business amendment --congress 107`, after the bills of that Congress. They join the later amendments in
+          `core.bill_amendment`, which come from GovInfo's bill files. Requires CONGRESS_API_KEY.
       - id: congress.voteview
         title: Voteview member ideology (DW-NOMINATE) and roll-call index
         access: >-
@@ -545,6 +585,15 @@ providers:
             person held the seat in the 45 days before filing. A last name can
             block a link, never create or choose one. Annual reports and the
             Senate stay unlinked.
+      - id: eac.eavs
+        title: Election Administration and Voting Survey
+        access: Public files of the U.S. Election Assistance Commission (https://www.eac.gov/research-and-data/studies-and-reports)
+        client: httpx; xlrd and openpyxl
+        grain: election office x question x survey year
+        identifiers: [area, county_fips, year]
+        cadence: per_election
+        priority: 2
+        notes: Loaded by `research-db load-statistics election_survey` into `fact.election_survey_area`, `fact.election_survey_answer` and `fact.election_survey_item`. It names offices, not people.
       - id: fec.election_results
         title: Official federal election results
         access: Public FEC workbooks, one per election year (https://www.fec.gov/documents/)
@@ -589,11 +638,11 @@ providers:
         client: httpx
         grain: matter_id (municipal bill or local law)
         identifiers: [matter_id, file_num, law_number]
-        cadence: daily
+        cadence: weekly
         priority: 3
         notes: >-
-          Zero-auth municipal legislation pilot proving the local government layer
-          in core.jurisdiction and core.bill. Primary sponsor is a last-name string
+          Every bill and local law since 1998 (11,622 on 2026-12-24), into core.jurisdiction
+          and core.bill, checked against the count the city publishes. Primary sponsor is a last-name string
           only and is preserved in metadata without person_id name-matching.
   - id: senate_lda
     name: U.S. Senate Office of Public Records (LDA)

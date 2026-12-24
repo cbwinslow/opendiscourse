@@ -10,6 +10,8 @@ One guide per subject: what a row is, how to load and join it, its traps and gap
 | [Texts](legislative-documents.md) | Bill text, laws, reports, hearings, floor debates, court cases |
 | [Election results](fec.election_results.md) | Votes for every candidate for President, Senate and House since 2002 |
 | [State legislatures](openstates.md) | Bills, votes and legislators of the states |
+| [New York City Council](local.nyc_council.md) | Bills and local laws since 1998 |
+| [Presidents and vice presidents](executives.md) | Every term since 1789 |
 
 **Money and influence**
 
@@ -27,8 +29,9 @@ One guide per subject: what a row is, how to load and join it, its traps and gap
 | Guide | About |
 |---|---|
 | [Districts](districts.md) | Maps since 1789, and people, jobs and taxes by district |
-| [National statistics for places](national-statistics.md) | Poverty, health insurance, building permits, house prices, regional economy, government finances, population by age, voting survey, jobs and wages, income on tax returns, moves between counties |
+| [National statistics for places](national-statistics.md) | Poverty, health insurance, building permits, house prices, regional economy, government finances, population by age, voting survey, jobs and wages, income on tax returns, moves between counties, election offices |
 | [Economic series and businesses](economy.md) | FRED and BLS series, businesses by county |
+| [2020 census counts](census.decennial.md) | People and homes by state and county; most of the census is not loaded yet |
 | [Census area tables](census.acs_5_bulk.md) | Every Census survey table for every published area |
 | [Census survey records](census.acs_housing_archive.md) | One row per surveyed home or person |
 | [American Housing Survey](census.american_housing_survey.md) | Condition and cost of homes, 1973-2023 |
@@ -37,4 +40,4 @@ One guide per subject: what a row is, how to load and join it, its traps and gap
 the national statistics tables. Bills: Congress, type and number, or `bill_id`. Never by name.
 
 Related: the [source registry](../../inventory/sources.yaml), [field lists](../../inventory/fields/), [source charters](../../inventory/charters/),
-[data checks](../../inventory/checks.yaml) and [load order](../../inventory/build.yaml). Still without a guide: the 2020 census counts, presidents, and New York City laws.
+[data checks](../../inventory/checks.yaml) and [load order](../../inventory/build.yaml).

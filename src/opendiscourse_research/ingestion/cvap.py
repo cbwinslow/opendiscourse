@@ -20,7 +20,6 @@ from __future__ import annotations
 import csv
 import io
 import re
-import zipfile
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -29,6 +28,7 @@ from ..artifact_storage import retained_path
 from ..capacity import GiB, RemoteObject, storage_preview
 from ..config import settings
 from ..db import connect
+from ..files import Member, members
 from ..providers import cvap as provider
 from ..repositories import cvap as repo
 from ..repositories.legislation import register_artifact
@@ -58,17 +58,17 @@ def number(token: str) -> float | None:
         raise CvapError(f"non-numeric cell {token!r}") from None
 
 
-def read_layer(archive: zipfile.ZipFile, member: str) -> list[dict[str, Any]]:
+def read_layer(member: Member) -> list[dict[str, Any]]:
     """Parse one CSV member into row dicts with ``geoid``, ``line``, ``title``, values and ordinal."""
     rows = []
-    with archive.open(member) as raw:
+    with member.open() as raw:
         for ordinal, source in enumerate(csv.DictReader(io.TextIOWrapper(raw, encoding="utf-8-sig", newline="")), start=2):
             row = {name.lower(): cell for name, cell in source.items()}  # headers are upper case before 2020
             if "US" not in row["geoid"]:
-                raise CvapError(f"{member}: unexpected geoid {row['geoid']!r}")
+                raise CvapError(f"{member.name}: unexpected geoid {row['geoid']!r}")
             line = int(row["lnnumber"])
             if not 1 <= line <= LINES:
-                raise CvapError(f"{member}: line {line} outside 1..{LINES}")
+                raise CvapError(f"{member.name}: line {line} outside 1..{LINES}")
             values: list[float | None] = []
             for measure in _MEASURES:
                 values += [number(row[f"{measure}_est"]), number(row[f"{measure}_moe"])]
@@ -180,11 +180,13 @@ class CvapConnector:
 
     def normalize(self, ctx: ConnectorContext) -> ConnectorContext:
         assert self._zip_path is not None
-        with zipfile.ZipFile(self._zip_path) as archive:
-            for member, _ in self.layers:
-                rows = read_layer(archive, member)
-                check_complete(member, rows)
-                self._layers[member] = rows
+        published = {member.name: member for member in members(self._zip_path)}
+        for name, _ in self.layers:
+            if name not in published:
+                raise CvapError(f"{self._zip_path.name} holds no {name}")
+            rows = read_layer(published[name])
+            check_complete(name, rows)
+            self._layers[name] = rows
         if self.release != LATEST:
             congress = stated_congress("CD.csv", self._layers["CD.csv"])
             self.boundary_vintage = 1789 + 2 * (congress - 1)  # historical shapes are keyed by the Congress's first year

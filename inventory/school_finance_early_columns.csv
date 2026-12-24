@@ -1,0 +1,103 @@
+name,code,title,years
+t01,T01,Property tax,1987-1991
+t04,T04,Property tax for local higher education (part of T01),1987-1991
+t06,T06,Property tax for elementary-secondary education (part of T01),1987-1991
+t02,T02,"Contribution of the parent government, elementary-secondary",1987-1991
+t05,T05,"Contribution of the parent government, higher education",1987-1991
+t03,T03,Property tax relief (not used in these years),1987-1991
+t09,T09,General sales taxes,1987-1991
+t40,T40,Individual income tax,1987-1991
+t41,T41,Corporation net income tax,1987-1991
+t99,T99,Other taxes,1987-1991
+a09,A09,"School lunch charges, elementary-secondary",1987-1991
+a10,A10,"Tuition charges, elementary-secondary",1987-1991
+a12,A12,"Other charges, elementary-secondary",1987-1991
+a16,A16,Higher education auxiliary charges,1987-1991
+a18,A18,Higher education tuition charges,1987-1991
+a21,A21,Charges of other education,1987-1991
+u20,U20,Interest earnings,1987-1991
+u21,U21,"Interest earnings, higher education (part of U20)",1987-1991
+u22,U22,"Interest earnings, elementary-secondary (part of U20)",1987-1991
+u50,U50,Donations from private sources,1987-1991
+u99,U99,Miscellaneous general revenue,1987-1991
+u97,U97,"Miscellaneous revenue, elementary-secondary (part of U99)",1987-1991
+u98,U98,"Miscellaneous revenue, higher education (part of U99)",1987-1991
+b21,B21,Revenue from the federal government for education,1987-1991
+b25,B25,"Direct federal revenue, higher education (part of B21)",1987-1991
+b26,B26,"Direct federal revenue, elementary-secondary (part of B21)",1987-1991
+b23,B23,"Federal revenue on behalf of the system, elementary-secondary",1987-1991
+c21,C21,Revenue from the state government for education,1987-1991
+c22,C22,"State revenue, higher education (part of C21)",1987-1991
+c23,C23,"Direct state revenue, elementary-secondary (part of C21)",1987-1991
+c25,C25,"Federal school lunch revenue, elementary-secondary (part of C21)",1987-1991
+c26,C26,"All other federal revenue through the state, elementary-secondary (part of C21)",1987-1991
+c27,C27,"State revenue on behalf of the system, elementary-secondary",1987-1991
+d11,D11,Transfers from other school systems,1987-1991
+d21,D21,Revenue from cities and counties,1987-1991
+d22,D22,"Local revenue, higher education (part of D21)",1987-1991
+d23,D23,"Local revenue, elementary-secondary (part of D21)",1987-1991
+e12,E12,"Current operation, elementary-secondary",1987-1991
+e13,E13,Instruction (part of E12),1987-1991
+e15,E15,Support services (part of E12),1987-1991
+e11,E11,Food services (part of E12),1987-1991
+e10,E10,All other current operation (part of E12),1987-1991
+j13,J13,Expenditure on behalf of the system: instruction,1987-1991
+j15,J15,Expenditure on behalf of the system: support services,1987-1991
+j10,J10,Expenditure on behalf of the system: other,1987-1991
+j12,J12,Retirement fund transfer to own system,1987-1991
+q11,Q11,Payments to other school systems,1987-1991
+f12,F12,"Construction, elementary-secondary",1987-1991
+g12,G12,"Other capital outlay, elementary-secondary",1987-1991
+k12,K12,Equipment (part of G12),1987-1991
+g15,G15,Land purchase (part of G12),1987-1991
+l12,L12,"Payments to the state government, elementary-secondary",1987-1991
+m12,M12,"Payments to local governments, elementary-secondary",1987-1991
+e16,E16,Higher education auxiliary enterprises: current operation,1987-1991
+f16,F16,Higher education auxiliary enterprises: construction,1987-1991
+g16,G16,Higher education auxiliary enterprises: other capital outlay,1987-1991
+k16,K16,Higher education auxiliary enterprises: equipment only,1987-1991
+e18,E18,Higher education: current operation,1987-1991
+f18,F18,Higher education: construction,1987-1991
+g18,G18,Higher education: equipment and land purchase,1987-1991
+k18,K18,Higher education: equipment only,1987-1991
+l18,L18,Higher education: payments to the state government,1987-1991
+m18,M18,Higher education: payments to local governments,1987-1991
+e19,E19,Scholarships and other subsidies,1987-1991
+e21,E21,Other education: current operation,1987-1991
+f21,F21,Other education: construction,1987-1991
+g21,G21,Other education: equipment and land purchase,1987-1991
+k21,K21,Other education: equipment only,1987-1991
+m21,M21,Other education: payments to local governments,1987-1991
+i89,I89,Interest on debt,1987-1991
+i86,I86,"Interest on debt, elementary-secondary (part of I89)",1987-1991
+i88,I88,"Interest on debt, higher education (part of I89)",1987-1991
+z00,Z00,Total salaries and wages,1987-1991
+z32,Z32,"Salaries, elementary-secondary education (part of Z00)",1987-1991
+z18,Z18,"Salaries, higher education (part of Z00)",1987-1991
+z33,Z33,"Salaries for instruction only, elementary-secondary",1987-1991
+_19h,19H,Long-term debt outstanding at the beginning of the year,1987-1991
+_21f,21F,"Long-term full faith and credit debt issued, elementary-secondary",1987-1991
+_24g,24G,"Long-term nonguaranteed debt issued, higher education",1987-1991
+_29g,29G,"Long-term debt issued, unspecified, higher education",1987-1991
+_31f,31F,"Long-term full faith and credit debt retired, elementary-secondary",1987-1991
+_34g,34G,"Long-term nonguaranteed debt retired, higher education",1987-1991
+_39g,39G,"Long-term debt retired, unspecified, higher education",1987-1991
+_41f,41F,"Long-term debt outstanding at the end of the year, elementary-secondary",1987-1991
+_44g,44G,"Long-term debt outstanding at the end of the year, higher education",1987-1991
+_61v,61V,Short-term debt outstanding at the beginning of the year,1987-1991
+_64v,64V,Short-term debt outstanding at the end of the year,1987-1991
+_65v,65V,"Short-term debt at the end of the year, higher education (part of 64V)",1987-1991
+_66v,66V,"Short-term debt at the end of the year, elementary-secondary (part of 64V)",1987-1991
+w01,W01,Sinking fund: total assets,1987-1991
+w31,W31,Bond fund: total assets,1987-1991
+w61,W61,Other funds: total assets,1987-1991
+v33,V33,"Enrollment, elementary-secondary (pupils)",1987-1991
+v34,V34,"Enrollment, higher education (students)",1987-1991
+e17,E17,"Pupil support services, new item (part of E12)",1990-1991
+e07,E07,"Instructional staff support services, new item (part of E12)",1990-1991
+e08,E08,"General administration, new item (part of E12)",1990-1991
+e09,E09,"School administration, new item (part of E12)",1990-1991
+e27,E27,"All other support services, new item (part of E12)",1990-1991
+j11,J11,Not described in the guide; named only in the workbook,1990-1991
+c24,C24,Not described in the guide; named only in the workbook,1990-1991
+t15,T15,Not described in the guide; named only in the workbook,1990-1991

@@ -11,7 +11,8 @@ official government files (anything else is written up as a question); every loa
 | Unit | Doing | Log |
 |---|---|---|
 | `od-area-tables-2022` | Loads and checks the 2022 area release (started 14:42) | `meta/area-2022.log` |
-| `od-merge-301` | Merges #301 when GitHub finds a Mac machine | `meta/merge-301.log` |
+| `od-statistics-2` | Voting survey, government finances, county income and more, a release at a time | `meta/statistics-2.log` |
+| `od-text-2004` | Bill text of the 108th Congress | `meta/text-2004.log` |
 | `od-donations` | Waits for the area checks, then loads every donation cycle | `meta/donations.log` |
 | `od-billtext-backfill` | Older bill text and bills | `journalctl --user -u od-billtext-backfill` |
 
@@ -23,13 +24,22 @@ official government files (anything else is written up as a question); every loa
 - [ ] 3. Known gaps: 18,012 lobbying filings (*1999-2007 now match the Senate's count exactly; 2008 was 5 short through a date error, fixed*), bill text of the 108th Congress (*fixed in code, waits for the merge*), runs marked "running" that ended long ago.
 - [x] 4. Security warnings: `orjson` left with the unused packages. *`pillow` has no fixed version yet.*
 - [x] 5. `check-data` in the daily monitor, slow checks weekly; award totals for 2008-2011 and 2021 as checks. *USAspending's search has no 2007.*
-- [x] 6. A guide for every loaded dataset, and an index page that links them. *Ten guides added; example queries were run live. Three small sources have none yet.*
+- [x] 6. A guide for every loaded dataset, and an index page that links them. *Ten guides added; example queries were run live. The last three followed later.*
 - [x] 7. Donors page reads PostgreSQL and shows totals with and without memo rows. *Merge after the full load.*
-- [ ] 8. Loaders onto `files.py`, one at a time.
-- [ ] 9. New official sources, by value: county jobs and pay (QCEW, *written*), IRS migration and county income (*written*), FEC official election results (*written*), school districts.
-- [ ] 9a. Presidential nominations and treaties from Congress.gov, 1981 on, linked to the Senate votes by number.
-- [ ] 9b. Unemployment by state and county (BLS LAUS): only five national series are held, although the build list said "state".
+- [x] 8. Loaders onto `files.py`: six moved (LODES, voting-age citizens, IRS districts, block assignments, award archives, column check). *The rest write archives, or read thousands of small XML files from one open archive, which the shared reader would reopen each time.*
+- [ ] 9. New official sources, by value: county jobs and pay (QCEW, *written*), IRS migration and county income (*written*), FEC official election results (*written*), school districts (*written: finances 1987-2024*), finances of each government 1967-2012 (*written*).
+- [ ] 9a. Presidential nominations (1981 on) and treaties (1949 on) from Congress.gov, linked to the Senate votes by number. *Written and tested; the full load needs about 12 hours of requests.*
+- [ ] 9c. Amendments of 1981-2002: none are held before the 108th Congress, although Congress.gov lists them back to the 97th. *Written and tested; loads after the older bills.*
+- [ ] 9b. Unemployment by state and county (BLS LAUS): only five national series are held, although the build list said "state". *Blocked on question 1: BLS's website refuses programs, and FRED's terms do not allow a copy in another database.*
 - [ ] 10. After the restore test passes: record the three results and drop `stage.acs_pums_record` (approved 2026-12-23).
+
+- [x] 11. A joined view of every county and year (`mart_county_year`), so a report on a place needs one query.
+- [x] 12. The restore test fails when the restore is cut off; its exit code was ignored before.
+- [ ] 13. The complete 2000, 2010 and 2020 censuses. Only two numbers per state and county of 2020 are held. *Planned in `inventory/charters/census.decennial.yaml`; not started, because the
+      13.5 GB of state files, a layout decision and a size trial come first.*
+- [ ] 16. State legislature data is five months old: the monthly job never downloads. *Blocked on question 3.*
+- [ ] 14. `core.geography` types the urban, rural and metro parts of a place as whole states and counties (1,664 of 1,772 "states"). *Explained in the census guide; fix it with task 13.*
+- [x] 15. Every New York City bill: 200 of 11,622 were held. *Written and checked against the city's count; load it after the merge.*
 
 ## Decisions made without asking
 
@@ -48,8 +58,39 @@ official government files (anything else is written up as a question); every loa
 | Load election results although the roadmap keeps elections for Epic 7 | The rows are results, not people, and nothing is joined to members | Remove the roadmap row and the product |
 | Keep misprinted FEC ids as printed instead of correcting them | A guess could point at another candidate | `fec_id_printed` lists them |
 | Test all 34 migration years, not one per file form | A review found that 1997 could not load; now each year was loaded and compared | None needed |
+| Load nominations and treaties next | The Senate's votes already name them by number, so 3,450 votes gain their subject without any name matching | Drop the ten `core.nomination*` and `core.treaty*` tables |
+| Load no more FRED series, the 78 added tonight included | The FRED Services terms (read 2026-12-24) do not allow its content in another database without written permission | Answer question 2, then `bootstrap fred-core` |
+| Read the school finances of 2022 from the workbook | Census's text file stops after 1,729 of 14,105 systems | Remove the 2022 entry in `inventory/census_files.yaml` |
+| Hold the school totals of 2007, 2019 and 2021 to Census's files, not its report | The two differ by 0.1% or less in a few states; the tables equal the files | Put the report's numbers back in the check |
+| Keep the 1967-2012 finance archive apart from the yearly finance files | Census restated the archive on one classification and other numbers; mixing them would count governments twice | Drop the five `fact.finance_history*` tables |
+| Store four school figures of 1991 under what they are, not under the guide's order | The guide's order would call lunch charges a corporation tax; 1990 and 1992 show what they are | Remove `MOVED` in `school_finance_early.py` |
+| Load the federal survey of election offices (2008-2024) | It answers how each county runs elections, and it names offices, not people | Drop the three `fact.election_survey_*` tables |
+| Keep corrected state files of that survey beside the national ones | Researchers may need what was first published | Filter `edition` |
 | Count a backup's rows in the same frozen view as the dump | Counting later made a good backup look incomplete | Revert `backup_opendiscourse.sh` |
+| Trust a survey office's own code before the second one printed in 2008 | They differ in ten rows, where the second takes a place with the same name | Swap the order in `_geography` |
+| Plan the 2020 census instead of loading its national file tonight | That file has no tracts or blocks, so it could not be called complete | Load it from the kept file |
+| Do not check free text and one 2018 question against the survey's code book | The publisher counts blanks and refusals there in its own way | Remove the exception in `inventory/checks.yaml` |
+| Keep survey codes nobody explains (`-6666666`, `-8`) as printed, with the reason `unexplained` | As numbers they would spoil every sum; a guess at their meaning could be wrong | Change `answer` in `election_survey.py` |
+| Leave Wisconsin's survey offices of 2016-2024 without a county | The county stands only in the office name, and a join by name needs measuring first | Add a measured rule |
+| Do not relabel the partial areas in `core.geography` tonight | Many loaders read that table; it belongs with the full census | Task 14 |
+
+## Results of the night
+
+- **Checked on a trial database, not yet in the live one:** election results, county migration, nominations and treaties, school finances 1987-2024, the finance archive since 1967,
+  the election survey 2008-2024 and the county view. The complete tests pass: 1,330 fast and 613 with a database.
+- **A review found that a fifth of the 2016 survey answers were stored as text** (`0.` instead of `0`). The "every value matches" test missed it, because it compared the loader with its own
+  reader. Fixed, and a check that reads the stored rows now looks for it.
+- **Loading from local copies hid a second fault:** the real download command refused the 2008 and 2010 surveys. All nine years have since been loaded through the real command.
+- **GitHub often has no Mac machine free**, which holds up every merge. Suggestion: run the Mac test only on `main` or once a night.
 
 ## Questions for the operator
 
-None yet.
+1. **A free BLS key for unemployment by state and county.** BLS offers programs an interface, but without a registered key it allows too few requests for 3,200 counties. Registering needs an email
+   address, so it is the operator's step: https://data.bls.gov/registrationEngine/. Recommended.
+2. **May the project keep FRED series?** The FRED Services terms (https://fred.stlouisfed.org/legal/) say its content may not be "incorporated in any other database or compilation" without prior written
+   permission, and may not be used to develop or train AI. The API's own terms (https://fred.stlouisfed.org/docs/api/terms_of_use.html) allow applications but ask for a notice that the project does not show.
+   Options: (a) ask the Bank for permission; (b) take the same series from the agencies that publish them (BLS, BEA, Census, Treasury, Federal Reserve Board) and drop FRED; (c) keep the national series for
+   private use only. Recommended: (b), and (a) for what no agency publishes in bulk. Nothing already loaded was removed.
+3. **May the state legislature data be brought up to date?** It comes from the July 2026 copy, so state bills stop around the end of June. OpenStates has published a new copy every month since; the
+   newest is of 1 December (10.9 GB). The monthly job skips the download, and loading a new copy means replacing the separate `openstates` database. Recommended: yes. Download it, restore it beside
+   the old one, compare, then switch, and let the job do that each month.

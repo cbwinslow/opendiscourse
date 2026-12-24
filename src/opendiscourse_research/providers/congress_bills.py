@@ -135,6 +135,19 @@ class CongressBillClient:
             f"{self._origin}/bill/{congress}?offset={offset}&limit={limit}&format=json"
         )
 
+    def pages(self, path: str, *, limit: int = 1000) -> list[bytes]:
+        """Every page of one address such as ``/nomination/118/882/actions``, each as Congress.gov sent it."""
+        url: str | None = f"{self._origin}{path}{'&' if '?' in path else '?'}limit=250&format=json"
+        bodies: list[bytes] = []
+        while url:
+            if len(bodies) == limit:
+                raise RuntimeError(f"Congress.gov lists more than {limit} pages for {path}")
+            bodies.append(self._get(url))
+            pagination = json.loads(bodies[-1]).get("pagination")
+            following = pagination.get("next") if isinstance(pagination, dict) else None
+            url = following if isinstance(following, str) else None
+        return bodies
+
     def part(self, congress: int, bill_type: str, number: str, name: str) -> bytes:
         """One bill JSON document. A long list is followed and kept as one file."""
         slug = bill_type.lower()
@@ -142,13 +155,7 @@ class CongressBillClient:
             path = f"/bill/{congress}/{slug}/{number}"
         else:
             path = f"/bill/{congress}/{slug}/{number}/{name}"
-        url: str | None = f"{self._origin}{path}?limit=250&format=json"
-        pages: list[dict[str, Any]] = []
-        while url and len(pages) < 40:
-            pages.append(json.loads(self._get(url).decode("utf-8")))
-            pagination = pages[-1].get("pagination")
-            nxt = pagination.get("next") if isinstance(pagination, dict) else None
-            url = nxt if isinstance(nxt, str) else None
+        pages: list[dict[str, Any]] = [json.loads(body) for body in self.pages(path)]
         if len(pages) == 1:
             return json.dumps(pages[0]).encode()
         combined = dict(pages[0])

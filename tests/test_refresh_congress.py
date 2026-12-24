@@ -6,11 +6,23 @@ from collections.abc import Sequence
 
 import pytest
 
+from opendiscourse_research.config import settings
 from opendiscourse_research.ingestion.refresh_congress import (
+    NEEDS_KEY,
     STEP_ORDER,
     build_refresh_plan,
     run_refresh_congress,
 )
+
+
+@pytest.fixture(autouse=True)
+def _key(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "congress_api_key", "set")
+
+
+def test_without_a_key_only_the_steps_that_need_one_are_left_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "congress_api_key", None)
+    assert [step.name for step in build_refresh_plan([119])] == [name for name in STEP_ORDER if name not in NEEDS_KEY]
 
 
 def test_build_refresh_plan_orders_dependencies_and_validates_inputs() -> None:
@@ -18,7 +30,8 @@ def test_build_refresh_plan_orders_dependencies_and_validates_inputs() -> None:
     assert [step.name for step in plan] == list(STEP_ORDER)
     assert plan[0].argv == ("/usr/bin/python3", "-m", "opendiscourse_research.cli", "load-legislators")
     assert "--congress" in plan[2].argv and "119" in plan[2].argv
-    assert plan[-2].network is False and plan[-1].network is False
+    assert [step.name for step in plan if not step.network] == ["link_bills", "classify_votes"]
+    assert plan[-1].argv[3:] == ("sync-executive-business", "treaty", "--congress", "119")
 
     with pytest.raises(ValueError, match="unknown refresh step"):
         build_refresh_plan([119], skip=["not_a_step"])

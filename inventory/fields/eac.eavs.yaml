@@ -1,0 +1,34 @@
+dataset: eac.eavs
+audited_on: '2026-12-24'
+origin: https://www.eac.gov/sites/default/files/
+capture:
+  whole_record: null
+  notes: The files are kept unchanged with checksums; every row names its file and line.
+fields:
+- name: office code, name and state
+  status: typed
+  where: fact.election_survey_area (area, name, state; county_fips and local_code are cut from the code)
+- name: every question, comment and "other" text
+  status: typed
+  where: fact.election_survey_answer; what was asked is in fact.election_survey_item and inventory/election_survey_items.csv
+- name: signs for a missing answer (-999999, -888888, -99, -88, -77 and their words)
+  status: typed
+  where: fact.election_survey_answer.reason; codes no code book explains (-6666666, -8 in 2016) get the reason 'unexplained' and stay in printed
+- name: empty cells
+  status: not_stored
+  reason: A blank says nothing, and the word None is kept as text; the office and the question are both listed
+- name: FIPS_CODE of 2008
+  status: typed
+  where: fact.election_survey_area.fips_code_printed; county_fips and local_code use it where the office code is not a FIPS code (New Hampshire)
+- name: State_Full, STATE_NAME, FIPS_2Digit, ANSICode, PK_ID, PreferredOrder
+  status: not_stored
+  reason: They repeat the state, the code or its county part, or number the lines of a file (PK_ID); ANSICode is empty
+- name: Illinois's own file of 2008
+  status: typed
+  where: fact.election_survey_answer with items IL_01 to IL_101 and edition 2, because it uses a question code for two columns or none
+- name: sums below the lines of Illinois 2008 and Texas 2010
+  status: not_stored
+  reason: They add up the lines above
+- name: 2004 tables and 2006 military and overseas survey; Policy Surveys and Statutory Overviews of the states
+  status: not_stored
+  reason: Not loaded yet; other files with their own layouts

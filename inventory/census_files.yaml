@@ -241,6 +241,17 @@ products:
       - {from: 2010, to: 2010, files: ["2010countydata.zip"]}
       - {from: 2012, to: 2012, files: [12cyallagi.csv, 12cyallnoagi.csv]}
       - {from: 2011, except: [2012], files: ["{yy}incyallagi.csv", "{yy}incyallnoagi.csv"]}
+  school_finances:
+    dataset: census.school_finances
+    title: Revenue, spending and debt of every public school system, by fiscal year
+    years: {from: 1992, to: 2024}
+    folders:
+      - {to: 1998, path: "programs-surveys/school-finances/tables/{year}/secondary-education-finance/", include: ['elsec{yy}\.txt'], expect: ['elsec{yy}\.txt']}
+      - {from: 1999, to: 1999, path: "programs-surveys/school-finances/tables/1998/secondary-education-finance/", include: ['elsec99\.txt'], expect: ['elsec99\.txt']}
+      - {from: 2000, to: 2001, path: "programs-surveys/school-finances/tables/{year}/secondary-education-finance/", include: ['elsec{yy}\.txt'], expect: ['elsec{yy}\.txt']}
+      - {from: 2002, except: [2022], path: "programs-surveys/school-finances/tables/{year}/secondary-education-finance/", include: ['elsec{yy}f?\.txt'], expect: ['elsec{yy}\.txt', 'elsec{yy}f\.txt']}
+      # The publisher's text file of 2022 stops after 1,729 of 14,105 systems (seen 2026-12-24); the workbook is whole.
+      - {from: 2022, to: 2022, path: "programs-surveys/school-finances/tables/2022/secondary-education-finance/", include: ['elsec22\.xlsx', 'elsec22f\.txt'], expect: ['elsec22\.xlsx', 'elsec22f\.txt']}
   election_results:
     dataset: fec.election_results
     title: Official results of federal elections, every candidate and round, by election year
@@ -259,6 +270,22 @@ products:
       - {from: 2020, to: 2020, files: [4228/federalelections2020.xlsx]}
       - {from: 2022, to: 2022, files: [5676/federalelections2022.xlsx]}
       - {from: 2024, to: 2024, files: [5645/2024presgeresults.xlsx, 5548/2024congressgecands.xlsx]}
+  election_survey:
+    dataset: eac.eavs
+    title: Voter registration, mail ballots, polling places and turnout as reported by every election office, by election year
+    host: "https://www.eac.gov/sites/default/files/"
+    years: {from: 2008, to: 2024, step: 2}
+    folders:
+      # Illinois and Kentucky sent files of their own for 2008; Illinois and Texas corrected 2010.
+      - {from: 2008, to: 2008, files: ["eac_assets/1/6/2008%20eavs%20xls%20august%2011%202010.zip", eac_assets/1/6/Illinois_2008_Data_All_Categories.xls, "eac_assets/1/6/2007-2008%20NVRA%20Data%20for%20Kentucky%20KY%20only.xls"]}
+      - {from: 2010, to: 2010, files: [eac_assets/1/6/2010EAVS_A_Final.xls, eac_assets/1/6/FINAL_UOCAVAData1.xlsx, "eac_assets/1/28/Final%20EAVS%20Data%20-%20Sections%20C%20to%20F_EXCEL.zip", "eac_assets/1/28/TX_2010%20NVRA_SectionA_Resubmitted.xls", "eac_assets/1/28/IL_2010%20NVRA%20Data%20(UPDATED)3.xls"]}
+      - {from: 2012, to: 2012, files: [eac_assets/1/1/2012EAVS_NVRAData.xlsx, eac_assets/1/1/2012EAVS_UOCAVAData.xls, "eac_assets/1/6/Excel%20Files-Part%201.zip", "eac_assets/1/6/Excel%20Files-Part%202.zip"]}
+      - {from: 2014, to: 2014, files: [eac_assets/1/1/2014_EAVS_Excel_Files1.zip]}
+      - {from: 2016, to: 2016, files: [2023-12/EAVS_2016_for_Public_Release_nolabel_V1.1_CSV.zip]}
+      - {from: 2018, to: 2018, files: [Research/EAVS_2018_for_Public_Release_Updates3.csv]}
+      - {from: 2020, to: 2020, files: [2023-12/2020_EAVS_for_Public_Release_nolabel_V1.2_CSV.zip]}
+      - {from: 2022, to: 2022, files: [2023-12/2022_EAVS_for_Public_Release_nolabel_V1.1_CSV.zip]}
+      - {from: 2024, to: 2024, files: [2026-02/2024_EAVS_for_Public_Release_nolabel_V2_csv.zip]}
   house_prices:
     dataset: fhfa.house_price_index
     title: House price index by census tract, ZIP area, county, metro area and state

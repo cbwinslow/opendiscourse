@@ -1,16 +1,16 @@
 source_id: census.government_finance
 status: active
 coverage:
-  vintages: ["fiscal years 1992-2024; each government in 1992, 1995-2006 and 2012-2024, state totals in every year"]
-  publisher_limits: "every government only in census years (ending in 2 or 7), a sample in the others; 1993, 1994 and 2007-2011 have no file of each government in these folders; 2001 and 2003 have national totals only"
+  vintages: ["fiscal years 1992-2024; each government in 1992, 1995-2006 and 2012-2024, state totals in every year", "archive: each government in fiscal years 1967 and 1970-2012; school systems and public colleges 1987-1991"]
+  publisher_limits: "every government only in census years (ending in 2 or 7), a sample in the others; 1993, 1994 and 2007-2011 have no file of each government in these folders; 2001 and 2003 have national totals only; the archive has no 1968 and 1969, and no state governments in 1967, 1970, 1971 and 1973-1976"
 grain: government (or state and level, or county area) by item code and year
 keys: {person: none, organisation: "Census government number; changed in 2017 and not joined across", geography: "state FIPS, county FIPS and place FIPS", time: fiscal year, legislation: none}
 entities: [organisation, geography]
-size_estimate_gb: 5
+size_estimate_gb: 12
 licence_terms: "U.S. government work; terms page not read for this charter (unverified)"
 storage_tier: hot
-ingest: {connector: "NationalStatisticsConnector (research-db load-statistics government_finances); files by download-census", endpoint: inventory/census_files.yaml, resume: "finished files are kept; a year is one transaction", retry: waits as long as the server asks}
+ingest: {connector: "NationalStatisticsConnector (research-db load-statistics government_finances, and government_finances_history for the archive); files by download-census", endpoint: inventory/census_files.yaml, resume: "finished files are kept; a year is one transaction", retry: waits as long as the server asks}
 refresh: {cadence: yearly, freshness_check: a new year or a newer file in the publisher folder}
-verification: ["every stored value is read back and compared with its file before the year is saved", "every state must be present", "inventory/checks.yaml: government-finances-add-up, statistics-years-complete, statistics-match-files"]
+verification: ["every stored value is read back and compared with its file before the year is saved", "every state must be present", "archive: as many governments of each type and year as its user guide lists (1,702,111)", "inventory/checks.yaml: government-finances-add-up, statistics-years-complete, statistics-match-files"]
 reporting_uses: [taxes, spending and debt of the governments in a place, next to votes and federal awards]
 risks: ["a non-census year holds a sample, so adding up its governments does not give the state total", "item definitions changed in 2005", "layouts before 2007 are not documented by the publisher"]

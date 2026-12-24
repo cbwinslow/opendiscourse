@@ -1,0 +1,18 @@
+source_id: eac.eavs
+status: active
+coverage:
+  vintages: ["surveys of 2008, 2010, ..., 2024: every office in every section, in 50 states, DC and the territories that answered"]
+  publisher_limits: "2004 and 2006 are published as printed-style tables (and a military and overseas survey for 2006) and are not loaded; the 2026 survey is not published yet"
+grain: election office (county, town or state) x question x year
+keys: {person: none, organisation: none, geography: "ten-digit code: state, county, local code; five-digit local code for the towns of Wisconsin since 2016", time: election year, legislation: none}
+entities: [election office]
+size_estimate_gb: 3
+licence_terms: >-
+  No licence or copyright statement was found on the publisher's data page or its privacy statement (read 2026-12-24). The files are compiled by a federal
+  agency from the answers of state and local offices.
+storage_tier: hot
+ingest: {connector: "national_statistics.NationalStatisticsConnector (research-db load-statistics election_survey)", endpoint: "inventory/census_files.yaml (https://www.eac.gov/sites/default/files/)", resume: "each year is one transaction; finished years are skipped", retry: waits as long as the server asks}
+refresh: {cadence: every two years and when a state corrects its figures, freshness_check: "https://www.eac.gov/research-and-data/studies-and-reports"}
+verification: ["every stored value is compared with its file", "a question that is not in inventory/election_survey_items.csv is refused", "answers per question equal the code books of 2018-2024, except where a state corrected later (inventory/checks.yaml: election-survey-matches-code-book)"]
+reporting_uses: [registration and list maintenance, mail and rejected ballots, provisional ballots, polling places and poll workers, turnout by county]
+risks: ["a code can ask something else in another year", "offices often leave a question unanswered, so a sum is not a total", "Illinois and Texas sent corrected files for 2010, kept as edition 2", "names in section A of 2012 are shifted in Maine and New Hampshire"]

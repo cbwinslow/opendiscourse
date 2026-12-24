@@ -36,6 +36,60 @@ checks:
       FROM core.bill b LEFT JOIN core.bill_law l USING (bill_id)
       WHERE b.jurisdiction = 'us' AND b.legislative_session ~ '^[0-9]+$' AND b.legislative_session::int BETWEEN 98 AND 118
       GROUP BY b.legislative_session HAVING count(DISTINCT l.bill_id) < 200 AND count(DISTINCT b.bill_id) > 5000 ORDER BY 1
+  - id: nominations-complete
+    dataset: congress.nominations
+    title: Every Congress since the 97th has nominations, and as many nominees as Congress.gov counts for each, once any are loaded
+    sql: |
+      SELECT 'Congress ' || c AS item, 'no nominations' AS detail FROM generate_series(97, (SELECT max(congress) FROM core.nomination)) c
+      WHERE NOT EXISTS (SELECT 1 FROM core.nomination WHERE congress = c)
+      UNION ALL SELECT n.citation || ' of ' || p.congress, 'counted ' || p.nominee_count || ', held ' || count(m.entry)
+      FROM core.nomination_position p JOIN core.nomination n USING (congress, number, part)
+      LEFT JOIN core.nominee m ON (m.congress, m.number, m.part, m.position_entry) = (p.congress, p.number, p.part, p.entry)
+      GROUP BY n.citation, p.congress, p.number, p.part, p.entry, p.nominee_count HAVING count(m.entry) <> p.nominee_count ORDER BY 1
+  - id: executive-business-complete
+    dataset: congress.nominations
+    title: Nominations since the 97th, treaties since the 81st and amendments of the 97th-107th Congress are all held, as many as Congress.gov listed
+    sql: |
+      WITH kinds(kind, target, first, last) AS (VALUES ('nominations', 'core.nomination', 97, 9999), ('treaties', 'core.treaty', 81, 9999), ('amendments', 'core.bill_amendment', 97, 107)),
+      held AS (
+        SELECT 'core.nomination' AS target, congress, count(*) AS n FROM core.nomination GROUP BY 2
+        UNION ALL SELECT 'core.treaty', congress_received, count(*) FROM core.treaty GROUP BY 2
+        UNION ALL SELECT 'core.bill_amendment', amendment_congress, count(*) FROM core.bill_amendment WHERE amendment_congress BETWEEN 97 AND 107 GROUP BY 2),
+      listed AS (
+        SELECT DISTINCT ON (t.target, t.coverage_key) t.target, substring(t.coverage_key FROM '^congress=([0-9]+)$')::int AS congress, t.rows_parsed AS n
+        FROM ingest.run_target t JOIN ingest.run r USING (run_id)
+        WHERE r.dataset_id IN ('congress.nominations', 'congress.treaties', 'congress.congress_gov_amendments') AND t.coverage_key ~ '^congress=[0-9]+$' AND t.status <> 'failed'
+        ORDER BY t.target, t.coverage_key, t.recorded_at DESC)
+      SELECT k.kind || ' of Congress ' || c AS item, CASE WHEN l.n IS NULL THEN 'never loaded' ELSE 'Congress.gov listed ' || l.n || ', held ' || coalesce(h.n, 0) END AS detail
+      FROM kinds k CROSS JOIN generate_series(k.first, least(k.last, (extract(year FROM now() - interval '14 days')::int - 1789) / 2 + 1)) c
+      LEFT JOIN held h ON h.target = k.target AND h.congress = c LEFT JOIN listed l ON l.target = k.target AND l.congress = c
+      WHERE EXISTS (SELECT 1 FROM listed x WHERE x.target = k.target) AND (l.n IS NULL OR coalesce(h.n, 0) < l.n) ORDER BY k.kind, c
+  - id: amendments-every-congress
+    dataset: congress.congress_gov_amendments
+    title: Every Congress since the 97th has amendments, once any before the 108th are loaded
+    sql: |
+      SELECT 'Congress ' || c AS item, 'no amendments' AS detail FROM generate_series(97, 119) c
+      WHERE EXISTS (SELECT 1 FROM core.bill_amendment WHERE amendment_congress < 108)
+        AND NOT EXISTS (SELECT 1 FROM core.bill_amendment WHERE amendment_congress = c) ORDER BY c
+  - id: amendment-votes-exist
+    dataset: congress.congress_gov_amendments
+    title: Every roll call since 1990 that an amendment names is loaded
+    sql: |
+      SELECT v.amendment_congress || ' ' || v.amendment_type || ' ' || v.amendment_number AS item, v.vote_chamber || ' vote ' || v.vote_roll || ' of session ' || v.vote_session AS detail
+      FROM core.amendment_action v WHERE v.vote_roll IS NOT NULL AND v.vote_at >= '1990-01-01' AND NOT EXISTS (SELECT 1 FROM core.roll_call r
+        WHERE r.jurisdiction = 'us' AND r.legislative_session = v.vote_congress::text AND r.chamber = v.vote_chamber
+          AND left(r.congress_session, 1) = v.vote_session::text AND r.roll_number = v.vote_roll) ORDER BY 1
+  - id: executive-votes-have-their-record
+    dataset: congress.nominations
+    title: Every Senate vote that names a nomination or treaty finds it, once they are loaded
+    sql: |
+      SELECT r.legislative_session || ' vote ' || r.roll_number AS item, r.document_type || ' ' || r.document_number || ' is not loaded' AS detail FROM core.roll_call r
+      WHERE r.jurisdiction = 'us' AND r.document_type = 'PN' AND EXISTS (SELECT 1 FROM core.nomination WHERE congress = r.legislative_session::int)
+        AND NOT EXISTS (SELECT 1 FROM core.nomination n WHERE n.congress = r.legislative_session::int AND n.citation = 'PN' || r.document_number)
+      UNION ALL SELECT r.legislative_session || ' vote ' || r.roll_number, r.document_type || ' ' || r.document_number || ' is not loaded' FROM core.roll_call r
+      WHERE r.jurisdiction = 'us' AND r.document_type = 'Treaty Doc.' AND EXISTS (SELECT 1 FROM core.treaty)
+        AND NOT EXISTS (SELECT 1 FROM core.treaty t WHERE r.document_number = t.congress_received || '-' || t.number || CASE WHEN t.suffix <> '' THEN '(' || t.suffix || ')' ELSE '' END)
+      ORDER BY 1
   - id: award-districts-complete
     dataset: usaspending.award_districts
     title: Federal award totals cover every district and award type each year
@@ -111,6 +165,7 @@ checks:
         UNION ALL SELECT 'government_finances', y FROM generate_series(1992, 2024) y WHERE y NOT IN (2001, 2003)
         UNION ALL SELECT 'county_migration', generate_series(1991, 2024)
         UNION ALL SELECT 'county_income', generate_series(1989, 2023)
+        UNION ALL SELECT 'school_finances', generate_series(1992, 2024)
         UNION ALL SELECT 'county_population_by_age', unnest(ARRAY[2010, 2020, 2025])),
       states AS (
         SELECT 'poverty_and_income' AS product, year, count(DISTINCT state_fips) AS n FROM fact.poverty_estimate WHERE state_fips <> '00' GROUP BY year
@@ -118,6 +173,7 @@ checks:
         UNION ALL SELECT 'building_permits', year, count(DISTINCT state_fips) FROM fact.building_permit WHERE level = 'state' AND state_fips <= '56' AND state_fips NOT IN ('43', '52') GROUP BY year
         UNION ALL SELECT 'government_finances', year, count(DISTINCT state_fips) FROM fact.government_finance_total WHERE state_fips <> '00' GROUP BY year
         UNION ALL SELECT 'county_income', year, count(DISTINCT state_fips) FROM fact.county_income WHERE county_fips <> '000' GROUP BY year
+        UNION ALL SELECT 'school_finances', year, count(DISTINCT state_fips) FROM fact.school_finance GROUP BY year
         UNION ALL SELECT 'county_migration', year, min(n) FROM (SELECT year, direction, count(DISTINCT state_fips) AS n FROM fact.county_migration
           WHERE state_fips BETWEEN '01' AND '56' GROUP BY year, direction) d GROUP BY year HAVING count(*) = 2
         UNION ALL SELECT 'county_population_by_age', series_end, count(DISTINCT state_fips) FROM fact.county_population_group GROUP BY series_end)
@@ -140,8 +196,15 @@ checks:
         UNION ALL SELECT file_no, count(*) FROM fact.county_population_group GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.county_population_single_age GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.county_population_age_sex GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.county_migration GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.county_income GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.school_finance GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.school_finance_flag GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.finance_history GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.finance_history_functions GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.finance_history_debt GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.finance_history_government GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.finance_history_id_change GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.school_finance_early GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.election_line GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.election_vote GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.election_party GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.election_survey_area GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.election_survey_answer GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.election_survey_item GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.cps_voting_person GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.cps_voting_weight GROUP BY 1)
       SELECT f.product || ' ' || f.member AS item, coalesce(sum(h.n), 0) || ' rows held, ' || f.row_count || ' compared' AS detail
       FROM fact.statistics_file f LEFT JOIN held h USING (file_no) GROUP BY f.file_no HAVING coalesce(sum(h.n), 0) <> f.row_count
@@ -152,6 +215,39 @@ checks:
       SELECT year || '' AS item, 'states ' || sum(one_unit_homes) FILTER (WHERE state_fips <= '56' AND state_fips NOT IN ('43', '52')) || ', published ' || max(one_unit_homes) FILTER (WHERE state_fips = 'US') AS detail
       FROM fact.building_permit WHERE level = 'state' GROUP BY year
       HAVING abs(sum(one_unit_homes) FILTER (WHERE state_fips <= '56' AND state_fips NOT IN ('43', '52')) - max(one_unit_homes) FILTER (WHERE state_fips = 'US')) > 0 ORDER BY 1
+  - id: nyc-laws-complete
+    dataset: local.nyc_council
+    title: Every New York City bill the last full load counted is held, from every year since 1998
+    sql: |
+      SELECT 'bills' AS item, count(*) || ' held; the city published 11,622 on 2026-12-24' AS detail
+      FROM core.bill WHERE jurisdiction = 'ny_nyc' HAVING count(*) BETWEEN 1 AND 11621
+      UNION ALL SELECT y || '', 'no bills' FROM generate_series(1998, 2024) y
+      WHERE EXISTS (SELECT 1 FROM core.bill WHERE jurisdiction = 'ny_nyc')
+        AND NOT EXISTS (SELECT 1 FROM core.bill WHERE jurisdiction = 'ny_nyc' AND legislative_session = y || '')
+  - id: election-survey-complete
+    dataset: eac.eavs
+    title: Every survey of election offices since 2008 is loaded with all 50 states and DC, once any is
+    sql: |
+      SELECT y || '' AS item, count(DISTINCT a.state) || ' states' AS detail
+      FROM generate_series(2008, 2024, 2) y LEFT JOIN fact.election_survey_area a ON a.year = y AND a.state NOT IN ('AS', 'GU', 'MP', 'PR', 'VI')
+      WHERE EXISTS (SELECT 1 FROM fact.election_survey_area) GROUP BY y HAVING count(DISTINCT a.state) FILTER (WHERE a.state <> '') <> 51 ORDER BY 1
+  - id: election-survey-numbers-read
+    dataset: eac.eavs
+    title: No answer of the election survey that looks like a number was stored as text, and no missing-answer sign as a number
+    slow: true
+    sql: |
+      SELECT year || ' ' || item AS item, count(*) || ' cells such as ' || min(coalesce(printed, value::text)) AS detail FROM fact.election_survey_answer
+      WHERE (value IS NULL AND reason IS NULL AND printed ~ '^-?([0-9]{1,3}(,[0-9]{3})+|[0-9]+)([.][0-9]*)?$') OR value <= -99990
+      GROUP BY year, item ORDER BY 1
+  - id: election-survey-matches-code-book
+    dataset: eac.eavs
+    title: As many offices answered each numeric question since 2018 as the code book counts (up to 40 differ where a state corrected its figures later)
+    slow: true  # left out: free text and D9 of 2018, where the code book counts "not applicable" as an answer or "Refused" as none
+    sql: |
+      WITH held AS (SELECT year, item, count(*) AS n FROM fact.election_survey_answer WHERE year >= 2018 AND reason IS NULL GROUP BY 1, 2)
+      SELECT i.year || ' ' || i.item AS item, 'published ' || i.published_valid || ', held ' || coalesce(h.n, 0) AS detail
+      FROM fact.election_survey_item i LEFT JOIN held h USING (year, item)
+      WHERE abs(i.published_valid - coalesce(h.n, 0)) > 40 AND i.item NOT LIKE '%%Other' AND (i.year, i.item) <> (2018, 'D9') ORDER BY 1
   - id: election-results-complete
     dataset: fec.election_results
     title: Every election year since 2002 is loaded with candidates in all 50 states, DC and the territories, once any is
@@ -181,6 +277,37 @@ checks:
       GROUP BY year, state_fips
       HAVING abs(sum(a00100) FILTER (WHERE county_fips <> '000') / max(a00100) FILTER (WHERE county_fips = '000') - 1) > 0.001
           OR abs(sum(n1) FILTER (WHERE county_fips <> '000') / max(n1) FILTER (WHERE county_fips = '000') - 1) > 0.001 ORDER BY 1
+  - id: finance-history-adds-up
+    dataset: census.government_finance
+    title: In the 1967-2012 archive, the totals of every government equal their parts (before 1977 to within rounding), and each year has the governments its guide counts
+    slow: true
+    sql: |
+      WITH sums AS (
+        SELECT a.year, a.government_id, greatest(
+          abs(total_revenue - general_revenue - total_utility_revenue - liquor_stores_revenue - total_insur_trust_rev),
+          abs(total_taxes - property_tax - tot_sales_and_gr_rec_tax - total_license_taxes - total_income_taxes - death_and_gift_tax - docum_and_stock_tr_tax - severance_tax - taxes_nec),
+          abs(total_ig_revenue - total_fed_ig_revenue - total_state_ig_revenue - tot_local_ig_rev), abs(total_expenditure - total_ig_expenditure - direct_expenditure),
+          CASE WHEN government_type <> 6 THEN abs(total_debt_outstanding - total_long_term_debt_out - st_debt_end_of_year) ELSE 0 END,
+          abs(total_cash_and_securities - insur_trust_cash_and_sec - nonin_trust_cash_and_sec)) AS gap
+        FROM fact.finance_history a JOIN fact.finance_history_debt c USING (government_id, year))
+      SELECT year || ' ' || government_id AS item, 'a total is ' || gap || ' away from its parts' AS detail FROM sums WHERE gap > CASE WHEN year < 1977 THEN 10 ELSE 0 END
+      UNION ALL SELECT 'all years', count(*) || ' governments, the guide counts 1702111' FROM fact.finance_history HAVING count(*) NOT IN (0, 1702111)
+  - id: school-finances-match-published-totals
+    dataset: census.school_finances
+    title: Federal and state revenue of all school systems add up to the national totals in table 1 of Census's yearly report, 2002-2024 (2007, 2019 and 2021 to the totals of Census's own files)
+    # Census's data files of three years differ from its report in a few states, by 0.1% or less of a national total: 2007 mostly Illinois;
+    # 2019 Montana and South Carolina; 2021 Mississippi, Kansas, Colorado and Indiana. Report: 2007 46433892 and 264801609, 2019 57878962 and
+    # 350913041, 2021 85299748 and 367110588. For those years the numbers below are what the files add up to, so a lost line still shows.
+    sql: |
+      WITH published(year, federal, state) AS (VALUES
+          (2002, 32703469, 207374637), (2003, 36805859, 215551319), (2004, 41300957, 218098876), (2005, 44355247, 229525854), (2006, 47100781,
+          242785457), (2007, 46433350, 264548749), (2008, 47071391, 280926633), (2009, 55900112, 276153850), (2010, 73967088, 257746984), (2011,
+          73706700, 266249667), (2012, 59532214, 270431959), (2013, 54388642, 273802559), (2014, 52901812, 288836201), (2015, 53307387, 301425772),
+          (2016, 54144067, 318011212), (2017, 55377552, 327082594), (2018, 55322196, 335083644), (2019, 57872283, 350912374), (2020, 57778738,
+          362376969), (2021, 85313197, 367137793), (2022, 119089043, 384004748), (2023, 120325926, 422683696), (2024, 115084579, 450044318))
+      SELECT p.year || '' AS item, 'federal ' || sum(s.tfedrev) || ' (published ' || p.federal || '), state ' || sum(s.tstrev) || ' (published ' || p.state || ')' AS detail
+      FROM published p JOIN fact.school_finance s USING (year) GROUP BY p.year, p.federal, p.state
+      HAVING (sum(s.tfedrev), sum(s.tstrev)) IS DISTINCT FROM (p.federal, p.state) ORDER BY 1
   - id: migration-both-ways
     dataset: irs.migration
     title: A move between two counties that both the IRS inflow file and its outflow file print has the same figures in both (2015 differs in 95 of 36,000 pairs as published)

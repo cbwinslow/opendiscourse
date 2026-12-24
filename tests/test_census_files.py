@@ -70,10 +70,11 @@ def test_older_and_newer_releases_use_their_own_folders() -> None:
 
 def test_connector_keeps_every_file_and_records_the_total(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     product = cf.Product("p", "census.acs_5_bulk", "t", (2019,), ({"path": "a/", "include": [".*"], "expect": ["b.txt"]},))
-    fetched = []
+    fetched, asked = [], []
 
-    def fetch(spec, **_):
+    def fetch(spec, **options):
         fetched.append(spec.filename)
+        asked.append(options.get("overwrite", False))
         path = tmp_path / spec.filename.replace("/", "_")
         path.write_bytes(b"12345")
         return path
@@ -87,6 +88,8 @@ def test_connector_keeps_every_file_and_records_the_total(tmp_path: Path, monkey
     run_connector(connector)
     assert fetched == ["p/2019/a.txt", "p/2019/b.txt"]
     assert connector.result == {"product": "p", "year": 2019, "files": 2, "bytes": 10}
+    run_connector(cf.CensusFilesConnector(product, 2019, listing=lambda url: _entries("a.txt", "b.txt"), fetch=fetch, refresh=True))
+    assert asked == [False, False, True, True], "a refresh asks the publisher again although the files are held"
 
 
 def test_a_full_disk_stops_before_any_transfer(monkeypatch: pytest.MonkeyPatch) -> None:
