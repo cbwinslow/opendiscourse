@@ -228,7 +228,7 @@ checks:
     slow: true
     sql: |
       SELECT year || ' ' || item AS item, count(*) || ' cells such as ' || min(coalesce(printed, value::text)) AS detail FROM fact.election_survey_answer
-      WHERE (value IS NULL AND reason IS NULL AND printed ~ '^-?[0-9][0-9,]*[.]?[0-9]*$' AND printed !~ '^[0-9]+(,[0-9]+)+$') OR value <= -99990
+      WHERE (value IS NULL AND reason IS NULL AND printed ~ '^-?([0-9]{1,3}(,[0-9]{3})+|[0-9]+)([.][0-9]*)?$') OR value <= -99990
       GROUP BY year, item ORDER BY 1
   - id: election-survey-matches-code-book
     dataset: eac.eavs
