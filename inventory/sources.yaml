@@ -43,7 +43,7 @@ providers:
         identifiers: [release_year, package]
         cadence: annual
         priority: 1
-        notes: Primary browser path for complete ACS releases. The package contains all Detailed Tables, estimates, margins of error, and published geographies; later loads filter to approved canonical scope.
+        notes: Complete ACS releases, every Detailed Table for every published area. `load-area-tables` loads them whole into fact.acs_area_value (2021 onward).
       - id: census.acs_housing_archive
         title: Complete ACS PUMS and American Housing Survey archive
         access: Official Census directory indexes and public-use packages
