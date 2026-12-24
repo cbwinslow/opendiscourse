@@ -8,6 +8,7 @@ import json
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 from uuid import uuid4
 
 import pytest
@@ -23,7 +24,7 @@ from opendiscourse_research.db import connect
 from opendiscourse_research.files import DamagedFileError, Member, checksum
 from opendiscourse_research.ingestion import election_survey as es
 from opendiscourse_research.ingestion import national_statistics as ns
-from opendiscourse_research.ingestion.census_files import STATE_POSTAL, IncompleteCoverageError, products
+from opendiscourse_research.ingestion.census_files import STATE_POSTAL, IncompleteCoverageError, products, require_whole_country, select_files
 from opendiscourse_research.ingestion.connector import run_connector
 
 HEAD = ["FIPSCode", "Jurisdiction_Name", "State_Full", "State_Abbr"]
@@ -104,6 +105,17 @@ def test_an_unknown_question_or_a_sheet_without_heading_stops_the_load(tmp_path:
         read(tmp_path, "2024.csv", 2024, text([[*HEAD, "Z9"], ["0100100000", "AUTAUGA", "ALABAMA", "AL", "1"]]))
     with pytest.raises(DamagedFileError, match="without a heading"):
         read(tmp_path, "2024.csv", 2024, text([["Name", "A1a"], ["AUTAUGA", "1"]]))
+
+
+def test_every_listed_file_is_recognised_after_the_download() -> None:
+    """The publisher's addresses hold %20 for a space; the kept files have plain names."""
+    survey = products()["election_survey"]
+    for year in survey.years:
+        chosen = select_files(survey, year, listing=lambda url: [])
+        kept = [unquote(entry.name) for entry in chosen]
+        assert kept and not any("%" in name for name in kept)
+        for folder in survey.folders_for(year):
+            require_whole_country(kept, folder, str(year))
 
 
 def test_every_year_has_its_questions() -> None:

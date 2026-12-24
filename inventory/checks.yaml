@@ -225,11 +225,12 @@ checks:
   - id: election-survey-matches-code-book
     dataset: eac.eavs
     title: As many offices answered each numeric question since 2018 as the code book counts (up to 40 differ where a state corrected its figures later)
-    slow: true
+    slow: true  # left out: free text and D9 of 2018, where the code book counts "not applicable" as an answer or "Refused" as none
     sql: |
       WITH held AS (SELECT year, item, count(*) AS n FROM fact.election_survey_answer WHERE year >= 2018 AND reason IS NULL GROUP BY 1, 2)
       SELECT i.year || ' ' || i.item AS item, 'published ' || i.published_valid || ', held ' || coalesce(h.n, 0) AS detail
-      FROM fact.election_survey_item i LEFT JOIN held h USING (year, item) WHERE abs(i.published_valid - coalesce(h.n, 0)) > 40 ORDER BY 1
+      FROM fact.election_survey_item i LEFT JOIN held h USING (year, item)
+      WHERE abs(i.published_valid - coalesce(h.n, 0)) > 40 AND i.item NOT LIKE '%%Other' AND (i.year, i.item) <> (2018, 'D9') ORDER BY 1
   - id: election-results-complete
     dataset: fec.election_results
     title: Every election year since 2002 is loaded with candidates in all 50 states, DC and the territories, once any is

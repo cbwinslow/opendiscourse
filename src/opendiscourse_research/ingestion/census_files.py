@@ -84,7 +84,7 @@ def products(path: Path = PRODUCTS_FILE) -> dict[str, Product]:
 
 def require_whole_country(names: list[str], folder: dict[str, Any], label: str) -> None:
     """Stop unless ``names`` cover everything the folder rule promises."""
-    if absent := [name for name in (path.rsplit("/", 1)[-1] for path in folder.get("files", [])) if name not in names]:
+    if absent := [name for name in (unquote(path.rsplit("/", 1)[-1]) for path in folder.get("files", [])) if name not in names]:
         raise IncompleteCoverageError(f"{label}: files missing: {', '.join(absent)}")
     missing = [p for p in folder["expect"] if not any(re.fullmatch(p, n) for n in names)]
     if missing:

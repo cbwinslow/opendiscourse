@@ -6,7 +6,7 @@ coverage:
 grain: election office (county, town or state) x question x year
 keys: {person: none, organisation: none, geography: "ten-digit code: state, county, local code; five-digit local code for the towns of Wisconsin since 2016", time: election year, legislation: none}
 entities: [election office]
-size_estimate_gb: 4
+size_estimate_gb: 3
 licence_terms: >-
   No licence or copyright statement was found on the publisher's data page or its privacy statement (read 2026-12-24). The files are compiled by a federal
   agency from the answers of state and local offices.
