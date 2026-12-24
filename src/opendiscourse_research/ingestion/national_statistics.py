@@ -433,6 +433,7 @@ def load(conn: Connection[Any], product: str, year: int, sources: list[Source], 
     if not kind.check and not all(counts.values()):
         raise IncompleteCoverageError(f"{product} {year}: no rows for {[table for table, n in counts.items() if not n]}")
     for table in kind.tables:
+        report(f"{product} {year}: comparing fact.{table} with the files")
         found = total = 0
         with conn.cursor(name=f"proof_{table}", row_factory=tuple_row) as cur:
             cur.itersize = 20_000
@@ -445,6 +446,7 @@ def load(conn: Connection[Any], product: str, year: int, sources: list[Source], 
     if kind.check:
         for table in kind.tables:  # new rows have no statistics yet, and a check that joins them would get a very slow plan
             conn.execute(sql.SQL("ANALYZE fact.{}").format(sql.Identifier(table)))
+        report(f"{product} {year}: checking the totals")
         kind.check(conn, year)
     return {"product": product, "year": year, "files": len(sources), "rows": counts, "repeated_rows_left_out": keys.repeats, "repeats_that_differ": keys.other_names[:20], "every_value_matches_source": True}
 
