@@ -9,10 +9,13 @@ Files are kept unchanged through the shared resumable downloader. Loading them i
 from __future__ import annotations
 
 import re
+import shutil
+import tarfile
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 from urllib.parse import unquote, urlparse
 
@@ -27,7 +30,7 @@ from ..providers.census import (
     list_folders,
     remote_entry,
 )
-from .bulk import ArtifactSpec, download_retrying
+from .bulk import ArtifactSpec, download_retrying, refused, register_local
 from .connector import BaseConnector, ConnectorContext
 
 PRODUCTS_FILE = PROJECT_ROOT / "inventory" / "census_files.yaml"
@@ -38,6 +41,10 @@ STATE_POSTAL = frozenset({
     "ky", "la", "me", "md", "ma", "mi", "mn", "ms", "mo", "mt", "ne", "nv", "nh", "nj", "nm", "ny", "nc",
     "nd", "oh", "ok", "or", "pa", "ri", "sc", "sd", "tn", "tx", "ut", "vt", "va", "wa", "wv", "wi", "wy",
 })
+
+
+#: After this many refused files, one after another, the site is refusing us and not a file.
+REFUSED_IN_A_ROW = 5
 
 
 class IncompleteCoverageError(ValueError):
@@ -162,27 +169,69 @@ class CensusFilesConnector(BaseConnector):
             raise RuntimeError(f"capacity gate: {preview['reason']} for {preview['path']}")
         return ctx
 
+    def _spec(self, url: str, **metadata: Any) -> ArtifactSpec:
+        path = unquote(urlparse(url).path)
+        return ArtifactSpec(
+            self.source_id, f"{self.product.name}:{self.year}:{path}", url, f"{self.product.name}/{self.year}/{path.rsplit('/', 1)[-1]}",
+            metadata={"product": self.product.name, "year": self.year, **metadata},
+        )
+
+    def _get(self, url: str) -> Path:
+        return self._fetch(self._spec(url), attempts=12, backoff_seconds=10, refused_attempts=3, **self._again)
+
+    def _from_bundle(self, url: str) -> Path | None:
+        """The same file out of the publisher's own bundle of that folder, where there is one; the record says so."""
+        folder, name = url.rsplit("/", 1)
+        for rule in self.product.folders_for(self.year):
+            for address in (self.product.host + path for path in rule.get("bundles", [])):
+                if address.rsplit("/", 1)[0] != folder:
+                    continue
+                with tarfile.open(self._get(address)) as bundle, TemporaryDirectory() as work:
+                    member = next((m for m in bundle.getmembers() if m.isfile() and m.name.rsplit("/", 1)[-1] == unquote(name)), None)
+                    if member is None:
+                        continue
+                    copy = Path(work) / unquote(name)
+                    with bundle.extractfile(member) as source, copy.open("wb") as target:  # type: ignore[union-attr]
+                        shutil.copyfileobj(source, target)
+                    return register_local(self._spec(url, taken_from=address), copy)
+        return None
+
     def publish(self, ctx: ConnectorContext) -> ConnectorContext:
         run = self.start_run()
         total = 0
         untested: list[str] = []
+        missing: list[str] = []
+        bundled: list[str] = []
+        in_a_row = 0
         for number, entry in enumerate(self.files, start=1):
             name = unquote(entry.name)
             self._report(f"{self.product.title} {self.year}: file {number} of {len(self.files)}, {name}")
             asked = time.time()
-            path = self._fetch(
-                ArtifactSpec(
-                    self.source_id, f"{self.product.name}:{self.year}:{unquote(urlparse(entry.url).path)}", entry.url,
-                    f"{self.product.name}/{self.year}/{name}", metadata={"product": self.product.name, "year": self.year},
-                ),
-                attempts=12, backoff_seconds=10, **self._again,
-            )
+            try:
+                path = self._get(entry.url)
+                in_a_row = 0
+            except ValueError as error:
+                if not refused(error):
+                    raise
+                in_a_row += 1
+                if in_a_row == REFUSED_IN_A_ROW:
+                    raise  # the whole site refuses us, not one file
+                found = self._from_bundle(entry.url)
+                if found is None:
+                    missing.append(name)
+                    continue
+                path = found
+                bundled.append(name)
             untested += verify(path)
             total += path.stat().st_size
             if self.product.pause and path.stat().st_mtime >= asked - 1 and number < len(self.files):  # not after a file that was kept earlier
                 self._sleep(self.product.pause)
+        if missing:
+            raise IncompleteCoverageError(f"{self.product.name} {self.year}: the site refused {len(missing)} files and kept the rest open; every other file is kept: {', '.join(missing)}")
         run.record_count = len(self.files)
         self.result = {"product": self.product.name, "year": self.year, "files": len(self.files), "bytes": total}
+        if bundled:
+            self.result["taken_from_a_bundle"] = bundled
         if untested:
             self.result["kept_but_not_tested"] = untested
         return ctx

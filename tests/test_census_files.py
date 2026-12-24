@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import io
 import os
+import shutil
+import tarfile
 from dataclasses import replace
 from pathlib import Path
 
@@ -195,3 +198,58 @@ def test_a_description_without_a_stated_size_is_measured(monkeypatch: pytest.Mon
     monkeypatch.setattr(census, "_polite", answer)
     assert census.remote_entry("https://api.census.gov/data/x/groups.json").bytes == 8
     assert census.remote_entry("https://www2.census.gov/x.zip").bytes is None  # a large file without a size still stops at the capacity gate
+
+
+def test_a_refused_file_comes_from_the_bundle_or_is_named_at_the_end(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The site answers for one file with a page of its own; the others are still fetched."""
+    product = cf.Product("p", "census.decennial", "t", (2000,), ({"path": "a/", "include": [r".*[.]txt"], "expect": [], "bundles": ["a/all.tgz"]},), host="https://x/")
+    with tarfile.open(tmp_path / "all.tgz", "w:gz") as bundle:
+        member = tarfile.TarInfo("inner/b.txt")
+        member.size = 4
+        bundle.addfile(member, io.BytesIO(b"real"))
+    asked: list[str] = []
+    refuse = {"b.txt"}
+
+    def fetch(spec, **options):
+        name = spec.filename.rsplit("/", 1)[-1]
+        asked.append(name)
+        if name in refuse:
+            raise ValueError(f"{spec.url} returned HTML content-type for a non-HTML artifact")
+        path = tmp_path / name
+        if name != "all.tgz":
+            path.write_bytes(b"12345")
+        return path
+
+    kept: list[tuple[str, str, bytes]] = []
+
+    def register(spec, path):
+        kept.append((spec.artifact_key, spec.metadata["taken_from"], path.read_bytes()))
+        shutil.copy(path, tmp_path / "kept.txt")
+        return tmp_path / "kept.txt"
+
+    class Run:
+        record_count = 0
+
+    monkeypatch.setattr(cf.CensusFilesConnector, "start_run", lambda self: Run())
+    monkeypatch.setattr(cf, "storage_preview", lambda *a, **k: {"approved": True})
+    monkeypatch.setattr(cf, "register_local", register)
+
+    def load(*names: str) -> cf.CensusFilesConnector:
+        asked.clear()
+        listing = [DirectoryEntry(n, f"https://x/a/{n}", 1) for n in names]
+        connector = cf.CensusFilesConnector(product, 2000, listing=lambda url: listing, fetch=fetch)
+        run_connector(connector)
+        return connector
+
+    assert load("a.txt", "b.txt", "c.txt").result["taken_from_a_bundle"] == ["b.txt"]
+    assert asked == ["a.txt", "b.txt", "all.tgz", "c.txt"]
+    assert kept == [("p:2000:/a/b.txt", "https://x/a/all.tgz", b"real")]
+    refuse.add("c.txt")  # not in the bundle
+    with pytest.raises(cf.IncompleteCoverageError, match="refused 1 files.*c.txt"):
+        load("a.txt", "b.txt", "c.txt", "d.txt")
+    assert asked[-1] == "d.txt", "the files after a refused one are still fetched"
+    many = [f"r{n}.txt" for n in range(9)]
+    refuse.update(many)
+    with pytest.raises(ValueError, match="returned HTML"):
+        load(*many)
+    assert asked.count("all.tgz") == cf.REFUSED_IN_A_ROW - 1 and "r5.txt" not in asked, "a site that refuses everything is left alone"

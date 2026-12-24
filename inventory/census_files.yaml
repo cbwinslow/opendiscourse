@@ -2,6 +2,7 @@
 # expect: patterns that must each match a file, or the download is refused.
 # state_pattern: for sets published one file per state; all fifty states and DC must be listed.
 # files: exact file names when a publisher has no folder page. each_subfolder: read every folder inside, one per state.
+# bundles: archives in which the publisher offers a folder as one file; used only when the site refuses a single file of it.
 # pause: seconds to wait after each downloaded file, for sets of many small files.
 # {year} and {yy} are filled in. Folder rules apply between their `from` and `to` years.
 products:
@@ -103,7 +104,7 @@ products:
     dataset: census.decennial
     title: 2000 and 2010 censuses, every table of Summary File 1 down to the block, with Census's own list of table names and labels
     years: [2000, 2010]
-    pause: 5                       # seconds between files: Census refused after 329 small files in 17 minutes
+    pause: 2                       # seconds between files, of which there are 2,122
     host: "https://"               # two servers: the files, and the API's public description of the tables
     folders:
       - to: 2000                  # forty zips a state: the area list and 39 parts; the final national file replaces the advance one
@@ -112,6 +113,9 @@ products:
         include: ['[a-z]{2}(geo|000\d\d)_uf1\.zip']
         expect: ['us00039_uf1\.zip', 'pr00039_uf1\.zip']
         state_pattern: '^([a-z]{2})geo_uf1\.zip'
+        bundles:                   # Census's site refuses de00010_uf1.zip, and only that one of the first 330; its own bundle of the state has it
+          - "www2.census.gov/census_2000/datasets/Summary_File_1/Delaware/del.tgz"
+          - "www2.census.gov/census_2000/datasets/Summary_File_1/Vermont/vt.tgz"
       - to: 2000
         include: ['.*']
         expect: ['variables\.json', 'groups\.json']

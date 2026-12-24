@@ -108,6 +108,11 @@ def retryable_download_error(error: Exception) -> bool:
         return True
     if isinstance(error, httpx.HTTPStatusError):
         return error.response.status_code in {408, 429} or error.response.status_code >= 500
+    return refused(error)
+
+
+def refused(error: Exception) -> bool:
+    """Whether the publisher's site answered with a page of its own instead of the file."""
     return isinstance(error, ValueError) and "returned HTML content-type" in str(error)
 
 
@@ -118,8 +123,11 @@ def download_retrying(
     backoff_seconds: float = 0.1,
     sleep: Callable[[float], None] = time.sleep,
     overwrite: bool = False,
+    refused_attempts: int | None = None,
 ) -> Path:
     """Download a binary artifact with bounded retries for transient failures.
+
+    ``refused_attempts`` is the smaller number of times to ask for a file that the site answers with a refusal page.
 
     ``overwrite`` fetches a newer publication although an older one is kept; the older file stays.
 
@@ -133,7 +141,7 @@ def download_retrying(
         try:
             return download(replace(spec, metadata=metadata), overwrite=overwrite)
         except Exception as error:
-            if number == attempts or not retryable_download_error(error):
+            if number == attempts or not retryable_download_error(error) or (refused_attempts and refused(error) and number >= refused_attempts):
                 raise
             sleep(backoff_seconds * number)
     raise AssertionError("unreachable")
