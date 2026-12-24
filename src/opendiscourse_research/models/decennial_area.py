@@ -37,7 +37,7 @@ _COLUMNS = """
 """
 AREA_COLUMNS_2020 = _COLUMNS.split()
 #: What only the area list of 2010 has: size classes, the number of a tribal subdivision, and the districts in force then.
-_ONLY_2010 = ["countysc", "cousubsc", "placesc", "concitsc", "aitsce", "cbsasc", "nectasc", "aianhhsc", "csasc", "cnectasc", "cd111", "sldu10", "sldl10"]
+_ONLY_2010 = ["countysc", "cousubsc", "placesc", "concitsc", "aitsce", "cbsasc", "nectasc", "aianhhsc", "csasc", "cnectasc", "cd111", "sldu10", "sldl10", "uasc"]
 AREA_COLUMNS = [*AREA_COLUMNS_2020, *_ONLY_2010]
 #: Columns that are numbers; every other one is a code or a name. Land and water are square metres.
 AREA_NUMBERS = {"logrecno": "integer", "arealand": "bigint", "areawatr": "bigint", "pop100": "integer", "hu100": "integer",
