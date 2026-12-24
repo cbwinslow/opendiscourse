@@ -588,3 +588,49 @@ fact_election_party = _statistics(
     Column("party_name", Text, nullable=False),
     PrimaryKeyConstraint("year", "state", "code"),
 )
+
+#: Offices that answered the Election Administration and Voting Survey, once for each file of a year. ``edition`` 1 is the national file and 2 a
+#: file one state sent later. ``copy`` counts offices with the same code (213 in 2014). Join on year, edition, area and copy; in 2012 take the
+#: name from any part but A, whose names are shifted by one line in 736 towns of Maine and New Hampshire.
+fact_election_survey_area = _statistics(
+    "election_survey_area",
+    Column("year", SmallInteger, nullable=False),
+    Column("edition", SmallInteger, nullable=False),
+    Column("part", Text, nullable=False),
+    Column("area", Text, nullable=False),
+    Column("copy", SmallInteger, nullable=False),
+    Column("state", Text, nullable=False),
+    Column("name", Text),
+    Column("county_fips", Text),
+    Column("local_code", Text),
+    PrimaryKeyConstraint("year", "edition", "part", "area", "copy"),
+    CheckConstraint("edition IN (1, 2)", name="election_survey_area_edition_check"),
+    Index("election_survey_area_county_idx", "county_fips", "year"),
+)
+
+#: One answer: a number, a reason for having none, or text. ``printed`` is set where the cell says more than the number or reason. A blank is no row.
+fact_election_survey_answer = _statistics(
+    "election_survey_answer",
+    Column("year", SmallInteger, nullable=False),
+    Column("edition", SmallInteger, nullable=False),
+    Column("area", Text, nullable=False),
+    Column("copy", SmallInteger, nullable=False),
+    Column("item", Text, nullable=False),
+    Column("value", Numeric),
+    Column("reason", Text),
+    Column("printed", Text),
+    PrimaryKeyConstraint("year", "item", "area", "copy", "edition"),
+    CheckConstraint("reason IN ('not_available', 'not_applicable', 'skipped')", name="election_survey_answer_reason_check"),
+    CheckConstraint("num_nonnulls(value, reason, printed) > 0 AND num_nonnulls(value, reason) < 2", name="election_survey_answer_one_check"),
+)
+
+#: What a question was in a year: the same code can ask something else in another year. ``title`` is empty where the code book has none.
+fact_election_survey_item = _statistics(
+    "election_survey_item",
+    Column("year", SmallInteger, nullable=False),
+    Column("item", Text, nullable=False),
+    Column("title", Text),
+    Column("answers", Text),
+    Column("published_valid", Integer),
+    PrimaryKeyConstraint("year", "item"),
+)

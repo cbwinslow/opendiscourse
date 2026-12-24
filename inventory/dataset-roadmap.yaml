@@ -494,13 +494,16 @@ datasets:
     verified: false
     notes: Validate against official state results; Redistricting Data Hub is a comparison source.
   - id: eac.eavs
+    existing: eac.eavs
     priority: P1
     stage: 11
     native: [state, local_jurisdiction]
     rule: weighted_crosswalk
-    gate: epic7
-    status: planned
-    verified: false
+    gate: slice_proven
+    status: loading
+    verified: true
+    connector: ingestion/election_survey.py (surveys of 2008-2024)
+    notes: Opened 2026-12-24 under the operator's night-work instruction. 2004 and 2006 and the state policy surveys are not loaded.
   - id: fec.campaign_finance
     existing: fec.campaign_finance
     priority: P1

@@ -56,6 +56,8 @@ official government files (anything else is written up as a question); every loa
 | Hold the school totals of 2007, 2019 and 2021 to Census's files, not its report | The two differ by 0.1% or less in a few states; the tables equal the files | Put the report's numbers back in the check |
 | Keep the 1967-2012 finance archive apart from the yearly finance files | Census restated the archive on one classification and other numbers; mixing them would count governments twice | Drop the five `fact.finance_history*` tables |
 | Store four school figures of 1991 under what they are, not under the guide's order | The guide's order would call lunch charges a corporation tax; 1990 and 1992 show what they are | Remove `MOVED` in `school_finance_early.py` |
+| Load the federal survey of election offices (2008-2024) | It answers how each county runs elections, and it names offices, not people | Drop the three `fact.election_survey_*` tables |
+| Keep corrected state files of that survey beside the national ones | Researchers may need what was first published | Filter `edition` |
 | Count a backup's rows in the same frozen view as the dump | Counting later made a good backup look incomplete | Revert `backup_opendiscourse.sh` |
 
 ## Questions for the operator

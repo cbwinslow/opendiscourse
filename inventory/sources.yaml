@@ -585,6 +585,15 @@ providers:
             person held the seat in the 45 days before filing. A last name can
             block a link, never create or choose one. Annual reports and the
             Senate stay unlinked.
+      - id: eac.eavs
+        title: Election Administration and Voting Survey
+        access: Public files of the U.S. Election Assistance Commission (https://www.eac.gov/research-and-data/studies-and-reports)
+        client: httpx; xlrd and openpyxl
+        grain: election office x question x survey year
+        identifiers: [area, county_fips, year]
+        cadence: per_election
+        priority: 2
+        notes: Loaded by `research-db load-statistics election_survey` into `fact.election_survey_area`, `fact.election_survey_answer` and `fact.election_survey_item`. It names offices, not people.
       - id: fec.election_results
         title: Official federal election results
         access: Public FEC workbooks, one per election year (https://www.fec.gov/documents/)
