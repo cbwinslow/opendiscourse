@@ -1,6 +1,6 @@
-# Download products `decennial_dhc` (2020; 54 files, 14.2 GB) and `decennial_sf1` (2010; 55 files) added 2026-12-24; both loaded by `load-decennial`. Layout and order follow docs/superpowers/specs/2026-12-23-census-overhaul-design.md.
+# Download products `decennial_dhc` (2020; 54 files, 14.2 GB) and `decennial_sf1` (2010; 55 files, 13.7 GB; 2000: 2,122 files) added 2026-12-24; both loaded by `load-decennial`. Layout and order follow docs/superpowers/specs/2026-12-23-census-overhaul-design.md.
 source_id: census.decennial
-status: in_progress   # 2020 DHC and 2010 SF1: loader written; 2000: planned
+status: in_progress   # 2020 DHC, 2010 SF1 and 2000 SF1: loader written
 coverage:
   vintages: [2000, 2010, 2020]
   publisher_limits: >-
@@ -14,7 +14,10 @@ licence_terms: "Work of the U.S. Census Bureau, a federal agency. Its citation p
 storage_tier: hot
 ingest: {connector: "decennial_areas.DecennialAreasConnector (research-db load-decennial), after research-db download-census decennial_dhc", endpoint: "https://www2.census.gov/programs-surveys/decennial/", resume: "by file", retry: "slow: the server refuses quick listings (429)"}
 not_loaded:              # other folders of https://www2.census.gov/programs-surveys/decennial/2020/data/, listed 2026-12-24
-  - 01-Redistricting_File--PL_94-171 (population by race and age 18+ for blocks; next)
+  - >-
+    01-Redistricting_File--PL_94-171 of 2020: its tables P1 to P4 and H1 are P8 to P11 and H3 of the DHC. Compared through Census's API on 2026-12-24 for all
+    tracts of California and Vermont and the blocks of one county in each: 29,826 areas, all equal. Only P5 (group quarters by kind, 10 figures) is not in the
+    DHC in that form; DHC P18 counts the same people by sex, age and kind. What it adds are totals for voting districts, which blocks add up to
   - 118th and 119th-congressional-district-summary-file (the same tables for newer district lines; next)
   - detailed-dhc-a and detailed-dhc-b (detailed race, ethnicity and tribe groups; next)
   - island-areas (American Samoa, Guam, Northern Marianas, Virgin Islands; next)
@@ -31,7 +34,7 @@ measured:                # from the kept 2020 national file and its table list, 
   national_areas: 603898 # of these 3,221 counties, 36,568 county subdivisions, 31,909 places and 440 congressional districts are whole areas
   parts_of_areas: "urban, rural, in a metro area and so on are printed as extra rows: 1,664 beside 52 states, 6,442 beside 3,221 counties"
   vermont: 34,474 areas, 24,611 of them blocks; blocks appear in 14 of 44 file parts, tracts in 42
-  not_measured: how many blocks the country has, and 2010, 2000 and PL 94-171
+  not_measured: the block assignment files of 2020, which name the voting district of each block
 census_2010:             # Summary File 1, examined 2026-12-24 on the national file and Vermont
   files: "https://www2.census.gov/census_2010/04-Summary_File_1/Urban_Rural_Update/<State>/<st>2010.ur1.zip, one per state, and National/us2010.ur1.zip"
   releases: >-
@@ -43,6 +46,13 @@ census_2010:             # Summary File 1, examined 2026-12-24 on the national f
     The area list has none. It is put together from the level and its codes (inventory/census_2010.yaml). About 42,000 GEO_IDs that Census's API
     gave for 25 kinds of area were all built the same; the other levels follow the pattern of 2020 and were not compared.
   repeated_areas: Vermont shares 2,057 areas with the national file, described alike
+census_2000:             # Summary File 1, examined 2026-12-24 on the national area list, two national parts and all of Vermont
+  files: "https://www2.census.gov/census_2000/datasets/Summary_File_1/<State>/<st>geo_uf1.zip and <st>00001_uf1.zip to <st>00039_uf1.zip; 0Final_National/ replaces Advance_National/"
+  layout: 39 parts with commas; the area list is fixed width, positions in Summary_File_3/0SF3_geo_header.doc, which add up to the 400 characters of every line
+  tables: "286, 8,113 figures an area; in the printed order they fill every part exactly. Census's README says 203 figures for part 15; the files have 196, like the API's list"
+  geoid: "none printed; 48,670 GEO_IDs of 66 kinds of area from Census's API were all built the same, after giving districts the 06 of the 106th Congress"
+  repeated_areas: Vermont shares 775 areas with the national file, alike except for exi and placedc, which the later national file settles
+  not_loaded: Summary Files 2, 3 and 4, the supplements for later congresses, tribal and island files
 layout_options:          # decided in docs/adr/0012-decennial-census-in-table-rows.md: the first one
   - one row per area and table with a list of numbers, compressed (as fact.acs_area_value does). Chosen; same queries as the survey tables, but blocks mean very many rows.
   - one row per area and segment, all its figures in one list. Far fewer rows; a reader has to find the position of a table in the list.

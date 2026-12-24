@@ -311,3 +311,12 @@ area_codes:
   state sduni: ['970']
   state county cousub place tract ur: ['085']
   state county cousub place tract blkgrp ur: ['090']
+# Columns and widths of the area list, in order; - marks a column that is blank in every file.
+area_list: >-
+  fileid:6 stusab:2 sumlev:3 geocomp:2 chariter:3 -cifsn:2 logrecno:7 region:1 division:1 state:2 county:3 countycc:2 countysc:2 cousub:5
+  cousubcc:2 cousubsc:2 place:5 placecc:2 placesc:2 tract:6 blkgrp:1 block:4 -iuc:2 concit:5 concitcc:2 concitsc:2 aianhh:4 aianhhfp:5
+  aianhhcc:2 aihhtli:1 aitsce:3 aitsfp:5 aitscc:2 ttract:6 btbg:1 anrc:5 anrccc:2 cbsa:5 cbsasc:2 metdiv:5 csa:3 necta:5 nectasc:2 nectadiv:5
+  cnecta:3 cbsapci:1 nectapci:1 ua:5 uasc:2 uatype:1 ur:1 cd111:2 sldu10:3 sldl10:3 vtd:6 vtdi:1 -reserve2:3 zcta:5 submcd:5 submcdcc:2
+  sdelm:5 sdsec:5 sduni:5 arealand:14 areawatr:14 name:90 funcstat:1 gcuni:1 pop100:9 hu100:9 intptlat:11 intptlon:12 lsadc:2 partflag:1
+  -reserve3:6 uga:5 statens:8 countyns:8 cousubns:8 placens:8 concitns:8 aianhhns:8 aitsns:8 anrcns:8 submcdns:8 -cd113:2 -cd114:2 -cd115:2
+  -sldu2:3 -sldu3:3 -sldu4:3 -sldl2:3 -sldl3:3 -sldl4:3 aianhhsc:2 csasc:2 cnectasc:2 memi:1 nmemi:1 puma:5 -reserved:18
