@@ -93,6 +93,8 @@ def _government(row: dict[str, str], system: str, year: int) -> str:
 
 
 def _whole(text: str, where: str) -> int | None:
+    if text == ".":  # a few missing figures
+        return None
     if text and not re.fullmatch(r"-?\d+", text):
         raise DamagedFileError(f"{where}: {text!r} is not a whole number")
     return int(text) if text else None
