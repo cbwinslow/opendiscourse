@@ -461,6 +461,34 @@ checks:
       SELECT coalesce(t.release_year || ' ' || t.table_id, h.table_key::text) AS item,
              coalesce(h.n, 0) || ' places held, ' || coalesce(h.listed, 0) || ' in the place list, ' || coalesce(t.area_count, 0) || ' proved' AS detail
       FROM held h FULL JOIN stated t USING (table_key) WHERE h.n IS DISTINCT FROM t.area_count OR h.listed IS DISTINCT FROM h.n ORDER BY 1
+  - id: census-tables-complete
+    dataset: census.decennial
+    title: Every table of a loaded census is held (the publisher's 2020 list has 249)
+    sql: |
+      WITH published (year, n) AS (VALUES (2020, 249)), held AS (SELECT census_year AS year, count(*) AS n FROM fact.decennial_table GROUP BY 1)
+      SELECT h.year || '' AS item, h.n || ' tables held, ' || p.n || ' published' AS detail FROM held h JOIN published p USING (year) WHERE h.n <> p.n
+      UNION ALL SELECT year || '', 'the publisher''s number of tables is not in this check yet' FROM held WHERE year NOT IN (SELECT year FROM published)
+      ORDER BY 1
+  - id: census-adds-up
+    dataset: census.decennial
+    title: States, counties, tracts, block groups and blocks each add up to the 331,449,281 people of the 2020 census (Puerto Rico is outside the national figure)
+    slow: true
+    each: SELECT DISTINCT census_year FROM fact.decennial_table WHERE table_id = 'P1' ORDER BY 1
+    sql: |
+      WITH levels AS (
+        SELECT l.level, count(*) AS places, sum(v.figure) AS people FROM (VALUES ('010'), ('040'), ('050'), ('140'), ('150'), ('100')) l (level)
+        CROSS JOIN LATERAL fact.decennial_numbers('P0010001', %(each)s, l.level) v WHERE split_part(v.geoid, 'US', 2) NOT LIKE '72%%' GROUP BY 1)
+      SELECT %(each)s || ' level ' || level AS item, people || ' people in ' || places || ' places' AS detail FROM levels WHERE %(each)s = 2020 AND people <> 331449281
+      UNION ALL SELECT %(each)s::text, count(*) || ' of 6 levels held' FROM levels HAVING count(*) < 6 ORDER BY 1
+  - id: census-values-match-list
+    dataset: census.decennial
+    title: Each loaded census table has exactly the areas counted when it was proved
+    slow: true
+    each: SELECT table_key FROM fact.decennial_table ORDER BY 1
+    sql: |
+      SELECT t.census_year || ' ' || t.table_id AS item, h.n || ' areas held, ' || t.area_count || ' proved' AS detail
+      FROM fact.decennial_table t CROSS JOIN (SELECT count(*) AS n FROM fact.decennial_value WHERE table_key = %(each)s) h
+      WHERE t.table_key = %(each)s AND h.n <> t.area_count
   - id: survey-records-complete
     dataset: census.acs_housing_archive
     title: Census survey records hold every year since 2000, with as many people and homes as the publisher counts (its counts exist for 2017-2024)

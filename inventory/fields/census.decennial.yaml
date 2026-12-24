@@ -1,16 +1,24 @@
 dataset: census.decennial
-audited_on: '2026-12-22'
-origin: https://www2.census.gov/ 2020 census DHC files
+audited_on: '2026-12-24'
+origin: https://www2.census.gov/programs-surveys/decennial/2020/data/demographic-and-housing-characteristics-file/
 capture:
-  whole_record: null
-  notes: The retained files hold everything; the database holds the approved tables.
+  whole_record: fact.decennial_value (every figure of every table and area), fact.decennial_area (every column of the area list)
+  notes: >-
+    Loaded by load-decennial. An area printed in both the national and a state file is kept once, after its figures and its description
+    were found equal. fact.decennial_dhc_value holds two figures for states and counties and stays until the new tables cover them.
 fields:
-- name: approved DHC table cells
+- name: every figure of the 249 tables
   status: typed
-  where: fact.decennial_dhc_value
-- name: geographic header record
-  status: whole_record_only
-  reason: Kept in stage.dhc_geo_row.raw.
-- name: DHC tables outside the approved plan
+  where: fact.decennial_value.figures, in the order of fact.decennial_field.position; the marker "." (no figure) is NULL
+- name: geographic header (97 columns, among them level, codes, name, land and water, total people and homes, a point inside the area)
+  status: typed
+  where: fact.decennial_area, same names in lower case; codes as text
+- name: table list (table, title, universe, file part, figure names and labels)
+  status: typed
+  where: fact.decennial_table and fact.decennial_field
+- name: maximum size of a figure in the table list
   status: not_stored
-  reason: They are in the retained files and need an approved plan to load.
+  reason: It is 9 for every figure and describes the text file only.
+- name: identity columns repeated on every line of a part (FILEID, STUSAB, CHARITER, CIFSN, LOGRECNO)
+  status: typed
+  where: fact.decennial_area and area_no; CIFSN is checked against the part and equals it

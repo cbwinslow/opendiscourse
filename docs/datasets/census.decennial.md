@@ -1,22 +1,37 @@
-# 2020 census counts (incomplete)
+# 2020 census counts
 
-**Only two numbers per area are loaded:** people (`P0010001`) and homes (`H0010001`) of 2020, for states and counties. The other tables of the 2020 census, every smaller
-area, and the 2000 and 2010 censuses are not loaded. The [charter](../../inventory/charters/census.decennial.yaml) says what a complete load needs. For age, race, income and
-housing use the [Census area tables](census.acs_5_bulk.md).
+Every table of the 2020 census Demographic and Housing Characteristics file, for every area it covers: nation, states, counties, towns, districts, ZIP areas, tracts,
+block groups and single blocks. Use it for exact counts of people by age, sex, race, household and housing. For income, education or rent use the
+[Census area tables](census.acs_5_bulk.md). The 2010 and 2000 censuses are not loaded yet; the [charter](../../inventory/charters/census.decennial.yaml) lists what is missing.
 
-- **Row:** one number for one area in `fact.decennial_dhc_value`; the area is in `core.geography`.
+| Table | One row is |
+|---|---|
+| `fact.decennial_value` | one table for one area: its figures, in one list |
+| `fact.decennial_area` | one area, with every published code, its name, land and water area, total people (`pop100`) and homes (`hu100`) |
+| `fact.decennial_table` | one table: title and who it describes |
+| `fact.decennial_field` | one figure of a table: `position` is its place in the list |
+
+- **Load:** `research-db download-census decennial_dhc --year 2020` (14.2 GB), then `research-db load-decennial`. Every figure is compared with the files, one table at a time; a rerun continues.
+- **Read one figure everywhere:** `fact.decennial_numbers(field, year, level, state)`. Levels: `010` nation, `040` state, `050` county, `140` tract, `150` block group, `100` block,
+  `160` city or town, `500` congressional district, `860` ZIP area. The state (two digits) is optional; give it for blocks.
+- **Read every table of one area:** `fact.decennial_profile('0500000US51059', 2020)`.
+- **Find a field:** search `fact.decennial_field.label` and `fact.decennial_table.title`. Labels are indented by meaning only: read them in order of `position`.
+- **Join** on the code after `US` in `geoid`: `0500000US51059` is county `51059`. Blocks have 15 digits.
 
 ## Traps
-- **Most rows are parts of an area, not the area.** The file also counts the urban part, the rural part, the part inside a metro area and so on. They have the same
-  `geography_type` as the whole, so 1,716 "state" rows describe 52 places. Adding them up counts people many times.
-- **Take whole areas by the start of `geoid`:** `0400000US` for states, `0500000US` for counties. Any other digits after `040` or `050` mean a part or a variant.
+- **Small counts are deliberately blurred.** Census adds random noise to protect privacy, so a single block can be wrong or impossible. State totals of people are exact. Add blocks up before using them.
+- **Blocks, block groups and tracts have fewer tables.** Tables whose name starts with `PCT` or `HCT` stop at the tract, and `PCO` at the county.
+- **`geocomp` other than `00` marks part of an area**, such as its rural part. Adding those to whole areas counts people twice. `decennial_numbers` gives whole areas only.
 - **Puerto Rico is included**, and the national total of 331,449,281 is without it.
+- **Medians do not add up** (table `P13`). A median of an area without people is NULL.
+- Look the keys up first when writing your own query, as the two functions do; joining the value table by name reads all of it.
+- `fact.decennial_dhc_value` is an older copy of two figures for states and counties. Do not use it: most of its rows are parts of areas.
 
-## Example
+## Example: the ten counties with the largest share of people aged 85 and over
 ```sql
-SELECT right(g.geoid, 2) AS state_fips, v.value AS people
-FROM fact.decennial_dhc_value v JOIN core.geography g USING (geography_id)
-WHERE v.release_year = 2020 AND v.variable_id = 'P0010001' AND g.geoid LIKE '0400000US%' ORDER BY 2 DESC;
+SELECT a.name, round((100 * (o.figure + w.figure) / a.pop100)::numeric, 1) AS percent
+FROM fact.decennial_numbers('P0120025', 2020, '050') o JOIN fact.decennial_numbers('P0120049', 2020, '050') w USING (geoid)
+JOIN fact.decennial_area a ON a.geoid = o.geoid AND a.census_year = 2020 WHERE a.pop100 > 0 ORDER BY percent DESC LIMIT 10;
 ```
 
-[Field list](../../inventory/fields/census.decennial.yaml)
+Source: U.S. Census Bureau, 2020 Census Demographic and Housing Characteristics File. [Field list](../../inventory/fields/census.decennial.yaml)

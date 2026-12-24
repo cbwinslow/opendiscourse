@@ -1,6 +1,6 @@
-# Download product `decennial_dhc` added 2026-12-24 (54 files, 14.2 GB); no loader yet. Layout and order follow docs/superpowers/specs/2026-12-23-census-overhaul-design.md.
+# Download product `decennial_dhc` added 2026-12-24 (54 files, 14.2 GB); loaded by `load-decennial`. Layout and order follow docs/superpowers/specs/2026-12-23-census-overhaul-design.md.
 source_id: census.decennial
-status: planned
+status: in_progress   # 2020 DHC: loader written; 2010 and 2000: planned
 coverage:
   vintages: [2000, 2010, 2020]
   publisher_limits: >-
@@ -12,7 +12,7 @@ entities: [area, table, cell]
 size_estimate_gb: 21   # 2020 DHC only, compressed, scaled from Vermont (ADR 0012); about 590 uncompressed. The 2020 DHC is 13.5 GB zipped in 53 files (measured 2026-12-24). 2010 SF1, 2000 and PL 94-171 are not measured: the server answered 429.
 licence_terms: "Work of the U.S. Census Bureau, a federal agency. Its citation page (read 2026-12-24, https://www.census.gov/about/policies/citation.html) asks users to cite the Bureau as the source of the original data only."
 storage_tier: hot
-ingest: {connector: "to be written on BaseConnector, like acs_areas.py", endpoint: "https://www2.census.gov/programs-surveys/decennial/", resume: "by file", retry: "slow: the server refuses quick listings (429)"}
+ingest: {connector: "decennial_areas.DecennialAreasConnector (research-db load-decennial), after research-db download-census decennial_dhc", endpoint: "https://www2.census.gov/programs-surveys/decennial/", resume: "by file", retry: "slow: the server refuses quick listings (429)"}
 not_loaded:              # other folders of https://www2.census.gov/programs-surveys/decennial/2020/data/, listed 2026-12-24
   - 01-Redistricting_File--PL_94-171 (population by race and age 18+ for blocks; next)
   - 118th and 119th-congressional-district-summary-file (the same tables for newer district lines; next)
