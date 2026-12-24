@@ -1,7 +1,7 @@
 # Project state and handoff
 
 **Area tables, compressed (2026-12-24).** `research-db load-area-tables --year N` loads every Census survey table for every published area of one release into `fact.acs_area_value`
-(migration `a4e9c7b2d156`, ADR 0010), 50 tables at a time, each compared with the published files before it is saved. Nine real tables took 300 MB compressed instead of 1,951 MB.
+(migration `a4e9c7b2d156`, ADR 0010), 10 tables at a time, each compared with the published files before it is saved. Nine real tables took 300 MB compressed instead of 1,951 MB.
 The nightly backup leaves these rows out, and `restore_drill.sh` now restores compressed dumps; both scripts were run on a trial database. TimescaleDB 2.32.3 has been installed
 on the live server since 07:07 UTC; the first load switches it on in `opendiscourse`. The order is 2022 first, then the operator sees its size and speed.
 

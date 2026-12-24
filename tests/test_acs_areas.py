@@ -99,7 +99,7 @@ def test_header_layouts() -> None:
     for bad in ("GEO_ID|B01001_E001|B01001_E001", "GEO_ID|B01001_E001|B01001_E002|B01001_M001", "GEO_ID|B01002_E001", "GEO|B01001_E001", "GEO_ID"):
         with pytest.raises(DamagedFileError):
             aa.parse_header(bad, "B01001")
-    assert aa.table_key(2022, 17) == 202250017 and aa.VALUES.span(202250017) == (202250000, 202250050)
+    assert aa.table_key(2022, 17) == 202250017 and aa.VALUES.span(202250017) == (202250010, 202250020)
 
 
 def test_only_covered_releases() -> None:

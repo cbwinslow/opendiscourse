@@ -90,7 +90,7 @@ def load_housing_survey(
 def load_area_tables(
     year: int = typer.Option(..., "--year", help="Release year of the five-year tables, 2021-2024."),
     reload: bool = typer.Option(False, "--reload", help="Replace a release that is already loaded."),
-    groups: int | None = typer.Option(None, "--groups", min=1, help="Stop after this many groups of 50 tables; a rerun continues."),
+    groups: int | None = typer.Option(None, "--groups", min=1, help="Stop after this many groups of up to 10 tables; a rerun continues."),
 ) -> None:
     """Load every Census survey table for every published area of the nation, checked value by value against the files."""
     try:

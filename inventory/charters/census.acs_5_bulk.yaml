@@ -15,7 +15,7 @@ storage_tier: hot
 ingest:
   connector: "acs_areas.AreaTablesConnector (research-db load-area-tables --year N), after research-db download-census acs5_areas --year N"
   endpoint: "https://www2.census.gov/programs-surveys/acs/summary_file/"
-  resume: "groups of 50 tables commit on their own; a rerun continues with the next group"
+  resume: "groups of up to 10 tables commit on their own; a rerun continues with the next group"
   retry: downloads try twelve times with growing waits
 refresh: {cadence: "yearly, usually December", freshness_check: a new year in the publisher folder}
 verification:

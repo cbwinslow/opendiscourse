@@ -15,7 +15,7 @@ One release has about 1,180 tables for up to 619,000 places. In the layout of `f
 ## Decision
 - `fact.acs_area_value (table_key, area_no, estimates, margins)`. `fact.acs_area_table` and `fact.acs_area` say what the keys mean.
 - **`table_key` holds release, window and table number** (`202250017` is release 2022, 5-year, table 17), so one-year releases can share the table later.
-- **A chunk is 50 consecutive keys**, one group of tables. Each group is copied, compressed, compared with the files and committed on its own. The
+- **A chunk is 10 consecutive keys**, one group of tables. Each group is copied, compressed, compared with the files and committed on its own. The
   uncompressed copy never exceeds one group, and an interruption loses at most one. A chunk per year would hold about 159 GB before compression.
 - **Values exactly as published**, including negative markers such as `-666666666`. `fact.acs_table_row` turned those into NULL.
 - **Places are their own table**, not rows of `core.geography`: the list has 619,000 entries, many of them parts of places. Join by `geo_id` and release.

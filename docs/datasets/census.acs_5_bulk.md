@@ -11,7 +11,7 @@ and more. Use it for income, rent, education, commuting, health cover or languag
 | `fact.acs_area_field` | one line of a table's description; `position` is the number's place in the lists, and headings have none |
 | `fact.acs_area_row` (view) | the same values with readable keys |
 
-- **Load:** `research-db download-census acs5_areas --year 2022`, then `research-db load-area-tables --year 2022`. It compares every number with the published files, 50 tables
+- **Load:** `research-db download-census acs5_areas --year 2022`, then `research-db load-area-tables --year 2022`. It compares every number with the published files, 10 tables
   at a time; a rerun continues. Releases 2021-2024 so far.
 - **Read one number everywhere:** `fact.acs_area_numbers(field, year, level)`. Levels: `010` nation, `040` state, `050` county, `140` tract, `150` block group, `160` city or
   town, `500` congressional district, `860` ZIP area. An unknown field is an error.

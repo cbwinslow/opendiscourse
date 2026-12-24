@@ -62,7 +62,7 @@ new accounts or keys; non-government or licensed sources; moving Docker (about 8
 4. Compare `old-table-files.txt` with the `PROVEN` lines: every file must be covered, because the proof picks files by address and year. Then record the
    three results in `docs/PROJECT-STATE.md` and drop `stage.acs_pums_record` (approved, section 2), with a `lock_timeout`.
 5. **TimescaleDB 2.32.3 is installed** (2026-12-24, 07:07 UTC). The first run of `load-area-tables` creates the extension in `opendiscourse`.
-6. **Area tables, release 2022:** unit `od-area-tables-2022` (`meta/area-tables.sh 2022`); a rerun continues with the next 50 tables. Afterwards run
+6. **Area tables, release 2022:** unit `od-area-tables-2022` (`meta/area-tables.sh 2022`); a rerun continues with the next 10 tables. Afterwards run
    `research-db check-data` for `area-tables-complete`, `area-tables-add-up` and `area-values-match-list`, and report size and speed to the operator **before** loading 2021, 2023, 2024.
 
 **Watch:** `od-census-refused` still retries poverty and income 1997, 2006 and 2008 and one-year area tables 2005 and 2006; Census's website keeps refusing.

@@ -1,7 +1,7 @@
 """Every ACS table for every published area of the nation, one release at a time (2021 onward).
 
 Reads the complete national package kept by ``download-census acs5_areas``: one text file per table, the
-publisher's place list and its table descriptions. Tables load in groups of 50. A group is copied, compressed
+publisher's place list and its table descriptions. Tables load in groups of 10. A group is copied, compressed
 where TimescaleDB is installed, read back and compared with the published files, and only then committed, so an
 interrupted load loses at most one group and a rerun continues with the next.
 
@@ -48,8 +48,8 @@ SOURCE_ID = "census.acs_5_bulk"
 YEARS = tuple(range(2021, 2025))
 WINDOW_YEARS = 5
 FREE_SPACE_FLOOR = 300 * GiB
-#: ``table_key`` is release, window and table number: 2022, 5, 17 gives 202250017. A range is 50 tables of one release.
-VALUES = Layout("fact", "acs_area_value", "table_key", 50, "table_key", "area_no")
+#: ``table_key`` is release, window and table number: 2022, 5, 17 gives 202250017. A range is 10 tables of one release.
+VALUES = Layout("fact", "acs_area_value", "table_key", 10, "table_key", "area_no")
 _MEMBER = re.compile(r"acsdt5y(\d{4})-([bc]\d+[a-z]*)\.dat$")
 _COLUMN = re.compile(r"([BC]\d+[A-Z]*)_([EM])(\d{3,})")
 _NUMBER_BYTES = b"0123456789.-|"
