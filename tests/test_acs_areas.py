@@ -57,8 +57,8 @@ def _package(folder: Path, files: dict[str, str] | None = None, shells: str = SH
             out.writestr(f"acsdt5y2022-{table}.dat", text)
     rows = [{**dict.fromkeys(AREA_COLUMNS, ""), "geo_id": g, "name": n, "sumlevel": s, "component": "00"} for g, n, s in PLACES]
     (folder / "Geos20225YR.txt").write_text(
-        "\ufeff" + "\n".join("|".join(cells) for cells in [[c.upper() for c in AREA_COLUMNS], *([row[c] for c in AREA_COLUMNS] for row in rows)]) + "\n")
-    (folder / "ACS20225YR_Table_Shells.txt").write_text(shells)
+        "\ufeff" + "\n".join("|".join(cells) for cells in [[c.upper() for c in AREA_COLUMNS], *([row[c] for c in AREA_COLUMNS] for row in rows)]) + "\n", encoding="utf-8", newline="\n")
+    (folder / "ACS20225YR_Table_Shells.txt").write_text(shells, encoding="utf-8", newline="\n")
     _keep(folder, "5YRData.zip", f"{BASE}/data/5YRData/5YRData.zip")
     for name in ("Geos20225YR.txt", "ACS20225YR_Table_Shells.txt"):
         _keep(folder, name, f"{BASE}/documentation/{name}")
@@ -163,11 +163,11 @@ def test_a_difference_undoes_only_its_group(database: bool, tmp_path: Path, monk
 @pytest.mark.db
 def test_the_proof_notices_a_changed_or_moved_number(database: bool, tmp_path: Path) -> None:
     path = tmp_path / "x.dat"
-    path.write_text(FILES["b01001"])
-    header = aa.parse_header(path.read_text().splitlines()[0], "B01001")
+    path.write_text(FILES["b01001"], encoding="utf-8", newline="\n")
+    header = aa.parse_header(path.read_text(encoding="utf-8").splitlines()[0], "B01001")
     base = aa.fingerprint(path, header, header.names, skip=1, spill=tmp_path / "s")
     for old, new in (("674|202", "202|674"), ("8084", "8085"), ("0400000US01|", "0100000US|"), ("674|202||", "674|202|0|")):
-        path.write_text(FILES["b01001"].replace(old, new))
+        path.write_text(FILES["b01001"].replace(old, new), encoding="utf-8", newline="\n")
         assert aa.fingerprint(path, header, header.names, skip=1, spill=tmp_path / "s") != base
 
 

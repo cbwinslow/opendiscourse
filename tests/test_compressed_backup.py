@@ -33,7 +33,7 @@ def _run(*command: str) -> str:
 
 
 def _left_out() -> list[str]:
-    script = (PROJECT_ROOT / "scripts/ops/backup_opendiscourse.sh").read_text()
+    script = (PROJECT_ROOT / "scripts/ops/backup_opendiscourse.sh").read_text(encoding="utf-8")
     found = re.search(r'EXCLUDE_DATA="\$\{OPENDISCOURSE_BACKUP_EXCLUDE_DATA:-([^}]*)\}"', script)
     assert found
     return found[1].split()
