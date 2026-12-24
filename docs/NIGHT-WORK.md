@@ -69,6 +69,18 @@ official government files (anything else is written up as a question); every loa
 | Trust a survey office's own code before the second one printed in 2008 | They differ in ten rows, where the second takes a place with the same name | Swap the order in `_geography` |
 | Plan the 2020 census instead of loading its national file tonight | That file has no tracts or blocks, so it could not be called complete | Load it from the kept file |
 | Do not check free text and one 2018 question against the survey's code book | The publisher counts blanks and refusals there in its own way | Remove the exception in `inventory/checks.yaml` |
+| Keep survey codes nobody explains (`-6666666`, `-8`) as printed, with the reason `unexplained` | As numbers they would spoil every sum; a guess at their meaning could be wrong | Change `answer` in `election_survey.py` |
+| Leave Wisconsin's survey offices of 2016-2024 without a county | The county stands only in the office name, and a join by name needs measuring first | Add a measured rule |
+| Do not relabel the partial areas in `core.geography` tonight | Many loaders read that table; it belongs with the full census | Task 14 |
+
+## Results of the night
+
+- **Checked on a trial database, not yet in the live one:** election results, county migration, nominations and treaties, school finances 1987-2024, the finance archive since 1967,
+  the election survey 2008-2024 and the county view. The complete tests pass: 1,330 fast and 613 with a database.
+- **A review found that a fifth of the 2016 survey answers were stored as text** (`0.` instead of `0`). The "every value matches" test missed it, because it compared the loader with its own
+  reader. Fixed, and a check that reads the stored rows now looks for it.
+- **Loading from local copies hid a second fault:** the real download command refused the 2008 and 2010 surveys. All nine years have since been loaded through the real command.
+- **GitHub often has no Mac machine free**, which holds up every merge. Suggestion: run the Mac test only on `main` or once a night.
 
 ## Questions for the operator
 
