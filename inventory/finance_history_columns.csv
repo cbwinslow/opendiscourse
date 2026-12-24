@@ -1,0 +1,530 @@
+file,name,heading,code,title
+a,total_revenue,Total Revenue,C101,Total Revenue
+a,total_rev_own_sources,Total Rev-Own Sources,C102,Total Revenue from Own Sources
+a,general_revenue,General Revenue,C103,General Revenue
+a,gen_rev_own_sources,Gen Rev-Own Sources,C104,General Revenue from Own Sources
+a,total_taxes,Total Taxes,C105,Total Taxes
+a,property_tax,Property Tax,T01,Property Tax
+a,tot_sales_and_gr_rec_tax,Tot Sales & Gr Rec Tax,C107,Total Sales and Gross Receipts Taxes
+a,total_gen_sales_tax,Total Gen Sales Tax,T09,General Sales Tax (includes T08 for Federal Government)
+a,total_select_sales_tax,Total Select Sales Tax,C109,Total Selective Sales Taxes
+a,alcoholic_beverage_tax,Alcoholic Beverage Tax,T10,Alcoholic beverage tax
+a,amusement_tax,Amusement Tax,T11,Amusement tax
+a,insurance_premium_tax,Insurance Premium Tax,T12,Insurance premium tax
+a,motor_fuels_tax,Motor Fuels Tax,T13,Motor fuels tax
+a,pari_mutuels_tax,Pari-mutuels Tax,T14,Pari-mutuels tax
+a,public_utility_tax,Public Utility Tax,T15,Public utilities tax
+a,tobacco_tax,Tobacco Tax,T16,Tobacco tax
+a,other_select_sales_tax,Other Select Sales Tax,T19,Other selective sales tax
+a,total_license_taxes,Total License Taxes,C118,Total License Taxes
+a,alcoholic_beverage_lic,Alcoholic Beverage Lic,T20,Alcoholic beverage licenses
+a,amusement_license,Amusement License,T21,Amusement licenses
+a,corporation_license,Corporation License,T22,Corporation licenses
+a,hunting_and_fishing_license,Hunting & Fishing License,T23,Hunting and fishing licenses
+a,motor_vehicle_license,Motor Vehicle License,T24,Motor vehicle licenses
+a,motor_veh_oper_license,Motor Veh Oper License,T25,Motor vehicle operator licenses
+a,public_utility_license,Public Utility License,T27,Public utility licenses
+a,occup_and_bus_lic_nec,Occup and Bus Lic NEC,T28,"Occupation and business licenses, NEC"
+a,other_license_taxes,Other License Taxes,T29,Other licenses
+a,total_income_taxes,Total Income Taxes,C129,Total Income Taxes
+a,individual_income_tax,Individual Income Tax,T40,Individual income tax (includes code T49)
+a,corp_net_income_tax,Corp Net Income Tax,T41,Corporation net income tax
+a,death_and_gift_tax,Death and Gift Tax,T50,Death and Gift Tax
+a,docum_and_stock_tr_tax,Docum and Stock Tr Tax,T51,Documentary and Stock Transfer Tax
+a,severance_tax,Severance Tax,T53,Severance Tax
+a,taxes_nec,Taxes NEC,T99,Taxes NEC
+a,total_ig_revenue,Total IG Revenue,C138,Total Intergovernmental Revenue
+a,total_fed_ig_revenue,Total Fed IG Revenue,C139,"Intergovernmental Revenue from Federal Government, Total"
+a,fed_igr_air_transport,Fed IGR-Air Transport,B01,Air transportation (airports)
+a,fed_igr_education,Fed IGR-Education,B21,Education
+a,fed_igr_emp_sec_adm,Fed IGR-Emp Sec Adm,B22,Employment security (social insurance) administration
+a,fed_igr_gen_rev_shar,Fed IGR-Gen Rev Shar,B27,General revenue sharing (obsolete after FY 1987)
+a,fed_igr_gen_support,Fed IGR-Gen Support,B30,Other general support
+a,fed_igr_health_and_hos,Fed IGR-Health & Hos,B42,Health and hospitals
+a,fed_igr_highways,Fed IGR-Highways,B46,Highways
+a,fed_igr_transit_sub,Fed IGR-Transit Sub,B47,Transit subsidies (includes B94)
+a,fed_igr_hous_com_dev,Fed IGR-Hous/Com Dev,B50,Housing and community development
+a,fed_igr_natural_res,Fed IGR-Natural Res,B59,Natural resources (includes any B54)
+a,fed_igr_public_welf,Fed IGR-Public Welf,B79,Public welfare
+a,fed_igr_sewerage,Fed IGR-Sewerage,B80,Sewerage
+a,fed_igr_other,Fed IGR-Other,B89,"Other (includes B91, B92, and B93)"
+a,total_state_ig_revenue,Total State IG Revenue,C156,"Intergovernmental Revenue from State Government, Total"
+a,state_igr_education,State IGR-Education,C21,Education
+a,state_igr_tax_relief,State IGR-Tax Relief,C28,Tax relief (Note: Obsolete code after FY 87)
+a,state_igr_oth_gen_sup,State IGR-Oth Gen Sup,C30,Other general support
+a,state_igr_health_and_hos,State IGR-Health & Hos,C42,Health and hospitals
+a,state_igr_highways,State IGR-Highways,C46,Highways
+a,state_igr_transit_sub,State IGR-Transit Sub,C47,Transit subsidies (includes C94)
+a,state_igr_hous_com_dev,State IGR-Hous/Com Dev,C50,Housing and community development
+a,state_igr_public_welf,State IGR-Public Welf,C79,Public welfare
+a,state_igr_sewerage,State IGR-Sewerage,C80,Sewerage
+a,state_igr_other,State IGR-Other,C89,"Other (includes C91, C92, and C93)"
+a,tot_local_ig_rev,Tot Local IG Rev,C168,"Intergovernmental Revenue from Local Governments, Total"
+a,local_igr_interschool_aid,Local IGR-InterSchool Aid,D11,From other school systems (applies to type 5's only)
+a,local_igr_other_education,Local IGR-Other Education,D21,All other local education aid
+a,local_igr_oth_gen_sup,Local IGR-Oth Gen Sup,D30,General government support
+a,local_igr_health_and_hos,Local IGR-Health & Hos,D42,Health and hospitals
+a,local_igr_highways,Local IGR-Highways,D46,Highways
+a,local_igr_transit_sub,Local IGR-Transit Sub,D47,Transit subsidies (includes D94)
+a,local_igr_hous_com_dev,Local IGR-Hous/Com Dev,D50,Housing and community development
+a,local_igr_public_welf,Local IGR-Public Welf,D79,Public welfare
+a,local_igr_sewerage,Local IGR-Sewerage,D80,Sewerage
+a,local_igr_other,Local IGR-Other,D89,"Other (includes D91, D92, and D93)"
+a,tot_chgs_and_misc_rev,Tot Chgs and Misc Rev,C182,Total Charges and Miscellaneous General Revenue
+a,total_general_charges,Total General Charges,C183,"General Charges, Total"
+a,chg_air_transportation,Chg-Air Transportation,A01,Air transportation (airports)
+a,chg_misc_com_activ,Chg-Misc Com Activ,A03,Miscellaneous commercial activities
+a,chg_total_education,Chg-Total Education,C186,"Education, total (includes any A21)"
+a,chg_elem_ed_sch_lunch,Chg-Elem Ed-Sch Lunch,A09,School Lunch
+a,chg_elem_ed_tuition,Chg-Elem Ed-Tuition,A10,Tuition
+a,chg_elem_ed_nec,Chg-Elem Ed-NEC,A12,Other
+a,chg_total_high_ed,Chg-Total High Ed,C191,Higher Education (includes A16 and A18)
+a,chg_hospitals,Chg-Hospitals,A36,Hospitals
+a,chg_regular_highways,Chg-Regular Highways,A44,Regular Highways (includes A45 before FY 1977)
+a,chg_toll_highways,Chg-Toll Highways,A45,Toll highways (not available before FY 1977)
+a,chg_housing_and_comm_dev,Chg-Housing & Comm Dev,A50,Housing and community development
+a,chg_total_nat_res,Chg-Total Nat Res,A59,"Natural resources (includes any A54, A56, and A59)"
+a,chg_parking,Chg-Parking,A60,Parking facilities
+a,chg_parks_and_recreation,Chg-Parks & Recreation,A61,Parks and recreation
+a,chg_sewerage,Chg-Sewerage,A80,Sewerage
+a,chg_solid_waste_mgmt,Chg-Solid Waste Mgmt,A81,Solid waste management
+a,chg_water_transport,Chg-Water Transport,A87,Sea and Inland Port Facilities
+a,chg_all_other_nec,Chg-All Other NEC,A89,"All other general charges, NEC (includes Federal codes A06 and A14)"
+a,misc_general_revenue,Misc General Revenue,C211,"Miscellaneous General Revenue, Total"
+a,special_assessments,Special Assessments,U01,Special assessments
+a,prop_sale_hous_com_dev,Prop Sale-Hous/Com Dev,U10,Housing and community development
+a,prop_sale_other,Prop Sale-Other,U11,Other property
+a,interest_revenue,Interest Revenue,U20,Interest earnings on investments
+a,fines_and_forfeits,Fines and Forfeits,U30,Fines and forfeits
+a,rents_and_royalties,Rents and Royalties,C218,Rents and royalties (includes U40 and U41)
+a,net_lottery_revenue,Net Lottery Revenue,U95,"Net lottery revenue, after prizes & admin expenses"
+a,misc_general_rev_nec,Misc General Rev NEC,U99,Other miscellaneous general revenue
+a,liquor_stores_revenue,Liquor Stores Revenue,A90,Liquor Stores Revenue
+a,total_utility_revenue,Total Utility Revenue,C225,Total Utility Charges
+a,water_utility_revenue,Water Utility Revenue,A91,Water supply utility charges
+a,electric_utility_rev,Electric Utility Rev,A92,Electric power utility charges
+a,gas_utility_rev,Gas Utility Rev,A93,Gas supply utility charges
+a,transit_utility_rev,Transit Utility Rev,A94,Transit systems utility charges
+a,total_insur_trust_rev,Total Insur Trust Rev,C231,Total Insurance Trust Revenue (includes systems not listed separately)
+a,total_insur_trust_ctrb,Total Insur Trust Ctrb,C232,Total insurance trust contributions
+a,tot_ins_trust_inv_rev,Tot Ins Trust Inv Rev,C233,Total insurance trust earnings on investments
+a,total_emp_ret_rev,Total Emp Ret Rev,C234,Total revenue
+a,emp_ret_total_ctrib,Emp Ret-Total Ctrib,C235,Total contributions (Note: Not sum of detail below)
+a,emp_ret_loc_emp_ctrib,Emp Ret-Loc Emp Ctrib,X01,Contributions from employees (includes any X02)
+a,emp_ret_loc_to_loc_sys,Emp Ret-Loc To Loc Sys,X04,Local government contribution to local system (intragovernmental transfer)
+a,emp_ret_from_other_gov,Emp Ret-From Other Gov,X05,Contribution from other governments
+a,emp_ret_sta_to_sta_ctr,Emp Ret-Sta To Sta Ctr,X06,State government contribution to own system (sic)
+a,emp_ret_int_rev,Emp Ret-Int Rev,X08,Interest on investments
+a,emp_ret_other_earnings,Emp Ret-Other Earnings,X09,Other investment earnings
+a,total_unemp_rev,Total Unemp Rev,C244,Total revenue
+a,unemp_payroll_tax,Unemp-Payroll Tax,Y01,Contributions from employers (payroll taxes)
+a,unemp_int_revenue,Unemp-Int Revenue,Y02,Interest credited by Federal Government
+a,unemp_federal_advances,Unemp-Federal Advances,Y04,Advances and contributions from Federal Government
+a,total_expenditure,Total Expenditure,C301,Total Expenditure
+a,total_ig_expenditure,Total IG Expenditure,C302,Total Intergovernmental Expenditure
+a,direct_expenditure,Direct Expenditure,C303,Direct Expenditure
+a,total_current_expend,Total Current Expend,C304,Total Current Expenditure (= C301 - C307)
+a,total_current_oper,Total Current Oper,C305,Total Current Operations
+a,total_capital_outlays,Total Capital Outlays,C307,Total Capital Outlays
+a,total_construction,Total Construction,C308,Construction Only
+a,tot_assist_and_subsidies,Tot Assist & Subsidies,C311,Total Assistance And Subsidies
+a,total_interest_on_debt,Total Interest on Debt,C312,Total Interest On Debt
+a,total_insur_trust_ben,Total Insur Trust Ben,C313,Total Insurance Trust Benefits (includes systems not listed separately below)
+a,total_salaries_and_wages,Total Salaries & Wages,Z00,Exhibit: Total Salaries And Wages
+a,general_expenditure,General Expenditure,C315,General Expenditure
+a,ig_exp_to_state_govt,IG Exp-To State Govt,C316,To State Governments
+a,ig_exp_to_local_govts,IG Exp-To Local Govts,C317,To Local Governments
+a,ig_exp_to_federal_govt,IG Exp-To Federal Govt,C324,To Federal Government
+a,direct_general_expend,Direct General Expend,C325,Direct General Expenditure
+a,general_current_expend,General Current Expend,C326,General Current Expenditure (= C315 - C329)
+a,general_current_oper,General Current Oper,C327,General Current Operations
+a,general_capital_outlay,General Capital Outlay,C329,General Capital Outlays
+a,general_construction,General Construction,C330,General Construction
+a,general_assist_and_sub,General Assist & Sub,C311a,Assistance and subsidies (same as C311 above)
+a,general_debt_interest,General Debt Interest,I89a,Interest on general debt (same as I89 below)
+a,air_trans_total_expend,Air Trans-Total Expend,C350,"Air Transportation, Total"
+a,air_trans_direct_expend,Air Trans-Direct Expend,C352,Direct expenditure
+a,air_trans_cap_outlay,Air Trans-Cap Outlay,C354,Capital outlays
+a,air_trans_construction,Air Trans-Construction,F01,Construction
+a,air_trans_ig_to_state,Air Trans-IG To State,L01,To state government
+a,air_trans_ig_local_govts,Air Trans-IG-Local Govts,M01,"To local governments, total (includes N01, O01, P01, and R01)"
+a,misc_com_activ_tot_exp,Misc Com Activ-Tot Exp,C365,"Miscellaneous Commercial Activities, Total"
+a,misc_com_activ_cap_out,Misc Com Activ-Cap Out,C367,Capital outlays
+a,misc_com_activ_constr,Misc Com Activ-Constr,F03,Construction
+a,correct_total_exp,Correct-Total Exp,C391,"Corrections, Total (includes -04, Correctional Institutions)"
+a,correct_direct_exp,Correct-Direct Exp,C393,Direct expenditure
+a,correct_cap_outlay,Correct-Cap Outlay,C395,Capital outlays
+a,correct_construct,Correct-Construct,F05,Construction
+a,correct_ig_to_st,Correct-IG To St,L05,To state government
+a,correct_ig_loc_govts,Correct-IG-Loc Govts,M05,"To local governments, total (includes N05, O05, P05, and R05)"
+a,total_educ_total_exp,Total Educ-Total Exp,C406,"Total Education, Total"
+a,total_educ_direct_exp,Total Educ-Direct Exp,C408,Direct Expenditure
+a,total_educ_assist_and_sub,Total Educ-Assist & Sub,E19a,Assistance and subsidies (same as E19 below)
+a,total_educ_cap_outlay,Total Educ-Cap Outlay,C410,Capital outlays
+a,total_educ_construct,Total Educ-Construct,C410a,Construction
+a,elem_educ_total_exp,Elem Educ-Total Exp,C412,"Elementary and Secondary Education, Total"
+a,elem_educ_direct_exp,Elem Educ-Direct Exp,C414,Direct expenditure
+a,elem_educ_cap_outlay,Elem Educ-Cap Outlay,C416,Capital outlays
+a,elem_educ_construction,Elem Educ-Construction,F12,Construction
+a,elem_educ_ig_to_state,Elem Educ-IG To State,L12,To state government
+a,elem_educ_ig_local_govts,Elem Educ-IG-Local Govts,M12,"To local governments NEC (includes N12, O12, P12, Q12, and R12)"
+a,elem_educ_ig_sch_to_sch,Elem Educ-IG-Sch to Sch,Q11,Interschool District Transfers
+b,higher_ed_total_exp,Higher Ed-Total Exp,C438,"Higher Education, Total (includes -16, Auxiliary Enterprises)"
+b,higher_ed_direct_exp,Higher Ed-Direct Exp,C440,Direct expenditure
+b,higher_ed_cap_outlay,Higher Ed-Cap Outlay,C442,Capital outlays
+b,higher_ed_construct,Higher Ed-Construct,F18,Construction
+b,higher_ed_ig_to_st,Higher Ed-IG To St,L18,To state government
+b,higher_ed_ig_loc_govts,Higher Ed-IG-Loc Govts,M18,"To local governments, total (includes N18, O18, P18, Q18, and R18)"
+b,educ_nec_total_expend,Educ-NEC-Total Expend,C456,"Education, NEC, Total"
+b,educ_nec_direct_expend,Educ-NEC-Direct Expend,C458,Direct expenditure
+b,educ_nec_assistance,Educ-NEC-Assistance,E19,Assistance and subsidies
+b,educ_nec_cap_outlay,Educ-NEC-Cap Outlay,C460,Capital outlays
+b,educ_nec_construction,Educ-NEC-Construction,F21,Construction
+b,educ_nec_ig_to_state,Educ-NEC-IG To State,L21,To state government
+b,educ_nec_ig_local_govts,Educ-NEC-IG-Local Govts,M21,"To local governments, total (includes N21, O21, P21, Q21, and R21)"
+b,emp_sec_adm_direct_exp,Emp Sec Adm-Direct Exp,C472,"Employment Security Admin., Total (for Fed Govt, includes IG expend)"
+b,emp_sec_adm_cap_outlay,Emp Sec Adm-Cap Outlay,C474,Capital outlays
+b,emp_sec_adm_construct,Emp Sec Adm-Construct,F22,Construction
+b,fin_admin_total_exp,Fin Admin-Total Exp,C478,"Financial Administration, Total"
+b,fin_admin_direct_exp,Fin Admin-Direct Exp,C480,Direct expenditure
+b,fin_admin_cap_outlay,Fin Admin-Cap Outlay,C482,Capital outlays
+b,fin_admin_construction,Fin Admin-Construction,F23,Construction
+b,fin_admin_ig_to_state,Fin Admin-IG To State,L23,To state government
+b,fin_admin_ig_local_govts,Fin Admin-IG-Local Govts,M23,"To local governments, total (includes N23, O23, P23, and R23)"
+b,fire_prot_total_expend,Fire Prot-Total Expend,C493,"Fire Protection, Total"
+b,fire_prot_direct_exp,Fire Prot-Direct Exp,C495,Direct expenditure
+b,fire_prot_cap_outlay,Fire Prot-Cap Outlay,C497,Capital outlays
+b,fire_prot_construction,Fire Prot-Construction,F24,Construction
+b,fire_prot_ig_to_state,Fire Prot-IG To State,L24,To state government
+b,fire_prot_ig_local_govts,Fire Prot-IG-Local Govts,M24,"To local governments, total (includes N24, O24, P24, and R24)"
+b,judicial_total_expend,Judicial-Total Expend,C508,"Judicial and Legal, Total"
+b,judicial_direct_expend,Judicial-Direct Expend,C510,Direct expenditure
+b,judicial_cap_outlay,Judicial-Cap Outlay,C512,Capital outlays
+b,judicial_construction,Judicial-Construction,F25,Construction
+b,judicial_ig_to_state,Judicial-IG To State,L25,To state government
+b,judicial_ig_local_govts,Judicial-IG-Local Govts,M25,"To local governments, total (includes N25, O25, P25, and R25)"
+b,cen_staff_total_expend,Cen Staff-Total Expend,C529,"Central Staff Services, Total (includes any Legislative Activities, code -26)"
+b,cen_staff_direct_exp,Cen Staff-Direct Exp,C531,Direct expenditure
+b,cen_staff_cap_outlay,Cen Staff-Cap Outlay,C533,Capital outlays
+b,cen_staff_construction,Cen Staff-Construction,F29,Construction
+b,cen_staff_ig_to_state,Cen Staff-IG To State,L29,To state government
+b,cen_staff_ig_local_govts,Cen Staff-IG-Local Govts,M29,"To local governments, total (includes N29, O29, P29, and R29)"
+b,gen_pub_bldg_total_exp,Gen Pub Bldg-Total Exp,C551,"General Public Buildings, Total"
+b,gen_pub_bldg_cap_out,Gen Pub Bldg-Cap Out,C553,Capital outlays
+b,gen_pub_bldg_construct,Gen Pub Bldg-Construct,F31,Construction
+b,health_total_expend,Health-Total Expend,C562,"Health, Total"
+b,health_direct_expend,Health-Direct Expend,C564,Direct expenditure
+b,health_capital_outlay,Health-Capital Outlay,C566,Capital outlays
+b,health_construction,Health-Construction,F32,Construction
+b,health_ig_to_state,Health-IG To State,L32,To state government
+b,health_ig_local_govts,Health-IG-Local Govts,M32,"To local governments, total (includes N32, O32, P32, and R32)"
+b,total_hospital_total_exp,Total Hospital-Total Exp,C577,"Total Hospitals, Total"
+b,total_hospital_dir_exp,Total Hospital-Dir Exp,C578,Direct expenditure
+b,total_hospital_cap_out,Total Hospital-Cap Out,C580,Capital Outlays
+b,total_hospital_construct,Total Hospital-Construct,C580a,Construction
+b,total_hospital_ig_to_state,Total Hospital-IG To State,C589b,To state government
+b,total_hospital_ig_loc_govts,Total Hospital-IG-Loc Govts,C589c,"To local governments, total (includes N38, O38, P38, and R38)"
+b,own_hospital_total_exp,Own Hospital-Total Exp,C582,"Own Hospitals, Total"
+b,own_hospital_cap_out,Own Hospital-Cap Out,C584,Capital outlays
+b,own_hospital_construct,Own Hospital-Construct,F36,Construction
+b,hosp_other_total_exp,Hosp-Other-Total Exp,C588,"Other Hospitals, Total"
+b,hosp_other_direct_exp,Hosp-Other-Direct Exp,C590,Direct expenditure
+b,hosp_other_cap_outlay,Hosp-Other-Cap Outlay,C592,Capital outlays
+b,hosp_other_construct,Hosp-Other-Construct,F38,Construction
+b,hosp_other_ig_to_state,Hosp-Other-IG To State,L38,To state government
+b,hosp_other_ig_loc_govts,Hosp-Other-IG-Loc Govts,M38,"To local governments, total (includes N38, O38, P38, and R38)"
+b,total_highways_tot_exp,Total Highways-Tot Exp,C603,"Total Highways, Total (sum of highway codes -44 and -45)"
+b,total_highways_dir_exp,Total Highways-Dir Exp,C605,Direct Expenditure
+b,total_highways_cap_out,Total Highways-Cap Out,C607,Capital outlays
+b,total_highways_construct,Total Highways-Construct,C607a,Construction
+b,regular_hwy_total_exp,Regular Hwy-Total Exp,C608,"Regular Highways, Total (includes -45, Toll Highways, prior to FY 1977)"
+b,regular_hwy_direct_exp,Regular Hwy-Direct Exp,C610,Direct expenditure
+b,regular_hwy_cap_outlay,Regular Hwy-Cap Outlay,C612,Capital outlays
+b,regular_hwy_construct,Regular Hwy-Construct,F44,Construction
+b,regular_hwy_ig_to_sta,Regular Hwy-IG To Sta,L44,To state government
+b,regular_hwy_ig_loc_govts,Regular Hwy-IG-Loc Govts,M44,"To local governments, total (includes N44, O44, P44, and R44)"
+b,toll_hwy_total_expend,Toll Hwy-Total Expend,C623,"Toll Highways, Total (included in Regular Highways prior to FY 1977)"
+b,toll_hwy_cap_outlay,Toll Hwy-Cap Outlay,C627,Capital outlays
+b,toll_hwy_construction,Toll Hwy-Construction,F45,Construction
+b,transit_sub_total_exp,Transit Sub-Total Exp,C650,"Transit Subsidies, Total"
+b,transit_sub_direct_sub,Transit Sub-Direct Sub,E47,Direct subsidies to private transit companies
+b,transit_sub_ig_to_sta,Transit Sub-IG To Sta,L47,To state government (includes L94)
+b,transit_sub_ig_loc_govts,Transit Sub-IG-Loc Govts,M47,"To local governments, total (includes N47, O47, P47, R47, and M94)"
+b,transit_sub_to_own_sys,Transit Sub-To Own Sys,Z61,Exhibit: Contribution to own transit system
+b,hous_and_com_total_exp,Hous & Com-Total Exp,C660,"Housing and Community Development, Total"
+b,hous_and_com_direct_exp,Hous & Com-Direct Exp,C662,Direct expenditure
+b,hous_and_com_cap_outlay,Hous & Com-Cap Outlay,C664,Capital outlays
+b,hous_and_com_construct,Hous & Com-Construct,F50,Construction
+b,hous_and_com_ig_to_state,Hous & Com-IG To State,L50,To state government
+b,hous_and_com_ig_loc_govts,Hous & Com-IG-Loc Govts,M50,"To local governments, total (includes N50, O50, P50, and R50)"
+b,libraries_total_expend,Libraries-Total Expend,C675,"Libraries, Total"
+b,libraries_direct_exp,Libraries-Direct Exp,C677,Direct expenditure
+b,libraries_cap_outlay,Libraries-Cap Outlay,C679,Capital outlays
+b,libraries_construction,Libraries-Construction,F52,Construction
+b,libraries_ig_to_state,Libraries-IG To State,L52,To state government
+b,libraries_ig_local_govts,Libraries-IG-Local Govts,M52,"To local governments, total (includes N52, O52, P52, and R52)"
+b,natural_res_total_exp,Natural Res-Total Exp,C740,"Natural Resources, Total"
+b,natural_res_direct_exp,Natural Res-Direct Exp,C742,Direct expenditure
+b,natural_res_cap_outlay,Natural Res-Cap Outlay,C744,Capital outlays
+b,natural_res_construct,Natural Res-Construct,F59,Construction
+b,natural_res_ig_to_sta,Natural Res-IG To Sta,L59,To state government
+b,natural_res_ig_loc_govts,Natural Res-IG-Loc Govts,M59,"To local governments, total (includes N59, O59, P59, and R59)"
+b,parking_total_expend,Parking-Total Expend,C755,"Parking Facilities, Total"
+b,parking_direct_expend,Parking-Direct Expend,C757,Direct expenditure
+b,parking_capital_outlay,Parking-Capital Outlay,C759,Capital outlays
+b,parking_construction,Parking-Construction,F60,Construction
+b,parking_ig_to_state,Parking-IG-To State,L60,To state government
+b,parking_ig_local_govts,Parking-IG-Local Govts,M60,"To local governments, total (includes N60, O60, P60, and R60)"
+b,parks_and_rec_total_exp,Parks & Rec-Total Exp,C770,"Parks and Recreation, Total"
+b,parks_and_rec_direct_exp,Parks & Rec-Direct Exp,C772,Direct expenditure
+b,parks_and_rec_cap_outlay,Parks & Rec-Cap Outlay,C774,Capital outlays
+b,parks_and_rec_construct,Parks & Rec-Construct,F61,Construction
+b,parks_and_rec_ig_to_sta,Parks & Rec-IG To Sta,L61,To state government
+b,parks_and_rec_ig_loc_govts,Parks & Rec-IG-Loc Govts,M61,"To local governments, total (includes N61, O61, P61, and R61)"
+b,police_prot_total_exp,Police Prot-Total Exp,C785,"Police Protection, Total"
+b,police_prot_direct_exp,Police Prot-Direct Exp,C787,Direct expenditure
+b,police_prot_cap_outlay,Police Prot-Cap Outlay,C789,Capital outlays
+b,police_prot_construct,Police Prot-Construct,F62,Construction
+b,police_prot_ig_to_sta,Police Prot-IG To Sta,L62,To state government
+b,police_prot_ig_loc_govts,Police Prot-IG-Loc Govts,M62,"To local governments, total (includes N62, O62, P62, and R62)"
+b,prot_insp_total_exp,Prot Insp-Total Exp,C800,"Protective Inspection and Regulation, NEC"
+b,prot_insp_direct_exp,Prot Insp-Direct Exp,C802,Direct expenditure
+b,prot_insp_cap_outlay,Prot Insp-Cap Outlay,C804,Capital outlays
+b,prot_insp_construction,Prot Insp-Construction,F66,Construction
+b,prot_insp_ig_to_state,Prot Insp-IG To State,L66,To state government
+b,prot_insp_ig_local_govts,Prot Insp-IG-Local Govts,M66,"To local governments, total (includes N66, O66, P66, and R66)"
+b,public_welf_total_exp,Public Welf-Total Exp,C815,"Public Welfare, Total"
+b,public_welf_direct_exp,Public Welf-Direct Exp,C817,Direct Expenditure
+b,public_welf_cash_asst,Public Welf-Cash Asst,C819,Cash assistance payments
+b,public_welf_cap_outlay,Public Welf-Cap Outlay,C820,Capital outlays
+b,public_welf_construct,Public Welf-Construct,C820a,Construction
+b,welf_categ_total_exp,Welf-Categ-Total Exp,C821,"Public Welfare-Categorical Assistance Programs, Total"
+b,welf_categ_cash_assist,Welf-Categ-Cash Assist,E67,Cash assistance payments
+b,welf_categ_ig_to_state,Welf-Categ-IG To State,L67,To state government
+b,welf_categ_ig_loc_govts,Welf-Categ-IG-Loc Govts,M67,"To local governments, total (includes N67, O67, P67, and R67)"
+b,welf_cash_total_exp,Welf-Cash-Total Exp,C831,"Public Welfare-Other Assistance Programs, Total"
+b,welf_cash_cash_assist,Welf-Cash-Cash Assist,E68,Cash assistance payments
+b,welf_cash_ig_local_govts,Welf-Cash-IG-Local Govts,M68,"To local governments, total (includes N68, O68, P68, and R68)"
+b,welf_vend_pmts_medical,Welf-Vend Pmts-Medical,E74,For medical care
+b,welf_vend_pmts_nec,Welf-Vend Pmts-NEC,E75,For other purposes
+b,welf_state_share_part_d,Welf-State Share Part D,S74,State share of Medicare Part D (prescription drug coverage)
+b,welf_ins_total_exp,Welf-Ins-Total Exp,C843,"Public Welfare-Institutions, Total"
+b,welf_ins_cap_outlay,Welf-Ins-Cap Outlay,C847,Capital outlays
+b,welf_ins_construction,Welf-Ins-Construction,F77,Construction
+b,welf_nec_total_expend,Welf-NEC-Total Expend,C858,"Public Welfare-NEC, Total"
+b,welf_nec_direct_expend,Welf-NEC-Direct Expend,C860,Direct expenditure
+b,welf_nec_cap_outlay,Welf-NEC-Cap Outlay,C862,Capital outlays
+b,welf_nec_construction,Welf-NEC-Construction,F79,Construction
+b,welf_nec_ig_to_state,Welf-NEC-IG To State,L79,To state government
+b,welf_nec_ig_local_govts,Welf-NEC-IG-Local Govts,M79,"To local governments, total (includes N79, O79, P79, and R79)"
+c,sewerage_total_expend,Sewerage-Total Expend,C878,"Sewerage, Total"
+c,sewerage_direct_expend,Sewerage-Direct Expend,C880,Direct expenditure
+c,sewerage_cap_outlay,Sewerage-Cap Outlay,C882,Capital outlays
+c,sewerage_construction,Sewerage-Construction,F80,Construction
+c,sewerage_ig_to_state,Sewerage-IG To State,L80,To state government
+c,sewerage_ig_local_govts,Sewerage-IG-Local Govts,M80,"To local governments, total (includes N80, O80, P80, and R80)"
+c,sw_mgmt_total_expend,SW Mgmt-Total Expend,C893,"Solid Waste Management, Total"
+c,sw_mgmt_direct_expend,SW Mgmt-Direct Expend,C895,Direct expenditure
+c,sw_mgmt_capital_outlay,SW Mgmt-Capital Outlay,C897,Capital outlays
+c,sw_mgmt_construction,SW Mgmt-Construction,F81,Construction
+c,sw_mgmt_ig_to_state,SW Mgmt-IG To State,L81,To state government
+c,sw_mgmt_ig_local_govts,SW Mgmt-IG-Local Govts,M81,"To local governments, total (includes N81, O81, P81, and R81)"
+c,water_trans_total_exp,Water Trans-Total Exp,C916,Sea and Inland Port Facilities
+c,water_trans_direct_exp,Water Trans-Direct Exp,C918,Direct expenditure
+c,water_trans_cap_outlay,Water Trans-Cap Outlay,C920,Capital outlays
+c,water_trans_construct,Water Trans-Construct,F87,Construction
+c,water_trans_ig_to_sta,Water Trans-IG To Sta,L87,To state government
+c,water_trans_ig_loc_govts,Water Trans-IG-Loc Govts,M87,"To local governments, total (includes N87, O87, P87, and R87)"
+c,interest_on_gen_debt,Interest on Gen Debt,I89,Interest on General Debt
+c,general_nec_total_exp,General NEC-Total Exp,C938,"General Expenditure NEC, Total (includes any amounts for codes -84 & -85)"
+c,general_nec_direct_exp,General NEC-Direct Exp,C940,Direct expenditure
+c,vetbonus,VetBonus,E84,Assistance and subsidies
+c,general_nec_cap_outlay,General NEC-Cap Outlay,C942,Capital outlays
+c,general_nec_construct,General NEC-Construct,F89,Construction
+c,general_nec_ig_to_st,General NEC-IG To St,L89,"To state government (includes L91, L92, and L93)"
+c,general_nec_ig_loc_govts,General NEC-IG-Loc Govts,M89,"To local governments, total (incl N89, O89, P89, R89, M91, M92, and M93)"
+c,general_nec_ig_to_fed,General NEC-IG To Fed,S89,To Federal Government
+c,liquor_stores_tot_exp,Liquor Stores-Tot Exp,C953,"Liquor Stores, Total"
+c,liquor_stores_cap_out,Liquor Stores-Cap Out,C955,Capital outlays
+c,liquor_stores_constr,Liquor Stores-Constr,F90,Construction
+c,total_util_total_exp,Total Util-Total Exp,C959,"Total Utilities, Total"
+c,total_util_inter_exp,Total Util-Inter Exp,C960,Interest on debt
+c,total_util_cap_outlay,Total Util-Cap Outlay,C962,Capital outlays
+c,total_util_construct,Total Util-Construct,C963,Construction
+c,water_util_total_exp,Water Util-Total Exp,C965,"Water Supply Utilities, Total"
+c,water_util_inter_exp,Water Util-Inter Exp,I91,Interest on debt
+c,water_util_cap_outlay,Water Util-Cap Outlay,C968,Capital outlays
+c,water_util_construct,Water Util-Construct,F91,Construction
+c,elec_util_total_exp,Elec Util-Total Exp,C974,"Electric Power Utilities, Total"
+c,elec_util_inter_exp,Elec Util-Inter Exp,I92,Interest on debt
+c,elec_util_cap_outlay,Elec Util-Cap Outlay,C977,Capital outlays
+c,elec_util_construct,Elec Util-Construct,F92,Construction
+c,gas_util_total_exp,Gas Util-Total Exp,C981,"Gas Supply Utilities, Total"
+c,gas_util_inter_exp,Gas Util-Inter Exp,I93,Interest on debt
+c,gas_util_cap_outlay,Gas Util-Cap Outlay,C984,Capital outlays
+c,gas_util_construct,Gas Util-Construct,F93,Construction
+c,trans_util_total_exp,Trans Util-Total Exp,C988,"Transit System Utilities, Total"
+c,trans_util_inter_exp,Trans Util-Inter Exp,I94,Interest on debt
+c,trans_util_cap_outlay,Trans Util-Cap Outlay,C991,Capital outlays
+c,trans_util_construct,Trans Util-Construct,F94,Construction
+c,emp_ret_total_expend,Emp Ret-Total Expend,C995,"Employee Retirement, Total"
+c,emp_ret_benefit_paymts,Emp Ret-Benefit Paymts,X11,Benefit payments
+c,emp_ret_withdrawals,Emp Ret-Withdrawals,X12,Withdrawals
+c,emp_ret_other_paymts,Emp Ret-Other Paymts,X14,Other payments (Exhibit item-not included in C995)
+c,unemp_comp_total_exp,Unemp Comp-Total Exp,C1000,"Unemployment Compensation, Total (Washington DC only for local govts)"
+c,unemp_comp_ben_paymts,Unemp Comp-Ben Paymts,Y05,Benefit payments
+c,unemp_ext_and_spec_pmts,Unemp-Ext & Spec Pmts,Y06,Extended and special payments
+c,total_debt_outstanding,Total Debt Outstanding,C1203,Total Debt Outstanding at End of Fiscal Year
+c,total_long_term_debt_out,Total Long-Term Debt Out,C1204,Long-term only
+c,st_debt_end_of_year,ST Debt-End of Year,64V,Short-term only
+c,total_beg_ltd_out,Total Beg LTD Out,C1221,Total
+c,beg_ltd_out_private_purp,Beg LTD Out-Private Purp,19Ta,Public debt for private purposes (N/A before FY 1982)
+c,beg_ltd_out_all_other,Beg LTD Out-All Other,19U,"All other general functions, NEC"
+c,beg_ltd_out_utility,Beg LTD Out-Utility,C1222,"Utilities, total"
+c,beg_ltd_out_water_util,Beg LTD Out-Water Util,19A,Water supply
+c,beg_ltd_out_elec_util,Beg LTD Out-Elec Util,19B,Electric power
+c,beg_ltd_out_gas_util,Beg LTD Out-Gas Util,19C,Gas supply
+c,beg_ltd_out_trans_util,Beg LTD Out-Trans Util,19D,Transit systems
+c,beg_ltd_out_general,Beg LTD Out-General,C1227,"General, total"
+c,beg_ltd_out_education,Beg LTD Out-Education,19H,"Education, NEC"
+c,beg_ltd_out_priv_purp,Beg LTD Out-Priv Purp,19T,Public debt for private purposes (includes 19W)
+c,beg_ltd_out_other_nec,Beg LTD Out-Other NEC,19X,"All other general functions, NEC"
+c,total_ltd_issued,Total LTD Issued,C1232,Total
+c,ltd_iss_private_purp,LTD Iss-Private Purp,29T,Public debt for private purposes (N/A before FY 1982)
+c,ltd_iss_all_other,LTD Iss-All Other,29U,"All other general functions, NEC"
+c,ltd_iss_utility,LTD Iss-Utility,C1233,"Utilities, total"
+c,ltd_iss_util_water,LTD Iss-Util-Water,C1234,Water supply
+c,ltd_iss_util_electric,LTD Iss-Util-Electric,C1235,Electric power
+c,ltd_iss_util_gas_supply,LTD Iss-Util-Gas Supply,C1236,Gas supply
+c,ltd_iss_util_transit,LTD Iss-Util-Transit,C1237,Transit systems
+c,ltd_iss_general,LTD Iss-General,C1238,"General, total"
+c,ltd_iss_gen_elem_educ,LTD Iss-Gen-Elem Educ,C1241,Elementary and secondary education
+c,ltd_iss_gen_other_educ,LTD Iss-Gen-Other Educ,C1242,Higher and other education (includes 2-H)
+c,ltd_iss_gen_other_nec,LTD Iss-Gen-Other NEC,C1253,"All other general functions, NEC (includes 24T)"
+c,total_ltd_iss_ffc,Total LTD Iss-FFC,C1255,Total
+c,ltd_iss_ffc_utility,LTD Iss-FFC-Utility,C1256,"Utilities, total"
+c,ltd_iss_ffc_water_util,LTD Iss-FFC-Water Util,C1257,Water supply
+c,ltd_iss_ffc_elec_util,LTD Iss-FFC-Elec Util,C1258,Electric power
+c,ltd_iss_ffc_gas_util,LTD Iss-FFC-Gas Util,C1259,Gas supply
+c,ltd_iss_ffc_trans_util,LTD Iss-FFC-Trans Util,C1260,Transit systems
+c,ltd_iss_ffc_general,LTD Iss-FFC-General,C1261,"General, total"
+c,ltd_iss_ffc_elem_educ,LTD Iss-FFC-Elem Educ,C1264,Elementary and secondary education
+c,ltd_iss_ffc_other_educ,LTD Iss-FFC-Other Educ,C1265,Higher and other education (includes 21/29H)
+c,ltd_iss_ffc_other_nec,LTD Iss-FFC-Other NEC,C1276,"All other general functions, NEC"
+c,total_ltd_iss_ng,Total LTD Iss-NG,C1323,Total
+c,ltd_iss_ng_utility,LTD Iss-NG-Utility,C1324,"Utilities, total"
+c,ltd_iss_ng_water_util,LTD Iss-NG-Water Util,24A,Water supply
+c,ltd_iss_ng_elec_util,LTD Iss-NG-Elec Util,24B,Electric power
+c,ltd_iss_ng_gas_util,LTD Iss-NG-Gas Util,24C,Gas supply
+c,ltd_iss_ng_trans_util,LTD Iss-NG-Trans Util,24D,Transit systems
+c,ltd_iss_ng_general,LTD Iss-NG-General,C1329,"General, total"
+c,ltd_iss_ng_elem_educ,LTD Iss-NG-Elem Educ,24F,Elementary and secondary education
+c,ltd_iss_ng_other_educ,LTD Iss-NG-Other Educ,24G,Higher and other education (includes 24H)
+c,ltd_iss_ng_private_purp,LTD Iss-NG-Private Purp,24T,Public debt for private purposes (includes 24W)
+c,ltd_iss_ng_other_nec,LTD Iss-NG-Other NEC,24X,"All other general functions, NEC"
+c,total_ltd_iss_unsp,Total LTD Iss-Unsp,C1347,Total
+c,ltd_iss_unsp_utility,LTD Iss-Unsp-Utility,C1348,"Utilities, total"
+c,ltd_iss_unsp_water_util,LTD Iss-Unsp-Water Util,29A,Water supply
+c,ltd_iss_unsp_elec_util,LTD Iss-Unsp-Elec Util,29B,Electric power
+c,ltd_iss_unsp_gas_util,LTD Iss-Unsp-Gas Util,29C,Gas supply
+c,ltd_iss_unsp_trans_util,LTD Iss-Unsp-Trans Util,29D,Transit systems
+c,ltd_iss_unsp_general,LTD Iss-Unsp-General,C1353,"General, total"
+c,ltd_iss_unsp_elem_educ,LTD Iss-Unsp-Elem Educ,29F,Elementary and secondary education
+c,ltd_iss_unsp_other_educ,LTD Iss-Unsp-Other Educ,29G,Higher and other education (includes 29H)
+c,ltd_iss_unsp_other_nec,LTD Iss-Unsp-Other NEC,29X,"All other general functions, NEC"
+c,total_ltd_retired,Total LTD Retired,C1401,Total
+c,ltd_ret_private_purp,LTD Ret-Private Purp,39T,Public debt for private purposes (N/A before FY 1982)
+c,ltd_ret_all_other,LTD Ret-All Other,39U,"All other general functions, NEC"
+c,ltd_ret_utility,LTD Ret-Utility,C1402,"Utilities, total"
+c,ltd_ret_util_water,LTD Ret-Util-Water,C1403,Water supply
+c,ltd_ret_util_electric,LTD Ret-Util-Electric,C1404,Electric power
+c,ltd_ret_util_gas_supply,LTD Ret-Util-Gas Supply,C1405,Gas supply
+c,ltd_ret_util_transit,LTD Ret-Util-Transit,C1406,Transit systems
+c,ltd_ret_general,LTD Ret-General,C1407,"General, total"
+c,ltd_ret_gen_elem_educ,LTD Ret-Gen-Elem Educ,C1410,Elementary and secondary education
+c,ltd_ret_gen_other_educ,LTD Ret-Gen-Other Educ,C1411,Higher and other education (includes 3-H)
+c,ltd_ret_gen_other_nec,LTD Ret-Gen-Other NEC,C1422,"All other general functions, NEC (includes 34T)"
+c,total_ltd_ret_ffc,Total LTD Ret-FFC,C1424,Total
+c,ltd_ret_ffc_utility,LTD Ret-FFC-Utility,C1425,"Utilities, total"
+c,ltd_ret_ffc_water_util,LTD Ret-FFC-Water Util,C1426,Water supply
+c,ltd_ret_ffc_elec_util,LTD Ret-FFC-Elec Util,C1427,Electric power
+c,ltd_ret_ffc_gas_util,LTD Ret-FFC-Gas Util,C1428,Gas supply
+c,ltd_ret_ffc_trans_util,LTD Ret-FFC-Trans Util,C1429,Transit systems
+c,ltd_ret_ffc_general,LTD Ret-FFC-General,C1430,"General, total"
+c,ltd_ret_ffc_elem_educ,LTD Ret-FFC-Elem Educ,C1433,Elementary and secondary education
+c,ltd_ret_ffc_other_educ,LTD Ret-FFC-Other Educ,C1434,Higher and other education (includes 31/39H)
+c,ltd_ret_ffc_other_nec,LTD Ret-FFC-Other NEC,C1445,"All other general functions, NEC"
+c,total_ltd_ret_ng,Total LTD Ret-NG,C1492,Total
+c,ltd_ret_ng_utility,LTD Ret-NG-Utility,C1493,"Utilities, total"
+c,ltd_ret_ng_water_util,LTD Ret-NG-Water Util,34A,Water supply
+c,ltd_ret_ng_elec_util,LTD Ret-NG-Elec Util,34B,Electric power
+c,ltd_ret_ng_gas_util,LTD Ret-NG-Gas Util,34C,Gas supply
+c,ltd_ret_ng_trans_util,LTD Ret-NG-Trans Util,34D,Transit systems
+c,ltd_ret_ng_general,LTD Ret-NG-General,C1498,"General, total"
+c,ltd_ret_ng_elem_educ,LTD Ret-NG-Elem Educ,34F,Elementary and secondary education
+c,ltd_ret_ng_other_educ,LTD Ret-NG-Other Educ,34G,Higher and other education (includes 34H)
+c,ltd_ret_ng_private_purp,LTD Ret-NG-Private Purp,34T,Public debt for private purposes (includes 34W)
+c,ltd_ret_ng_other_nec,LTD Ret-NG-Other NEC,34X,"All other general functions, NEC"
+c,total_ltd_ret_unsp,Total LTD Ret-Unsp,C1516,Total
+c,ltd_ret_unsp_utility,LTD Ret-Unsp-Utility,C1517,"Utilities, total"
+c,ltd_ret_unsp_water_util,LTD Ret-Unsp-Water Util,39A,Water supply
+c,ltd_ret_unsp_elec_utili,LTD Ret-Unsp-Elec Utili,39B,Electric power
+c,ltd_ret_unsp_gas_util,LTD Ret-Unsp-Gas Util,39C,Gas supply
+c,ltd_ret_unsp_trans_util,LTD Ret-Unsp-Trans Util,39D,Transit systems
+c,ltd_ret_unsp_general,LTD Ret-Unsp-General,C1522,"General, total"
+c,ltd_ret_unsp_elem_educ,LTD Ret-Unsp-Elem Educ,39F,Elementary and secondary education
+c,ltd_ret_unsp_other_educ,LTD Ret-Unsp-Other Educ,39G,Higher and other education (includes 39H)
+c,ltd_ret_unsp_other_nec,LTD Ret-Unsp-Other NEC,39X,"All other general functions, NEC"
+c,total_ltd_out,Total LTD Out,C1204a,Total
+c,ltd_out_private_purp,LTD Out-Private Purp,49T,Public debt for private purposes (N/A before FY 1982)
+c,ltd_out_all_other,LTD Out-All Other,49U,"All other general functions, NEC"
+c,total_ltd_out_utility,Total LTD Out-Utility,C1571,"Utilities, total"
+c,ltd_out_util_water,LTD Out-Util-Water,C1572,Water supply
+c,ltd_out_util_electric,LTD Out-Util-Electric,C1573,Electric power
+c,ltd_out_util_gas_supply,LTD Out-Util-Gas Supply,C1574,Gas supply
+c,ltd_out_util_transit,LTD Out-Util-Transit,C1575,Transit systems
+c,ltd_out_general,LTD Out-General,C1576,"General, total"
+c,ltd_out_gen_elem_educ,LTD Out-Gen-Elem Educ,C1579,Elementary and secondary education
+c,ltd_out_gen_other_educ,LTD Out-Gen-Other Educ,C1580,Higher and other education (includes 4-H)
+c,ltd_out_gen_other_nec,LTD Out-Gen-Other NEC,C1591,"All other general functions, NEC (includes 44T)"
+c,total_ltd_out_ffc,Total LTD Out-FFC,C1601,Total
+c,ltd_out_ffc_utility,LTD Out-FFC-Utility,C1602,"Utilities, total"
+c,ltd_out_ffc_water_util,LTD Out-FFC-Water Util,41A,Water supply
+c,ltd_out_ffc_elec_util,LTD Out-FFC-Elec Util,41B,Electric power
+c,ltd_out_ffc_gas_util,LTD Out-FFC-Gas Util,41C,Gas supply
+c,ltd_out_ffc_trans_util,LTD Out-FFC-Trans Util,41D,Transit systems
+c,ltd_out_ffc_general,LTD Out-FFC-General,C1607,"General, total"
+c,ltd_out_ffc_elem_educ,LTD Out-FFC-Elem Educ,41F,Elementary and secondary education
+c,ltd_out_ffc_other_educ,LTD Out-FFC-Other Educ,41G,Higher and other education (includes 41H)
+c,ltd_out_ffc_other_nec,LTD Out-FFC-Other NEC,41X,"All other general functions, NEC"
+c,tot_ltd_out_ng,Tot LTD Out-NG,C1669,Total
+c,ltd_out_ng_utility,LTD Out-NG-Utility,C1670,"Utilities, total"
+c,ltd_out_ng_water_util,LTD Out-NG-Water Util,44A,Water supply
+c,ltd_out_ng_elec_util,LTD Out-NG-Elec Util,44B,Electric power
+c,ltd_out_ng_gas_util,LTD Out-NG-Gas Util,44C,Gas supply
+c,ltd_out_ng_trans_util,LTD Out-NG-Trans Util,44D,Transit systems
+c,ltd_out_ng_general,LTD Out-NG-General,C1675,"General, total"
+c,ltd_out_ng_elem_educ,LTD Out-NG-Elem Educ,44F,Elementary and secondary education
+c,ltd_out_ng_other_educ,LTD Out-NG-Other Educ,44G,Higher and other education (includes 44H)
+c,ltd_out_ng_private_purp,LTD Out-NG-Private Purp,44T,Public debt for private purposes (includes 44W)
+c,ltd_out_ng_other_nec,LTD Out-NG-Other NEC,44X,"All other general functions, NEC"
+c,total_cash_and_securities,Total Cash & Securities,C1801,All Funds Cash and Securities (insurance and noninsurance)
+c,insur_trust_cash_and_sec,Insur Trust-Cash & Sec,C1809,"Insurance Trust Funds Only Cash and Securities, Total"
+c,emp_retire_cash_and_sec,Emp Retire-Cash & Sec,C1817,Total cash and securities
+c,emp_retire_cash_and_dep,Emp Retire-Cash & Dep,X21,Cash and deposits
+c,emp_retire_total_sec,Emp Retire-Total Sec,C1819,"Securities, total"
+c,emp_retire_sec_tot_fed,Emp Retire-Sec-Tot Fed,C1820,"Federal securities, total (Note: Includes X30 and X33)"
+c,emp_retire_sec_sandl_secur,Emp Retire-Sec-S&L Secur,X35,State & local govt (Note: Included in X44 after FY87)
+c,emp_retire_sec_tot_nong,Emp Retire-Sec-Tot Nong,C1824,"Nongovernmental securities, NEC"
+c,emp_retire_sec_corp_bds,Emp Retire-Sec-Corp Bds,X40,Corporate bonds
+c,emp_retire_sec_corp_stk,Emp Retire-Sec-Corp Stk,X41,Corporate stock
+c,emp_retire_sec_mortgages,Emp Retire-Sec-Mortgages,X42,Mortgages
+c,emp_retire_sec_misc_inv,Emp Retire-Sec-Misc Inv,X47,Miscellaneous investments (Note: Added in FY 88)
+c,emp_retire_sec_oth_nong,Emp Retire-Sec-Oth Nong,X44,Other (includes X35 after FY 87)
+c,unemp_comp_cash_and_sec,Unemp Comp-Cash & Sec,C1829,Total cash and securities
+c,unemp_comp_bal_in_us_trs,Unemp Comp-Bal In US Trs,Y07,Balance held in U.S. Treasury
+c,unemp_comp_other_balance,Unemp Comp-Other Balance,Y08,Other balances (can be positive or negative)
+c,nonin_trust_cash_and_sec,Nonin Trust-Cash & Sec,C1848,"Other Than Insurance Trusts Holdings Cash and Securities, Total"
+c,sinking_fd_cash_and_sec,Sinking Fd-Cash & Sec,C1856,Sinking Funds (debt service funds) Cash and Securities
+c,bond_fd_cash_and_sec,Bond Fd-Cash & Sec,C1864,Bond Funds Cash and Securities
+c,oth_nonin_fd_cash_and_sec,Oth Nonin Fd-Cash & Sec,C1872,All Other Noninsurance Funds Cash and Securities

@@ -16,6 +16,9 @@ sit next to votes, awards and survey data through the same FIPS codes. Each cove
 | | | `fact.government_finance_total` | the published total of a state, level of government and item |
 | | | `fact.government_finance_unit` | a government in the directory of a year |
 | | 1992, 1997, 2002 | `fact.government_finance_county` | an item for all governments in a county area |
+| Finances of each government, archive (`government_finances_history`) | 1967, 1970-2012 | `fact.finance_history` | a government and fiscal year: who it is, revenue and totals |
+| | | `fact.finance_history_functions`, `fact.finance_history_debt` | the same government and year: spending by function; more spending, debt and holdings |
+| | | `fact.finance_history_government`, `fact.finance_history_id_change` | a government of the archive; an earlier number of a government |
 | Population (`county_population_by_age`) | 2000-2025 | `fact.county_population_group` | a county, date and five-year age group, with columns by sex, race and Hispanic origin |
 | | 2010-2025 | `fact.county_population_age_sex` | a county and date, with columns for age groups by sex, and median age |
 | | 2020-2025 | `fact.county_population_single_age` | a county, date and year of age |
@@ -88,6 +91,15 @@ School finances use `nces_id`, which is the code of the district's boundary (`co
   for 2002-2024, except 2007 (mostly Illinois), 2019 (Montana, South Carolina) and 2021 (Mississippi, Kansas, Colorado, Indiana). The gap is 0.1% of a
   national total or less; the tables hold what the files say.
 - **Do not follow a school system by `system_id` across 2022**, when Census changed its numbers. Use `nces_id`; a few systems have a placeholder (`09D0001`) or none. Rivendell, on a state line, is counted in Vermont but lies in New Hampshire.
+- **The finance archive and the yearly files are two versions of the same surveys.** Use `fact.finance_history` to follow one government over time: Census
+  put all years on one classification and one number per government. Use `fact.government_finance_item` from 2013 on. Never add the two together. The archive's
+  nine-digit `government_id` is not the longer number of the yearly files, and no join between them has been tested.
+- **Archive figures:** thousands of dollars; join the three tables on `government_id` and `year`. Each column's comment gives the publisher's code and meaning.
+  Many columns are totals of others. Only 1972, 1977 and so on to 2012 cover every government; 1967 and the other years are a sample, in some years with extra
+  governments (`weight` 0). `weight` must not be used to estimate totals. For school districts `population` is pupils, for special districts it is a code for their function.
+- **Archive codes:** `BB` means the source field was blank. `data_year` is `DD` for data the government gave, `II` for imputed, `CC` for data of the previous census,
+  `NN` for not available; from 1997 a year with `R` was reported and one with `G`, `P` or `Q` imputed. `imputed` = 1 (from 2002)
+  means every figure was estimated. `zero_data` = 1 marks 44,746 records in which every figure is 0. Before 1977 highway spending is all under regular highways.
 - **School flags:** `S` another source (through 2006: state payments added), `A` adjusted by an analyst, `I` imputed, `M` missing, `N` not applicable. **A missing figure is mostly printed as 0** (44 lines of 2004 print a point, stored as empty), so check for `M` before reading a zero.
   Census does not explain `P` (1999, some New York cities) and `O` (2006).
 - **Migration: `year` is the second of two filing years**, and `direction` says whether `other_*` is where people came from (`in`) or went to (`out`). A return is about a household; `people` counts its exemptions.

@@ -11,7 +11,8 @@ official government files (anything else is written up as a question); every loa
 | Unit | Doing | Log |
 |---|---|---|
 | `od-area-tables-2022` | Loads and checks the 2022 area release (started 14:42) | `meta/area-2022.log` |
-| `od-merge-301` | Merges #301 when GitHub finds a Mac machine | `meta/merge-301.log` |
+| `od-statistics-2` | Voting survey, government finances, county income and more, a release at a time | `meta/statistics-2.log` |
+| `od-text-2004` | Bill text of the 108th Congress | `meta/text-2004.log` |
 | `od-donations` | Waits for the area checks, then loads every donation cycle | `meta/donations.log` |
 | `od-billtext-backfill` | Older bill text and bills | `journalctl --user -u od-billtext-backfill` |
 
@@ -26,7 +27,7 @@ official government files (anything else is written up as a question); every loa
 - [x] 6. A guide for every loaded dataset, and an index page that links them. *Ten guides added; example queries were run live. Three small sources have none yet.*
 - [x] 7. Donors page reads PostgreSQL and shows totals with and without memo rows. *Merge after the full load.*
 - [ ] 8. Loaders onto `files.py`, one at a time.
-- [ ] 9. New official sources, by value: county jobs and pay (QCEW, *written*), IRS migration and county income (*written*), FEC official election results (*written*), school districts (*written: finances 1992-2024*).
+- [ ] 9. New official sources, by value: county jobs and pay (QCEW, *written*), IRS migration and county income (*written*), FEC official election results (*written*), school districts (*written: finances 1992-2024*), finances of each government 1967-2012 (*written*).
 - [ ] 9a. Presidential nominations (1981 on) and treaties (1949 on) from Congress.gov, linked to the Senate votes by number. *Written and tested; the full load needs about 12 hours of requests.*
 - [ ] 9c. Amendments of 1981-2002: none are held before the 108th Congress, although Congress.gov lists them back to the 97th. *Written and tested; loads after the older bills.*
 - [ ] 9b. Unemployment by state and county (BLS LAUS): only five national series are held, although the build list said "state". *Blocked on question 1: BLS's website refuses programs, and FRED's terms do not allow a copy in another database.*
@@ -52,6 +53,8 @@ official government files (anything else is written up as a question); every loa
 | Load nominations and treaties next | The Senate's votes already name them by number, so 3,450 votes gain their subject without any name matching | Drop the ten `core.nomination*` and `core.treaty*` tables |
 | Load no more FRED series, the 78 added tonight included | The FRED Services terms (read 2026-12-24) do not allow its content in another database without written permission | Answer question 2, then `bootstrap fred-core` |
 | Read the school finances of 2022 from the workbook | Census's text file stops after 1,729 of 14,105 systems | Remove the 2022 entry in `inventory/census_files.yaml` |
+| Hold the school totals of 2007, 2019 and 2021 to Census's files, not its report | The two differ by 0.1% or less in a few states; the tables equal the files | Put the report's numbers back in the check |
+| Keep the 1967-2012 finance archive apart from the yearly finance files | Census restated the archive on one classification and other numbers; mixing them would count governments twice | Drop the five `fact.finance_history*` tables |
 | Count a backup's rows in the same frozen view as the dump | Counting later made a good backup look incomplete | Revert `backup_opendiscourse.sh` |
 
 ## Questions for the operator

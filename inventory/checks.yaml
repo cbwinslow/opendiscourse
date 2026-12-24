@@ -179,6 +179,9 @@ checks:
         UNION ALL SELECT file_no, count(*) FROM fact.county_population_age_sex GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.county_migration GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.county_income GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.school_finance GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.school_finance_flag GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.finance_history GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.finance_history_functions GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.finance_history_debt GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.finance_history_government GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.finance_history_id_change GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.election_line GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.election_vote GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.election_party GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.cps_voting_person GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.cps_voting_weight GROUP BY 1)

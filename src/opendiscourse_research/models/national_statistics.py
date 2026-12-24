@@ -33,6 +33,7 @@ from sqlmodel import SQLModel
 
 from ..ingestion.county_income import columns as income_columns
 from ..ingestion.cps_voting import TEXT_COLUMNS, layout
+from ..ingestion.finance_history import columns as history_columns
 from ..ingestion.school_finance import columns as school_columns
 
 fact_statistics_file = Table(
@@ -449,6 +450,76 @@ fact_school_finance_flag = _statistics(
     Column("flag", Text, nullable=False),
     Column("items", ARRAY(Text), nullable=False),
     PrimaryKeyConstraint("state_fips", "system_id", "year", "flag"),
+)
+
+#: Census's archive of each government's finances, 1967 and 1970-2012, on one classification; thousands of dollars. The three files of a year
+#: are three tables with the same governments: revenue and totals, spending by function, and the rest with debt and holdings.
+#: ``government_id`` is the nine-digit number valid in 2006, not the longer one of ``government_finance_item``.
+fact_finance_history = _statistics(
+    "finance_history",
+    Column("year", SmallInteger, nullable=False),
+    Column("government_id", Text, nullable=False),
+    Column("id_changes", SmallInteger, nullable=False),
+    Column("state_fips", Text, nullable=False),
+    Column("government_type", SmallInteger, nullable=False),
+    Column("census_county", Text),
+    Column("name", Text),
+    Column("census_region", Text),
+    Column("weight", Integer, nullable=False),
+    *(Column(name, Text) for name in (
+        "fiscal_year_end", "data_year", "population_year", "dependent_school_year", "retirement_year", "school_level", "version", "revised",
+        "data_flag", "jacket_unit", "zero_data", "imputed")),
+    Column("population", Integer),
+    *(Column(name, BigInteger, nullable=False, comment=title) for name, (_, title) in history_columns("a").items()),
+    PrimaryKeyConstraint("government_id", "year"),
+    Index("finance_history_year_idx", "year", "state_fips", "government_type"),
+)
+
+fact_finance_history_functions, fact_finance_history_debt = (
+    _statistics(
+        table,
+        Column("year", SmallInteger, nullable=False),
+        Column("government_id", Text, nullable=False),
+        *(Column(name, BigInteger, nullable=False, comment=title) for name, (_, title) in history_columns(part).items()),
+        PrimaryKeyConstraint("government_id", "year"),
+    )
+    for table, part in (("finance_history_functions", "b"), ("finance_history_debt", "c"))
+)
+
+fact_finance_history_government = _statistics(
+    "finance_history_government",
+    Column("government_id", Text, primary_key=True),
+    Column("id_changes", SmallInteger, nullable=False),
+    Column("state_fips", Text, nullable=False),
+    Column("government_type", SmallInteger, nullable=False),
+    Column("census_county", Text, nullable=False),
+    Column("name", Text, nullable=False),
+    Column("census_region", Text),
+    Column("version", Text, nullable=False),
+    Column("jacket_unit", Text, nullable=False),
+    Column("zero_data", Text, nullable=False),
+    Column("population", Integer, nullable=False),
+    Column("first_year", SmallInteger, nullable=False),
+    Column("last_year", SmallInteger, nullable=False),
+)
+
+fact_finance_history_id_change = _statistics(
+    "finance_history_id_change",
+    Column("government_id", Text, nullable=False),
+    Column("previous_id", Text, nullable=False),
+    Column("change_number", SmallInteger, nullable=False),
+    Column("changes", SmallInteger, nullable=False),
+    Column("previous_id_reused", SmallInteger, nullable=False),
+    Column("name", Text, nullable=False),
+    Column("version", Text, nullable=False),
+    Column("jacket_unit", Text, nullable=False),
+    Column("first_year", SmallInteger, nullable=False),
+    Column("last_year", SmallInteger, nullable=False),
+    Column("added_on", Date, nullable=False),
+    Column("applied_on", Date),
+    Column("reason", SmallInteger, nullable=False),
+    Column("note", Text),
+    PrimaryKeyConstraint("government_id", "change_number", "previous_id"),
 )
 
 #: FEC official results: every line of the published sheets. ``kind`` is candidate, combined (one candidate's parties together), total, repeat or
