@@ -1,6 +1,6 @@
 # Takeover plan: start here
 
-Updated 2026-12-23 (about 08:30 UTC) for a Claude session starting with an empty context. It holds the operator's goals and decisions, the
+Updated 2026-12-24 (about 06:00 UTC) for a Claude session starting with an empty context. It holds the operator's goals and decisions, the
 exact state, and the ordered work. Read this file and `AGENTS.md`; that is enough to start. **Do not read `docs/PROJECT-STATE.md` whole
 (212 KB)**: read its first 40 lines and search the rest. Keep section 4 and 5 current as work finishes; delete what is done.
 
@@ -52,20 +52,19 @@ new accounts or keys; non-government or licensed sources; moving Docker (about 8
 - Commands over two minutes go in the background; long loads run as `systemd-run --user --unit=od-...`.
 - Live database: `postgresql:///opendiscourse?port=5434` (PostgreSQL 17, Alembic head `b3f8d1a6e247`). Use `timeout` and `</dev/null`.
 
-## 0. Pick up here (2026-12-23, 11:45 UTC)
+## 0. Pick up here (2026-12-24, 06:00 UTC)
 
-1. **All 25 survey years 2000-2024 and the 1996-1998 test counties are loaded**; every value matches, and every published total (2000-2002 and 2020 have none).
-2. **The American Housing Survey is loaded**, all 41 survey years 1973-2023: 7.9 million records, 9.9 GB, every record equal to its file, no sample missing.
-3. **Data checks:** unit `od-check-survey` ran `research-db check-data --only census.acs_housing_archive --slow`; repeat it when the housing survey ends.
-4. **Prove the old table is contained in the new ones** (`od-prove-rest`; results in `meta/pums/proof/results*.txt`): 2023 is `PROVEN`; 2022 down to 2009 are running, about
-   an hour a year. Then run `meta/pums/prove_old_table.py OUTPUT 2006 2005 2024` with the Python in `od-wt-pums/.venv`. Every line must say `PROVEN`.
-5. **Test a restore from backup** after the loads: `scripts/ops/restore_drill.sh` with `DRILL_DIR=DATA_ROOT/runtime/drill` (needs about 200 GB; Docker's disk is too
-   small). Record all three results in `docs/PROJECT-STATE.md`, then drop `stage.acs_pums_record` (approved, section 2).
-6. **Compression needs the operator's yes** for installing TimescaleDB and restarting PostgreSQL. The area tables (5.1) wait for it.
+1. **Survey records 1996-2024 and the American Housing Survey are loaded**; every value matches its file.
+2. **Old table proof** (`meta/pums/proof/results*.txt`): 2009-2019 and 2021-2023 are `PROVEN`; `od-prove-last` is running 2006, 2005 and 2024. Whether the old table
+   holds any other year is answered by step 3.
+3. **`od-census-finish`** (`meta/census-finish-queue.sh`) waits for that and the nightly backup, then one at a time: lists every file and row count of the old table
+   (`proof/old-table-files.txt`), runs the slow survey checks, and runs the restore drill. It drops nothing.
+4. Compare `old-table-files.txt` with the `PROVEN` lines: every file must be covered, because the proof picks files by address and year. Then record the
+   three results in `docs/PROJECT-STATE.md` and drop `stage.acs_pums_record` (approved, section 2), with a `lock_timeout`.
+5. **Compression needs the operator's yes** for installing TimescaleDB and restarting PostgreSQL (5.3). The area tables (5.1) wait for it.
 
-**Watch:** Census's website refused five years of small files on 2026-12-23: poverty and income 1997, 2006 and 2008, one-year area tables 2005 and 2006. Unit
-`od-census-refused` (`meta/census-refused.sh`) retries them slowly once `od-census-areas` ends; it prints what is still missing. `od-extra-files` and `od-extra-gaps`
-have ended and everything else they covered is kept. Bill text logs only when a year ends (2 to 5 hours each).
+**Watch:** `od-census-refused` still retries poverty and income 1997, 2006 and 2008 and one-year area tables 2005 and 2006; Census's website keeps refusing.
+The data disk is saturated when the backup, the refresh and a proof run together: start no other large read then.
 
 ## 4. State on 2026-12-23
 
@@ -74,9 +73,9 @@ have ended and everything else they covered is kept. Bill text logs only when a 
   legislator, governor and state bill pages) and #280 (individual donations, Parquet).
 - #281, #282, #284, #285 (typed survey tables) and #286 are merged. Units `od-merge-283`, `od-merge-284` and `od-merge-queue` show as failed:
   #284 did merge and only its last step failed; the other two were not looked into.
-- **Folders:** work in `~/workspace/opendiscourse` on a branch, merge by PR, then go back to `main` before stopping, because the scheduled jobs run from it.
-  Remaining worktrees only carry running loads; remove each when its load ends: `od-wt-loads` (lobbying, bill text), `od-wt-cbp` (`od-bills-retry`),
-  `od-wt-pac-fix` (Census downloads), `od-wt-pums` (survey loader). `od-wt-ahs` runs the housing survey load.
+- **Folders:** work in `~/workspace/opendiscourse` or a worktree, merge by PR, and leave the main folder on `main`, because the scheduled jobs run from it.
+  Every worktree's work is in `main` (checked 2026-12-24). Four remain only because a job runs from them; remove each when it ends: `od-wt-loads` (`od-billtext-backfill`),
+  `od-wt-cbp` (`od-bills-retry`), `od-wt-ahs` (`od-census-refused`), `od-wt-pums` (`od-prove-last`). Logs of removed ones: `meta/worktree-logs`.
 - Unit `od-extra-files` downloads the extra datasets (`meta/extra-files.sh`); each still needs a loader, checks and a dataset guide.
 - Merge with `meta/merge-pr.sh NUMBER COMMIT` (as a user service). #281 merged while its macOS job was cancelled for lack of a machine; the
   script now refuses anything but five passed test jobs.
@@ -88,21 +87,20 @@ have ended and everything else they covered is kept. Bill text logs only when a 
 ### Running loads (user services; `journalctl --user -u NAME -o cat -n 5`)
 | Unit | Doing | Runs from |
 |---|---|---|
-| `od-lda-backfill` | Lobbying filings, 2013 now, back to 1999 | `~/workspace/od-wt-loads` |
 | `od-billtext-backfill` | Bill text 2012 back to 1993 | `~/workspace/od-wt-loads` |
 | `od-bills-retry` | 29 failed Congress.gov records; waits for bill text | `~/workspace/od-wt-cbp` |
-| `od-raw-backup` | Original files to Google Drive; ends with a full check | script in `meta/` |
-| `od-census-areas` | Every ACS area release; 5-year 2019-2024 done at 08:20 UTC | `~/workspace/od-wt-pac-fix` |
-| `od-extra-files` | Smaller national datasets | `~/workspace/od-wt-pac-fix` |
+| `od-census-refused` | Five sets Census refused | `~/workspace/od-wt-ahs` |
+| `od-prove-last`, then `od-census-finish` | Old survey table: proof, checks, restore test | `~/workspace/od-wt-pums`, main checkout |
 | timers | Congress refresh 05:15 UTC, monitor 06:30 UTC | main checkout |
 
-A new migration on the live database must also be copied, untracked, into `od-wt-loads`, `od-wt-cbp`, `od-wt-pac-fix`, `od-wt-pums` and `od-wt-ahs` (while they run loads), or their loads refuse to start.
+A new migration on the live database must also be copied, untracked, into each remaining `od-wt-*` folder that still runs a load, or their loads refuse to start.
 
 ### Data
 - Loaded: awards 2007-2026, all years (2012-2025 compared and within 1 percent; 2021 assistance and 2007-2011 not yet compared); votes 1989/1990 to
   now; House trades 2014-2026 (58,320 trades); survey tables 2009-2024; jobs by district 2002-2024; court case index 2000-2026.
 - Data checks: 12 in `inventory/checks.yaml`. Only open warning: 64 trade dates that members wrote wrongly on their own forms.
-- Space: 920 GB free on the data disk (floor 300), 136 GB on the system disk. Database about 750 GB.
+- Space (2026-12-24): 674 GB free on the data disk (floor 300), 110 GB on the system disk. Database 831 GB.
+- Lobbying is loaded back to 1999, but its own count falls 18,012 filings short of the publisher's for 1999-2006 and 2008; not yet explained.
 
 ### Findings not yet fixed
 1. `stage.acs_pums_record` (286 GB) holds every 1-year survey record **twice** (national file plus state files). No report uses it.
@@ -141,6 +139,10 @@ A new migration on the live database must also be copied, untracked, into `od-wt
 
 ### 5.3 Turn on compression
 - When the big loads are done, ask for a short restart, install TimescaleDB 2.32.3 for PostgreSQL 17 and preload it. Turn telemetry off.
+  Restart only `postgresql@17-main`: the PostgreSQL 16 cluster serves other projects. This one also serves `openstates`, `tarkka` and `streamfusion`.
+- **Tested 2026-12-24 in a container:** TimescaleDB refuses to convert a table already split by year ("already partitioned"), and also one of its yearly parts. So
+  `fact.acs_pums_*`, `fact.acs_table_row` and `fact.federal_award_year` each need a new table, a copy, a comparison and a rename, not a switch.
+- `restore_drill.sh` uses the `postgis/postgis` image; check that it can restore compressed tables, or give it an image with TimescaleDB, before the first one exists.
 - Write one helper that compresses a table if the extension exists and does nothing otherwise; test both in CI.
 - Measured on samples, bytes per row: survey 2,327 to 247; FEC 624 to 50; business 604 to 22; awards 748 to 132; no value changed. A unique key
   must include the partition column. Order rows for compression by the columns people filter on.
