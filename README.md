@@ -71,7 +71,7 @@ research-db bootstrap treasury-curve --year 2025
 
 # Export a reviewed canonical research surface. CSV works in a base install;
 # Parquet/DuckDB require `uv sync --extra analytics`. Vector helpers:
-# `uv sync --extra search`. Optional Prefect: `uv sync --extra ops`.
+# `uv sync --extra search`.
 research-db export measurements --output ./exports/measurements.csv
 
 # Curated priority-one FRED macro, labor, rates, yield, index, commodity, and FX series.
@@ -109,8 +109,7 @@ research-db bootstrap register --dataset congress.legislation \
 `inventory/plans.yaml` holds runnable refresh jobs; and
 `inventory/contracts/` holds reviewed, provider-specific selections such as
 the Census housing scope. See `docs/framework.md` for the staging and
-promotion rules. `dlt` is optional staging machinery rather than the canonical
-database model.
+promotion rules.
 The plan parameters are a reviewable allow-list: they decide which data is
 worth loading, rather than asking an adapter to ingest an entire provider.
 Add a dataset before creating an adapter and a plan only after choosing its

@@ -111,8 +111,8 @@ A new migration on the live database must also reach any other checkout that run
 2. FEC individual donations (`ingestion/fec_indiv.py`, 40,197,218 rows for 2026): unreadable dates and amounts become blank without keeping the
    printed text, amounts are floating point, bad bytes are replaced, extra fields are cut off. Only 2026 is loaded, outside PostgreSQL.
 3. Live award marts still hold an old 200-award sample.
-4. `orjson` 3.13.0 (through the `dlt` package) has open security alerts, one critical; no fixed version was listed. Our code does not import it.
-   Check for a fix, or drop `dlt` if it is barely used.
+4. `pillow` 13.0.0 (through `pdfplumber`) has one open security alert, about `ImageMath`, which neither our code nor `pdfplumber` was seen to call; no fixed
+   version exists yet. `orjson` is gone: `dlt` and `prefect` brought it in, no code used them, and both were removed on 2026-12-24.
 5. 182 of 323 foreign keys have no index on the referencing column; `acs_bulk_estimate_lookup_idx` (24 GB) shows no use.
 
 ## 5. Work, in order

@@ -23,12 +23,12 @@ search, or export code. Wrap behind provenance.
 | LEHD LODES, IRS SOI, CVAP, FCC BDC, GAO CPF/CDS, HMDA, CDC PLACES, NCES CCD/CRDC | Candidates per `inventory/dataset-roadmap.yaml`; verify at the publisher, use official files |
 | Redistricting Data Hub | Comparison/validation source for election and boundary data, not a system of record |
 | IPUMS NHGIS crosswalks | Optional weights; evaluate before hand-rolling interpolation |
-| dlt | REST → `stage` only |
+| dlt | Removed 2026-12-24: no code imported it, and it brought in `orjson` with open security alerts. If adopted again: REST → `stage` only |
 | dbt | Marts |
 | PostgREST | Read-only `api.*` |
 | DuckDB | Sidecar + Parquet |
 | pgvector | Documents only; keep `real[]` until kNN story + ADR; extension already on 5434 |
-| Prefect | Optional `ops` extra |
+| Prefect | Removed 2026-12-24 for the same reasons; systemd timers and idempotent commands do the scheduling |
 | Meltano/Singer | Not the foundation |
 | `censusdis` | Optional convenience; not required (license) |
 | Serena, Context7, GitHub MCP | Agent retrieval; not authority |
