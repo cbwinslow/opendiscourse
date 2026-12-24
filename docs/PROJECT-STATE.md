@@ -11,7 +11,7 @@ takes the counts and the dump from one frozen view, and the test server skips cr
 through 2009, up to 163 by class of income since. Meanings come from each year's guide and are column comments. A file whose columns differ from the list for its year is refused.
 
 **Moves between counties (2026-12-24).** `load-statistics county_migration` loads the IRS county-to-county flows 1991-2024 in both directions (migration `d1a6c3f8b249`).
-All 34 years were read, and seven, one per file form, loaded on a trial database with every value equal. Inflow and outflow files agree on returns and people except in 95 pairs
+All 34 years were loaded on a trial database with every value equal; 1997 first failed, because Alabama's file starts with the national totals. Inflow and outflow files agree on returns and people except in 95 pairs
 of 2015. A few printed state codes of 1994 and 2002 are misprints and are replaced by the state the file covers.
 
 **Jobs and wages, more FRED series, daily checks (2026-12-24).** `load-statistics jobs_and_wages` loads the BLS census of jobs and wages 1990-2025 for every area and industry

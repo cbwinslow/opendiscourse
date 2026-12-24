@@ -523,6 +523,25 @@ def test_a_workbook_covers_one_state_whatever_a_misprint_says(tmp_path: Path, mo
         list(migration.read_migration(Member(path, "co102oho.xls", None), 2002))
 
 
+def test_national_totals_at_the_start_of_a_state_file_stay_national(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import xlrd
+
+    nation = [["00", "000", str(code), "000", "US", "Total Mig", 6590573.0, 2.0, 3.0] for code in (96, 97, 98)]
+    state = [["01", "000", str(code), "000", "AL", "Total Mig", 95883.0, 2.0, 3.0] for code in (96, 97, 98)]
+    path = written(tmp_path, "co967ali.xls", "not opened")
+    monkeypatch.setattr(xlrd, "open_workbook", lambda file_contents: _Book([*nation, *state]))
+    found = [row for _, (_, row) in migration.read_migration(Member(path, path.name, None), 1997)]
+    assert [(row[2], row[10]) for row in found] == [("00", 6590573)] * 3 + [("01", 95883)] * 3
+    monkeypatch.setattr(xlrd, "open_workbook", lambda file_contents: _Book(nation))
+    assert [row[2] for _, (_, row) in migration.read_migration(Member(path, path.name, None), 1997)] == ["00"] * 3
+
+
+def test_a_blank_migration_report_stops(tmp_path: Path) -> None:
+    path = written(tmp_path, "C9091ali.txt", "\n\n")
+    with pytest.raises(DamagedFileError, match="no county found"):
+        list(migration._printed(Member(path, path.name, None), 1991, "in"))
+
+
 def test_migration_reads_each_archive_once() -> None:
     kept = ["1992to1993CountyMigration/x/C9293Ali.xls", "countyin0506.dat", "ci0708us.dat", "countyinflow1112.csv", "countyoutflow2324.csv"]
     left = ["co0506ALi.xls", "countyinflow0809.csv", "countyinflow1011.csv", "county_migration0506.txt", "stateinflow2324.csv"]

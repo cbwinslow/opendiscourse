@@ -118,7 +118,8 @@ checks:
         UNION ALL SELECT 'building_permits', year, count(DISTINCT state_fips) FROM fact.building_permit WHERE level = 'state' AND state_fips <= '56' AND state_fips NOT IN ('43', '52') GROUP BY year
         UNION ALL SELECT 'government_finances', year, count(DISTINCT state_fips) FROM fact.government_finance_total WHERE state_fips <> '00' GROUP BY year
         UNION ALL SELECT 'county_income', year, count(DISTINCT state_fips) FROM fact.county_income WHERE county_fips <> '000' GROUP BY year
-        UNION ALL SELECT 'county_migration', year, count(DISTINCT state_fips) FROM fact.county_migration WHERE state_fips <> '00' GROUP BY year
+        UNION ALL SELECT 'county_migration', year, min(n) FROM (SELECT year, direction, count(DISTINCT state_fips) AS n FROM fact.county_migration
+          WHERE state_fips BETWEEN '01' AND '56' GROUP BY year, direction) d GROUP BY year HAVING count(*) = 2
         UNION ALL SELECT 'county_population_by_age', series_end, count(DISTINCT state_fips) FROM fact.county_population_group GROUP BY series_end)
       SELECT e.product || ' ' || e.y AS item, CASE WHEN s.n IS NULL THEN 'not loaded' ELSE s.n || ' states' END AS detail
       FROM expected e LEFT JOIN states s ON s.product = e.product AND s.year = e.y
@@ -181,7 +182,7 @@ checks:
           OR abs(sum(n1) FILTER (WHERE county_fips <> '000') / max(n1) FILTER (WHERE county_fips = '000') - 1) > 0.001 ORDER BY 1
   - id: migration-both-ways
     dataset: irs.migration
-    title: A move between two counties is the same in the IRS inflow file and its outflow file, in every year (2015 differs in 95 of 36,000 pairs as published)
+    title: A move between two counties that both the IRS inflow file and its outflow file print has the same figures in both (2015 differs in 95 of 36,000 pairs as published)
     slow: true
     sql: |
       SELECT i.year || '' AS item, count(*) FILTER (WHERE (i.returns, i.people) IS DISTINCT FROM (o.returns, o.people) OR abs(i.income_thousands - o.income_thousands) > 1) || ' of ' || count(*) || ' pairs differ' AS detail
