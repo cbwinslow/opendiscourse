@@ -17,9 +17,12 @@ fields:
 - name: empty cells
   status: not_stored
   reason: A blank says nothing; the office and the question are both listed
-- name: State_Full, STATE_NAME, FIPS_CODE, FIPS_2Digit, ANSICode, PK_ID, PreferredOrder
+- name: FIPS_CODE of 2008
+  status: typed
+  where: fact.election_survey_area.fips_code_printed; county_fips and local_code use it where the office code is not a FIPS code (New Hampshire)
+- name: State_Full, STATE_NAME, FIPS_2Digit, ANSICode, PK_ID, PreferredOrder
   status: not_stored
-  reason: They repeat the state or the code, or number the lines of a file; ANSICode and PK_ID are empty
+  reason: They repeat the state, the code or its county part, or number the lines of a file (PK_ID); ANSICode is empty
 - name: Illinois's own file of 2008
   status: typed
   where: fact.election_survey_answer with items IL_01 to IL_101 and edition 2, because it uses a question code for two columns or none

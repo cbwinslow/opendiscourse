@@ -91,6 +91,14 @@ def test_files_a_state_sent_later_are_a_second_edition(tmp_path: Path) -> None:
     assert [(row["area"], row["state"], row["item"], row["value"]) for row in ({**illinois["area"][0], **row} for row in illinois["answer"])] == [("Adams", "IL", "IL_01", 5127)]
 
 
+def test_the_second_code_of_2008_places_offices_without_a_real_code(tmp_path: Path) -> None:
+    head = ["JurisID", "JurisName", "STATE_NAME", "STATE_", "A1", "FIPS_CODE"]
+    found = read(tmp_path, "Combined_SectionA.xlsx", 2008, [head, *([code, "X", "X", "NH", 1, second] for code, second in (
+        ("NH0001", "3300000260"), ("2502125100", "2501100000"), ("0900126620", "0900100000"), ("KY00000", "2100000000")))])
+    assert [(row["county_fips"], row["local_code"], row["fips_code_printed"]) for row in found["area"]] == [
+        (None, "00260", "3300000260"), ("25011", "25100", "2501100000"), ("09001", "26620", "0900100000"), (None, None, "2100000000")]
+
+
 def test_an_unknown_question_or_a_sheet_without_heading_stops_the_load(tmp_path: Path) -> None:
     with pytest.raises(DamagedFileError, match="'Z9'"):
         read(tmp_path, "2024.csv", 2024, text([[*HEAD, "Z9"], ["0100100000", "AUTAUGA", "ALABAMA", "AL", "1"]]))

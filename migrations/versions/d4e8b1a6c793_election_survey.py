@@ -17,8 +17,8 @@ STATEMENTS = (
     """
     CREATE TABLE IF NOT EXISTS fact.election_survey_area ( file_no INTEGER NOT NULL, source_line INTEGER NOT NULL, year SMALLINT NOT NULL,
     edition SMALLINT NOT NULL, part TEXT NOT NULL, area TEXT NOT NULL, copy SMALLINT NOT NULL, state TEXT NOT NULL, name TEXT, county_fips TEXT,
-    local_code TEXT, PRIMARY KEY (year, edition, part, area, copy), CONSTRAINT election_survey_area_edition_check CHECK (edition IN (1, 2)),
-    FOREIGN KEY(file_no) REFERENCES fact.statistics_file (file_no) )
+    local_code TEXT, fips_code_printed TEXT, PRIMARY KEY (year, edition, part, area, copy), CONSTRAINT election_survey_area_edition_check CHECK
+    (edition IN (1, 2)), FOREIGN KEY(file_no) REFERENCES fact.statistics_file (file_no) )
     """,
     """
     CREATE INDEX IF NOT EXISTS election_survey_area_county_idx ON fact.election_survey_area (county_fips, year)

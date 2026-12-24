@@ -139,7 +139,7 @@ def read_survey(member: Member, year: int) -> Iterator[tuple[int, Row]]:
         if head is None:
             continue
         read = True
-        code, name, state = _place(head, _CODE), _place(head, _NAME), _place(head, _STATE)
+        code, name, state, second = _place(head, _CODE), _place(head, _NAME), _place(head, _STATE), _place(head, ("FIPS_CODE",))
         questions: dict[int, str] = {}
         for column, heading in enumerate(head):
             if not heading or heading in _NOT_ASKED:
@@ -162,10 +162,10 @@ def read_survey(member: Member, year: int) -> Iterator[tuple[int, Row]]:
                 continue  # empty lines, and the sums below a state's own file
             seen[area] += 1
             postal = corrected or late or (cells[state].upper() if state is not None else "")
-            fips = re.fullmatch(r"(\d{2})(\d{3})(\d{5})", area)
+            printed = cells[second] if second is not None else None
             yield line, ("election_survey_area", (
                 year, edition, part, area, seen[area], postal, cells[name] if name is not None else None,
-                fips[1] + fips[2] if fips and fips[2] != "000" else None, fips[3] if fips and fips[3] != "00000" else area if re.fullmatch(r"\d{5}", area) else None))
+                *_geography(area, printed), printed))
             for column, item in questions.items():
                 if column < len(cells) and cells[column]:
                     yield line, ("election_survey_answer", (year, edition, area, seen[area], item, *answer(cells[column], year)))
@@ -180,6 +180,16 @@ def _area(text: str) -> str:
     """The code of the office: ten digits, or five for the towns of Wisconsin since 2016. Some files lost the first zero."""
     text = text.rstrip(".")
     return text.zfill(10) if re.fullmatch(r"\d{9}", text) else text
+
+
+def _geography(area: str, printed: str | None) -> tuple[str | None, str | None]:
+    """County and town from the ten-digit code. In 2008 a second code says it where the first cannot, as in New Hampshire (``NH0001``)."""
+    county = town = None
+    for code in (printed, area):  # the second code knows the county better, the first the town
+        if code and (found := re.fullmatch(r"(\d{2})(\d{3})(\d{5})", code)):
+            county = county or (found[1] + found[2] if found[2] != "000" else None)
+            town = found[3] if found[3] != "00000" else town
+    return county, town or (area if re.fullmatch(r"\d{5}", area) else None)
 
 
 def _heading(rows: list[list[Any]]) -> tuple[list[str] | None, int]:

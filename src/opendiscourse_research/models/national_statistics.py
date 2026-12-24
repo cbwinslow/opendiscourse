@@ -603,6 +603,7 @@ fact_election_survey_area = _statistics(
     Column("name", Text),
     Column("county_fips", Text),
     Column("local_code", Text),
+    Column("fips_code_printed", Text),
     PrimaryKeyConstraint("year", "edition", "part", "area", "copy"),
     CheckConstraint("edition IN (1, 2)", name="election_survey_area_edition_check"),
     Index("election_survey_area_county_idx", "county_fips", "year"),
