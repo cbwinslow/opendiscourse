@@ -9,7 +9,7 @@ coverage:
 grain: one table for one area and census year
 keys: {person: "", organisation: "", geography: "GEOID, with summary level and geographic component", time: census year, legislation: ""}
 entities: [area, table, cell]
-size_estimate_gb: null   # 2020 DHC is 13.5 GB zipped in 53 files (measured 2026-12-24). 2010 SF1, 2000 and PL 94-171 are not measured: the server answered 429.
+size_estimate_gb: 21   # 2020 DHC only, compressed, scaled from Vermont (ADR 0012); about 590 uncompressed. The 2020 DHC is 13.5 GB zipped in 53 files (measured 2026-12-24). 2010 SF1, 2000 and PL 94-171 are not measured: the server answered 429.
 licence_terms: "unverified"
 storage_tier: hot
 ingest: {connector: "to be written on BaseConnector, like acs_areas.py", endpoint: "https://www2.census.gov/programs-surveys/decennial/", resume: "by file", retry: "slow: the server refuses quick listings (429)"}
@@ -23,13 +23,14 @@ measured:                # from the kept 2020 national file and its table list, 
   figures_per_area: 9067 # P 2472, H 622, PCT 5588, PCO 324, HCT 61
   national_areas: 603898 # of these 3,221 counties, 36,568 county subdivisions, 31,909 places and 440 congressional districts are whole areas
   parts_of_areas: "urban, rural, in a metro area and so on are printed as extra rows: 1,664 beside 52 states, 6,442 beside 3,221 counties"
-  not_measured: how many blocks there are, which tables stop above the block, and the size in PostgreSQL
-layout_options:          # decide in an ADR after a trial of one state file
-  - one row per area and table with a list of whole numbers, compressed (as fact.acs_area_value does). Recommended; same queries as the survey tables, but blocks mean very many rows.
+  vermont: 34,474 areas, 24,611 of them blocks; blocks appear in 14 of 44 file parts, tracts in 42
+  not_measured: how many blocks the country has, and 2010, 2000 and PL 94-171
+layout_options:          # decided in docs/adr/0012-decennial-census-in-table-rows.md: the first one
+  - one row per area and table with a list of numbers, compressed (as fact.acs_area_value does). Chosen; same queries as the survey tables, but blocks mean very many rows.
   - one row per area and segment, all its figures in one list. Far fewer rows; a reader has to find the position of a table in the list.
   - blocks in a table of their own with only the tables printed for blocks. Keeps the common queries small; two places to look.
 reporting_uses: [exact counts for small areas, district populations, change since 2000]
 risks:
   - National and state files overlap; the repeated areas must be proven equal before one copy is left out.
   - Rows for parts of an area (urban, rural, in a metro area) must not be typed as whole areas, as they are in core.geography today.
-  - Blocks make up most of the rows; measure the size on a trial before loading.
+  - Blocks make up most of the rows. The size is scaled from one small state; measure again on a large one.

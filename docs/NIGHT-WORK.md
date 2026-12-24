@@ -35,8 +35,8 @@ official government files (anything else is written up as a question); every loa
 
 - [x] 11. A joined view of every county and year (`mart_county_year`), so a report on a place needs one query.
 - [x] 12. The restore test fails when the restore is cut off; its exit code was ignored before.
-- [ ] 13. The complete 2000, 2010 and 2020 censuses. Only two numbers per state and county of 2020 are held. *Planned in `inventory/charters/census.decennial.yaml`; not started, because the
-      13.5 GB of state files, a layout decision and a size trial come first.*
+- [ ] 13. The complete 2000, 2010 and 2020 censuses. Only two numbers per state and county of 2020 are held. *Planned in `inventory/charters/census.decennial.yaml`. Size trial on Vermont done and
+      layout decided for 2020 (`docs/adr/0012-decennial-census-in-table-rows.md`, about 21 GB); the loader is next.*
 - [ ] 16. State legislature data is five months old: the monthly job never downloads. *Blocked on question 3.*
 - [ ] 14. `core.geography` types the urban, rural and metro parts of a place as whole states and counties (1,664 of 1,772 "states"). *Explained in the census guide; fix it with task 13.*
 - [x] 15. Every New York City bill: 200 of 11,622 were held. *Written and checked against the city's count; load it after the merge.*
@@ -73,6 +73,7 @@ official government files (anything else is written up as a question); every loa
 | Keep survey codes nobody explains (`-6666666`, `-8`) as printed, with the reason `unexplained` | As numbers they would spoil every sum; a guess at their meaning could be wrong | Change `answer` in `election_survey.py` |
 | Leave Wisconsin's survey offices of 2016-2024 without a county | The county stands only in the office name, and a join by name needs measuring first | Add a measured rule |
 | Do not relabel the partial areas in `core.geography` tonight | Many loaders read that table; it belongs with the full census | Task 14 |
+- **2020 census layout:** one row per area and table, compressed (ADR 0012). Measured on one state only. To undo: reload from the kept files.
 
 ## Results of the night
 
