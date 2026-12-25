@@ -82,6 +82,7 @@ def test_a_failure_only_stops_what_depends_on_it(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr(build, "finished_commands", lambda: {("held",): (0, NOW)})
     monkeypatch.setattr(build, "has_key", lambda name: False)
     ran: list[tuple[str, ...]] = []
+    waited: list[int] = []
 
     def runner(command: tuple[str, ...]) -> int:
         ran.append(command)
@@ -90,8 +91,9 @@ def test_a_failure_only_stops_what_depends_on_it(monkeypatch: pytest.MonkeyPatch
     outcome = build.build(
         [_step("held", "held"), _step("broken", "bad", "good"), _step("child", "never", needs=("broken",)),
          _step("keyed", "never", key="FRED_API_KEY"), _step("gaps", "gaps", gaps=True), _step("after", "after", needs=("gaps",))],
-        report=lambda line: None, runner=runner,
+        report=lambda line: None, runner=runner, wait=lambda report: waited.append(len(ran)),
     )
+    assert waited == [0, 1, 2, 3]  # before each command, and not for steps that are skipped or held
     assert ran == [("bad",), ("good",), ("gaps",), ("after",)]
     assert outcome.failed == {"broken": ["bad"]}
     assert outcome.partial == {"gaps": ["gaps"]}

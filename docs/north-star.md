@@ -55,13 +55,13 @@ Measured 2026-12-25 on the live database (895 GB).
 | Compression | Three tables: 241 GB became 41 GB |
 | Each file kept once | About 119 GB of loose Census tables repeat files inside kept ZIPs, by name and size; the byte comparison is queued |
 | Links | People, bills, votes and places are linked. The new area tables are not yet used by reports, and `core.geography` gets the areas it lacks when the new loader has run on the live database |
-| Loads never overload the machine | Jobs take turns, two at a time (`meta/quiet.sh`, this server only). To do: the same in the project itself, so that every user has it |
+| Loads never overload the machine | `research-db build` waits before each load while a backup runs or the disks, memory or swap are overloaded (`calm.py`, `server-calm`). Order and parallel limits are left to the scheduler; until then `meta/quiet.sh` lets two jobs run at a time on this server |
 
 ## Next, in this order
 
 1. Restore test, then remove what is proven to be a copy.
 2. Load the remaining censuses and area years; prove them; retire the old tables.
-3. Move the turn-taking and the free-space guard into `research-db`, so that `build` can be left alone on any machine.
+3. Give every loader the same free-space guard, so that `build` can be left alone on any machine.
 4. Point the reports at the new area tables (`fact.acs_area_value`). `core.geography` lacked 4,115 areas of the 2022 release (Connecticut's nine new regions, 296 places, 218 county subdivisions),
    because nothing added a newer release's areas. The area loader now adds them for every release, and the check `area-places-linked` watches it. Still to do: a dated link between Connecticut's old and
    new tracts, from `acs22_cousub22_blkgrp20_st09.txt` (Census Bureau, geo/docs/maps-data/data/rel2022), which puts every 2020 block group in its 2022 town and so in its region. Tested 2026-12-25

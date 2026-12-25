@@ -21,12 +21,14 @@ from typing import Any
 import psycopg
 import yaml
 
+from . import calm
 from .config import PROJECT_ROOT, settings
 from .db import connect
 
 MANIFEST = PROJECT_ROOT / "inventory" / "build.yaml"
 PROFILES = ("core", "standard", "full")
 RESERVE_GB = 20
+CALM_LIMIT_SECONDS = 2 * 3600
 Report = Callable[[str], None]
 
 
@@ -186,10 +188,17 @@ def free_gb() -> float:
     return shutil.disk_usage(root).free / 1e9
 
 
+def wait_for_calm(report: Report) -> None:
+    """Let a backup or an overloaded moment pass; after two hours go on, so that a busy machine still gets built."""
+    if not calm.wait(lambda text: report(f"    {text}"), limit_seconds=CALM_LIMIT_SECONDS):
+        report("    still busy after two hours, going on")
+
+
 def build(
     steps: list[Step],
     *,
     report: Report,
+    wait: Callable[[Report], None] = wait_for_calm,
     runner: Callable[[tuple[str, ...]], int] = run_command,
     retry_partial: bool = False,
 ) -> Outcome:
@@ -216,6 +225,7 @@ def build(
             report(f"{label}: already loaded")
             continue
         for index, command in enumerate(todo, start=1):
+            wait(report)
             report(f"{label} ({index}/{len(todo)}): research-db {shlex.join(command)}")
             started = time.monotonic()
             code = runner(command)

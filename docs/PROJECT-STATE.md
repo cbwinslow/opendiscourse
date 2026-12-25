@@ -7,6 +7,11 @@ Stage 1 (`orchestration.py`, `docs/orchestration.md`) shows the 79 steps of `inv
 
 ||||||| parent of 086f527 (Add the areas of each Census release to the place list)
 
+||||||| parent of b380b6e (Let the build and any scheduler ask whether the machine is calm)
+
+**Heavy work waits for a calm machine (2026-12-25).** `calm.py` and `research-db server-calm [--wait]` replace the private rules of `meta/quiet.sh`; `build` asks before each load. Agreed with the session
+that brings in Dagster: this check only says whether to start now, while order and parallel limits belong to the scheduler.
+
 **New Census areas are added to the place list (2026-12-25).** `load-area-tables` adds every state, county, county subdivision, tract, block group, place and ZIP area of its release to `core.geography`
 (`repositories/census_places.py`); before, 4,115 areas of 2022 had no row and joins skipped them. Voting districts still come only from the map files. Check: `area-places-linked`.
 Not yet run on the live database: after the merge, run `load-area-tables --year 2022` once (it loads no values again).

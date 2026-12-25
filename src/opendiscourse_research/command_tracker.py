@@ -119,12 +119,19 @@ def code_version() -> str:
         return "unknown"
 
 
+#: Commands that only answer a question, some of them every minute. Exit code 2 is an answer there, not a failure to report.
+QUESTIONS = frozenset({"server-calm"})
+
+
 def run_tracked(call: Any, argv: Sequence[str]) -> int:
     """Run ``call()`` while recording start, finish, duration and failures.
 
     Returns the exit code. Exceptions from ``call`` propagate after being recorded.
     """
     global _current_id
+    if command_name(argv) in QUESTIONS:
+        call()
+        return 0
     command_id = _current_id = uuid.uuid4().hex[:12]
     name = command_name(argv)
     base = {
