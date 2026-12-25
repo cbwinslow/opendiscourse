@@ -13,6 +13,11 @@ Stage 1 (`orchestration.py`, `docs/orchestration.md`) shows the 79 steps of `inv
 
 
 
+||||||| parent of 1efb397 (Describe the backup as it works now, with one copy here and one on Drive)
+
+**One backup copy here, one on Drive (2026-12-25).** The operator ended the second dump copy on the system disk. [Storage and backup](storage-and-backup-plan.md) is rewritten to match how it works now; the
+September plan is archived.
+
 **Unemployment for every state, county, city and metro area (2026-12-25).** `load-unemployment` (migration `c8e3a5f1d704`, `ingestion/local_unemployment.py`) reads the Local Area Unemployment Statistics from
 BLS's data service: states from 1976, the others from 1990. The site's list of areas refuses programs, so it asks about every area of `core.geography` and records which ones BLS does not publish. A key
 allows 500 requests a day; the load stops there with exit code 2 and goes on the next day. Checks: `unemployment-covers-every-county`, `unemployment-adds-up`. Not on the live database yet.
