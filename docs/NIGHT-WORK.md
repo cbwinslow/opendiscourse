@@ -6,14 +6,17 @@ Work the first open item that is not blocked. Update this file in the same commi
 Rules for the night: nothing on the "needs a yes" list in `TAKEOVER-PLAN.md`; no large disk reads while a backup, restore test or load runs; new sources must be
 official government files (anything else is written up as a question); every loader ships with typed tables, tests, a field list, checks and a guide.
 
-## Running by themselves
+## Running by themselves (2026-12-25)
 
-| Unit | Doing | Log |
+They wait for each other, for the nightly backup and for calm disks. They do not start again by themselves after a server restart.
+
+| Unit | Doing | Log in `meta/` |
 |---|---|---|
-| `od-area-tables-2022` | Loads and checks the 2022 area release (started 14:42) | `meta/area-2022.log` |
-| `od-statistics-2` | Voting survey, government finances, county income and more, a release at a time | `meta/statistics-2.log` |
-| `od-text-2004` | Bill text of the 108th Congress | `meta/text-2004.log` |
-| `od-donations` | Waits for the area checks, then loads every donation cycle | `meta/donations.log` |
+| `od-donations` | Donation cycles, now 2016 back to 1982 | `donations.log` |
+| `od-precheck-2010`, `od-precheck-2000` | Area lists of every state and sample files, storing nothing | `precheck-YEAR.log` |
+| `od-census-2020`, `-2010`, `-2000` | The complete censuses, one after the other | `census-YEAR.log` |
+| `od-area-releases` | Area releases 2024, 2023, 2021, after the censuses | `area-releases.log` |
+| `od-night-loads` | Nominations by Congress, then the rest of the list | `night-loads.log` |
 | `od-billtext-backfill` | Older bill text and bills | `journalctl --user -u od-billtext-backfill` |
 
 ## Tasks
@@ -37,7 +40,9 @@ official government files (anything else is written up as a question); every loa
 - [x] 12. The restore test fails when the restore is cut off; its exit code was ignored before.
 - [ ] 13. The complete 2000, 2010 and 2020 censuses. *2010 and 2020: code merged ([pull request 304](https://github.com/cbwinslow/opendiscourse/pull/304)); 2020 loads after the donations, then 2010. On the trial database all 333 tables of 2010 loaded (188 million rows in 77 minutes, two of 53 file sets) and match their files; 87,500 figures for 6,000 areas equal Census's API, none differ. 2000: written ([pull request 305](https://github.com/cbwinslow/opendiscourse/pull/305)); 48,670 area codes equal the API's. All 286 tables loaded on the trial database; 1,985,537 figures equal the API's, and the 358 others are the urban and rural counts, which state files leave out. The site refuses one of its 2,122 files, which comes from the bundle instead.*
 - [x] 18. Every state's area list goes through the loader's checks before the live load. *It found that the 2000 load would have stopped: one kind of area was missing from our rules, and Census's state files miscount parts of congressional districts. 2020 passes.*
-- [ ] 16. State legislature data is five months old: the monthly job never downloads. *Blocked on question 3.*
+- [ ] 16. State legislature data is five months old. *Approved 2026-12-25. The monthly job called a command that never existed; now it downloads, restores beside the old copy, compares and switches. The December file is downloaded. Left: restore it (`od-openstates-restore`, waits for the merge and calm disks), read the comparison, then switch and promote.*
+- [x] 19. Four report views were in the code but not in the live database: `mart_amendment_votes`, `mart_county_year`, `mart_federal_contract_awards`, `mart_senate_executive_votes`. *Built 2026-12-25; a daily check (`report-views-built`) now names any view that is missing. `dbt` was absent from the main checkout's environment, so the next daily refresh could not have rebuilt its reports; installed again from the lock file.*
+- [ ] 20. National series from the agencies that publish them, in place of FRED (question 2, option b, approved 2026-12-25).
 - [ ] 14. `core.geography` types the parts of states and counties as whole ones (8,106 rows). *Written on branch `feat/retire-old-dhc`: they get types of their own, and the older two-figure table goes once every figure of it is found in the complete tables. Merge after the 2020 load.*
 - [ ] 17. Precincts: load the 2020 block assignment files, so that blocks add up to voting districts as they already can for 2000 and 2010. *Not started. Worth it once we hold precinct election results; the known collections are not government sources, so that needs a yes.*
 - [x] 15. Every New York City bill: 200 of 11,622 were held. *Written and checked against the city's count; load it after the merge.*
@@ -85,7 +90,7 @@ official government files (anything else is written up as a question); every loa
 
 ## Results of the night
 
-- **Census area tables of 2022 are complete and checked:** 1,182 tables, 384 million rows, 20 GB (131 before compression), 4 hours 50 minutes. Releases 2021, 2023 and 2024 wait for the operator.
+- **Census area tables of 2022 are complete and checked:** 1,182 tables, 384 million rows, 20 GB (131 before compression), 4 hours 50 minutes. Releases 2021, 2023 and 2024 were approved 2026-12-25 and are queued.
 - **Election results 2002-2024 and county migration 1991-2024 are live** and pass their checks. The first donation cycle (1980, 308,696 rows) is live; the others follow by themselves.
 
 - **Checked on a trial database, not yet in the live one:** nominations and treaties, school finances 1987-2024, the finance archive since 1967,
@@ -96,6 +101,9 @@ official government files (anything else is written up as a question); every loa
 - **GitHub often has no Mac machine free**, which holds up every merge. Suggestion: run the Mac test only on `main` or once a night.
 
 ## Questions for the operator
+
+On 2026-12-25 the operator wrote "if you just need permissions go ahead i approve". Read as a yes to question 3, to the area releases of 2021, 2023 and 2024, and to option (b) of question 2.
+Not read as covering restarts, deletions, money, new accounts or non-government sources. Question 1 stays open: only the operator can register.
 
 1. **A free BLS key for unemployment by state and county.** BLS offers programs an interface, but without a registered key it allows too few requests for 3,200 counties. Registering needs an email
    address, so it is the operator's step: https://data.bls.gov/registrationEngine/. Recommended.

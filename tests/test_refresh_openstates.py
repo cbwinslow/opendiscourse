@@ -21,9 +21,11 @@ def test_build_openstates_refresh_plan_order_and_flags() -> None:
         python_executable="/usr/bin/python3",
     )
     assert tuple(s.name for s in plan) == OPENSTATES_STEP_ORDER
-    assert "--month" in plan[0].argv and "2026-08" in plan[0].argv
-    assert "--limit" in plan[2].argv and "5" in plan[2].argv
-    assert "--snapshot-key" in plan[2].argv and "data-2026-08" in plan[2].argv
+    assert plan[0].argv[-7:] == ("bootstrap", "openstates-dump", "--data", "--year", "2026", "--month", "8")
+    assert plan[1].argv[-3:] == ("restore-openstates", "--month", "2026-08")
+    assert plan[2].argv[-1] == "activate-openstates"
+    assert "--limit" in plan[4].argv and "5" in plan[4].argv
+    assert "--snapshot-key" in plan[4].argv and "data-2026-08" in plan[4].argv
     assert plan[0].network is True
     assert all(not s.network for s in plan[1:])
 
@@ -68,3 +70,26 @@ def test_run_refresh_openstates_handles_partial_and_stops_on_failure() -> None:
     assert report["steps"][0]["status"] == "partial"
     assert report["steps"][1]["status"] == "failed"
     assert "drift gate failed" in report["steps"][1]["error_tail"]
+
+
+def test_every_step_calls_a_command_that_exists() -> None:
+    """The download step named a command that was never written, so the monthly job could not fetch anything."""
+    from typer.main import get_command
+
+    from opendiscourse_research.cli import app
+
+    known = get_command(app)
+    for step in build_openstates_refresh_plan(month="2026-08"):
+        if "opendiscourse_research.cli" not in step.argv:
+            continue
+        words = list(step.argv[step.argv.index("opendiscourse_research.cli") + 1 :])
+        command = known.commands[words.pop(0)]  # type: ignore[attr-defined]
+        if hasattr(command, "commands"):
+            command = command.commands[words.pop(0)]
+        options = {name for parameter in command.params for name in (*parameter.opts, *parameter.secondary_opts)}
+        assert {word for word in words if word.startswith("--")} <= options, step.name
+
+
+def test_a_month_must_look_like_one() -> None:
+    with pytest.raises(ValueError, match="YYYY-MM"):
+        build_openstates_refresh_plan(month="August")

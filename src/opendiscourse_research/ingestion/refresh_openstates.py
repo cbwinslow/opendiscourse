@@ -3,15 +3,16 @@
 Ties together the decoupled, portable OpenStates pipeline steps in strict order:
 
 1. ``download_dump`` — download the monthly public PostgreSQL snapshot into ``DATA_ROOT``
-2. ``drift_check`` — run the fail-closed 133-column FDW drift gate (``openstates_audit``)
-3. ``promote_states`` — idempotently promote all 56 U.S. states/territories into ``core``/``fact``
-4. ``rebuild_marts`` — rebuild and test state & Governor dbt marts
+2. ``restore_copy`` — restore it into a database of its own and compare it with the active copy (``openstates_restore``)
+3. ``activate_copy`` — rename it to ``openstates``; the previous copy is kept under another name
+4. ``drift_check`` — run the fail-closed 133-column FDW drift gate (``openstates_audit``)
+5. ``promote_states`` — idempotently promote all 56 U.S. states/territories into ``core``/``fact``
+6. ``rebuild_marts`` — rebuild and test state & Governor dbt marts
 
 Designed to run identically on any citizen's checkout (using ``sys.executable``
 and zero machine-specific paths). Supports ``--dry-run`` to preview the exact
 command plan without downloading or mutating a single byte, and ``--skip`` to
-resume or run only promotion/marts after an explicit operator restore of the
-separate read-only ``openstates`` database.
+resume or run only some of them.
 """
 
 from __future__ import annotations
@@ -25,6 +26,8 @@ from typing import Any
 
 OPENSTATES_STEP_ORDER: tuple[str, ...] = (
     "download_dump",
+    "restore_copy",
+    "activate_copy",
     "drift_check",
     "promote_states",
     "rebuild_marts",
@@ -42,7 +45,7 @@ class OpenStatesRefreshStep:
 
 def build_openstates_refresh_plan(
     *,
-    snapshot_key: str = "data-2026-07",
+    snapshot_key: str | None = None,
     month: str | None = None,
     limit: int | None = None,
     skip: Sequence[str] = (),
@@ -58,11 +61,14 @@ def build_openstates_refresh_plan(
     py = python_executable or sys.executable
     cli = (py, "-m", "opendiscourse_research.cli")
 
-    download_argv: tuple[str, ...] = (
-        (*cli, "download-openstates-dump", "--month", month)
-        if month
-        else (*cli, "download-openstates-dump")
-    )
+    year_and_month = month.split("-") if month else []
+    if month and not (len(year_and_month) == 2 and all(part.isdigit() for part in year_and_month)):
+        raise ValueError(f"month must be YYYY-MM, got {month!r}")
+    download_argv: tuple[str, ...] = (*cli, "bootstrap", "openstates-dump", "--data")
+    restore_argv: tuple[str, ...] = (*cli, "restore-openstates")
+    if month:
+        download_argv += ("--year", year_and_month[0], "--month", str(int(year_and_month[1])))
+        restore_argv += ("--month", month)
     drift_argv: tuple[str, ...] = (
         py,
         "-c",
@@ -79,9 +85,9 @@ def build_openstates_refresh_plan(
         *cli,
         "promote-openstates",
         "--all-states",
-        "--snapshot-key",
-        snapshot_key,
     ]
+    if snapshot_key:
+        promote_args.extend(["--snapshot-key", snapshot_key])
     if limit is not None:
         promote_args.extend(["--limit", str(limit)])
 
@@ -99,6 +105,8 @@ def build_openstates_refresh_plan(
 
     all_steps = [
         OpenStatesRefreshStep("download_dump", download_argv, network=True),
+        OpenStatesRefreshStep("restore_copy", restore_argv, network=False),
+        OpenStatesRefreshStep("activate_copy", (*cli, "activate-openstates"), network=False),
         OpenStatesRefreshStep("drift_check", drift_argv, network=False),
         OpenStatesRefreshStep("promote_states", tuple(promote_args), network=False),
         OpenStatesRefreshStep("rebuild_marts", dbt_argv, network=False),
@@ -119,7 +127,7 @@ def _default_runner(argv: Sequence[str]) -> tuple[int, str, str]:
 
 def run_refresh_openstates(
     *,
-    snapshot_key: str = "data-2026-07",
+    snapshot_key: str | None = None,
     month: str | None = None,
     limit: int | None = None,
     skip: Sequence[str] = (),

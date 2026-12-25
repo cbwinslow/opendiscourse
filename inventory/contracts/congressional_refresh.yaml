@@ -37,9 +37,9 @@ contracts:
     notes: >-
       User approved snapshot acquisition on 2026-08-04 after the read-only
       dry run, storage check, manifest validator, resume drill, and exception
-      reporting were verified. Acquire only the latest completed monthly export;
-      snapshot restore, FDW remapping, canonical loading, and promotion remain
-      separately gated.
+      reporting were verified. Acquire only the latest completed monthly export.
+      On 2026-12-25 the user approved restoring each month beside the active copy,
+      comparing, switching and promoting. Deleting a previous copy still needs a yes.
   - id: congresspeople
     provider: congress
     dataset: congress.legislation
