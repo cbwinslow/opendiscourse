@@ -326,13 +326,17 @@ def test_damaged_2010_files_stop_the_load(database: bool, tmp_path: Path, parts:
 # --- 2000 -------------------------------------------------------------------------------------------------------------
 AREAS_2000 = {
     "us": [{"sumlev": "010", "name": "United States", "pop100": "30", "hu100": "12"},
-           {"sumlev": "040", "state": "50", "name": "Vermont", "pop100": "20", "hu100": "7", "exi": "9", "intptlat": "+44023032", "intptlon": "-072674848"}],
+           {"sumlev": "040", "state": "50", "name": "Vermont", "pop100": "20", "hu100": "7", "exi": "9", "intptlat": "+44023032", "intptlon": "-072674848"},
+           {"sumlev": "500", "geocomp": "53", "state": "50", "cd106": "00", "name": "District", "pop100": "8", "hu100": "3"}],
     "vt": [{"sumlev": "040", "state": "50", "name": "Vermont", "pop100": "20", "hu100": "7", "exi": "!", "intptlat": "+44023032", "intptlon": "-072674848"},
            {"sumlev": "101", "state": "50", "county": "001", "tract": "960100", "blkgrp": "1", "block": "1000", "name": "Block 1000", "pop100": "5", "hu100": "0"},
-           {"sumlev": "500", "state": "50", "cd106": "00", "name": "District", "pop100": "20", "hu100": "7"}],
+           {"sumlev": "500", "state": "50", "cd106": "00", "name": "District", "pop100": "20", "hu100": "7"},
+           {"sumlev": "500", "geocomp": "53", "state": "50", "cd106": "00", "name": "District", "pop100": "9", "hu100": "4"},  # one too many, as printed
+           {"sumlev": "287", "state": "50", "aianhh": "1505", "aihhtli": "T", "aitsce": "165", "name": "Trust land", "pop100": "1", "hu100": "0"}],
 }
 #: P002 counts urban and rural people in the national file only.
-PARTS_2000 = {("us", 1): ["30,30,18,12", "20,20,8,12"], ("vt", 1): ["20,20,0,0", "5,5,0,0", "20,20,0,0"], ("us", 2): ["35.3", "37.7"], ("vt", 2): ["37.7", "37.7"]}
+PARTS_2000 = {("us", 1): ["30,30,18,12", "20,20,8,12", "8,8,0,8"], ("vt", 1): ["20,20,0,0", "5,5,0,0", "20,20,0,0", "9,9,0,0", "1,1,0,0"],
+              ("us", 2): ["35.3", "37.7", "31.0"], ("vt", 2): ["37.7", "37.7", "30.0", "50.0"]}
 
 
 def _package_2000(folder: Path, monkeypatch: pytest.MonkeyPatch, parts: dict[tuple[str, int], list[str]] | None = None) -> None:
@@ -389,10 +393,13 @@ def test_the_tables_of_2000_fill_their_parts() -> None:
 def test_the_2000_census(database: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _package_2000(tmp_path / "older", monkeypatch)
     result = _load_2000()
-    assert (result["tables_loaded"], result["areas"], result["areas_printed_twice_and_equal"], result["rows_loaded"]) == (3, 4, 1, 11)
+    assert (result["tables_loaded"], result["areas"], result["areas_printed_twice_and_equal"], result["rows_loaded"], result["areas_corrected_by_the_national_file"]) == (3, 6, 1, 17, 1)
     assert _rows("SELECT geoid, sumlev, exi, intptlat::text, intptlon::text FROM fact.decennial_area WHERE census_year = 2000 ORDER BY area_no") == [
         ("0100000US", "010", None, None, None), ("0400000US50", "040", "9", "44.023032", "-72.674848"),
-        ("1000000US500019601001000", "101", None, None, None), ("5000600US5000", "500", None, None, None)]
+        ("5000653US5000", "500", None, None, None),
+        ("1000000US500019601001000", "101", None, None, None), ("5000600US5000", "500", None, None, None),
+        ("2870000US501505T165", "287", None, None, None)]
+    assert _rows("SELECT figures FROM fact.decennial_profile('5000653US5000', 2000) WHERE table_id = 'P001'") == [([8],)]  # the nation's figure
     assert _rows("SELECT * FROM fact.decennial_numbers('P001001', 2000, '100', '50')") == [("1000000US500019601001000", "Block 1000", 5)]
     assert _rows("SELECT table_id, title, figures FROM fact.decennial_profile('0400000US50', 2000) ORDER BY table_key") == [
         ("P001", "TITLE P001", [20]), ("P002", "TITLE P002", [20, 8, 12]), ("PCT008", "TITLE PCT008", [37.7])]  # the national file knows urban and rural
@@ -401,8 +408,8 @@ def test_the_2000_census(database: bool, tmp_path: Path, monkeypatch: pytest.Mon
 
 @pytest.mark.db
 @pytest.mark.parametrize(("parts", "message"), [
-    ({("vt", 2): ["37.7"]}, "3 lines, but the lists of areas and parts promise 4"),
-    ({("vt", 1): ["21,20,0,0", "5,5,0,0", "20,20,0,0"]}, "1 areas whose figures differ"),
+    ({("vt", 2): ["37.7", "37.7", "30.0"]}, "6 lines, but the lists of areas and parts promise 7"),
+    ({("vt", 1): ["21,20,0,0", "5,5,0,0", "20,20,0,0", "9,9,0,0", "1,1,0,0"]}, "1 areas whose figures differ"),
 ])
 def test_damaged_2000_files_stop_the_load(database: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, parts: dict[tuple[str, int], list[str]], message: str) -> None:
     _package_2000(tmp_path / "older", monkeypatch, parts)

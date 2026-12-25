@@ -275,6 +275,7 @@ class DecennialAreasConnector(BaseConnector):
             raise ValueError(f"this reader covers the censuses of {', '.join(map(str, CENSUSES))}, not {year}")
         self.census = CENSUSES[year]
         self._lines: dict[int, int] = {}
+        self._corrected = 0
         self._facts = facts(year) if year < 2020 else {}
         self.year, self.reload, self.parts = year, reload, parts
         self._report = report or (lambda text: None)
@@ -360,7 +361,7 @@ class DecennialAreasConnector(BaseConnector):
         run.record_target("fact.decennial_value", f"census={self.year}", parsed=rows, inserted=rows)
         self.result = {
             "census_year": self.year, "tables_loaded": done, "rows_loaded": rows, "tables_held": total, "tables_published": len(tables), "areas": areas,
-            "areas_printed_twice_and_equal": repeated, "compressed": compressed, "every_value_matches_source": True,
+            "areas_printed_twice_and_equal": repeated, "areas_corrected_by_the_national_file": self._corrected, "compressed": compressed, "every_value_matches_source": True,
         }
         return ctx
 
@@ -432,11 +433,14 @@ class DecennialAreasConnector(BaseConnector):
         codes = ", ".join(f"('{code.upper()}', {number}, '{self._area_file(code)}')" for code, number in FILES.items())
         db.execute(f"CREATE TABLE area AS SELECT f.no * 10000000 + g.logrecno::INTEGER AS area_no, f.no AS file_no, f.artifact, {', '.join('g.' + c for c in columns)} "
                    f"FROM {source} g JOIN (VALUES {codes}) f (code, no, artifact) ON f.code = g.stusab")
+        wrong = "false"  # areas for which the state files are known to be wrong and the nation's file is right
+        if known := self._facts.get("wrong_in_states"):
+            wrong = f"(s.sumlev IN ({', '.join(repr(level) for level in known['levels'])}) AND s.geocomp <> '{known['whole']}')"
         described = ", ".join(c for c in columns if c not in _IDENTITY and c not in self._facts.get("revised", ()))
         counts = db.execute(
             f"""SELECT (SELECT count(*) FROM {source}), (SELECT count(*) FROM area), (SELECT count(DISTINCT area_no) FROM area),
                        (SELECT count(DISTINCT file_no) FROM area), (SELECT count(*) FROM area WHERE geoid IS NULL OR strpos(concat_ws('|', {described}), '\\') > 0),
-                       (SELECT count(*) FROM area s JOIN area n ON n.geoid = s.geoid AND n.file_no = 0 WHERE s.file_no > 0 AND hash({', '.join('s.' + c for c in described.split(', '))})
+                       (SELECT count(*) FROM area s JOIN area n ON n.geoid = s.geoid AND n.file_no = 0 WHERE s.file_no > 0 AND NOT {wrong} AND hash({', '.join('s.' + c for c in described.split(', '))})
                           <> hash({', '.join('n.' + c for c in described.split(', '))}))""").fetchone()
         assert counts is not None
         if counts[0] != counts[1] or counts[1] != counts[2] or counts[3] != len(FILES) or counts[4] or counts[5]:
@@ -446,10 +450,14 @@ class DecennialAreasConnector(BaseConnector):
             levels = ", ".join(repr(level) for level in absent["levels"])
             every, fewer = db.execute(f"SELECT count(*), count(*) FILTER (WHERE file_no = 0 OR sumlev NOT IN ({levels})) FROM area").fetchone()  # type: ignore[misc]
             self._lines = {part: fewer if part in absent["parts"] else every for part in range(1, self.census.zip_per_part + 1)}
-        db.execute("CREATE TABLE keep AS SELECT area_no, geoid, stusab, logrecno, pop100::DOUBLE AS pop100, hu100::DOUBLE AS hu100, twin FROM "
-                   "(SELECT a.*, CASE WHEN a.file_no > 0 THEN n.area_no END AS twin FROM area a "
+        db.execute("CREATE TABLE keep AS SELECT area_no, geoid, stusab, logrecno, pop100::DOUBLE AS pop100, hu100::DOUBLE AS hu100, twin, file_no > 0 AND wrong AS wrong FROM "
+                   f"(SELECT a.*, CASE WHEN a.file_no > 0 THEN n.area_no END AS twin, {wrong.replace('s.', 'a.')} AS wrong FROM area a "
                    "LEFT JOIN (SELECT geoid, area_no FROM area WHERE file_no = 0) n ON n.geoid = a.geoid)")  # a condition on ``a`` inside ON is quadratic
-        kept, repeated = db.execute("SELECT count(*) FILTER (WHERE twin IS NULL), count(twin) FROM keep").fetchone()  # type: ignore[misc]
+        kept, repeated, self._corrected, alone = db.execute(  # type: ignore[misc]
+            "SELECT count(*) FILTER (WHERE twin IS NULL), count(twin) FILTER (WHERE NOT wrong), count(twin) FILTER (WHERE wrong), "
+            "count(*) FILTER (WHERE wrong AND twin IS NULL) FROM keep").fetchone()
+        if alone:
+            raise DamagedFileError(f"area lists: {alone} areas that the state files get wrong are missing from the national file")
         stored = conn.execute("SELECT count(*) AS n FROM fact.decennial_area WHERE census_year = %s", (self.year,)).fetchone()
         if stored and stored["n"] != kept:
             self._report(f"{self.year}: storing {kept:,} areas")
@@ -497,7 +505,7 @@ class DecennialAreasConnector(BaseConnector):
         paths = self._extract(f"{part:05d}", work)
         cells = [column for table in group for column in table.columns]
         source = self._reader(paths, dict.fromkeys(_IDENTITY, "VARCHAR") | dict.fromkeys(cells, "VARCHAR"), separator=self.census.separator)
-        db.execute(f"CREATE TABLE part AS SELECT k.area_no, k.twin, k.geoid, s.cifsn, {', '.join('s.' + c for c in cells)} "
+        db.execute(f"CREATE TABLE part AS SELECT k.area_no, k.twin, k.wrong, k.geoid, s.cifsn, {', '.join('s.' + c for c in cells)} "
                    f"FROM {source} s JOIN keep k USING (stusab, logrecno)")
         shared = [column for table in group if table.table_id not in self._facts.get("national_only", ()) for column in table.columns]
         same = f"hash({', '.join('s.' + c for c in shared)}) = hash({', '.join('n.' + c for c in shared)})"
@@ -505,7 +513,7 @@ class DecennialAreasConnector(BaseConnector):
         found = db.execute(
             f"""SELECT (SELECT count(*) FROM {source}), (SELECT count(*) FROM part), (SELECT count(DISTINCT area_no) FROM part),
                        (SELECT count(*) FROM part WHERE cifsn::INTEGER <> {part}),
-                       (SELECT count(*) FROM part s LEFT JOIN part n ON n.area_no = s.twin WHERE s.twin IS NOT NULL AND ({same}) IS NOT TRUE)""").fetchone()
+                       (SELECT count(*) FROM part s LEFT JOIN part n ON n.area_no = s.twin WHERE s.twin IS NOT NULL AND NOT s.wrong AND ({same}) IS NOT TRUE)""").fetchone()
         assert found is not None
         if found[0] != found[1] or found[1] != found[2] or not found[0] or found[3] or found[4]:
             raise DamagedFileError(f"part {part}: {found[0]} lines, {found[1]} of listed areas, {found[2]} different, {found[3]} from another part, "
