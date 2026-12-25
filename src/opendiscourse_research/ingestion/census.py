@@ -477,7 +477,7 @@ _ACS_EXCLUDE_PREFIX = ("B98", "B99")
 # 1-year-only issue above) and are missing from the loaded dataset purely
 # because of a download-layer reliability gap (likely rate-limiting from
 # this session's request volume). Those need a straightforward re-download,
-# not a filter change -- see docs/census-bulk-roadmap.md.
+# not a filter change -- see docs/archive/census-bulk-roadmap.md.
 ACS_SIZE_PROBE_UNRESOLVABLE: dict[int, frozenset[str]] = {
     2024: frozenset({"B08009"}),
 }

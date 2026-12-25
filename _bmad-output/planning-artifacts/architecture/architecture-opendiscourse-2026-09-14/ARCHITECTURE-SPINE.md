@@ -211,7 +211,7 @@ flowchart LR
 | CAP-2 Connector | `ingestion/connector.py`; FRED first | AD-2 |
 | CAP-3 Wrap votes | `vendor/unitedstates-congress` | AD-4 |
 | CAP-4 Identity | congress-legislators → `core.person_identifier` | AD-5, AD-10 |
-| CAP-5 Marts/packs | `dbt/`, `docs/research-source-roadmap.md` | AD-1, AD-10 |
+| CAP-5 Marts/packs | `dbt/`, `docs/archive/research-source-roadmap.md` | AD-1, AD-10 |
 | CAP-6 Access | `api` schema, DuckDB extra | AD-1, AD-10 |
 | CAP-7 SDD | BMAD + inventory | AD-6 |
 | CAP-8 Legislative primitives | `core` post/division/membership; OpenStates promote | AD-8, AD-10 |

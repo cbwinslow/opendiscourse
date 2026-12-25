@@ -1,5 +1,7 @@
 # Session handoff: voting repair (2026-11-27)
 
+> **Archived 2026-12-25.** Kept as history; it may contradict the current rules and code. Start at [the documentation index](../README.md).
+
 For the next agent session (Claude, Codex, Antigravity/Gemini or OpenCode). Read this whole file, then the
 operating contracts in section 1, before changing anything.
 

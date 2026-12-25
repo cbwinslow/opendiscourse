@@ -161,7 +161,7 @@ core.geography_relationship
 | 13 `geography_relationship` later | Deferred grain above; SPEC non-goal for v1 |
 | 14 No second SDD | SPEC non-goal; CAP-7 |
 | 15 PRD persona | PRD UJ-1 “the operator” |
-| 16 Persistence date | `docs/persistence-migration-status.md` 2026-09-17 |
+| 16 Persistence date | `docs/archive/persistence-migration-status.md` 2026-09-17 |
 
 Wrapper-only (not in kernel): review praise of “architecture strong”;
 recommendation to “approve.” Keep-and-refine is the decision that remains.

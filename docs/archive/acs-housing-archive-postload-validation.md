@@ -1,5 +1,7 @@
 # ACS/AHS archive post-load validation
 
+> **Archived 2026-12-25.** Kept as history; it may contradict the current rules and code. Start at [the documentation index](../README.md).
+
 Use this checklist only after `od-acs-housing-archive.service` exits. It is a
 read-only verification procedure; it must not start another archive worker,
 delete retained files, or begin the separate ACS Detailed Tables load.

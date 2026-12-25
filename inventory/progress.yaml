@@ -234,7 +234,7 @@ items:
     scope: >-
       Superseded by acscomprehensive below. Kept only as the historical
       record of the original 2024-only, 7-table Housing Core selection
-      (see docs/census-bulk-roadmap.md's "ACS Housing Core checkpoint").
+      (see docs/archive/census-bulk-roadmap.md's "ACS Housing Core checkpoint").
     origin: Census API and official summary files
     provenance: authoritative_api_metadata_verified
     sensitivity: public
@@ -351,7 +351,7 @@ items:
     scope: >-
       2020 Decennial DHC, state/county summary levels, tables H1 and P1
       only. 22,758 artifact-linked fact.decennial_dhc_value rows (verified
-      live, 2026-08-07, matches docs/census-bulk-roadmap.md's DHC
+      live, 2026-08-07, matches docs/archive/census-bulk-roadmap.md's DHC
       checkpoint). Loaded and documented since an earlier phase but had no
       progress.yaml entry at all -- pure tracking gap, now closed.
     origin: Census 2020 Decennial DHC national archive

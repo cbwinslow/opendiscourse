@@ -1,5 +1,7 @@
 # Bulk bootstrap plan
 
+> **Archived 2026-12-25.** Kept as history; it may contradict the current rules and code. Start at [the documentation index](../README.md).
+
 The database is designed to retain source artifacts before parsing them. Every
 download is registered in `ingest.artifact` with a stable dataset ID, period,
 URL, local path, bytes, SHA-256 checksum, status, and error state. Downloads

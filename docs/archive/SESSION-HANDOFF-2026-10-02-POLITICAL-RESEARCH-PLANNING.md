@@ -1,5 +1,7 @@
 # Session handoff: political research planning complete (2026-10-02)
 
+> **Archived 2026-12-25.** Kept as history; it may contradict the current rules and code. Start at [the documentation index](../README.md).
+
 ## Plain status
 
 The FEC/OpenStates political-research **planning** programme is complete and

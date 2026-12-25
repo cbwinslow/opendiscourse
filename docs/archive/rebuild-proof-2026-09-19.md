@@ -1,5 +1,7 @@
 # Rebuild proof: bills, people, population estimates (2026-09-19)
 
+> **Archived 2026-12-25.** Kept as history; it may contradict the current rules and code. Start at [the documentation index](../README.md).
+
 Question: is "rebuildable from raw" true? Small datasets, tested end to end
 before building the rebuild kit (`_bmad-output/specs/spec-rebuild-kit/SPEC.md`).
 

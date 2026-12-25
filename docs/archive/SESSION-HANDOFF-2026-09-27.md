@@ -1,5 +1,7 @@
 # Session handoff — 2026-09-27
 
+> **Archived 2026-12-25.** Kept as history; it may contradict the current rules and code. Start at [the documentation index](../README.md).
+
 ## Status
 
 The congressional warehouse is healthy. Five Congress.gov publisher-side HTTP 500 responses remain: missing detail records for 107th Congress H.R. 2842 and H.R. 2843, plus unavailable cosponsor lists for 106 S. 1378, 106 S.Res. 218, and 107 H.R. 5346. Do not restart the full 106–107 bill download.

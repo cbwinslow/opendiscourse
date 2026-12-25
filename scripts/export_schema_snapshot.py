@@ -483,7 +483,7 @@ def render_related_files() -> str:
         "- `docs/adr/0001-postgres-system-of-record.md`",
         "- `docs/model.md`",
         "- `docs/openstates-integration.md`",
-        "- `docs/persistence-migration-status.md`",
+        "- `docs/archive/persistence-migration-status.md`",
         "- `docs/runtime.md`",
         "- `docs/schema-snapshot/spec-8-1-post-division-membership.md`",
         "",

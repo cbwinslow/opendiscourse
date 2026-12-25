@@ -1,5 +1,7 @@
 # Database performance audit (2026-09-19)
 
+> **Archived 2026-12-25.** Kept as history; it may contradict the current rules and code. Start at [the documentation index](../README.md).
+
 Read-only measurements of the PostgreSQL 17 cluster (port 5434: `opendiscourse`, `openstates`)
 on a 125 GB / 40-core host that also runs PostgreSQL 16 (port 5432: `mlb`, `govdata`).
 Everything below was measured, not assumed; queries are listed so it can be rerun.

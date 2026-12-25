@@ -1,5 +1,7 @@
 # Data audit, phase 1: what we hold versus what the report card needs
 
+> **Archived 2026-12-25.** Kept as history; it may contradict the current rules and code. Start at [the documentation index](../README.md).
+
 Date: 2026-10-10. Read-only. Measured against
 `_bmad-output/planning-artifacts/briefs/brief-OpenDiscourse-2026-10-10/` (brief + addendum).
 Counts are planner estimates from `pg_class.reltuples`, not exact. Nothing was changed or deleted.

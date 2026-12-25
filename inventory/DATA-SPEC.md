@@ -78,4 +78,4 @@ and fixes or explains every gap. Unaudited sources are assumed incomplete.
 - Source catalog: `inventory/sources.yaml`; load plans: `inventory/plans.yaml`; contracts: `inventory/contracts/`;
   progress register: `inventory/progress.yaml`; name precedence: `inventory/precedence.yaml`.
 - What exists to acquire and in what order: `docs/data-source-map.md`, `_bmad-output/specs/spec-opendiscourse/v1-scope.md`.
-- The workflow every source follows: `docs/data-acquisition-plan.md`. Decisions: `docs/adr/`. Current status: `docs/PROJECT-STATE.md`.
+- The workflow every source follows: `docs/archive/data-acquisition-plan.md`. Decisions: `docs/adr/`. Current status: `docs/PROJECT-STATE.md`.

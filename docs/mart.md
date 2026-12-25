@@ -1,7 +1,7 @@
 # Mart layer (dbt)
 
 The `mart` schema holds purpose-built research views (bill timelines, member
-records, place-year panels, impact cohorts — see `docs/blueprint.md`'s layer
+records, place-year panels, impact cohorts — see `docs/archive/blueprint.md`'s layer
 table) built on top of the reviewed `core`/`fact` tables. It is built with
 [dbt](https://www.getdbt.com/) rather than hand-written SQL, so marts get
 tests, documentation, and lineage for free.

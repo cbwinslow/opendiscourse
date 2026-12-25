@@ -1,5 +1,7 @@
 # Session handoff — ACS loader stopped, district-linked plan — 2026-10-05
 
+> **Archived 2026-12-25.** Kept as history; it may contradict the current rules and code. Start at [the documentation index](../README.md).
+
 ## Start here
 
 This handoff preserves the measured 2026-10-05 ACS state. The district plan it

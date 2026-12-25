@@ -3,7 +3,7 @@
 Date: 2026-10-10. Status: **approved by operator 2026-10-10** (rule amendments applied). Scope class: **Major** (PRD, epics, architecture),
 implemented as a **direct adjustment** (add epics, no rollback). Epic 10 and Story 10.3 stay on the path.
 
-Inputs: `briefs/brief-OpenDiscourse-2026-10-10/` (brief + addendum), `docs/data-audit-2026-10-10.md`.
+Inputs: `briefs/brief-OpenDiscourse-2026-10-10/` (brief + addendum), `docs/archive/data-audit-2026-10-10.md`.
 
 ## 1. Issue summary
 The approved PRD (2026-09-14) calls the user "a researcher/operator, not a consumer app" and treats scorecards,

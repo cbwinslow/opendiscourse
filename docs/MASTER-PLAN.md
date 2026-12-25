@@ -86,7 +86,7 @@ Waves run in order only where a dependency says so; sources inside a wave are bu
 
 **Wave 0, foundations (before any bulk load).** Operating contract rewrite (done in this change); command center
 and run ledger (section 7); `inventory/charters/`; storage-tier ADR and a Parquet/DuckDB cold-tier Connector
-base (extends existing 9D); bootstrap profiles (`minimal`, `standard`, `full`) with size previews; `research-db fetch
+base (extends existing 9D); bootstrap profiles (`minimal`, `standard`, `full`) with size previews; `fetch
 --source X --all-vintages` as the one entry point over Connectors; fix the three known defects (corrupt B17009/B25005
 files, stuck OpenStates run, `markets` registration).
 
@@ -136,7 +136,7 @@ arguments (secrets redacted), who/where, start/end, exit status, nested spans (a
 stage, provider call, SQL batch), row counts, bytes, retries, and the exception text and traceback on failure.
 Surfaces: `research-db runs list|show|tail|errors|slowest|anomalies` and a static HTML status report. Anomaly flags:
 duration over a rolling baseline, row count outside the usual band, repeated failure, stale source versus its
-refresh cadence. Alert hook (file/log first, email/webhook later). Reuses the telemetry schema; adds a `ingest.run_span` table.
+refresh cadence. Alert hook (file/log first, email/webhook later). Reuses the telemetry schema; adds a `ingest.span` table.
 
 **Status (2026-12-20):** built — `ingest.command_run`/`ingest.span` with `runs list|errors|slowest|show|anomalies|status|alert|prune`,
 `od-command-monitor.timer` installed and enabled on the server running alert, status and prune daily, and automatic
@@ -152,7 +152,7 @@ tier. Reports show timelines and both sides, never verdict labels.
 
 ## 9. Maintenance
 
-Each charter names a refresh cadence. A scheduler runs `research-db refresh --due` which compares remote checksums,
+Each charter names a refresh cadence. A scheduler runs `refresh --due` command (planned; today timers run `refresh-congress`, `refresh-openstates` and `plan-due`) which compares remote checksums,
 manifests or "last modified" against the registry, downloads only changes, appends artifact versions (never
 overwrites evidence), and reports through the command center. A freshness report lists sources past their cadence.
 

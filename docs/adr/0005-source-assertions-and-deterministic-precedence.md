@@ -3,7 +3,7 @@
 - Status: Accepted with changes (2026-09-19). Two independent reviews: Fable 5.1 (read-only, against code and live data) and Codex (accept with changes, code only; its sandbox could not query the database, so live counts are Fable-verified).
 - Date: 2026-09-19
 - Spine: AD-3 (provenance), AD-8; ADR-0002 (identity, provenance, ownership)
-- Evidence: `docs/rebuild-proof-2026-09-19.md`; the loader code cited below; live queries recorded in the review
+- Evidence: `docs/archive/rebuild-proof-2026-09-19.md`; the loader code cited below; live queries recorded in the review
 
 ## Context
 

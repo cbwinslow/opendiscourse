@@ -1,5 +1,8 @@
 # Project state and handoff
 
+**One documentation index (2026-12-25).** `docs/README.md` lists every current document; finished handoffs, audits and superseded plans are in `docs/archive/` with their links repaired. Older entries
+below name those files at their former place in `docs/`. `tests/test_documentation.py` checks links, the index and command names.
+
 **Monthly state legislature copy (2026-12-25).** `refresh-openstates` could never download: it called a command that does not exist, and the timer skipped the step. Now `restore-openstates`
 restores a month into its own database and compares it with the active copy, and `activate-openstates` swaps the names; the previous copy is kept. Promoted rows name the file the active copy came from
 instead of a fixed `data-2026-07`. A test checks that each step of the job names a real command. Not yet run on live data. Where things are recorded: decisions and open questions in

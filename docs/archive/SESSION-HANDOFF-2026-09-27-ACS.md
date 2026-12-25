@@ -1,7 +1,9 @@
 # Session handoff — ACS comprehensive delta — 2026-09-27
 
+> **Archived 2026-12-25.** Kept as history; it may contradict the current rules and code. Start at [the documentation index](../README.md).
+
 > **Superseded for housing-microdata work.** Read
-> `docs/SESSION-HANDOFF-2026-09-27-ACS-HOUSING.md` first. This document
+> `docs/archive/SESSION-HANDOFF-2026-09-27-ACS-HOUSING.md` first. This document
 > remains historical context for the separate ACS Detailed Table delta.
 
 ## Start here

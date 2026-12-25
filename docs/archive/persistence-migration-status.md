@@ -1,5 +1,7 @@
 # Persistence migration status
 
+> **Archived 2026-12-25.** Kept as history; it may contradict the current rules and code. Start at [the documentation index](../README.md).
+
 Last verified: 2026-09-17 (schema-only snapshot in `docs/schema-snapshot/`;
 Alembic head `a4f8c2e9b176` adds `core.division`, `core.post`, and nullable
 `membership.post_id`. Snapshot capture was `c4f7a2d9e651`; do not regenerate

@@ -60,7 +60,7 @@ context:
 - [x] provider, Connector, repository, CLI command
 - [x] `tests/test_govinfo_provider.py` (25), `tests/test_billstatus_unit.py`, `tests/test_billstatus_connector.py` (17 DB tests against a fake origin for synthetic Congress 998, including the ADR-0003 harness: run twice, wipe and reload, kill and resume at three points)
 - [x] live: download all Congresses, load 108-119, then `research-db coverage` (result in Implementation Notes)
-- [x] `docs/PROJECT-STATE.md`, `docs/data-acquisition-plan.md`, `epics.md`
+- [x] `docs/PROJECT-STATE.md`, `docs/archive/data-acquisition-plan.md`, `epics.md`
 
 **Acceptance Criteria:**
 - Given an empty `DATA_ROOT`, when `research-db sync-billstatus` runs, then every zip is downloaded, registered with URL, size, checksum and `Last-Modified`, and every bill is loaded.

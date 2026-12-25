@@ -1,6 +1,6 @@
 # Source sequencing
 
-Delivery order (BMAD wins over stale `docs/blueprint.md`):
+Delivery order (BMAD wins over stale `docs/archive/blueprint.md`):
 
 ```text
 identity → legislation (incl. Epic 8 primitives) → TIGER/geography

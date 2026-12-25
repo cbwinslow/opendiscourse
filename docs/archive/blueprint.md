@@ -1,5 +1,7 @@
 # Blueprint
 
+> **Archived 2026-12-25.** Kept as history; it may contradict the current rules and code. Start at [the documentation index](../README.md).
+
 ## Decision
 
 Use a lakehouse-shaped system, not a single ever-growing Postgres database.

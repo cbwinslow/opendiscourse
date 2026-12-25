@@ -64,7 +64,7 @@ the tool), campaign operatives wanting opposition research scores, quant traders
 - **Contract** — Reviewed YAML selection (grain, coverage, cadence, enabled).
 - **Plan** — Exact allowed ingest (`inventory/plans.yaml`).
 - **Raw / ingest / stage / core / fact / mart** — Layered data model; see
-  `docs/blueprint.md`.
+  `docs/archive/blueprint.md`.
 - **Identity crosswalk** — BioGuide-primary person keys; OCD IDs preserved.
 - **Research pack** — Named, documented starting panel (not a new schema).
 - **Capacity gate** — Refuse download if sizes unknown or disk budget fails.

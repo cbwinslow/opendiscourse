@@ -1,5 +1,7 @@
 # Consolidation
 
+> **Archived 2026-12-25.** Kept as history; it may contradict the current rules and code. Start at [the documentation index](../README.md).
+
 ## Decision
 
 `/home/cbwinslow/workspace/opendiscourse` is the single active project root.

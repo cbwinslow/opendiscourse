@@ -1,4 +1,4 @@
-# Night work, 2026-12-24
+# Night work and open tasks
 
 The operator asked for a task list to be worked through while they sleep, without waiting on long loads, with judgement calls recorded for review.
 Work the first open item that is not blocked. Update this file in the same commit as the work.
@@ -14,6 +14,8 @@ They wait for each other, for the nightly backup and for calm disks. They do not
 |---|---|---|
 | `od-donations` | Donation cycles, now 2016 back to 1982 | `donations.log` |
 | `od-precheck-2010`, `od-precheck-2000` | Area lists of every state and sample files, storing nothing | `precheck-YEAR.log` |
+| `od-restore-drill` | Restore test of tonight's dump; everything below and above waits for it. If it passes, task 10 | `restore-drill.log` |
+| `od-openstates-restore` | Restores the December state copy beside the active one; does not switch | `openstates-restore.log` |
 | `od-census-2020`, `-2010`, `-2000` | The complete censuses, one after the other | `census-YEAR.log` |
 | `od-area-releases` | Area releases 2024, 2023, 2021, after the censuses | `area-releases.log` |
 | `od-night-loads` | Nominations by Congress, then the rest of the list | `night-loads.log` |
@@ -42,7 +44,9 @@ They wait for each other, for the nightly backup and for calm disks. They do not
 - [x] 18. Every state's area list goes through the loader's checks before the live load. *It found that the 2000 load would have stopped: one kind of area was missing from our rules, and Census's state files miscount parts of congressional districts. 2020 passes.*
 - [ ] 16. State legislature data is five months old. *Approved 2026-12-25. The monthly job called a command that never existed; now it downloads, restores beside the old copy, compares and switches. The December file is downloaded. Left: restore it (`od-openstates-restore`, waits for the merge and calm disks), read the comparison, then switch and promote.*
 - [x] 19. Four report views were in the code but not in the live database: `mart_amendment_votes`, `mart_county_year`, `mart_federal_contract_awards`, `mart_senate_executive_votes`. *Built 2026-12-25; a daily check (`report-views-built`) now names any view that is missing. `dbt` was absent from the main checkout's environment, so the next daily refresh could not have rebuilt its reports; installed again from the lock file.*
-- [ ] 20. National series from the agencies that publish them, in place of FRED (question 2, option b, approved 2026-12-25).
+- [x] 21. Documentation: one index (`docs/README.md`), 27 finished handoffs, audits and older plans moved to `docs/archive/`, a front page without FRED and without a path of this server.
+      *Tests now fail on a dead link, a document missing from the index, or a command that does not exist.*
+- [ ] 20. National series from the agencies that publish them, in place of FRED (question 2, option b, approved 2026-12-25). *[Plan written](superpowers/specs/2026-12-25-national-series-from-publishers.md): the national accounts and the Federal Reserve Board come first; both offer complete files without a key.*
 - [ ] 14. `core.geography` types the parts of states and counties as whole ones (8,106 rows). *Written on branch `feat/retire-old-dhc`: they get types of their own, and the older two-figure table goes once every figure of it is found in the complete tables. Merge after the 2020 load.*
 - [ ] 17. Precincts: load the 2020 block assignment files, so that blocks add up to voting districts as they already can for 2000 and 2010. *Not started. Worth it once we hold precinct election results; the known collections are not government sources, so that needs a yes.*
 - [x] 15. Every New York City bill: 200 of 11,622 were held. *Written and checked against the city's count; load it after the merge.*

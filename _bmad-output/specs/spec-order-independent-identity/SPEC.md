@@ -14,7 +14,7 @@ Rationale and rejected alternatives: `docs/adr/0005-source-assertions-and-determ
 
 ## Why
 
-A pain, found by the rebuild proofs (`docs/rebuild-proof-2026-09-19.md`). Two shared
+A pain, found by the rebuild proofs (`docs/archive/rebuild-proof-2026-09-19.md`). Two shared
 entities depend on which loader runs first. Person identity does: OpenStates looks a
 person up by its OCD id only, so loading legislators first (the rebuild kit's order)
 creates up to about 722 duplicate people; live already holds one (Stutzman). Display

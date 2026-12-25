@@ -29,7 +29,7 @@ contract.
    `openstates-opencivicdata.schema.sql` (provider snapshot, especially
    `opencivicdata_post` / membership / division)
 9. `docs/model.md` and `docs/openstates-integration.md`
-10. `docs/persistence-migration-status.md`
+10. `docs/archive/persistence-migration-status.md`
 11. `docs/schema-snapshot/spec-8-1-post-division-membership.md`
 12. `docs/schema-snapshot/related-files.md` — SQL, Alembic, models, inventory
 13. `_bmad-output/specs/spec-opendiscourse/schema-invariants.md` and

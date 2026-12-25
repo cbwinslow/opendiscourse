@@ -314,7 +314,7 @@ The PRD agrees with that.
 
 The epics agree with that too: Epic 7 is explicitly blocked on Epic 3.
 
-But `docs/blueprint.md` still says in its initial delivery order:
+But `docs/archive/blueprint.md` still says in its initial delivery order:
 
 > Add TIGER geography and an FBI agency/coverage loader, then ACS/PEP/BEA/BLS.
 
@@ -586,7 +586,7 @@ That's minor, but these kinds of remnants confuse coding agents later.
 
 # 16. Persistence documentation itself is stale
 
-`docs/persistence-migration-status.md` says:
+`docs/archive/persistence-migration-status.md` says:
 
 > Last verified: 2026-08-19
 

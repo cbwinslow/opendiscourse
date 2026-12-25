@@ -1,5 +1,7 @@
 # Census bulk package roadmap
 
+> **Archived 2026-12-25.** Kept as history; it may contradict the current rules and code. Start at [the documentation index](../README.md).
+
 ## Objective
 
 Make the browser a clear control plane for loading authoritative Census bulk

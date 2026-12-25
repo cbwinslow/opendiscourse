@@ -1,5 +1,7 @@
 # Data acquisition plan
 
+> **Archived 2026-12-25.** Kept as history; it may contradict the current rules and code. Start at [the documentation index](../README.md).
+
 Status: proposal, 2026-09-19; step 1 of the order of work is built (Story 9.5). Facts marked (measured) were checked against the live
 service; (verify) means confirm against current documentation when implementing.
 

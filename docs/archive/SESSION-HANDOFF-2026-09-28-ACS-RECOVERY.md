@@ -1,10 +1,12 @@
 # Session handoff — ACS PUMS and AHS archive recovery — 2026-09-28
 
+> **Archived 2026-12-25.** Kept as history; it may contradict the current rules and code. Start at [the documentation index](../README.md).
+
 ## Start here
 
 Read `AGENTS.md`, `docs/PROJECT-STATE.md`, and this file. This handoff
 supersedes the transfer-status portions of
-`docs/SESSION-HANDOFF-2026-09-27-ACS-HOUSING.md`. The separate 2021–2024 ACS
+`docs/archive/SESSION-HANDOFF-2026-09-27-ACS-HOUSING.md`. The separate 2021–2024 ACS
 Detailed Table work is unchanged and must remain separate.
 
 Current merged baseline: `c9f4239` (`Add reliable source lifecycle (#98)`).
