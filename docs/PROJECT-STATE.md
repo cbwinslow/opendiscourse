@@ -1118,8 +1118,8 @@ instead.
 
 ## 2026-12-25: the server stopped at 09:20 UTC; waiting loads now survive a restart
 
-- The server stopped without a shutdown and was back at 09:26. The live database recovered by itself in seconds and nothing was being written. The cause is unknown: no kernel
-  message, no hardware log entry, load 7 and 80 GB of memory available ten minutes earlier. The stop of 2026-12-24 was a hardware watchdog reset after memory pressure.
+- The server stopped without a shutdown and was back at 09:26. The live database recovered by itself in seconds and nothing was being written. The server froze and its hardware
+  watchdog reset it (`ipmitool chassis restart_cause`). Why it froze is unknown: no kernel message, no event log entry, load 7 and 80 GB of memory available ten minutes earlier. The stop of 2026-12-24 was a hardware watchdog reset after memory pressure.
 - Lost: the restore test after five and a half hours, with no result. It runs with crash protection off, so its copy cannot be continued. It repeats on the next backup.
   Until it passes, `stage.acs_pums_record` and `fact.acs_bulk_estimate` stay. Also lost: the trial load of the 2008 one-year areas (its comparison with the files had passed).
 - The loads that were waiting had stored nothing and wait again, now in lists run by `od-queue@disk`, `@web` and `@bls` (`docs/NIGHT-WORK.md`). One disk-heavy step runs at a time.
