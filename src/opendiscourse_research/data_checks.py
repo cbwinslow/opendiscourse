@@ -71,7 +71,16 @@ def _sampled_files(conn: psycopg.Connection, sample: int = 200) -> list[str]:
     return problems
 
 
-BUILT_IN: dict[str, Callable[[psycopg.Connection], list[str]]] = {"kept_files": _sampled_files}
+def _unbuilt_views(conn: psycopg.Connection) -> list[str]:
+    """Report tables and views that the code defines but the database does not have, once any of them was built."""
+    built = {row["name"] for row in conn.execute("SELECT relname AS name FROM pg_class WHERE relnamespace = to_regnamespace('mart')").fetchall()}
+    defined = {path.stem for path in (PROJECT_ROOT / "dbt" / "models" / "marts").rglob("*.sql")}
+    if not defined & built:
+        return []
+    return [f"{name}: not built; run `research-db build-marts --select {name}`" for name in sorted(defined - built)]
+
+
+BUILT_IN: dict[str, Callable[[psycopg.Connection], list[str]]] = {"kept_files": _sampled_files, "unbuilt_views": _unbuilt_views}
 
 
 def _problems(conn: psycopg.Connection, check: Check) -> list[str]:

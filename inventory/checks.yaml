@@ -136,6 +136,10 @@ checks:
     dataset: all
     title: A random sample of kept source files is unchanged
     sql: kept_files
+  - id: report-views-built
+    dataset: all
+    title: Every report view in the code is in the database
+    sql: unbuilt_views
   - id: donations-complete
     dataset: fec.campaign_finance
     title: Every two-year cycle of individual contributions since 1980 is completely loaded, once any is
