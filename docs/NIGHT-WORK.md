@@ -59,6 +59,7 @@ They wait for each other, for the nightly backup and for calm disks. They do not
 
 | Decision | Why | Undo |
 |---|---|---|
+| Five indexes for lookups by place or document, not one for each of the 143 foreign keys without | Every index costs space and slows loads; only these five serve a real, slow question | Downgrade migration `a9c3e6f1d742` |
 | The free-space floor is 300 GB, or 15% of a disk under 2 TB | A fixed 300 GB kept anyone with a smaller disk from loading; this server keeps its 300 GB | Set `FREE_SPACE_FLOOR_GB` |
 | One typed table for each table the Treasury publishes, about 190 in a schema of their own | Their columns differ, and one long table or JSON would lose types and meaning ([ADR 0014](adr/0014-treasury-tables-as-published.md)) | Nothing is built yet: change the ADR |
 | Take Federal Reserve series from the Board's own files, replaced one release at a time | Public domain, and nothing is reloaded that did not change | Drop the four tables; the files are kept |

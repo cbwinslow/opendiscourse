@@ -1,4 +1,4 @@
-"""Database contract for the voting lookup indexes (voting repair, R4)."""
+"""Database contract for the indexes that voting and place lookups need."""
 
 from __future__ import annotations
 
@@ -38,3 +38,32 @@ def test_both_indexes_exist_after_migrating_and_survive_a_downgrade_and_upgrade(
         assert _definitions() == {}
         command.upgrade(_alembic_config(), "head")
         assert _definitions() == built
+
+
+PLACES = ("core.bill_document_document_idx", "fact.lodes_district_measure_geography_idx", "fact.lodes_district_flow_home_idx",
+          "fact.lodes_district_flow_work_idx", "fact.business_pattern_geography_idx")
+
+
+def _present(*names: str) -> list[bool]:
+    with connect() as conn:
+        return [bool(conn.execute("SELECT 1 FROM pg_index WHERE indexrelid = to_regclass(%s) AND indisvalid", (name,)).fetchone()) for name in names]
+
+
+def test_place_indexes_replace_the_doubled_one_both_ways() -> None:
+    with cloned_database():
+        for _ in range(2):
+            assert _present(*PLACES) == [True] * 5 and _present("core.roll_call_bill_id_idx") == [False]
+            command.downgrade(_alembic_config(), "b7c4e9d2a618")
+            assert _present(*PLACES) == [False] * 5 and _present("core.roll_call_bill_id_idx") == [True]
+            command.upgrade(_alembic_config(), "head")
+
+
+def test_an_interrupted_build_is_repaired() -> None:
+    with cloned_database():
+        command.downgrade(_alembic_config(), "b7c4e9d2a618")
+        with connect() as conn:
+            conn.execute("CREATE INDEX business_pattern_geography_idx ON fact.business_pattern (geography_id)")
+            conn.execute("UPDATE pg_index SET indisvalid = false WHERE indexrelid = 'fact.business_pattern_geography_idx'::regclass")
+            conn.commit()
+        command.upgrade(_alembic_config(), "head")
+        assert _present("fact.business_pattern_geography_idx") == [True]

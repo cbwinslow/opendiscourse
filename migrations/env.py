@@ -49,7 +49,6 @@ def include_object(object_: object, name: str | None, type_: str, reflected: boo
         "organization_identifier_org_id_idx",
         "organization_identifier_external_id_idx",
         "bill_action_bill_id_idx",
-        "roll_call_bill_id_idx",
     }:
         return False
     # Year partitions of a modeled partitioned table (fact.acs_table_row_2024 ...)

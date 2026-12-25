@@ -621,6 +621,7 @@ core_bill_document = Table(
     Column("bill_id", PostgreSQLUUID(as_uuid=True), ForeignKey("core.bill.bill_id"), primary_key=True),
     Column("document_id", PostgreSQLUUID(as_uuid=True), ForeignKey("core.document.document_id"), primary_key=True),
     Column("relation", Text, primary_key=True, server_default=text("'text'")),
+    Index("bill_document_document_idx", "document_id"),
     schema="core",
 )
 
@@ -1816,6 +1817,7 @@ fact_business_pattern = Table(
     Column("loaded_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
     UniqueConstraint("source_artifact_id", "source_member", "source_ordinal"),
     Index("business_pattern_lookup_idx", "release_year", "geography_id", "naics"),
+    Index("business_pattern_geography_idx", "geography_id"),
     schema="fact",
 )
 
@@ -2064,6 +2066,7 @@ fact_lodes_district_measure = Table(
     ),
     Column("loaded_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
     CheckConstraint("side IN ('workplace', 'residence')", name="lodes_measure_side_check"),
+    Index("lodes_district_measure_geography_idx", "geography_id"),
     schema="fact",
 )
 
@@ -2092,6 +2095,8 @@ fact_lodes_district_flow = Table(
         nullable=False,
     ),
     Column("loaded_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
+    Index("lodes_district_flow_home_idx", "home_geography_id"),
+    Index("lodes_district_flow_work_idx", "work_geography_id"),
     schema="fact",
 )
 
