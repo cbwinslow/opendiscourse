@@ -243,10 +243,10 @@ class AreaTablesConnector(BaseConnector):
         """Refuse to start without room for the rows, one uncompressed group and the free-space floor."""
         with connect() as conn:
             packed = is_compressed(conn, VALUES) or available(conn)
-        package = self._path("data")
+        size = sum(archive.stat().st_size for archive in self._archives())
         # Measured on 2022: 12.3 GB zipped is about 28 GB compressed and 159 GB as an ordinary table.
         preview = storage_preview(
-            [RemoteObject(self._kept["data"]["remote_url"], package.stat().st_size)],
+            [RemoteObject(self._kept["data"]["remote_url"], size)],
             stage_multiplier=1.0, database_multiplier=3.0 if packed else 14.0,
         )
         if not preview["approved"]:
@@ -255,6 +255,14 @@ class AreaTablesConnector(BaseConnector):
 
     def _path(self, part: str) -> Path:
         return Path(self._kept[part]["local_path"])
+
+    def _archives(self) -> list[Path]:
+        """The files with the numbers."""
+        return [self._path("data")]
+
+    def _second_artifact(self) -> str | None:
+        """The other file with numbers, in releases that have two."""
+        return None
 
     def _artifact(self, part: str) -> str:
         return str(self._kept[part]["artifact_id"])
@@ -293,7 +301,22 @@ class AreaTablesConnector(BaseConnector):
             raise DamagedFileError(f"the {self.year} package is empty or repeats a table")
         return [(table_key(self.year, n, self.window), table, member) for n, (table, member) in enumerate(found, 1)]
 
+    def _runtime(self) -> Path:
+        """Where working files go: not part of the kept files, and not backed up."""
+        runtime = Path(settings.data_root) / "runtime"
+        runtime.mkdir(parents=True, exist_ok=True)
+        return runtime
+
+    def _clean_up(self) -> None:
+        """Close and remove what reading the package needed."""
+
     def publish(self, ctx: ConnectorContext) -> ConnectorContext:
+        try:
+            return self._publish(ctx)
+        finally:
+            self._clean_up()
+
+    def _publish(self, ctx: ConnectorContext) -> ConnectorContext:
         run = self.start_run()
         tables, lines = self._tables(), self._descriptions()
         without_file = lines.keys() - {table for _, table, _ in tables}
@@ -301,9 +324,7 @@ class AreaTablesConnector(BaseConnector):
         if differing := ({table for _, table, _ in tables} - lines.keys()) | (without_file - known):
             raise DamagedFileError(f"tables without a file or without a description: {sorted(differing)[:10]}")
         rows = done = 0
-        runtime = Path(settings.data_root) / "runtime"  # not part of the kept files, and not backed up
-        runtime.mkdir(parents=True, exist_ok=True)
-        work = Path(tempfile.mkdtemp(prefix=f"areas-{self.year}-{self.window}-", dir=runtime))
+        work = Path(tempfile.mkdtemp(prefix=f"areas-{self.year}-{self.window}-", dir=self._runtime()))
         try:
             with connect() as conn:
                 if not conn.execute("SELECT pg_try_advisory_lock(hashtext('fact.acs_area_value')) AS got").fetchone()["got"]:  # type: ignore[index]
@@ -336,8 +357,8 @@ class AreaTablesConnector(BaseConnector):
     def _held(self, conn: Connection[Any]) -> set[str]:
         """Tables already loaded and proved from this very package."""
         return {row["table_id"] for row in conn.execute(
-            "SELECT table_id FROM fact.acs_area_table WHERE release_year = %s AND window_years = %s AND source_artifact_id = %s",
-            (self.year, self.window, self._artifact("data")))}
+            "SELECT table_id FROM fact.acs_area_table WHERE release_year = %s AND window_years = %s AND source_artifact_id = %s AND second_artifact_id IS NOT DISTINCT FROM %s::uuid",
+            (self.year, self.window, self._artifact("data"), self._second_artifact()))}
 
     def _load_areas(self, conn: Connection[Any], tables: list[tuple[int, str, Any]]) -> None:
         """Load the place list; a new list, a new package or ``reload`` clears the release, because place numbers may move."""
@@ -346,8 +367,10 @@ class AreaTablesConnector(BaseConnector):
             (table, str(row["id"])) for table in ("acs_area", "acs_area_table") for row in conn.execute(
                 f"SELECT DISTINCT source_artifact_id AS id FROM fact.{table} WHERE release_year = %s AND window_years = %s", release)
         }
+        current |= {("second", str(row["id"])) for row in conn.execute(
+            "SELECT DISTINCT second_artifact_id AS id FROM fact.acs_area_table WHERE release_year = %s AND window_years = %s", release)}
         places = ("acs_area", self._artifact("places"))
-        if not self.reload and places in current and current <= {places, ("acs_area_table", self._artifact("data"))}:
+        if not self.reload and places in current and current <= {places, ("acs_area_table", self._artifact("data")), ("second", str(self._second_artifact()))}:
             return
         for low in sorted({VALUES.span(key)[0] for key, _, _ in tables} | {VALUES.span(row["table_key"])[0] for row in conn.execute(
                 "SELECT table_key FROM fact.acs_area_table WHERE release_year = %s AND window_years = %s", release)}):
@@ -412,9 +435,9 @@ class AreaTablesConnector(BaseConnector):
             raise DamagedFileError(f"{item.table_id}: the description names other numbers than the file")
         conn.execute(
             "INSERT INTO fact.acs_area_table (table_key, release_year, window_years, table_id, title, universe, source_member, field_count, "
-            "has_margins, area_count, source_artifact_id, subject) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            "has_margins, area_count, source_artifact_id, second_artifact_id, subject) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
             (item.key, self.year, self.window, item.table_id, lines[0][5], lines[0][6] or None, item.member.name, len(places),
-             bool(item.header.margins), item.published[0], self._artifact("data"),
+             bool(item.header.margins), item.published[0], self._artifact("data"), self._second_artifact(),
              getattr(item.member, "subject", None) or None),
         )
         with conn.cursor() as cur:

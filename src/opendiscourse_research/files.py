@@ -10,6 +10,7 @@ import csv
 import gzip
 import io
 import shutil
+import tarfile
 import zipfile
 import zlib
 from collections.abc import Callable, Iterator, Sequence
@@ -101,21 +102,147 @@ def members(path: Path, wanted: Callable[[str], bool] | str | tuple[str, ...] = 
     return [Member(path, item.filename, item.file_size) for item in entries if keep(item.filename)]
 
 
-def combine(parts: Sequence[Member], target: Path) -> Path:
-    """Write several members of one archive after each other, opening the archive once; each ends with a line break."""
-    if len({part.archive for part in parts}) != 1 or _kind(parts[0].archive) != "zip":
-        raise ValueError("combine needs members of one ZIP archive")
-    try:
-        with zipfile.ZipFile(parts[0].archive) as zipped, target.open("wb") as out:
-            for part in parts:
-                data = zipped.read(part.name)
-                out.write(data)
-                if data and not data.endswith(b"\n"):
-                    out.write(b"\n")
-    except (zipfile.BadZipFile, zlib.error, EOFError) as exc:
-        target.unlink(missing_ok=True)
-        raise DamagedFileError(f"{parts[0].archive.name}: {exc}") from exc
-    return target
+class _Window(io.RawIOBase):
+    """Part of a file as a file of its own: an archive kept uncompressed inside another one opens without unpacking it."""
+
+    def __init__(self, path: Path, start: int, size: int) -> None:
+        self._file, self._start, self._size, self._at = path.open("rb"), start, size, 0
+
+    def readable(self) -> bool:
+        return True
+
+    def seekable(self) -> bool:
+        return True
+
+    def tell(self) -> int:
+        return self._at
+
+    def seek(self, offset: int, whence: int = io.SEEK_SET) -> int:
+        self._at = offset + {io.SEEK_SET: 0, io.SEEK_CUR: self._at, io.SEEK_END: self._size}[whence]
+        return self._at
+
+    def readinto(self, buffer: Any) -> int:
+        self._file.seek(self._start + self._at)
+        data = self._file.read(max(0, min(len(buffer), self._size - self._at)))
+        buffer[: len(data)] = data
+        self._at += len(data)
+        return len(data)
+
+    def close(self) -> None:
+        self._file.close()
+        super().close()
+
+
+class Package:
+    """The files of one or more archives as one flat set, however they are packed.
+
+    Takes ZIP, tar and tar.gz, and ZIP files inside a ZIP or tar. Files are known by their last name; the same name in two
+    archives means two pieces, in the order of the archives. Only what cannot be read in place goes to ``work``: a tar.gz is
+    packed again as a ZIP, and an inner ZIP that was compressed a second time is taken out.
+    """
+
+    def __init__(self, archives: Sequence[Path], work: Path) -> None:
+        self._work = work
+        self._open: list[zipfile.ZipFile] = []
+        self._pieces: dict[str, list[tuple[zipfile.ZipFile, zipfile.ZipInfo]]] = {}
+        try:
+            for number, archive in enumerate(archives):
+                self._add(archive, number)
+        except (zipfile.BadZipFile, tarfile.TarError, zlib.error, EOFError) as exc:
+            self.close()
+            raise DamagedFileError(f"{archive.name}: {exc}") from exc
+        except BaseException:
+            self.close()
+            raise
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._pieces)
+
+    def close(self) -> None:
+        """Close every archive; the working files belong to the caller's folder."""
+        for one in self._open:
+            one.close()
+            if isinstance(one.fp, io.IOBase):
+                one.fp.close()
+
+    def count(self, name: str) -> int:
+        """In how many places the package holds a file of this name."""
+        return len(self._pieces.get(name, ()))
+
+    def pieces(self, name: str) -> list[bytes]:
+        """The content of every file with this name; ZIP checksums are verified."""
+        try:
+            return [zipped.read(entry) for zipped, entry in self._pieces[name]]
+        except (zipfile.BadZipFile, zlib.error, EOFError) as exc:
+            raise DamagedFileError(f"{name}: {exc}") from exc
+
+    def combine(self, names: Sequence[str], target: Path) -> Path:
+        """Write files after each other, each ending with a line break."""
+        with target.open("wb") as out:
+            for name in names:
+                for data in self.pieces(name):
+                    out.write(data)
+                    if data and not data.endswith(b"\n"):
+                        out.write(b"\n")
+        return target
+
+    def _add(self, archive: Path, number: int) -> None:
+        with archive.open("rb") as raw:
+            head = raw.read(262)
+        if head[257:262] == b"ustar":  # before asking for a ZIP: a tar that ends with one looks like a ZIP from behind
+            end = 0
+            with tarfile.open(archive, "r:") as tar:
+                for item in tar:
+                    if item.isfile():
+                        if not item.name.lower().endswith(".zip"):
+                            raise DamagedFileError(f"{archive.name}: a plain tar of {item.name} is not supported")
+                        self._zip(_Window(archive, item.offset_data, item.size), archive.name)
+                        end = item.offset_data + item.size
+            if archive.stat().st_size < -(-end // 512) * 512 + 1024:  # a complete tar ends with two empty blocks
+                raise DamagedFileError(f"{archive.name}: the end of the archive is missing")
+        elif head[:2] == b"\x1f\x8b":
+            self._zip(self._repack(archive, number), archive.name)
+        else:
+            self._zip(archive, archive.name)
+
+    def _zip(self, source: Any, label: str) -> None:
+        zipped = zipfile.ZipFile(io.BufferedReader(source, 1 << 16) if isinstance(source, _Window) else source)
+        self._open.append(zipped)
+        if any(item.header_offset < 0 for item in zipped.infolist()) or min((item.header_offset for item in zipped.infolist()), default=0) != 0:
+            raise DamagedFileError(f"{label}: only the end of an archive, or one inside a file that was cut short")
+        for item in zipped.infolist():
+            if item.is_dir():
+                continue
+            name = PurePosixPath(item.filename.replace("\\", "/")).name
+            if not name.lower().endswith(".zip"):
+                self._pieces.setdefault(name, []).append((zipped, item))
+            elif isinstance(source, Path) and item.compress_type == zipfile.ZIP_STORED:
+                with source.open("rb") as raw:  # the local header repeats the name and may carry other extra fields
+                    raw.seek(item.header_offset + 26)
+                    lengths = raw.read(4)
+                start = item.header_offset + 30 + int.from_bytes(lengths[:2], "little") + int.from_bytes(lengths[2:], "little")
+                self._zip(_Window(source, start, item.file_size), f"{label}/{name}")
+            else:
+                inner = self._work / f"inner-{len(self._open)}.zip"
+                with zipped.open(item) as raw_member, inner.open("wb") as out:
+                    shutil.copyfileobj(raw_member, out, 1 << 20)
+                self._zip(inner, f"{label}/{name}")
+
+    def _repack(self, archive: Path, number: int) -> Path:
+        """A tar.gz can only be read from front to back, so its files go into a quickly packed ZIP.
+
+        The gzip layer is opened here and read to its very end: ``tarfile`` alone takes a file that was cut short for a complete one.
+        """
+        target = self._work / f"repacked-{number}.zip"
+        with gzip.open(archive, "rb") as raw, zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as out:
+            with tarfile.open(fileobj=raw, mode="r|") as tar:
+                for item in tar:
+                    if item.isfile() and (content := tar.extractfile(item)) is not None:
+                        with content, out.open(PurePosixPath(item.name).name, "w", force_zip64=True) as member:
+                            shutil.copyfileobj(content, member, 1 << 20)
+            while raw.read(1 << 20):  # the checksum stands at the end
+                pass
+        return target
 
 
 def csv_header(member: Member, *, encoding: str = "utf-8-sig", delimiter: str = ",") -> list[str]:

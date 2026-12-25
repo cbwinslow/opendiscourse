@@ -7,6 +7,8 @@ ordinary table that ``repositories.compression`` turns into a compressed one whe
 
 from __future__ import annotations
 
+from typing import Any
+
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
@@ -49,8 +51,8 @@ _OLDER_COMMENTS = {
 }
 
 
-def _artifact(name: str = "source_artifact_id") -> Column:
-    return Column(name, PostgreSQLUUID(as_uuid=True), ForeignKey("ingest.artifact.artifact_id"), nullable=False)
+def _artifact(name: str = "source_artifact_id", **options: Any) -> Column:
+    return Column(name, PostgreSQLUUID(as_uuid=True), ForeignKey("ingest.artifact.artifact_id"), **{"nullable": False, **options})
 
 
 #: One place in one release. ``area_no`` is its line in the publisher's list, so it means nothing outside its release.
@@ -84,6 +86,7 @@ fact_acs_area_table = Table(
     Column("has_margins", Boolean, nullable=False),
     Column("area_count", Integer, nullable=False),
     _artifact(),
+    _artifact("second_artifact_id", nullable=True, comment="The archive with tracts and block groups, in five-year releases before 2021"),
     Column("loaded_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
     UniqueConstraint("release_year", "window_years", "table_id", name="acs_area_table_table_id_key"),
     CheckConstraint("window_years IN (1, 5)", name="acs_area_table_window_check"),

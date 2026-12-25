@@ -1,4 +1,4 @@
-"""Every ACS table for every published area, from the older sequence files (one-year releases 2009-2019).
+"""Every ACS table for every published area, from the older sequence files (one-year releases 2009-2019, five-year 2009-2020).
 
 Until 2019 the publisher cut each release into about 180 sequences. A sequence holds several tables side by side, in one
 file of estimates (``e``) and one of margins (``m``) per state; a row names its place by state and record number, which only
@@ -15,6 +15,9 @@ The result goes into the same tables as the later releases, with the same proof 
   earlier one is not read again, and any other place that occurs twice stops the load.
 - From 2010 on every file has a line for every listed place, empty or not, so a file that was cut short stops the load. The
   files of 2009 leave out places without figures; there a missing line cannot be told from an unpublished table.
+- A five-year release comes in two archives, one for census tracts and block groups and one for all other places. Each has its
+  own lines under the same file names, so together they have one line per place. From 2010 on the place lists come in a file of
+  their own; where the archives repeat them, the copies must be the same.
 """
 
 from __future__ import annotations
@@ -22,6 +25,8 @@ from __future__ import annotations
 import csv
 import io
 import re
+import shutil
+import tempfile
 from collections import defaultdict
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -33,12 +38,14 @@ from typing import Any
 import duckdb
 from psycopg import Connection
 
-from ..files import DamagedFileError, Member, combine, members
+from ..files import DamagedFileError, Package
 from ..models.acs_area import AREA_COLUMNS, OLDER_COLUMNS
 from ..spans import traced
 from .acs_areas import AreaTablesConnector, Header, Loaded, pg_array, table_key
 
-YEARS = {1: range(2009, 2020)}
+YEARS = {1: range(2009, 2020), 5: range(2009, 2021)}
+_TRACTS = {2009: "zip", 2010: "zip", **dict.fromkeys(range(2011, 2017), "tar.gz"), 2017: "tar"}
+_STATES = 53  # the nation, 50 states, DC and Puerto Rico
 #: Tables that the 2009 list places in Puerto Rico's own sequences, although the files and the publisher's templates leave them out.
 LISTED_ONLY = {(2009, 1): frozenset({("C05001", 169), ("C07202", 175), ("C07203", 175)})}
 _NUMBERS = re.compile(r"([em])(\d{4})([15])([a-z]{2})(\d{4})000\.txt$")
@@ -47,7 +54,7 @@ _CELL_BYTES = b"0123456789.-,"
 _BATCH = 2_000
 #: The place list, field by field, with the width of each in the fixed-width edition. ``blank`` fields must stay empty.
 _LAYOUT = """
-    fileid:6 stusab:2 sumlevel:3 component:2 logrecno:7 us:1 region:1 division:1 blank:2 state:2 county:3 cousub:5 place:5 tract:6 blkgrp:1
+    fileid:6 stusab:2 sumlevel:3 component:2 logrecno:7 us:1 region:1 division:1 statece:2 state:2 county:3 cousub:5 place:5 tract:6 blkgrp:1
     concit:5 aianhh:4 aianhhfp:5 aihhtli:1 aitsce:3 aits:5 anrc:5 cbsa:5 csa:3 metdiv:5 macc:1 memi:1 necta:5 cnecta:3 nectadiv:5 ua:5 blank:5
     cdcurr:2 sldu:3 sldl:3 blank:6 blank:3 zcta5:5 submcd:5 sdelm:5 sdsec:5 sduni:5 ur:1 pci:1 blank:6 blank:5 puma5:5 blank:5 geo_id:40 name:1000
     bttr:6 btbg:1 blank:44"""
@@ -57,7 +64,7 @@ _RENAMED = {"aitsce": "aits", "aits": "aitsfp"}
 
 
 _LIST_HEADS = (["File ID", "Table ID", "Sequence Number", "Line Number", "Start Position"],
-               ["fileid", "Table ID", "seq", "Line Number Decimal M Lines", "position"])  # 2011
+               ["fileid", "Table ID", "seq", "Line Number Decimal M Lines", "position"])  # 2011, and five-year 2012
 
 
 @dataclass(frozen=True)
@@ -157,16 +164,18 @@ def table_list(data: bytes, listed_only: frozenset[tuple[str, int]] = frozenset(
     return tables
 
 
-def place_rows(archive: Path) -> Iterator[dict[str, str]]:
+def place_rows(package: Package) -> Iterator[dict[str, str]]:
     """Every place of the release; the comma edition where there is one, else the fixed-width one."""
-    found = {match[4] + match[3]: member for member in members(archive) if (match := _PLACES.search(member.name))}
+    found = {match[4] + match[3]: name for name in package if (match := _PLACES.fullmatch(name))}
     states = sorted({key[3:] for key in found})
-    if len(states) != 53:  # the nation, 50 states, DC and Puerto Rico
-        raise DamagedFileError(f"{archive.name}: place lists of {len(states)} instead of 53 states")
+    if len(states) != _STATES:
+        raise DamagedFileError(f"place lists of {len(states)} instead of {_STATES} states")
     for state in states:
         comma = found.get("csv" + state)
-        with (comma or found["txt" + state]).open() as source:
-            text = _text(source.read())
+        copies = package.pieces(comma or found["txt" + state])
+        if any(copy != copies[0] for copy in copies):
+            raise DamagedFileError(f"the archives hold different place lists of {state}")
+        text = _text(copies[0])
         if comma:
             rows: Iterator[list[str]] = csv.reader(io.StringIO(text))
         else:
@@ -175,9 +184,11 @@ def place_rows(archive: Path) -> Iterator[dict[str, str]]:
             if len(cells) != len(PLACE_LAYOUT):
                 raise DamagedFileError(f"place list of {state}, line {number}: {len(cells)} fields for {len(PLACE_LAYOUT)}")
             row = {_RENAMED.get(name, name): cell.strip() for (name, _), cell in zip(PLACE_LAYOUT, cells, strict=True) if name != "blank"}
+            # The Census Bureau's own state code. Only 2020 fills it, for legislative and tribal areas, and there it repeats the state.
+            other_state = row.pop("statece") not in ("", row["state"])
             head = row["sumlevel"] + row["component"] + "US"
             unnamed = [cell for (name, _), cell in zip(PLACE_LAYOUT, cells, strict=True) if name == "blank" and cell.strip()]
-            if unnamed or row["stusab"].lower() != state or not row["geo_id"].startswith(head) or not re.fullmatch(r"\d{7}", row["logrecno"]):
+            if unnamed or other_state or row["stusab"].lower() != state or not row["geo_id"].startswith(head) or not re.fullmatch(r"\d{7}", row["logrecno"]):
                 raise DamagedFileError(f"place list of {state}, line {number}: unexpected content {cells[:5]} {row['geo_id']} {unnamed}")
             row["published_geo_id"] = row["geo_id"]
             row["geo_id"] = f"{row['sumlevel']}00{row['component']}US{row['geo_id'].removeprefix(head)}"
@@ -272,12 +283,35 @@ class SequenceTablesConnector(AreaTablesConnector):
     """Load one older release; everything but the reading of the files is inherited."""
 
     years = YEARS
+    _package_folder: Path | None = None
 
     def _wanted(self) -> dict[str, str]:
+        listed = "Sequence_Number_and_Table_Number_Lookup.txt" if self.year < 2013 else f"ACS_{self.window}yr_Seq_Table_Number_Lookup.txt"
+        if self.window == 5:
+            end = _TRACTS.get(self.year, "zip")
+            return {"data": f"All_Geographies_Not_Tracts_Block_Groups.{end}", "tracts": f"Tracts_Block_Groups_Only.{end}", "descriptions": listed,
+                    "places": f"All_Geographies_Not_Tracts_Block_Groups.{end}" if self.year == 2009 else f"{self.year}_ACS_Geography_Files.zip"}
         archive = "20091YRSF.zip" if self.year == 2009 else "All_Geographies.zip"
-        names = {2009: "merge_5_6.txt", 2010: "Sequence_Number_and_Table_Number_Lookup.txt", 2011: "Sequence_Number_and_Table_Number_Lookup.txt",
-                 2012: "Sequence_Number_and_Table_Number_Lookup.txt"}
-        return {"data": archive, "places": archive, "descriptions": names.get(self.year, "ACS_1yr_Seq_Table_Number_Lookup.txt")}
+        return {"data": archive, "places": archive, "descriptions": "merge_5_6.txt" if self.year == 2009 else listed}
+
+    def _archives(self) -> list[Path]:
+        return [self._path(part) for part in ("data", "tracts") if part in self._kept]
+
+    @cached_property
+    def _package(self) -> Package:
+        folder = Path(tempfile.mkdtemp(prefix=f"package-{self.year}-{self.window}-", dir=self._runtime()))
+        self._package_folder = folder
+        return Package([*dict.fromkeys((*self._archives(), self._path("places")))], folder)
+
+    def _second_artifact(self) -> str | None:
+        return self._artifact("tracts") if "tracts" in self._kept else None
+
+    def _clean_up(self) -> None:
+        if "_package" in self.__dict__:
+            self._package.close()
+            del self.__dict__["_package"]
+        if self._package_folder:
+            shutil.rmtree(self._package_folder, ignore_errors=True)
 
     @cached_property
     def _list(self) -> dict[str, SequenceTable]:
@@ -287,22 +321,23 @@ class SequenceTablesConnector(AreaTablesConnector):
         return listed
 
     @cached_property
-    def _files(self) -> dict[tuple[str, int], list[Member]]:
+    def _files(self) -> dict[tuple[str, int], list[str]]:
         """The state files of each sequence, estimates and margins apart."""
-        found: dict[tuple[str, int], list[Member]] = defaultdict(list)
-        states: dict[tuple[str, int], set[str]] = defaultdict(set)
-        for member in members(self._path("data")):
-            if match := _NUMBERS.search(member.name):
-                if (int(match[2]), int(match[3])) != (self.year, self.window) or match[4] in states[match[1], int(match[5])]:
-                    raise DamagedFileError(f"unexpected or repeated file {member.name}")
-                found[match[1], int(match[5])].append(member)
-                states[match[1], int(match[5])].add(match[4])
-            elif not _PLACES.search(member.name):
-                raise DamagedFileError(f"unexpected file {member.name} in the {self.year} package")
+        found: dict[tuple[str, int], list[str]] = defaultdict(list)
+        for name in self._package:
+            if match := _NUMBERS.fullmatch(name):
+                if (int(match[2]), int(match[3])) != (self.year, self.window):
+                    raise DamagedFileError(f"unexpected file {name}")
+                found[match[1], int(match[5])].append(name)
+            elif not _PLACES.fullmatch(name) and not name.endswith(".xlsx"):  # the place lists again, as workbooks
+                raise DamagedFileError(f"unexpected file {name} in the {self.year} package")
         wanted = {(kind, part.sequence) for table in self._list.values() for parts in table.editions for part in parts for kind in "em"}
-        if wanted != found.keys() or any(len(one) != 53 for one in states.values()):
+        if wanted != found.keys() or any(len(names) != _STATES for names in found.values()):
             raise DamagedFileError(f"the {self.year} package and its table list name different sequences, or states are missing")
-        return found
+        if uneven := [name for names in found.values() for name in names if self._package.count(name) != len(self._archives())]:
+            raise DamagedFileError(f"files that are repeated or missing in one of the archives: {uneven[:5]}")
+        # By state: rows are paired by position, and the archives of 2010 hold estimates and margins in different orders.
+        return {key: sorted(names) for key, names in found.items()}
 
     def _tables(self) -> list[tuple[int, str, Any]]:
         assert self._files
@@ -312,7 +347,7 @@ class SequenceTablesConnector(AreaTablesConnector):
         return {table: one.lines for table, one in self._list.items()}
 
     def _places(self) -> Iterator[list[str]]:
-        for row in place_rows(self._path("places")):
+        for row in place_rows(self._package):
             yield [row.get(name, "") for name in (*AREA_COLUMNS, *OLDER_COLUMNS)]
 
     def _place_keys(self, conn: Connection[Any]) -> dict[bytes, int]:
@@ -323,7 +358,7 @@ class SequenceTablesConnector(AreaTablesConnector):
         """All states of one sequence in one file; kept until the next group, because its tables share sequences."""
         path = work / f"{kind}{sequence:04d}.txt"
         if not path.exists():
-            combine(self._files[kind, sequence], path)
+            self._package.combine(self._files[kind, sequence], path)
         return path
 
     def _start_group(self, work: Path) -> None:
@@ -332,7 +367,7 @@ class SequenceTablesConnector(AreaTablesConnector):
         places = work / "places.txt"
         if not places.exists():
             with places.open("w", encoding="utf-8", newline="\n") as out:
-                out.writelines(f"{row['stusab'].lower()}|{row['logrecno']}|{row['geo_id']}\n" for row in place_rows(self._path("places")))
+                out.writelines(f"{row['stusab'].lower()}|{row['logrecno']}|{row['geo_id']}\n" for row in place_rows(self._package))
 
     @traced()
     def _copy(self, conn: Connection[Any], key: int, table: str, member: Any, areas: dict[bytes, int], work: Path) -> Loaded:

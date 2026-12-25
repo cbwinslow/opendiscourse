@@ -3,7 +3,10 @@
 
 from __future__ import annotations
 
+import io
+import random
 import shutil
+import tarfile
 import zipfile
 from collections.abc import Iterator
 from hashlib import sha256
@@ -20,7 +23,8 @@ from test_acs_areas import (
 )
 
 from opendiscourse_research.artifact_storage import retained_path
-from opendiscourse_research.files import DamagedFileError, combine, members
+from opendiscourse_research.config import settings
+from opendiscourse_research.files import DamagedFileError, Package
 from opendiscourse_research.ingestion import acs_areas as aa
 from opendiscourse_research.ingestion import acs_sequences as sq
 from opendiscourse_research.ingestion.connector import run_connector
@@ -127,23 +131,66 @@ def test_the_list_of_2011_has_other_headings() -> None:
 
 def test_which_reader_takes_which_release() -> None:
     assert type(aa.connector_for(2019, 1)) is sq.SequenceTablesConnector and type(aa.connector_for(2021, 1)) is aa.AreaTablesConnector
-    assert type(aa.connector_for(2022)) is aa.AreaTablesConnector
-    for year, window in ((2020, 1), (2020, 5), (2008, 1)):
+    assert type(aa.connector_for(2022)) is aa.AreaTablesConnector and type(aa.connector_for(2020)) is sq.SequenceTablesConnector
+    for year, window in ((2020, 1), (2008, 5), (2008, 1)):
         with pytest.raises(ValueError, match="this reader covers"):
             aa.connector_for(year, window)
 
 
-def test_combine_joins_members_and_adds_a_missing_line_break(tmp_path: Path) -> None:
-    with zipfile.ZipFile(tmp_path / "a.zip", "w") as out:
-        for name, text in (("1", "a\n"), ("2", ""), ("3", "b"), ("4", "c\n")):
-            out.writestr(name, text)
-    assert combine(members(tmp_path / "a.zip"), tmp_path / "all").read_bytes() == b"a\nb\nc\n"
+def _zip(files: dict[str, bytes], *, how: int = zipfile.ZIP_DEFLATED) -> bytes:
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", how) as zipped:
+        for name, data in files.items():
+            zipped.writestr(name, data)
+    return out.getvalue()
+
+
+def _tar(files: dict[str, bytes], mode: str) -> bytes:
+    out = io.BytesIO()
+    with tarfile.open(fileobj=out, mode=mode) as tar:
+        for name, data in files.items():
+            item = tarfile.TarInfo(name)
+            item.size = len(data)
+            tar.addfile(item, io.BytesIO(data))
+    return out.getvalue()
+
+
+def _packed(files: dict[str, bytes], how: str) -> bytes:
+    """The same files the way the publisher packed them in one year or another; states sit in archives of their own."""
+    if how == "zip":
+        return _zip(files)
+    if how == "tar.gz":  # in no order, as in 2010
+        return _tar({f"group1/{name}": files[name] for name in sorted(files, key=lambda name: sha256(name.encode()).hexdigest())}, "w:gz")
+    half = len(files) // 2
+    states = {f"{n}.zip": _zip(dict(part)) for n, part in enumerate((list(files.items())[:half], list(files.items())[half:]))}
+    return _tar(states, "w") if how == "tar" else _zip(states, how=zipfile.ZIP_STORED if how == "stored" else zipfile.ZIP_DEFLATED)
+
+
+@pytest.mark.parametrize("how", ["zip", "tar.gz", "tar", "stored", "deflated"])
+def test_every_packaging_gives_the_same_files(tmp_path: Path, how: str) -> None:
+    files = {"1": b"a\n", "2": b"", "3": b"b", "4": b"c\n"}
+    for name, content in (("one", files), ("two", {"1": b"again\n"})):
+        (tmp_path / name).write_bytes(_packed(content, how))
+    package = Package([tmp_path / "one", tmp_path / "two"], tmp_path)
+    assert sorted(package) == ["1", "2", "3", "4"] and (package.count("1"), package.count("4"), package.count("x")) == (2, 1, 0)
+    assert package.combine(["1", "2", "3", "4"], tmp_path / "all").read_bytes() == b"a\nagain\nb\nc\n"
+    package.close()
+
+
+@pytest.mark.parametrize("how", ["zip", "tar.gz", "tar", "stored"])
+def test_a_damaged_package_is_refused(tmp_path: Path, how: str) -> None:
+    """Cut anywhere, also right after an inner archive, where what is left still opens as a ZIP."""
+    whole = _packed({str(n): random.Random(n).randbytes(5000) for n in range(40)}, how)
+    for share in (0.2, 0.5, 0.7, 0.9):
+        (tmp_path / "short").write_bytes(whole[: int(len(whole) * share)])
+        with pytest.raises(DamagedFileError):
+            Package([tmp_path / "short"], tmp_path)
 
 
 @pytest.fixture
 def small_list(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """The made-up list leaves C05001 out of the files, as the real one of 2009 does for Puerto Rico."""
-    monkeypatch.setattr(sq, "LISTED_ONLY", {(year, 1): ABSENT for year in (2009, 2013)})
+    monkeypatch.setattr(sq, "LISTED_ONLY", {(year, 1): ABSENT for year in (2009, 2013)} | {(year, 5): ABSENT for year in range(2009, 2021)})
     yield
 
 
@@ -235,5 +282,94 @@ def test_a_file_that_was_cut_short_stops_the_load(database: bool, small_list: No
 
 
 def test_every_place_field_has_a_column() -> None:
-    fields = {sq._RENAMED.get(name, name) for name, _ in sq.PLACE_LAYOUT} - {"blank"}
+    fields = {sq._RENAMED.get(name, name) for name, _ in sq.PLACE_LAYOUT} - {"blank", "statece"}
     assert fields <= {*sq.AREA_COLUMNS, *sq.OLDER_COLUMNS}
+
+
+@pytest.mark.parametrize(("code", "fine"), [("02", True), ("", True), ("03", False)])
+def test_the_second_state_code_of_2020_has_to_repeat_the_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: str, fine: bool) -> None:
+    monkeypatch.setattr(sq, "_STATES", 1)
+    cells = _place("ak", "0000001", True).split(",")
+    cells[[name for name, _ in sq.PLACE_LAYOUT].index("statece")] = code
+    with zipfile.ZipFile(tmp_path / "places.zip", "w") as out:
+        out.writestr("g20205ak.csv", ",".join(cells) + "\n")
+    package = Package([tmp_path / "places.zip"], tmp_path)
+    if fine:
+        [row] = sq.place_rows(package)
+        assert row["state"] == "02" and "statece" not in row
+    else:
+        with pytest.raises(DamagedFileError, match="unexpected content"):
+            list(sq.place_rows(package))
+    package.close()
+
+
+def _five_year(folder: Path, year: int, how: str, *, tracts: set[str] = frozenset({"ak"}), other_places: bool = False) -> None:  # type: ignore[assignment]
+    """The one-year numbers as a five-year release: the places of some states stand in the second archive."""
+    folder.mkdir(exist_ok=True)
+    main: dict[str, bytes] = {}
+    second: dict[str, bytes] = {}
+    lists: dict[str, bytes] = {}
+    for state in STATES:
+        rows = [key for key in PLACES if key[0] == state]
+        for comma in (False, True) if year > 2009 else (False,):
+            lists[f"g{year}5{state}.{'csv' if comma else 'txt'}"] = "".join(_place(*key, comma) + "\n" for key in rows).encode("cp1252")
+        for at in range(3):
+            for kind in (0, 1):
+                lines = []
+                for key in rows:
+                    width = max(one[at][kind].count(",") for one in NUMBERS.values() if one[at])  # type: ignore[index]
+                    if NUMBERS[key][at] or year > 2009:
+                        lines.append(f"ACSSF,{year}{'em'[kind]}5,{state},000,{at + 1:04d},{key[1]},{NUMBERS[key][at][kind] if NUMBERS[key][at] else ',' * width}\n")  # type: ignore[index]
+                name, text = f"{'em'[kind]}{year}5{state}{at + 1:04d}000.txt", "".join(lines).encode()
+                main[name], second[name] = (b"", text) if state in tracts else (text, b"")
+    wanted = sq.SequenceTablesConnector(year)._wanted()
+    if year == 2009:
+        main |= lists
+    else:
+        (folder / wanted["places"]).write_bytes(_zip({**lists, "ak.xlsx": b"not read"}))
+        if year > 2012:
+            main |= lists
+            second |= {**lists, "g20135us.csv": b"other\n"} if other_places else lists
+    (folder / wanted["data"]).write_bytes(_packed(main, how))
+    (folder / wanted["tracts"]).write_bytes(_packed(second, how))
+    text = LIST.replace("File ID,Table ID,Sequence Number,Line Number,Start Position", '"fileid","Table ID","seq","Line Number Decimal M Lines","position"') if year in (2011, 2012) else LIST
+    (folder / wanted["descriptions"]).write_text(text, encoding="cp1252")
+    for name in {*wanted.values()}:
+        digest = sha256((folder / name).read_bytes()).hexdigest()
+        kept = retained_path(folder / name, digest)
+        shutil.copy(folder / name, kept)
+        register_artifact("census.acs_5_bulk", f"https://www2.census.gov/programs-surveys/acs/summary_file/{year}/{name}", str(kept), f"acs5_areas:{year}:/{year}/{name}",
+                          status="downloaded", checksum_sha256=digest, bytes_downloaded=kept.stat().st_size)
+
+
+@pytest.mark.db
+@pytest.mark.parametrize(("year", "how"), [(2009, "deflated"), (2011, "tar.gz"), (2017, "tar"), (2020, "stored")])
+def test_a_five_year_release_joins_its_two_archives(database: bool, small_list: None, tmp_path: Path, year: int, how: str) -> None:
+    _five_year(tmp_path / "in", year, how)
+    connector = aa.connector_for(year)
+    run_connector(connector)
+    assert (connector.result["tables_loaded"], connector.result["rows_loaded"], connector.result["areas"]) == (4, 12, 4)
+    assert _rows("SELECT geo_id, estimates FROM fact.acs_area_row WHERE table_id = 'B05002' ORDER BY 1") == [
+        ("0100000US", [307006556]), ("0400000US02", [698473]), ("0400000US72", [3967288])]
+    assert _rows("SELECT count(DISTINCT source_artifact_id) AS a, count(DISTINCT second_artifact_id) AS b, bool_or(source_artifact_id = second_artifact_id) AS c FROM fact.acs_area_table") == [(1, 1, False)]
+    assert not [path for path in (Path(settings.data_root) / "runtime").iterdir()]  # nothing left behind
+    again = aa.connector_for(year)
+    run_connector(again)
+    assert again.result["tables_loaded"] == 0
+
+
+@pytest.mark.db
+def test_a_new_second_archive_loads_the_release_again(database: bool, small_list: None, tmp_path: Path) -> None:
+    _five_year(tmp_path / "in", 2020, "stored")
+    run_connector(aa.connector_for(2020))
+    _five_year(tmp_path / "in", 2020, "zip")  # packed differently, so another file
+    again = aa.connector_for(2020)
+    run_connector(again)
+    assert (again.result["tables_loaded"], _rows("SELECT count(*) FROM fact.acs_area_table")) == (4, [(4,)])
+
+
+@pytest.mark.db
+def test_archives_with_different_place_lists_stop_the_load(database: bool, small_list: None, tmp_path: Path) -> None:
+    _five_year(tmp_path / "in", 2013, "tar.gz", other_places=True)
+    with pytest.raises(DamagedFileError, match="different place lists of us"):
+        run_connector(aa.connector_for(2013))
