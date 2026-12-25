@@ -48,7 +48,7 @@ They wait for each other, for the nightly backup and for calm disks. They do not
 - [x] 21. Documentation: one index (`docs/README.md`), 27 finished handoffs, audits and older plans moved to `docs/archive/`, a front page without FRED and without a path of this server.
       *Tests now fail on a dead link, a document missing from the index, or a command that does not exist.*
 - [ ] 20. National series from the agencies that publish them, in place of FRED (question 2, option b, approved 2026-12-25). *[Plan written](superpowers/specs/2026-12-25-national-series-from-publishers.md): the national accounts and the Federal Reserve Board come first; both offer complete files without a key.*
-      *Step 1 of 5 built 2026-12-25: all 17,364 series of the national accounts and fixed assets (4.1 million values, 1901-2026). Four series held from FRED equal BEA's in 2,256 of 2,266 values; the other ten are months BEA has revised since. Load it on the live database when the disks are calm. Next: the Federal Reserve Board: its lasting files are found and counted (18 releases, 15.1 million values), see the plan; the loader is written and tried on the test server.* Next: Treasury.
+      *Step 1 of 5 built 2026-12-25: all 17,364 series of the national accounts and fixed assets (4.1 million values, 1901-2026). Four series held from FRED equal BEA's in 2,256 of 2,266 values; the other ten are months BEA has revised since. Load it on the live database when the disks are calm. Next: the Federal Reserve Board: its lasting files are found and counted (18 releases, 15.1 million values), see the plan; the loader is written and tried in full on the test server. Next: Treasury, designed and measured in [ADR 0014](adr/0014-treasury-tables-as-published.md), not built yet.*
 - [ ] 14. `core.geography` types the parts of states and counties as whole ones (8,106 rows). *Written on branch `feat/retire-old-dhc`: they get types of their own, and the older two-figure table goes once every figure of it is found in the complete tables. Merge after the 2020 load.*
 - [ ] 17. Precincts: load the 2020 block assignment files, so that blocks add up to voting districts as they already can for 2000 and 2010. *Not started. Worth it once we hold precinct election results; the known collections are not government sources, so that needs a yes.*
 - [x] 15. Every New York City bill: 200 of 11,622 were held. *Written and checked against the city's count; load it after the merge.*
@@ -57,6 +57,8 @@ They wait for each other, for the nightly backup and for calm disks. They do not
 
 | Decision | Why | Undo |
 |---|---|---|
+| One typed table for each table the Treasury publishes, about 190 in a schema of their own | Their columns differ, and one long table or JSON would lose types and meaning ([ADR 0014](adr/0014-treasury-tables-as-published.md)) | Nothing is built yet: change the ADR |
+| Take Federal Reserve series from the Board's own files, replaced one release at a time | Public domain, and nothing is reloaded that did not change | Drop the four tables; the files are kept |
 | Merge the donations code before the area load instead of after | The area load had not started, so the code cannot change under it | Revert the merge |
 | Remove `dlt` and `prefect` | No code used them, and they brought in the package with the critical warning | Revert #297 |
 | Do not store files that repeat others (wide finance tables, state population files) | Every value was compared first; the files are kept | Load them with their own reader |
