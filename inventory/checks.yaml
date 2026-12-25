@@ -578,7 +578,7 @@ checks:
       WITH state AS (SELECT state, pop100, hu100 FROM fact.decennial_area WHERE census_year = 2020 AND sumlev = '040' AND geocomp = '00'),
       loaded AS (SELECT DISTINCT right(product, 3)::int AS congress FROM fact.decennial_table WHERE product LIKE 'decennial_cd%'),
       district AS (
-        SELECT area_no % 10000000 / 1000000 + 113 AS congress, state, count(*) AS n, sum(pop100) AS people, sum(hu100) AS homes FROM fact.decennial_area
+        SELECT area_no % 10000000 / 1000000 + 113 AS congress, state, count(*) FILTER (WHERE geoid NOT LIKE '%ZZ') AS n, sum(pop100) AS people, sum(hu100) AS homes FROM fact.decennial_area
         WHERE census_year = 2020 AND sumlev = '500' AND geocomp = '00' AND area_no % 10000000 >= 5000000 GROUP BY 1, 2)
       SELECT l.congress || ' state ' || s.state AS item, coalesce(d.n, 0) || ' districts with ' || coalesce(d.people, 0) || ' people, state ' || s.pop100 AS detail
       FROM loaded l CROSS JOIN state s LEFT JOIN district d USING (congress, state) WHERE (d.people, d.homes) IS DISTINCT FROM (s.pop100, s.hu100)

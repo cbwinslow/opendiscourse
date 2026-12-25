@@ -59,6 +59,8 @@ districts_2020:          # the 2020 census printed again for the districts of th
   files: "https://www2.census.gov/programs-surveys/decennial/2020/data/<118th|119th>-congressional-district-summary-file/<State>/<st>2020.cd<18|19>.zip; one per state, DC and Puerto Rico, none for the nation"
   layout: the 44 parts and 249 tables of the DHC and its area list; only whole states appear in both, and they must be equal in every figure
   areas: congressional and state legislative districts and their parts by county (510, 612, 622), town, place, tract (511, 631, 636) and tribal area; no block groups or blocks
+  not_defined: Connecticut, Illinois and New Hampshire each list an area ZZ without a district and without people, so 440 areas stand for 435 districts, DC and Puerto Rico
+  size: 118th measured 2026-12-25 on a trial database; 564,822 areas, 135,065,298 rows, 4.7 GB, 82 minutes
   numbers: product decennial_cd118 or decennial_cd119; table numbers 100,000 or 200,000 higher and area numbers five or six million further on than the census
 layout_options:          # decided in docs/adr/0012-decennial-census-in-table-rows.md: the first one
   - one row per area and table with a list of numbers, compressed (as fact.acs_area_value does). Chosen; same queries as the survey tables, but blocks mean very many rows.

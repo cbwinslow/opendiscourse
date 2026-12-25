@@ -57,6 +57,9 @@ Each step writes `meta/STEP.log`. Steps wait while less space is free than their
       ordinary one in all 11,082 rows. With the fix 2020 passed too, and so did one-year 2008 (all 1,374 tables): the trial is complete. One-year 2019 is live since 18:39 UTC.*
 - [x] 23. What is loaded has to be findable without SQL. *National series ([pull request 328](https://github.com/cbwinslow/opendiscourse/pull/328)) and Census survey figures
       ([pull request 329](https://github.com/cbwinslow/opendiscourse/pull/329)): one command, API routes and AI tools each. Pages: item 24.*
+- [ ] 25. The 2020 census for the districts of the 118th and 119th Congress. *Written on `feat/census-new-districts`: the census reader takes the 104 extra files (about 2.5 GB for each Congress), and every figure of a state must equal the census itself.
+      The trial with all 52 files of the 118th passed: 135,065,298 rows, every value equal, 82 minutes, 4.7 GB. The same trial for the 119th is running (`~/workspace/od-trial-files/cd/trial-119.log`).
+      Live: `census-118` and `census-119` in the disk list, after `census-2020`. After that the detailed race and tribe files (DHC-A, DHC-B) and the 2020 redistricting file are next in line.*
 - [ ] 17. Precincts: load the 2020 block assignment files, so that blocks add up to voting districts as they already can for 2000 and 2010. *Not started. Worth it once we hold precinct election results; the known collections are not government sources, so that needs a yes.*
 - [x] 24. Pages in the web explorer for national series and Census figures: a chart, a table, CSV, and the publisher's files. *Clicked through in a browser on the live data, wide and phone size, light and dark.*
 - [x] 15. Every New York City bill: 200 of 11,622 were held. *Written and checked against the city's count; load it after the merge.*
@@ -65,6 +68,7 @@ Each step writes `meta/STEP.log`. Steps wait while less space is free than their
 
 | Decision | Why | Undo |
 |---|---|---|
+| The 2020 census for newer districts stands in the census tables, under its own product name and its own range of numbers | The tables are the same 249, so one function and one guide serve both; without a Congress every existing question keeps its answer | `load-decennial` again without them; downgrade migration `b6e2d9c4f173` removes them |
 | Charts in the explorer are drawn by 170 lines of our own, not a chart package | One line over time is all they need; a package would add far more than that to a bundle everyone downloads | Replace `LineChart.tsx` |
 | Five indexes for lookups by place or document, not one for each of the 143 foreign keys without | Every index costs space and slows loads; only these five serve a real, slow question | Downgrade migration `a9c3e6f1d742` |
 | The free-space floor is 300 GB, or 15% of a disk under 2 TB | A fixed 300 GB kept anyone with a smaller disk from loading; this server keeps its 300 GB | Set `FREE_SPACE_FLOOR_GB` |

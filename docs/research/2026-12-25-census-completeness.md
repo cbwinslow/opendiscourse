@@ -108,7 +108,7 @@ Held: Demographic and Housing Characteristics (54 files). Missing:
 |---|---|---|
 | Redistricting file (P.L. 94-171) | not known | 52 state folders and a national file |
 | Detailed DHC-A and DHC-B | 0.04 and 0.06 GB | known gap, confirmed |
-| 118th and 119th Congress files | not known | known gap, confirmed; 52 state folders each |
+| 118th and 119th Congress files | about 2.5 GB each, 5 GB loaded | reader written 2026-12-25 (`load-decennial --congress`); trial of the 118th passed; live load queued |
 | Island areas | not known | known gap, confirmed; 12 folders unverified |
 | Apportionment, response rates, supplementary tables, quality measures | under 0.1 GB in the folders read | |
 | Noisy measurement and privacy-protected microdata files | not known | research files about the privacy method |

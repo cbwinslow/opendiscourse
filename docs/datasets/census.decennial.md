@@ -16,7 +16,7 @@ block groups and single blocks. Use it for exact counts of people by age, sex, r
   `160` city or town, `500` congressional district, `860` ZIP area. The state (two digits) is optional; give it for blocks.
 - **Districts of today:** `decennial_numbers` takes a Congress as its last argument: `fact.decennial_numbers('P0010001', 2020, '500', NULL, 119)` counts the people of 2020 in the districts of the 119th Congress.
   118 and 119 are loaded with `research-db download-census decennial_cd119 --year 2020` and `research-db load-decennial --year 2020 --congress 119`, after the census itself. State senate (`610`) and state house (`620`)
-  districts are those of 2022 beside the 118th and those of 2024 beside the 119th.
+  districts are those of 2022 beside the 118th and those of 2024 beside the 119th. A district code `ZZ` means no district is defined there (water in Connecticut, Illinois and New Hampshire); no one lives in those.
 - **Which tracts and counties lie in a district, and how many of their people:** levels `511` (tract by congressional district), `510` (county), `631` and `636` (tract by state senate and house district) of the same
   call. These are counts of the census, not estimates by area, so they are the best weights for moving tract figures to a district.
 - **Read every table of one area:** `fact.decennial_profile('0500000US51059', 2020)`.
