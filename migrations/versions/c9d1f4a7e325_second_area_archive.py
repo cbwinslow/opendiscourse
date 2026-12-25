@@ -1,7 +1,7 @@
 """Record the second archive of a Census area release: five-year releases before 2021 keep tracts and block groups apart.
 
 Revision ID: c9d1f4a7e325
-Revises: b7c4e9d2a618
+Revises: a9c3e6f1d742
 """
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "c9d1f4a7e325"
-down_revision = "b7c4e9d2a618"
+down_revision = "a9c3e6f1d742"
 branch_labels = None
 depends_on = None
 
