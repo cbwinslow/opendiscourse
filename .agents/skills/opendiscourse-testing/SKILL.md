@@ -23,6 +23,9 @@ Use `uv run` / `just`. Bare `pytest` or `ruff` may miss the project environment.
   into a template database; each test module gets its own copy. Do not start
   a container per module. Do not pass `-n`: a template cannot be copied while
   another session is connected to it.
+- A test server that stays up between runs: `just test-db /large/disk/folder`, then run the `export` line it prints. It
+  keeps nothing safe in a crash. Give it a folder on a large disk: a test server on the system drive wrote more there in
+  a day (403 GB) than the live database (2026-12-25).
 - Full suite: `just check-full`. Never run `-m live` in ordinary CI.
 - App DSN default: `postgresql:///opendiscourse?port=5434`. Compose fallback
   port `5433`, database still `opendiscourse`.
