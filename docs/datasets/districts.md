@@ -7,6 +7,7 @@ Congressional and state legislative districts, their borders through time, and f
 | `core.geography`, `core.geography_boundary` | an area; its border in a given year | `load-boundaries`, `load-historical-districts` |
 | `core.division`, `core.division_boundary` | a political seat; the border it had in a Congress | same |
 | `core.geography_crosswalk` | how much of an old area lies in a new one | `load-district-crosswalk` |
+| the same, `metadata->>'family' = 'connecticut_regions'` | Connecticut's counties, tracts and block groups of 2020 and what they became in 2022 | `load-district-crosswalk` |
 | `fact.cvap_estimate` | citizens of voting age, by race and district, 2016-2024 | `load-cvap` |
 | `fact.cbp_district_estimate` | businesses, jobs and pay by industry, 2018-2023 | `load-cbp-districts` |
 | `fact.irs_soi_district_value` | one income tax figure, 2018-2023 | `load-irs-soi-districts` |

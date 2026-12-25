@@ -9,6 +9,11 @@ Stage 1 (`orchestration.py`, `docs/orchestration.md`) shows the 79 steps of `inv
 
 ||||||| parent of b380b6e (Let the build and any scheduler ask whether the machine is calm)
 
+||||||| parent of 4754df2 (Link Connecticut's old counties, tracts and block groups to its regions)
+
+**Connecticut's old and new areas are linked (2026-12-25).** `load-district-crosswalk` now also loads `connecticut_regions.py`: 19 county, 886 tract and 2,719 block group links, 2020 to 2022, from the
+Census file `acs22_cousub22_blkgrp20_st09.txt`. Check: `connecticut-linked`. Not on the live database yet: run the command once after the merge.
+
 **Heavy work waits for a calm machine (2026-12-25).** `calm.py` and `research-db server-calm [--wait]` replace the private rules of `meta/quiet.sh`; `build` asks before each load. Agreed with the session
 that brings in Dagster: this check only says whether to start now, while order and parallel limits belong to the scheduler.
 

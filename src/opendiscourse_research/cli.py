@@ -1880,7 +1880,7 @@ def load_acs_command(
 
 @app.command("load-district-crosswalk")
 def load_district_crosswalk_command() -> None:
-    """Download and load how old and new districts overlap (Census relationship files). A rerun resumes."""
+    """Download and load how districts overlap other areas, and Connecticut's change from counties to regions. A rerun resumes."""
     from .ingestion.census_packages import load_district_crosswalk
 
     _census_package("Loading the district crosswalk", load_district_crosswalk)
