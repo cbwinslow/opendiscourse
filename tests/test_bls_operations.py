@@ -37,6 +37,10 @@ class TestBLSOperations(unittest.TestCase):
             self.assertIn(entry["priority"], (1, 2, 3))
             self.assertTrue(entry["series_id"])
             self.assertTrue(entry["label"])
+            self.assertTrue(entry["title"] and entry["survey"] and entry["unit"])  # what the series search shows
+            self.assertIn(entry["multiplier"], (1, 1000))
+            self.assertIs(entry["adjusted"], "not seasonally" not in entry["title"])
+            self.assertIs(entry["adjusted"], entry["series_id"][2] == "S")  # BLS's own letter for it
 
 
 def test_year_windows_cover_the_range_without_gaps() -> None:

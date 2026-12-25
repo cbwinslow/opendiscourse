@@ -14,6 +14,7 @@ from test_national_statistics import Keep, keep, load  # noqa: F401
 from typer.testing import CliRunner
 
 from opendiscourse_research.cli import app
+from opendiscourse_research.db import connect
 from opendiscourse_research.web import api, mcp_server, queries, series
 
 
@@ -75,3 +76,30 @@ def test_the_command_the_api_and_the_tools_agree(both: None) -> None:
     assert first.exit_code == 0 and "Only the newest" not in first.output, "one value is all there is"
     assert "No series has all" in run.invoke(app, ["series", "nowhere"]).output
     assert run.invoke(app, ["series", "frb:H8:NO"]).exit_code == 2
+
+
+@pytest.mark.db
+def test_prices_and_jobs_are_found_in_words_and_full_units(both: None) -> None:
+    with connect() as conn:
+        for dataset in ("bls.cpi", "bls.laus"):
+            conn.execute("INSERT INTO catalog.dataset (dataset_id, provider_id, title) SELECT %s, provider_id, 'x' FROM catalog.dataset LIMIT 1 ON CONFLICT DO NOTHING", (dataset,))
+        run = conn.execute("INSERT INTO ingest.run (dataset_id, mode, status) VALUES ('bls.laus', 'manual', 'succeeded') RETURNING run_id").fetchone()["run_id"]
+        payload = conn.execute(
+            "INSERT INTO ingest.raw_payload (run_id, source_url, checksum_sha256, payload) VALUES (%s, 'https://api.bls.gov/x', repeat('a', 64), '{}') RETURNING payload_id", (run,)
+        ).fetchone()["payload_id"]
+        for dataset, code, month, value in (("bls.laus", "LNS12000000", 9, 163152), ("bls.laus", "LNS12000000", 10, None), ("bls.cpi", "CUSR0000SA0", 9, 324.245)):
+            conn.execute(
+                "INSERT INTO fact.measurement (dataset_id, field_id, period_start, value_numeric, source_payload_id) VALUES (%s, %s, %s, %s, %s)",
+                (dataset, code, date(2025, month, 1), value, payload))
+        conn.commit()
+    with queries.connect_readonly() as conn:
+        for words in ("employed people", "lns12000000", "labor adjusted"):
+            assert [row["id"] for row in series.find_series(conn, words, source="bls")["series"]] == ["bls:LNS12000000:M"]
+        for words in ("cpi", "inflation", "Consumer prices"):
+            assert [row["id"] for row in series.find_series(conn, words)["series"]] == ["bls:CUSR0000SA0:M"]
+        assert series.find_series(conn, "unemployment rate")["series"] == []  # listed, but nothing is loaded
+        found = series.get_series(conn, "BLS:lns12000000:m")
+        assert found is not None and series.get_series(conn, "bls:LNS12000000:Q") is None
+        assert [(row["amount"], row["status"]) for row in found["values"]] == [(None, "not published"), (163_152_000, None)]
+        assert (found["series"]["unit"], found["series"]["last_period"]) == ("People", "2025-10-01")
+        assert [file["remote_url"] for file in found["files"]] == ["https://api.bls.gov/x"]
