@@ -22,7 +22,7 @@ from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from psycopg.rows import dict_row
 
-from ..capacity import GiB
+from ..capacity import GiB, free_space_floor
 from ..config import settings
 from ..openstatessnapshot import archive_tables, checksum, pg_restore_executable
 from ..repositories.artifacts import current_artifacts
@@ -33,7 +33,6 @@ from .openstates_audit import load_openstates_field_inventory
 SOURCE_ID = "openstates.dump"
 ACTIVE = "openstates"
 READER = "openstates_fdw"
-FREE_SPACE_FLOOR = 300 * GiB
 #: The October 2026 file of 10 GB became a database of 38 GB.
 RESTORED_SIZE = 4
 #: A new month may drop a few rows; losing more than this share of a table means that the copy or the publisher's file is not whole.
@@ -170,8 +169,8 @@ def restore_snapshot(key: str | None = None, *, restore: Restore = pg_restore, t
             free = shutil.disk_usage(folder).free
         except OSError as exc:
             raise SnapshotRejected(f"cannot see how much space is free in {folder}, where the database keeps the active copy: {exc}") from None
-        if free - path.stat().st_size * RESTORED_SIZE < FREE_SPACE_FLOOR:
-            raise SnapshotRejected(f"restoring needs about {path.stat().st_size * RESTORED_SIZE // GiB} GB and would leave less than {FREE_SPACE_FLOOR // GiB} GB free")
+        if free - path.stat().st_size * RESTORED_SIZE < (floor := free_space_floor()):
+            raise SnapshotRejected(f"restoring needs about {path.stat().st_size * RESTORED_SIZE // GiB} GB and would leave less than {floor // GiB} GB free")
         with IngestionRun(SOURCE_ID, {"step": "restore", "snapshot_key": key, "candidate": candidate}, mode="backfill") as run:
             # Only an unfinished copy of this same file can be here: a finished one was returned above.
             conn.execute(sql.SQL("DROP DATABASE IF EXISTS {}").format(sql.Identifier(candidate)))

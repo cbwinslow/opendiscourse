@@ -15,6 +15,10 @@ from .config import settings
 
 MiB = 1024 * 1024
 GiB = 1024 * MiB
+#: Large loads leave this much free, or this share of a smaller disk, unless FREE_SPACE_FLOOR_GB says otherwise.
+FLOOR_BYTES, FLOOR_SHARE = 300 * GiB, 0.15
+#: No load of any size starts below this, or below this share of a smaller disk: a full disk stops PostgreSQL.
+MINIMUM_BYTES, MINIMUM_SHARE = 20 * GiB, 0.02
 
 # A HEAD request only needs response headers, never a body -- it should be
 # fast even for a large file. Discovered live: some Census artifacts (large
@@ -105,21 +109,50 @@ def remote_size(url: str) -> RemoteObject:
     return RemoteObject(url, None, "error")
 
 
+def _data_disk() -> tuple[int, int]:
+    """Total and free bytes of the disk that holds DATA_ROOT, whether or not the folder exists yet."""
+    root = Path(settings.data_root).expanduser()
+    while not root.exists():
+        root = root.parent
+    usage = shutil.disk_usage(root)
+    return usage.total, usage.free
+
+
+def free_space_floor() -> int:
+    """Bytes a large load must leave free on the disk of DATA_ROOT: FREE_SPACE_FLOOR_GB, else 300 GB or 15% of the disk if that is less."""
+    if settings.free_space_floor_gb is not None:
+        return int(settings.free_space_floor_gb * GiB)
+    return min(FLOOR_BYTES, int(_data_disk()[0] * FLOOR_SHARE))
+
+
+def require_working_space() -> None:
+    """Stop any load, however small, before the disk of DATA_ROOT runs full. A database on another disk is not seen here."""
+    total, free = _data_disk()
+    needed = min(MINIMUM_BYTES, int(total * MINIMUM_SHARE))
+    if free < needed:
+        raise RuntimeError(
+            f"only {free / GiB:.1f} GB is free on the disk of {settings.data_root}, and every load needs at least {needed / GiB:.1f} GB: "
+            "free some space or move DATA_ROOT, then run the same command again"
+        )
+
+
 def storage_preview(
     objects: Iterable[RemoteObject],
     *,
     raw_path: Path | None = None,
     stage_multiplier: float = 1.0,
     database_multiplier: float = 1.5,
-    reserve_bytes: int = 100 * GiB,
+    reserve_bytes: int | None = None,
 ) -> dict:
     """Calculate peak space demand on the raw/database filesystem.
 
     The conservative default reserves one raw copy, one temporary stage copy,
     and 1.5x the raw size for PostgreSQL indexes and normalized records. A
     source contract can set more precise multipliers after a measured pilot.
+    Without ``reserve_bytes`` the free-space floor stays free (``free_space_floor``).
     """
     items = list(objects)
+    reserve_bytes = free_space_floor() if reserve_bytes is None else reserve_bytes
     unknown = [item.url for item in items if item.bytes is None]
     download_bytes = sum(item.bytes or 0 for item in items)
     stage_bytes = int(download_bytes * stage_multiplier)
@@ -143,6 +176,8 @@ def storage_preview(
         "approved": not unknown and free_after >= 0,
         "reason": "sizes unavailable"
         if unknown
-        else ("enough capacity" if free_after >= 0 else "insufficient capacity"),
+        else "enough capacity"
+        if free_after >= 0
+        else f"insufficient capacity: up to {(required_bytes - reserve_bytes) / GiB:.1f} GB is needed and {reserve_bytes / GiB:.0f} GB must stay free, but {disk.free / GiB:.0f} GB is free",
         "objects": [asdict(item) for item in items],
     }

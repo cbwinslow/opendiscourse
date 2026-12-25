@@ -15,6 +15,7 @@ import httpx
 from sqlalchemy import func
 from sqlalchemy.dialects.postgresql import insert
 
+from ..capacity import require_working_space
 from ..db import session
 from ..models.ingest import raw_payload_table, run_table, run_target_table
 from ..spans import span
@@ -60,6 +61,7 @@ class IngestionRun(AbstractContextManager):
         self.status_override = "partial"
 
     def __enter__(self) -> Self:
+        require_working_space()
         table = run_table()
         with session() as active_session:
             self.run_id = active_session.execute(

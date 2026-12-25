@@ -14,6 +14,7 @@ from db_cluster import cloned_database
 
 from opendiscourse_research.artifact_storage import retained_path
 from opendiscourse_research.catalog import sync_inventory
+from opendiscourse_research.config import settings
 from opendiscourse_research.db import connect
 from opendiscourse_research.files import DamagedFileError
 from opendiscourse_research.ingestion import test_counties as tc
@@ -79,7 +80,7 @@ def test_another_years_file_is_dropped_only_when_it_repeats_that_year(tmp_path: 
 
 @pytest.fixture
 def database(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    monkeypatch.setattr(tc, "FREE_SPACE_FLOOR", 0)
+    monkeypatch.setattr(settings, "free_space_floor_gb", 0)
     with cloned_database():
         sync_inventory()
         yield

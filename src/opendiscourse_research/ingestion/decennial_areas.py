@@ -41,7 +41,7 @@ import openpyxl
 import yaml
 from psycopg import Connection
 
-from ..capacity import GiB, RemoteObject, storage_preview
+from ..capacity import RemoteObject, storage_preview
 from ..config import PROJECT_ROOT, settings
 from ..db import connect
 from ..files import DamagedFileError, members
@@ -60,7 +60,6 @@ from ..spans import traced
 from .connector import BaseConnector, ConnectorContext
 
 SOURCE_ID = "census.decennial"
-FREE_SPACE_FLOOR = 300 * GiB
 MATRIX = "2020-dhc-table-matrix.xlsx"
 #: One table is one compressed range, so the uncompressed copy never holds more than one table.
 VALUES = Layout("fact", "decennial_value", "table_key", 1, "table_key", "area_no", direct=True)
@@ -304,7 +303,7 @@ class DecennialAreasConnector(BaseConnector):
         # Measured on Vermont: 35 MB zipped is 54 MB compressed and 1.5 GB as an ordinary table; the area list comes on top.
         preview = storage_preview(
             [RemoteObject(row["remote_url"], self._path(part).stat().st_size) for part, row in self._kept.items()],
-            stage_multiplier=1.0, database_multiplier=2.0 if packed else 45.0, reserve_bytes=FREE_SPACE_FLOOR,
+            stage_multiplier=1.0, database_multiplier=2.0 if packed else 45.0,
         )
         if not preview["approved"]:
             raise RuntimeError(f"capacity gate: {preview['reason']} for {preview['path']}")

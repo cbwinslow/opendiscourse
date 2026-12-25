@@ -1,5 +1,11 @@
 # Project state and handoff
 
+**One free-space rule for every load (2026-12-25).** Seven loaders each demanded 300 GB free, which nobody with a smaller disk could meet, other loaders kept 1 to 100 GB,
+some checked nothing, and `build` compared only the total before it started. Now `capacity.free_space_floor()` gives one floor: 300 GB, or 15% of the disk if that is less, or
+`FREE_SPACE_FLOOR_GB`. `build` checks before each load and stops the step with the room it needs; a rerun continues. `IngestionRun` refuses to start below 20 GB (2% of a small disk).
+Small refreshes keep their own low reserve on purpose, so that daily votes still arrive when the floor is reached. The older plan-based Census loaders keep the 100 GB of their
+contracts. The PAC-money files, which had the old default of 100 GB, now follow the floor. A database on another disk than `DATA_ROOT` is not checked.
+
 **One-year Census area tables of 2009-2019 (2026-12-25).** The same command reads the older format (`acs_sequences.py`, migration `b7c4e9d2a618`): about 180 files of numbers per state and year, and a separate
 list that says which columns belong to which table. Decisions: a table left empty for a place gets no row and a `.` becomes NULL (in the files read the two never meet in one row, and the loader insists); place codes
 get today's spelling so that years join, with the printed one beside it; eighty tables are listed twice in 2009 and 2010: in 2009 the second copy holds Puerto Rico's rows, in 2010 it repeats the first (503,681 rows compared, none different), so both years give one table each. The table list agrees with the

@@ -21,7 +21,7 @@ from urllib.parse import unquote, urlparse
 
 import yaml
 
-from ..capacity import GiB, RemoteObject, storage_preview
+from ..capacity import RemoteObject, storage_preview
 from ..config import PROJECT_ROOT
 from ..files import verify
 from ..providers.census import (
@@ -34,7 +34,6 @@ from .bulk import ArtifactSpec, download_retrying, refused, register_local
 from .connector import BaseConnector, ConnectorContext
 
 PRODUCTS_FILE = PROJECT_ROOT / "inventory" / "census_files.yaml"
-FREE_SPACE_FLOOR = 300 * GiB
 STATE_FIPS = frozenset(f"{n:02d}" for n in range(1, 57) if n not in (3, 7, 14, 43, 52))
 STATE_POSTAL = frozenset({
     "al", "ak", "az", "ar", "ca", "co", "ct", "de", "dc", "fl", "ga", "hi", "id", "il", "in", "ia", "ks",
@@ -172,7 +171,7 @@ class CensusFilesConnector(BaseConnector):
     def plan(self, ctx: ConnectorContext) -> ConnectorContext:
         preview = storage_preview(
             [RemoteObject(e.url, e.bytes, "official-index") for e in self.files],
-            stage_multiplier=0.0, database_multiplier=0.0, reserve_bytes=FREE_SPACE_FLOOR,
+            stage_multiplier=0.0, database_multiplier=0.0,
         )
         if not preview["approved"]:
             raise RuntimeError(f"capacity gate: {preview['reason']} for {preview['path']}")

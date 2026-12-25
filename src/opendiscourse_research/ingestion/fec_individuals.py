@@ -26,7 +26,7 @@ import duckdb
 from psycopg import Connection
 
 from ..artifact_storage import validate_retained
-from ..capacity import GiB, RemoteObject, storage_preview
+from ..capacity import RemoteObject, storage_preview
 from ..config import settings
 from ..db import connect
 from ..files import DamagedFileError, Member, members
@@ -48,7 +48,6 @@ from .fec_bulk import FIELDS
 
 SOURCE_ID = "fec.campaign_finance"
 FIRST_CYCLE = 1980
-FREE_SPACE_FLOOR = 300 * GiB
 ITEMS = Layout("fact", "fec_individual_item", "load_key", 1, "", "cmte_id, transaction_date, sub_id")
 #: Lines in one block. A file has at most 999 blocks, because ``load_key`` is the file number times 1,000 plus the block.
 BLOCK_LINES = 1_000_000
@@ -191,7 +190,7 @@ class IndividualContributionsConnector(BaseConnector):
             packed = is_compressed(conn, ITEMS) or available(conn)
         # Measured: rows take 0.35 of the text compressed and up to 1.7 as an ordinary table; the text is up to 5 times the archive.
         preview = storage_preview(
-            [RemoteObject(self._url, self._size)], stage_multiplier=1.0, database_multiplier=2.0 if packed else 9.0, reserve_bytes=FREE_SPACE_FLOOR)
+            [RemoteObject(self._url, self._size)], stage_multiplier=1.0, database_multiplier=2.0 if packed else 9.0)
         if not preview["approved"]:
             raise RuntimeError(f"capacity gate: {preview['reason']} for {preview['path']}")
         return ctx

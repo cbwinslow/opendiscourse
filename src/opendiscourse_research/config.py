@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     # "auto" compresses the largest tables where the server has TimescaleDB; "off" keeps ordinary tables.
     table_compression: Literal["auto", "off"] = "auto"
 
+    # Free space, in GB, that every large load leaves on the disk of DATA_ROOT. Unset: 300 GB, or 15% of a disk under 2 TB.
+    free_space_floor_gb: float | None = Field(default=None, ge=0)
+
     # Names of this machine's own backup scripts, comma separated: heavy work waits while one runs (calm.py).
     backup_scripts: str = ""
 

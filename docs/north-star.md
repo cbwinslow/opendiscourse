@@ -62,7 +62,8 @@ Measured 2026-12-25 on the live database (895 GB).
 
 1. Restore test, then remove what is proven to be a copy.
 2. Load the remaining censuses and area years; prove them; retire the old tables.
-3. Give every loader the same free-space guard, so that `build` can be left alone on any machine.
+3. Done 2026-12-25: large loads share one free-space floor that fits the disk (300 GB, or 15% of a disk under 2 TB, or `FREE_SPACE_FLOOR_GB`), `build` stops a step
+   that would go below it, and no load of any size starts on an almost full disk. Not covered: a database on another disk than `DATA_ROOT`.
 4. Point the reports at the new area tables (`fact.acs_area_value`). `core.geography` lacked 4,115 areas of the 2022 release (Connecticut's nine new regions, 296 places, 218 county subdivisions),
    because nothing added a newer release's areas. The area loader now adds them for every release, and the check `area-places-linked` watches it. Connecticut's
    old and new areas are linked by `load-district-crosswalk` from the Census Bureau's own overlap file: 879 of 883 old tracts have exactly one successor, one has a sliver of 160 square metres in a second

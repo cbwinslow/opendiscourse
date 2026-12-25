@@ -40,7 +40,7 @@ def _left_out() -> list[str]:
 
 
 def test_backup_restores_and_reloads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(aa, "FREE_SPACE_FLOOR", 0)
+    monkeypatch.setattr(settings, "free_space_floor_gb", 0)
     monkeypatch.setattr(settings, "table_compression", "auto")
     monkeypatch.setattr(settings, "data_root", str(tmp_path / "raw"))
     with cloned_database() as name:

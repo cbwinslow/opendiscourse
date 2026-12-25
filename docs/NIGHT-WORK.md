@@ -59,6 +59,7 @@ They wait for each other, for the nightly backup and for calm disks. They do not
 
 | Decision | Why | Undo |
 |---|---|---|
+| The free-space floor is 300 GB, or 15% of a disk under 2 TB | A fixed 300 GB kept anyone with a smaller disk from loading; this server keeps its 300 GB | Set `FREE_SPACE_FLOOR_GB` |
 | One typed table for each table the Treasury publishes, about 190 in a schema of their own | Their columns differ, and one long table or JSON would lose types and meaning ([ADR 0014](adr/0014-treasury-tables-as-published.md)) | Nothing is built yet: change the ADR |
 | Take Federal Reserve series from the Board's own files, replaced one release at a time | Public domain, and nothing is reloaded that did not change | Drop the four tables; the files are kept |
 | Merge the donations code before the area load instead of after | The area load had not started, so the code cannot change under it | Revert the merge |

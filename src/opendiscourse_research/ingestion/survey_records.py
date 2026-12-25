@@ -26,7 +26,7 @@ from urllib.parse import urlparse
 import duckdb
 from psycopg import Connection, sql
 
-from ..capacity import GiB, RemoteObject, storage_preview
+from ..capacity import RemoteObject, storage_preview
 from ..config import settings
 from ..db import connect
 from ..files import DamagedFileError, Member, members
@@ -40,7 +40,6 @@ from .connector import BaseConnector, ConnectorContext
 SOURCE_ID = "census.acs_housing_archive"
 ROOT_URL = "https://www2.census.gov/programs-surveys/acs/"
 YEARS = tuple(range(2000, 2025))
-FREE_SPACE_FLOOR = 300 * GiB
 #: Files whose control totals the publisher named irregularly; 2000-2002 and 2020 have none.
 CONTROL_FILES = {2006: "pums_estimates06.csv", 2007: "controlcounts.csv"}
 NO_CONTROL_TOTALS = frozenset({2000, 2001, 2002, 2020})
@@ -281,7 +280,7 @@ class SurveyRecordsConnector(BaseConnector):
             RemoteObject(url, Path(self._kept[url]["local_path"]).stat().st_size if url in self._kept else self._size(url))
             for url in ctx.artifact_urls
         ]
-        preview = storage_preview(sizes, stage_multiplier=5.0, database_multiplier=10.0, reserve_bytes=FREE_SPACE_FLOOR)
+        preview = storage_preview(sizes, stage_multiplier=5.0, database_multiplier=10.0)
         if not preview["approved"]:
             raise RuntimeError(f"capacity gate: {preview['reason']} for {preview['path']}")
         return ctx

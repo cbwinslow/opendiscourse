@@ -92,7 +92,7 @@ def _package(folder: Path, parts: dict[tuple[str, int], list[str]] | None = None
 @pytest.fixture(params=["off", "auto"])
 def database(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[bool]:
     """A private database, once with ordinary tables and once compressed; yields whether it is compressed."""
-    monkeypatch.setattr(da, "FREE_SPACE_FLOOR", 0)
+    monkeypatch.setattr(settings, "free_space_floor_gb", 0)
     monkeypatch.setattr(da, "FILES", {"us": 0, "vt": 50})
     monkeypatch.setattr(settings, "table_compression", request.param)
     monkeypatch.setattr(settings, "data_root", str(tmp_path / "raw"))
@@ -233,7 +233,7 @@ def test_missing_files_and_full_disks_are_refused(database: bool, tmp_path: Path
     with pytest.raises(FileNotFoundError, match="download-census decennial_dhc --year 2020"):
         _load()
     _package(tmp_path / "in")
-    monkeypatch.setattr(da, "FREE_SPACE_FLOOR", 10**18)
+    monkeypatch.setattr(settings, "free_space_floor_gb", 10**9)
     with pytest.raises(RuntimeError, match="capacity gate"):
         _load()
 
