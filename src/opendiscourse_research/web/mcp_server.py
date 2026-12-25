@@ -177,14 +177,14 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "find_series",
         "description": (
-            "Find national economic series (GDP, prices, income, federal budget, interest rates, money, bank loans, industry) "
+            "Find national economic series (GDP, prices, unemployment, income, federal budget, interest rates, money, bank loans, industry) "
             "by words or publisher code. Returns ids for get_series."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "q": {"type": "string", "description": "Words that must all occur, or a code such as A191RC."},
-                "source": {"type": "string", "enum": sorted(series.SOURCES), "description": "Optional publisher: bea or frb."},
+                "source": {"type": "string", "enum": sorted(series.SOURCES), "description": "Optional publisher: bea, bls or frb."},
                 "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 25},
             },
             "required": ["q"],

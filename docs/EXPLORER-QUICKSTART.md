@@ -94,7 +94,7 @@ uv run research-db mcp-serve
 6. `get_bill_dossier` — federal bill dossier with clauses, citations, sponsors, actions, and votes.
 7. `get_state_bill_dossier` — state/territory bill dossier from OpenStates with governor signings/vetoes/overrides, sponsors, actions, and votes.
 8. `search_bill_clauses` — full-text search across GovInfo federal bill clauses with highlighted excerpts.
-9. `find_series` — national economic series (GDP, prices, federal budget, interest rates, money, bank loans) by words or publisher code.
+9. `find_series` — national economic series (GDP, prices, unemployment, federal budget, interest rates, money, bank loans) by words or publisher code.
 10. `get_series` — the values of one series by the id from `find_series`, in full units, with the publisher's files.
 11. `find_census_figures` and `find_census_places` — Census survey figures by words, and places by name or official code.
 12. `get_census_place_history` — one figure for one place in every release held, with margins of error.

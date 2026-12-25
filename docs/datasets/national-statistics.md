@@ -207,7 +207,7 @@ WHERE r.item = 'C9a' AND b.item = 'C1b' AND b.value >= 5000 ORDER BY 5 DESC NULL
 SELECT period_start, round(100 * (value / lag(value, 12) OVER (ORDER BY period_start) - 1), 1) AS pct
 FROM fact.national_account WHERE series_code = 'DPCCRG' AND frequency = 'M' ORDER BY 1 DESC LIMIT 12;
 
--- Without SQL: `research-db series "10-year treasury"` finds a series of either publisher, and `research-db series ID --csv` prints its values.
+-- Without SQL: `research-db series "10-year treasury"` finds a series of BEA, the Federal Reserve or the Bureau of Labor Statistics, and `research-db series ID --csv` prints its values.
 -- Find a Federal Reserve series by its words, then read it. H15 is interest rates, H6 money, H8 bank loans, G17 industry, G19 consumer
 -- credit, H41 the Federal Reserve's balance sheet, Z1 the financial accounts of every sector. Always name the release: it makes the query fast.
 SELECT series_code, title, frequency FROM fact.federal_reserve_series WHERE release = 'H15' AND title ILIKE '%10-year%' AND frequency = 'Annual';

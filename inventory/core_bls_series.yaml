@@ -3,13 +3,95 @@
 # attempt at every published BLS series. National scope only for this first
 # cut -- state/area LAUS series can be added deliberately once there's a
 # concrete research need and a geography-resolution path for BLS area codes.
+# title, survey, unit, multiplier (BLS prints people in thousands) and adjusted describe a series in `research-db series`: BLS sends none of them.
 series:
-  - {series_id: CUUR0000SA0, dataset: bls.cpi, label: CPI-U all items (NSA), category: inflation, priority: 1}
-  - {series_id: CUSR0000SA0, dataset: bls.cpi, label: CPI-U all items (SA), category: inflation, priority: 1}
-  - {series_id: CUUR0000SA0L1E, dataset: bls.cpi, label: CPI-U less food and energy, core (NSA), category: inflation, priority: 1}
-  - {series_id: CUSR0000SA0L1E, dataset: bls.cpi, label: CPI-U less food and energy, core (SA), category: inflation, priority: 1}
-  - {series_id: LNS14000000, dataset: bls.laus, label: Unemployment rate (SA), category: labor, priority: 1}
-  - {series_id: LNU04000000, dataset: bls.laus, label: Unemployment rate (NSA), category: labor, priority: 2}
-  - {series_id: LNS11300000, dataset: bls.laus, label: Labor force participation rate (SA), category: labor, priority: 1}
-  - {series_id: LNS12000000, dataset: bls.laus, label: Employment level (SA), category: labor, priority: 2}
-  - {series_id: LNS13000000, dataset: bls.laus, label: Unemployment level (SA), category: labor, priority: 2}
+  - series_id: CUUR0000SA0
+    dataset: bls.cpi
+    label: CPI-U all items (NSA)
+    category: inflation
+    priority: 1
+    title: "Consumer prices (CPI), all items, all urban consumers, not seasonally adjusted"
+    survey: Consumer Price Index (CPI)
+    unit: Index, 1982-84 = 100
+    multiplier: 1
+    adjusted: false
+  - series_id: CUSR0000SA0
+    dataset: bls.cpi
+    label: CPI-U all items (SA)
+    category: inflation
+    priority: 1
+    title: "Consumer prices (CPI), all items, all urban consumers, seasonally adjusted"
+    survey: Consumer Price Index (CPI)
+    unit: Index, 1982-84 = 100
+    multiplier: 1
+    adjusted: true
+  - series_id: CUUR0000SA0L1E
+    dataset: bls.cpi
+    label: CPI-U less food and energy, core (NSA)
+    category: inflation
+    priority: 1
+    title: "Consumer prices (CPI), all items less food and energy, all urban consumers, not seasonally adjusted"
+    survey: Consumer Price Index (CPI)
+    unit: Index, 1982-84 = 100
+    multiplier: 1
+    adjusted: false
+  - series_id: CUSR0000SA0L1E
+    dataset: bls.cpi
+    label: CPI-U less food and energy, core (SA)
+    category: inflation
+    priority: 1
+    title: "Consumer prices (CPI), all items less food and energy, all urban consumers, seasonally adjusted"
+    survey: Consumer Price Index (CPI)
+    unit: Index, 1982-84 = 100
+    multiplier: 1
+    adjusted: true
+  - series_id: LNS14000000
+    dataset: bls.laus
+    label: Unemployment rate (SA)
+    category: labor
+    priority: 1
+    title: Unemployment rate, seasonally adjusted
+    survey: Current Population Survey, people aged 16 and over
+    unit: Percent
+    multiplier: 1
+    adjusted: true
+  - series_id: LNU04000000
+    dataset: bls.laus
+    label: Unemployment rate (NSA)
+    category: labor
+    priority: 1
+    title: Unemployment rate, not seasonally adjusted
+    survey: Current Population Survey, people aged 16 and over
+    unit: Percent
+    multiplier: 1
+    adjusted: false
+  - series_id: LNS11300000
+    dataset: bls.laus
+    label: Labor force participation rate (SA)
+    category: labor
+    priority: 1
+    title: Labor force participation rate, seasonally adjusted
+    survey: Current Population Survey, people aged 16 and over
+    unit: Percent
+    multiplier: 1
+    adjusted: true
+  - series_id: LNS12000000
+    dataset: bls.laus
+    label: Employment level (SA)
+    category: labor
+    priority: 1
+    title: Employed people, seasonally adjusted
+    survey: Current Population Survey, people aged 16 and over
+    unit: People
+    multiplier: 1000
+    adjusted: true
+  - series_id: LNS13000000
+    dataset: bls.laus
+    label: Unemployment level (SA)
+    category: labor
+    priority: 1
+    title: Unemployed people, seasonally adjusted
+    survey: Current Population Survey, people aged 16 and over
+    unit: People
+    multiplier: 1000
+    adjusted: true

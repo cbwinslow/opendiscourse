@@ -1,5 +1,11 @@
 # Project state and handoff
 
+**Consumer prices and national employment can be found by their words (2026-12-25).** The nine BLS series in `fact.measurement` are now in `research-db series`, the API and the AI tools, as `bls:CODE:M`.
+- BLS sends no titles or units, so `inventory/core_bls_series.yaml` now has them; numbers of people come out in full instead of thousands, and a month BLS did not publish says so (October 2025).
+- `bootstrap bls-core` left out three of the nine unless asked for priority 2. They cost no extra request, so all nine now load by default.
+- Left out on purpose: the FRED series (its terms are an open question) and `treasury.yield_curve`. The Federal Reserve's release H15, already searched, has its rates from 1 month to 30 years, but **not** the 6-week, 2-month and 4-month
+  bills: those three are only in `fact.measurement`, where the 6-week rate also stands under two names (`1.5 Mo` and `1.5 Month`).
+
 **The web explorer shows national series and Census figures (2026-12-25).** Two new filters, *National Figures* and *Census Figures*, lead to a page with a chart, the values, a CSV download and the publisher's files. A Census figure can be
 compared across places, or followed for one place. Single years and five-year averages are separate charts, a year without a figure is a gap in the line, and margins of error are drawn. Code: `web/src/components/Figures.tsx` and `LineChart.tsx`.
 - A series could be read up to 20,000 values; the daily federal funds rate has more, so the limit is now 100,000.
