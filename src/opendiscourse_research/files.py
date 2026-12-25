@@ -9,6 +9,7 @@ from __future__ import annotations
 import csv
 import gzip
 import io
+import re
 import shutil
 import tarfile
 import zipfile
@@ -133,18 +134,24 @@ class _Window(io.RawIOBase):
         super().close()
 
 
+#: The checksum that ``retained_path`` puts into the name of a kept file.
+_RETAINED = re.compile(r"\.[0-9a-f]{64}(?=\.[^.]+$|$)")
+_IN_MEMORY = 1 << 20
+
+
 class Package:
     """The files of one or more archives as one flat set, however they are packed.
 
-    Takes ZIP, tar and tar.gz, and ZIP files inside a ZIP or tar. Files are known by their last name; the same name in two
+    Takes ZIP, tar and tar.gz, ZIP files inside a ZIP or tar, and plain files. Files are known by their last name; the same name in two
     archives means two pieces, in the order of the archives. Only what cannot be read in place goes to ``work``: a tar.gz is
-    packed again as a ZIP, and an inner ZIP that was compressed a second time is taken out.
+    packed again as a ZIP, and a large inner ZIP that was compressed a second time is taken out. Small inner ZIPs, of which
+    there can be thousands, are held in memory.
     """
 
     def __init__(self, archives: Sequence[Path], work: Path) -> None:
         self._work = work
         self._open: list[zipfile.ZipFile] = []
-        self._pieces: dict[str, list[tuple[zipfile.ZipFile, zipfile.ZipInfo]]] = {}
+        self._pieces: dict[str, list[tuple[zipfile.ZipFile, zipfile.ZipInfo] | tuple[Path, None]]] = {}
         try:
             for number, archive in enumerate(archives):
                 self._add(archive, number)
@@ -172,7 +179,7 @@ class Package:
     def pieces(self, name: str) -> list[bytes]:
         """The content of every file with this name; ZIP checksums are verified."""
         try:
-            return [zipped.read(entry) for zipped, entry in self._pieces[name]]
+            return [source.read_bytes() if isinstance(source, Path) else source.read(entry) for source, entry in self._pieces[name]]  # type: ignore[arg-type]
         except (zipfile.BadZipFile, zlib.error, EOFError) as exc:
             raise DamagedFileError(f"{name}: {exc}") from exc
 
@@ -202,8 +209,10 @@ class Package:
                 raise DamagedFileError(f"{archive.name}: the end of the archive is missing")
         elif head[:2] == b"\x1f\x8b":
             self._zip(self._repack(archive, number), archive.name)
-        else:
+        elif head[:2] == b"PK" or archive.suffix.lower() == ".zip":
             self._zip(archive, archive.name)
+        else:
+            self._pieces.setdefault(_RETAINED.sub("", archive.name), []).append((archive, None))
 
     def _zip(self, source: Any, label: str) -> None:
         zipped = zipfile.ZipFile(io.BufferedReader(source, 1 << 16) if isinstance(source, _Window) else source)
@@ -216,6 +225,8 @@ class Package:
             name = PurePosixPath(item.filename.replace("\\", "/")).name
             if not name.lower().endswith(".zip"):
                 self._pieces.setdefault(name, []).append((zipped, item))
+            elif item.file_size <= _IN_MEMORY:
+                self._zip(io.BytesIO(zipped.read(item)), f"{label}/{name}")
             elif isinstance(source, Path) and item.compress_type == zipfile.ZIP_STORED:
                 with source.open("rb") as raw:  # the local header repeats the name and may carry other extra fields
                     raw.seek(item.header_offset + 26)
