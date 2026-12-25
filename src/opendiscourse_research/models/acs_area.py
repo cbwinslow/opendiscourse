@@ -43,6 +43,10 @@ AREA_COLUMNS = _names("""
 
 #: What only the releases before 2021 print: the place's number within its state file, and its code in the older spelling.
 OLDER_COLUMNS = ["logrecno", "published_geo_id"]
+_OLDER_COMMENTS = {
+    "logrecno": "Record number within the state file, only in releases before 2021",
+    "published_geo_id": "The code as releases before 2021 print it (05000US51059); geo_id holds the later spelling (0500000US51059) for every year",
+}
 
 
 def _artifact(name: str = "source_artifact_id") -> Column:
@@ -57,7 +61,7 @@ fact_acs_area = Table(
     Column("window_years", SmallInteger, primary_key=True, autoincrement=False),
     Column("area_no", Integer, primary_key=True, autoincrement=False),
     *(Column(name, Text, nullable=name != "geo_id") for name in AREA_COLUMNS),
-    *(Column(name, Text) for name in OLDER_COLUMNS),
+    *(Column(name, Text, comment=_OLDER_COMMENTS[name]) for name in OLDER_COLUMNS),
     _artifact(),
     UniqueConstraint("geo_id", "release_year", "window_years", name="acs_area_geo_id_key"),
     Index("acs_area_level_idx", "release_year", "window_years", "sumlevel", "component"),
