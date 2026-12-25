@@ -54,11 +54,12 @@ fact_local_unemployment = Table(
     Column("employment_ratio", Numeric),
     Column("participation_rate", Numeric),
     Column("population", BigInteger),
-    Column("notes", ARRAY(Text)),
+    Column("notes", ARRAY(Text), comment="Codes BLS prints beside a figure: P preliminary, N not available. A figure without a number is NULL."),
     PrimaryKeyConstraint("area_code", "seasonally_adjusted", "year", "month"),
     CheckConstraint("month BETWEEN 1 AND 13", name="local_unemployment_month_check"),
     Index("local_unemployment_period_idx", "year", "month"),
     schema="fact",
+    comment="Local Area Unemployment Statistics (BLS): one area in one month; month 13 is the average of the year.",
 )
 
 #: Which years of an area were loaded, from which kept answer, and when: the loader resumes and refreshes by it.

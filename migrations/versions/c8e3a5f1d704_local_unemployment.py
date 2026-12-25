@@ -18,22 +18,22 @@ def upgrade() -> None:
     """Create the areas, their monthly figures, and the record of what was loaded."""
     op.execute(
         """
-        CREATE TABLE fact.local_unemployment_area (
+        CREATE TABLE IF NOT EXISTS fact.local_unemployment_area (
             area_code text PRIMARY KEY,
             kind text NOT NULL CONSTRAINT local_unemployment_area_kind_check CHECK (kind IN ('state', 'division', 'county', 'metro', 'city')),
             geoid text, name text, published boolean NOT NULL, checked_at timestamptz NOT NULL DEFAULT now(),
             source_artifact_id uuid NOT NULL REFERENCES ingest.artifact(artifact_id)
         );
-        CREATE INDEX local_unemployment_area_geoid_idx ON fact.local_unemployment_area (geoid, kind);
-        CREATE TABLE fact.local_unemployment (
+        CREATE INDEX IF NOT EXISTS local_unemployment_area_geoid_idx ON fact.local_unemployment_area (geoid, kind);
+        CREATE TABLE IF NOT EXISTS fact.local_unemployment (
             area_code text NOT NULL REFERENCES fact.local_unemployment_area(area_code), seasonally_adjusted boolean NOT NULL,
             year smallint NOT NULL, month smallint NOT NULL CONSTRAINT local_unemployment_month_check CHECK (month BETWEEN 1 AND 13),
             unemployment_rate numeric, unemployed bigint, employed bigint, labor_force bigint, employment_ratio numeric,
             participation_rate numeric, population bigint, notes text[],
             PRIMARY KEY (area_code, seasonally_adjusted, year, month)
         );
-        CREATE INDEX local_unemployment_period_idx ON fact.local_unemployment (year, month);
-        CREATE TABLE fact.local_unemployment_window (
+        CREATE INDEX IF NOT EXISTS local_unemployment_period_idx ON fact.local_unemployment (year, month);
+        CREATE TABLE IF NOT EXISTS fact.local_unemployment_window (
             area_code text NOT NULL REFERENCES fact.local_unemployment_area(area_code), seasonally_adjusted boolean NOT NULL,
             first_year smallint NOT NULL, row_count integer NOT NULL, loaded_at timestamptz NOT NULL DEFAULT now(),
             source_artifact_id uuid NOT NULL REFERENCES ingest.artifact(artifact_id),
@@ -47,4 +47,4 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     """Remove the three tables; the kept answers of BLS stay."""
-    op.execute("DROP TABLE fact.local_unemployment_window, fact.local_unemployment, fact.local_unemployment_area")
+    op.execute("DROP TABLE IF EXISTS fact.local_unemployment_window, fact.local_unemployment, fact.local_unemployment_area")
