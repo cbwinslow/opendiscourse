@@ -32,6 +32,7 @@ from ..db import connect
 from ..files import DamagedFileError, Member, members
 from ..models.acs_area import AREA_COLUMNS
 from ..repositories.artifacts import current_artifacts
+from ..repositories.census_places import add_acs_places
 from ..repositories.compression import (
     Layout,
     available,
@@ -274,6 +275,7 @@ class AreaTablesConnector(BaseConnector):
                     raise RuntimeError("another area-table load is running")
                 compressed = prepare(conn, VALUES)
                 self._load_areas(conn, tables)
+                added = add_acs_places(conn, self.year, WINDOW_YEARS)
                 areas = {row["geo_id"].encode(): row["area_no"] for row in conn.execute(
                     "SELECT geo_id, area_no FROM fact.acs_area WHERE release_year = %s AND window_years = %s", (self.year, WINDOW_YEARS))}
                 conn.commit()
@@ -293,7 +295,7 @@ class AreaTablesConnector(BaseConnector):
         run.record_target("fact.acs_area_value", f"release={self.year}", parsed=rows, inserted=rows)
         self.result = {
             "release_year": self.year, "tables_loaded": done, "rows_loaded": rows, "tables_held": total, "tables_published": len(tables),
-            "areas": len(areas), "compressed": compressed, "every_value_matches_source": True,
+            "areas": len(areas), "places_added": added, "compressed": compressed, "every_value_matches_source": True,
         }
         return ctx
 

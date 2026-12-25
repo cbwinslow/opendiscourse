@@ -1,6 +1,10 @@
 services:
   postgres:
-    image: postgis/postgis:17-3.5
+    # Built here on first use: PostGIS, pgvector, and TimescaleDB, which keeps the largest tables about six times smaller.
+    image: opendiscourse/postgres:17-ts2.32.3
+    build:
+      context: docker
+      dockerfile: postgres-timescaledb.Dockerfile
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-opendiscourse}
       POSTGRES_USER: ${POSTGRES_USER:-research}

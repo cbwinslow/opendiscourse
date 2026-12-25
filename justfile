@@ -16,6 +16,13 @@ check-lint:
     uv run ruff format --check src tests
     uv run ty check src tests
 
+# A throwaway PostgreSQL with TimescaleDB for tests, on port 55440. It skips the writes that protect data in a crash, so never keep anything in it.
+# FOLDER must be an absolute path on a large disk; without one Docker keeps the data on its own disk, usually the system drive.
+test-db folder="od-test-db":
+    docker build -q -t opendiscourse/postgres:17-ts2.32.3 -f docker/postgres-timescaledb.Dockerfile docker
+    docker run -d --name od-test-db --label od=tests --shm-size 512m -p 127.0.0.1:55440:5432 -e POSTGRES_PASSWORD=postgres -v "{{folder}}:/var/lib/postgresql/data" opendiscourse/postgres:17-ts2.32.3 postgres -c shared_preload_libraries=timescaledb -c timescaledb.telemetry_level=off -c max_locks_per_transaction=256 -c fsync=off -c synchronous_commit=off -c full_page_writes=off
+    @echo "export OPENDISCOURSE_TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55440/postgres OPENDISCOURSE_TEST_CONTAINER=od-test-db OPENDISCOURSE_REQUIRE_TIMESCALEDB=1"
+
 # PostgreSQL/PostGIS tests. Requires OPENDISCOURSE_TEST_DATABASE_URL or testcontainers.
 check-db:
     uv run --extra ingest --extra spatial pytest -m "db or integration"

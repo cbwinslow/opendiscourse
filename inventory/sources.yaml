@@ -84,14 +84,14 @@ providers:
         priority: 1
         notes: Includes state, county, tract, block group, ZCTA, congressional, state legislative, and voting district geographies where available.
       - id: census.redistricting_relationship
-        title: Census congressional and state legislative district relationship files
+        title: Census relationship files of congressional and state legislative districts, and of Connecticut's regions
         access: bulk pipe-delimited text files
         client: httpx
         grain: district x overlapping Census geography x geography vintage
         identifiers: [GEOID_district, GEOID_overlap, vintage]
         cadence: per redistricting cycle
         priority: 1
-        notes: Same-vintage overlap between districts and county, tract, place, county subdivision, American Indian area, combined school district, urban area and ZCTA. An overlap row is a relationship, not a population weight.
+        notes: Same-vintage overlap between districts and county, tract, place, county subdivision, American Indian area, combined school district, urban area and ZCTA. An overlap row is a relationship, not a population weight. One more file links Connecticut's block groups of 2020 to its regions of 2022.
       - id: census.redistricting_bef
         title: Census redistricting block equivalency files
         access: bulk ZIP of comma-delimited text files

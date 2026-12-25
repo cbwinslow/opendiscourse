@@ -27,3 +27,8 @@ fields:
 - name: OID_*, NAMELSAD_*, NAME_*, MTFCC_*, CLASSFP_*, FUNCSTAT_*, AREALAND_*, AREAWATER_* of each side
   status: whole_record_only
   reason: Descriptive attributes of the two geographies; TIGER owns names and classes. Kept in stage.census_relationship_row.raw.
+- name: GEOID_BLKGRP_20, GEOID_COUSUB_22 (acs22_cousub22_blkgrp20_st09.txt, Connecticut 2020 to 2022)
+  status: typed
+  where: >-
+    core.geography_crosswalk.from_geography_id and to_geography_id for counties, tracts and block groups. The first five digits of the
+    town code are the region; the areas of a block group's towns are added up. The names, classes and full areas in this file stay in the retained file.

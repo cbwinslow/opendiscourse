@@ -13,8 +13,16 @@ from typing import Any
 
 import yaml
 
-from . import census_crosswalk, pep_bulk, pep_load, tiger_bulk, tiger_load
+from . import (
+    census_crosswalk,
+    connecticut_regions,
+    pep_bulk,
+    pep_load,
+    tiger_bulk,
+    tiger_load,
+)
 from .bulk import run_plan
+from .connector import run_connector
 
 #: These packages are at most a few GB, so they need less headroom than the 100 GiB bulk default.
 RESERVE_GIB = 10
@@ -73,17 +81,20 @@ def load_population(series: str, update: Update = None) -> dict[str, Any]:
 
 
 def load_district_crosswalk(update: Update = None) -> dict[str, Any]:
-    """Download and load the Census district relationship files into ``core.geography_crosswalk``."""
+    """Load how districts overlap other areas, and how Connecticut's old areas became its new ones, into ``core.geography_crosswalk``."""
     dataset = census_crosswalk.RELATIONSHIP_DATASET
     path = census_crosswalk._root() / f"{dataset.replace('.', '-')}.yaml"
     if not path.is_file():
         written = census_crosswalk.write_crosswalk_plan(dataset)
         if written != path:
             raise RuntimeError(f"crosswalk plan was written to {written}, expected {path}")
-    return run_plan(
+    result = run_plan(
         _with_reserve(path), {"families": list(census_crosswalk.FAMILIES)},
         preview=census_crosswalk.preview_crosswalk_plan,
         stage=lambda plan, note: sum(census_crosswalk.stage_crosswalk(plan, note).values()),
         load=lambda plan, note: sum(r["stored"] for r in census_crosswalk.load_crosswalk(plan, note).values()),
         update=update, workers=2,
     )
+    regions = connecticut_regions.ConnecticutRegionsConnector()
+    run_connector(regions)
+    return {**result, "connecticut_regions": regions.result}

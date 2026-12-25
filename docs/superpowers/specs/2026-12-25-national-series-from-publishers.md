@@ -20,6 +20,10 @@ Addresses were asked for their headers on 2026-12-25; no file was opened yet.
 | Census Bureau, economic indicators | `https://www.census.gov/econ/currentdata/datasets/` | 400: the file names tried are wrong; find the right ones | Housing starts, retail sales, trade, durable goods |
 | Energy Information Administration, Department of Labor | bulk files | 403 to our request | Oil, gas and fuel prices; weekly jobless claims. Look for an official interface; do not work around the refusal |
 
+**The Federal Reserve's packages are being retired** (read 2026-12-25 in the header of `H15_data.xml`): the preformatted packages end on 2027-03-31 and the Data Download Program on 2027-07-01. The notice points to
+the "data release pages" for complete releases. Before building step 2, find those files and check that they hold the same series and history; load the packages now only as a one-time full history if they do not.
+Reuse: https://www.federalreserve.gov/disclaimer.htm says information on the Board's site is in the public domain unless otherwise indicated, and asks to be cited. H15 holds 263 series; its files are SDMX XML with a status for each value.
+
 No official source, so not replaced: S&P 500, Dow Jones, NASDAQ, VIX, ICE bond spread, Michigan sentiment, Freddie Mac mortgage rate.
 
 ## Design

@@ -41,6 +41,15 @@ def test_success_records_start_and_finish(tmp_path):
     assert end["fields"]["exit_code"] == 0 and end["level"] == "info"
 
 
+def test_a_question_is_not_logged_and_keeps_its_exit_code(tmp_path):
+    def busy():
+        raise SystemExit(2)
+
+    with pytest.raises(SystemExit) as stop:
+        ct.run_tracked(busy, ["server-calm", "--wait"])
+    assert stop.value.code == 2 and not (tmp_path / "opendiscourse.jsonl").exists()
+
+
 def test_system_exit_code_is_kept_and_reraised(tmp_path):
     def call():
         raise SystemExit(3)

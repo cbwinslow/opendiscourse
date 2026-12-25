@@ -3,6 +3,19 @@
 **Dagster chosen, first stage built (2026-12-25).** ADR 0013: Dagster (free, self-hosted) becomes the scheduler, OpenTelemetry goes under `spans.py`, dbt stays, `dlt` only for new paged feeds.
 Stage 1 (`orchestration.py`, `docs/orchestration.md`) shows the 79 steps of `inventory/build.yaml` and copies finished commands from `ingest.command_run`. It cannot start a load. Next is stage 2: alerts that arrive.
 
+**Connecticut's old and new areas are linked (2026-12-25).** `load-district-crosswalk` now also loads `connecticut_regions.py`: 19 county, 886 tract and 2,719 block group links, 2020 to 2022, from the
+Census file `acs22_cousub22_blkgrp20_st09.txt`. Check: `connecticut-linked`. Not on the live database yet: run the command once after the merge.
+
+**Heavy work waits for a calm machine (2026-12-25).** `calm.py` and `research-db server-calm [--wait]` replace the private rules of `meta/quiet.sh`; `build` asks before each load. Agreed with the session
+that brings in Dagster: this check only says whether to start now, while order and parallel limits belong to the scheduler.
+
+**New Census areas are added to the place list (2026-12-25).** `load-area-tables` adds every state, county, county subdivision, tract, block group, place and ZIP area of its release to `core.geography`
+(`repositories/census_places.py`); before, 4,115 areas of 2022 had no row and joins skipped them. Voting districts still come only from the map files. Check: `area-places-linked`.
+Not yet run on the live database: after the merge, run `load-area-tables --year 2022` once (it loads no values again).
+
+**North star and turns (2026-12-25).** `docs/north-star.md` records the operator's long-term direction, the least-effort rule and the measured distance to it. Waiting loads on this server now take turns, two at a time
+(`meta/quiet.sh`), so that they do not all start when a backup ends. The BLS key may be called `BLS_API_KEY` or `BLS_TOKEN`; one request with it succeeded.
+
 **National accounts from their publisher (2026-12-25).** `load-statistics national_accounts` loads BEA's complete text files of the national accounts and fixed assets: 17,364 series, 4.1 million values, 1901-2026
 (migration `b6d1f8a3c927`; view `fact.national_account`). First step of replacing FRED copies: GDP, real GDP, PCE and core PCE prices equal the FRED rows except in July-October 2026, which BEA revised in December.
 Proved on a trial database; not yet loaded live.
@@ -182,11 +195,9 @@ operator's Google Drive (`backups/opendiscourse`). Storage measured: `stage.acs_
 under the 2 KB size at which PostgreSQL starts compressing); one real file is 111 bytes per row as Parquet, about 16 GB for the table. Moving it needs an
 operator decision, because ADR 0007 says PostgreSQL only.
 
-
 **Jobs by district: Connecticut, Illinois and New Hampshire (2026-12-22).** The full LODES load finished with 1,079 state-years and refused
 every year of CT, IL and NH, because the crosswalk marks a few blocks (81, 72 and 3, mostly open water) as district `9999`. Those blocks are now
 left out and the jobs in them are reported as `jobs_in_no_district` (0 for CT and NH in 2022); above 0.5 percent of jobs the load stops.
-
 
 **House stock trades, and better tracking (2026-12-22).**
 - Operator approved linking House trade reports to members by seat and filing date. Measured on all 7,986 listed reports
@@ -876,7 +887,6 @@ clean re-promotion). Smoke comparison of Alabama CD119 against `pygris` confirme
 GEOID match across all 7 districts with centroid coordinates identical to 15 decimal places.
 Story 10.2 is complete; issue #117 closed; Story 10.3 (issue #118) is unblocked.
 ADR-0006 remains the storage contract at `docs/adr/0006-district-period-and-packed-acs.md`.
-
 
 **ACS loader stopped; district-linked plan drafted (2026-10-05).** The operator
 stopped the ACS PUMS/AHS staging service after 153.3 M rows (1,731 members, 0

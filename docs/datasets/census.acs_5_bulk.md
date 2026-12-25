@@ -35,3 +35,9 @@ SELECT name, estimate, margin FROM fact.acs_area_numbers('B19013_001', 2022, '05
 ```
 
 Publisher: <https://www.census.gov/programs-surveys/acs/data/summary-file.html>.
+
+## Joining
+
+- To the place list: `split_part(geo_id, 'US', 2)` equals `core.geography.geoid` for states (`040`), counties (`050`), county subdivisions (`060`), tracts (`140`), block groups (`150`), places (`160`)
+  and ZIP areas (`860`), each with its own `geography_type`. Loading a release adds the areas the list lacks. From 2022 Connecticut uses nine planning regions instead of counties, so its codes differ from earlier years:
+  `core.geography_crosswalk` with `metadata->>'family' = 'connecticut_regions'` leads from the old area (`from_geography_id`) to the new one.

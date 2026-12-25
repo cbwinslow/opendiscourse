@@ -1644,6 +1644,23 @@ def check_data_command(
         raise typer.Exit(2)
 
 
+@app.command("server-calm")
+def server_calm_command(
+    wait: bool = typer.Option(False, "--wait", help="Hold until it is calm instead of answering at once."),
+    limit_minutes: float = typer.Option(None, "--limit-minutes", min=0, help="With --wait: give up after this long."),
+) -> None:
+    """Say whether heavy work may start now: no backup running, disks and memory not overloaded. Exit 2 when busy."""
+    from . import calm
+
+    limit = None if limit_minutes is None else limit_minutes * 60
+    ready = calm.wait(typer.echo, limit_seconds=limit) if wait else not calm.busy()
+    for reason in [] if ready else calm.busy():
+        typer.echo(f"busy: {reason}")
+    if not ready:
+        raise typer.Exit(2)
+    typer.echo("calm")
+
+
 @app.command("load-house-trades")
 def load_house_trades_command(
     year: int = typer.Option(..., "--year", min=2012, help="Filing year; load-house-fd must have loaded its index."),
@@ -1863,7 +1880,7 @@ def load_acs_command(
 
 @app.command("load-district-crosswalk")
 def load_district_crosswalk_command() -> None:
-    """Download and load how old and new districts overlap (Census relationship files). A rerun resumes."""
+    """Download and load how districts overlap other areas, and Connecticut's change from counties to regions. A rerun resumes."""
     from .ingestion.census_packages import load_district_crosswalk
 
     _census_package("Loading the district crosswalk", load_district_crosswalk)
