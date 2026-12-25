@@ -10,8 +10,9 @@ The result goes into the same tables as the later releases, with the same proof 
   not be computed: it becomes NULL. The two never occur together in one table of one place, and the loader insists on that.
 - ``geo_id`` is written the way later releases print it (``0500000US51059``, printed ``05000US51059`` then), so that years
   join; ``published_geo_id`` keeps the printed one.
-- In 2009 and 2010 Puerto Rico's rows of 80 tables stand in sequences of their own, under the same names and descriptions as
-  the national ones. They become one table, as the publisher made them from 2011 on.
+- In 2009 and 2010 the list names 80 tables twice, in two sequences and with the same description. In 2009 the second copy holds
+  Puerto Rico's rows; in 2010 it repeats the first in full. Both become one table: a copy whose rows and checksum equal an
+  earlier one is not read again, and any other place that occurs twice stops the load.
 """
 
 from __future__ import annotations
@@ -66,7 +67,7 @@ class Part:
 class SequenceTable:
     """One table of the list: where it sits, and its description lines.
 
-    An edition is one complete copy of the table's columns, in one or more sequences. A second one holds Puerto Rico's rows.
+    An edition is one complete copy of the table's columns, in one or more sequences. A second one adds rows or repeats the first.
     """
 
     table_id: str
@@ -96,7 +97,7 @@ def _text(data: bytes) -> str:
 def table_list(data: bytes, listed_only: frozenset[tuple[str, int]] = frozenset()) -> dict[str, SequenceTable]:
     """Read the publisher's list of tables, sequences and lines.
 
-    A table's lines either continue in the next sequence or start again at 1; the second is Puerto Rico's edition.
+    A table's lines either continue in the next sequence or start again at 1; the second is another edition of it.
     """
     tables: dict[str, SequenceTable] = {}
     ends: dict[int, int] = defaultdict(lambda: 6)
@@ -330,11 +331,14 @@ class SequenceTablesConnector(AreaTablesConnector):
         with ThreadPoolExecutor(1) as reader:
             pending = [reader.submit(published_fingerprint, files, work / "places.txt", spill=work / "spill") for files in editions]
             with conn.cursor() as cur, cur.copy("COPY fact.acs_area_value (table_key, area_no, estimates, margins) FROM STDIN") as copy:
-                for files in editions:
+                for at, files in enumerate(editions):
+                    if at and pending[at].result() in [one.result() for one in pending[:at]]:
+                        continue  # the same rows again
                     for block in _rows(files, key, table, areas, counted, seen):
                         copy.write(block)
             proofs = [one.result() for one in pending]
-        published = (sum(rows for rows, _ in proofs), sum(checksum for _, checksum in proofs))
+        different = set(proofs)
+        published = (sum(rows for rows, _ in different), sum(checksum for _, checksum in different))
         if counted[0] != published[0]:
             raise DamagedFileError(f"{table}: {counted[0]} rows copied, {published[0]} in the files")
         count = member.cells

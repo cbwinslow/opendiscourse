@@ -201,6 +201,16 @@ def test_the_proof_catches_a_wrong_column(database: bool, small_list: None, tmp_
 
 
 @pytest.mark.db
+def test_a_repeated_edition_is_read_once(database: bool, small_list: None, tmp_path: Path) -> None:
+    """In 2010 the second copy of a table repeats the first, place for place."""
+    repeat = {key: (*rows[:2], (rows[0][0].split(",")[2], rows[0][1].split(",")[2])) if rows[0] and key[0] != "pr" else (*rows[:2], None) for key, rows in NUMBERS.items()}
+    _older(tmp_path / "in", numbers=repeat)
+    assert _load()["tables_loaded"] == 4
+    assert _rows("SELECT geo_id, estimates, margins FROM fact.acs_area_row WHERE table_id = 'B05002' ORDER BY 1") == [
+        ("0100000US", [307006556], [0]), ("0400000US02", [698473], [0])]
+
+
+@pytest.mark.db
 def test_a_place_in_both_editions_stops_the_load(database: bool, small_list: None, tmp_path: Path) -> None:
     """Puerto Rico's sequences add rows; were the nation in them too, one of the two rows would be lost."""
     _older(tmp_path / "in", numbers={**NUMBERS, ("ak", "0000001"): (*NUMBERS["ak", "0000001"][:2], ("5", "1"))})

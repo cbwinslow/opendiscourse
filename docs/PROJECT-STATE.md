@@ -2,7 +2,7 @@
 
 **One-year Census area tables of 2009-2019 (2026-12-25).** The same command reads the older format (`acs_sequences.py`, migration `b7c4e9d2a618`): about 180 files of numbers per state and year, and a separate
 list that says which columns belong to which table. Decisions: a table left empty for a place gets no row and a `.` becomes NULL (in the files read the two never meet in one row, and the loader insists); place codes
-get today's spelling so that years join, with the printed one beside it; in 2009 and 2010 Puerto Rico's rows of 80 tables stand in files of their own under the same names and descriptions, and are joined into one table, as the publisher did from 2011. The table list agrees with the
+get today's spelling so that years join, with the printed one beside it; eighty tables are listed twice in 2009 and 2010: in 2009 the second copy holds Puerto Rico's rows, in 2010 it repeats the first (503,681 rows compared, none different), so both years give one table each. The table list agrees with the
 publisher's own templates for all sequences of the eleven years. The five-year releases 2009-2020 use the same layout in other packages, but would need roughly 300 GB: a decision for the operator.
 
 **One-year Census area tables (2026-12-25).** `load-area-tables --window 1 --year N` loads the one-year survey figures of 2021-2025 beside the five-year ones, in the same tables; no migration. Every
