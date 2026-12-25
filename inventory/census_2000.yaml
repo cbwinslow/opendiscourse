@@ -153,6 +153,7 @@ area_codes:
   state: ['040']
   state county: ['050']
   state county cousub: ['060']
+  state county cousub submcd: ['067']  # Puerto Rico only
   state county cousub place: ['070']
   state county cousub place tract: ['080']
   state county cousub place tract blkgrp: ['091']
@@ -193,7 +194,7 @@ area_codes:
   state aianhh aitsce: ['281']
   state aianhh county: ['282']
   state aianhh aihhtli: ['283', '286']
-  state aianhh aihhtli aitsce: ['284']
+  state aianhh aihhtli aitsce: ['284', '287']
   state aianhh aihhtli county: ['285', '288']
   aianhh aitsce state: ['290']
   aianhh aihhtli tract: ['291', '292']
@@ -279,8 +280,11 @@ part_sizes: [222, 238, 236, 149, 245, 241, 234, 247, 244, 229, 180, 235, 45, 209
 national_only: [P002, H002]
 # A state file has no detailed (PCT) figures for these levels; the national file has every part for every area.
 not_in_states: {parts: [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36], levels: ['091', '101', '150']}
-# Two attributes were settled or revised in the national file; its version is kept.
-revised: [exi, placedc]
+# Attributes settled or revised in the national file; its version is kept. Of the names, one Minnesota township was respelled.
+revised: [exi, placedc, name]
+# Parts of congressional districts (tribal land, places by size and so on). The state files add the people of the district's tribal land to every part, so that its
+# districts hold more people than the state (California: 6,012 too many in 23 of 24 parts). In the national file they add up. Its version is kept, and the two are not compared.
+wrong_in_states: {levels: ['500'], whole: '00'}
 # Columns and widths of the area list, in order; - marks a column that is blank in every file.
 area_list: >-
   fileid:6 stusab:2 sumlev:3 geocomp:2 chariter:3 -cifsn:2 logrecno:7 region:1 division:1 statece:2 state:2 county:3 countysc:2 cousub:5

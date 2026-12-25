@@ -473,13 +473,23 @@ checks:
     dataset: census.decennial
     title: States, counties, tracts, block groups and blocks each add up to the national count of 281,421,906 people in 2000, 308,745,538 in 2010 and 331,449,281 in 2020 (without Puerto Rico)
     slow: true
-    each: SELECT DISTINCT census_year FROM fact.decennial_table WHERE table_id = 'P1' ORDER BY 1
+    each: SELECT DISTINCT census_year FROM fact.decennial_table WHERE table_id IN ('P1', 'P001') ORDER BY 1
     sql: |
       WITH levels AS (
         SELECT l.level, count(*) AS places, sum(v.figure) AS people FROM (VALUES ('010'), ('040'), ('050'), ('140'), ('150'), ('100')) l (level)
         CROSS JOIN LATERAL fact.decennial_numbers(CASE %(each)s WHEN 2020 THEN 'P0010001' ELSE 'P001001' END, %(each)s, l.level) v WHERE split_part(v.geoid, 'US', 2) NOT LIKE '72%%' GROUP BY 1)
       SELECT %(each)s || ' level ' || level AS item, people || ' people in ' || places || ' places' AS detail FROM levels WHERE people <> CASE %(each)s WHEN 2000 THEN 281421906 WHEN 2010 THEN 308745538 WHEN 2020 THEN 331449281 END
       UNION ALL SELECT %(each)s::text, count(*) || ' of 6 levels held' FROM levels HAVING count(*) < 6 ORDER BY 1
+  - id: census-district-parts-add-up
+    dataset: census.decennial
+    title: The parts of the congressional districts of 2000 hold as many people and homes as the same parts of their state (the state files of Census do not)
+    sql: |
+      WITH parts AS (
+        SELECT state, geocomp, sumlev, sum(pop100) AS people, sum(hu100) AS homes FROM fact.decennial_area
+        WHERE census_year = 2000 AND sumlev IN ('040', '500') AND geocomp <> '00' GROUP BY 1, 2, 3)
+      SELECT d.state || ' part ' || d.geocomp AS item, 'districts ' || d.people || ' people, state ' || coalesce(s.people::text, 'not held') AS detail
+      FROM parts d LEFT JOIN parts s ON (s.state, s.geocomp, s.sumlev) = (d.state, d.geocomp, '040')
+      WHERE d.sumlev = '500' AND (d.people, d.homes) IS DISTINCT FROM (s.people, s.homes) ORDER BY 1
   - id: census-values-match-list
     dataset: census.decennial
     title: Each loaded census table has exactly the areas counted when it was proved

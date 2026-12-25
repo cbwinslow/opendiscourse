@@ -24,7 +24,9 @@ block groups and single blocks. Use it for exact counts of people by age, sex, r
 - Census prints no GEOID for 2010 or 2000. Ours follow the API's pattern: about 42,000 of 25 kinds of area were compared for 2010 and 48,670 of 66 kinds for 2000. The rarer kinds of 2010 (parts
   of tribal and metro areas) were not.
 - **Blocks are level 101 in the 2000 area list** and 100 in the other two. `fact.decennial_numbers` takes 100 for all three.
-- **Urban and rural counts of 2000 (`P002`, `H002`) exist only in the national file.** For areas that only a state file has, everyone is under "Not defined for this file".
+- **Urban and rural counts of 2000 (`P002`, `H002`) exist only in the national file.** For areas that only a state file has, everyone is under "Not defined for this file". Census's online service has them for tracts, so a missing count is not a zero.
+- **Parts of the districts of 2000 come from the national file.** In the state files, each part of a congressional district (level 500, `geocomp` other than `00`) also counts the people of the district's tribal land, so California's
+  districts hold 6,012 people too many in 23 of 24 parts. In the national file they add up to the state in all 1,300 cases.
 - **Small counts of 2020 are deliberately blurred.** Census adds random noise to protect privacy, so a single block can be wrong or impossible. State totals of people are exact. Add blocks up before using them.
 - **Blocks, block groups and tracts have fewer tables.** Tables whose name starts with `PCT` or `HCT` stop at the tract, and `PCO` at the county.
 - **`geocomp` other than `00` marks part of an area**, such as its rural part. Adding those to whole areas counts people twice. `decennial_numbers` gives whole areas only.
