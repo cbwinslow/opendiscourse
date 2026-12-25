@@ -3,18 +3,6 @@
 **Dagster chosen, first stage built (2026-12-25).** ADR 0013: Dagster (free, self-hosted) becomes the scheduler, OpenTelemetry goes under `spans.py`, dbt stays, `dlt` only for new paged feeds.
 Stage 1 (`orchestration.py`, `docs/orchestration.md`) shows the 79 steps of `inventory/build.yaml` and copies finished commands from `ingest.command_run`. It cannot start a load. Next is stage 2: alerts that arrive.
 
-
-
-
-
-
-
-
-
-
-
-||||||| parent of 1efb397 (Describe the backup as it works now, with one copy here and one on Drive)
-
 **One backup copy here, one on Drive (2026-12-25).** The operator ended the second dump copy on the system disk. [Storage and backup](storage-and-backup-plan.md) is rewritten to match how it works now; the
 September plan is archived.
 
