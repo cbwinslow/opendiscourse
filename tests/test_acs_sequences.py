@@ -282,8 +282,25 @@ def test_a_file_that_was_cut_short_stops_the_load(database: bool, small_list: No
 
 
 def test_every_place_field_has_a_column() -> None:
-    fields = {sq._RENAMED.get(name, name) for name, _ in sq.PLACE_LAYOUT} - {"blank"}
+    fields = {sq._RENAMED.get(name, name) for name, _ in sq.PLACE_LAYOUT} - {"blank", "statece"}
     assert fields <= {*sq.AREA_COLUMNS, *sq.OLDER_COLUMNS}
+
+
+@pytest.mark.parametrize(("code", "fine"), [("02", True), ("", True), ("03", False)])
+def test_the_second_state_code_of_2020_has_to_repeat_the_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: str, fine: bool) -> None:
+    monkeypatch.setattr(sq, "_STATES", 1)
+    cells = _place("ak", "0000001", True).split(",")
+    cells[[name for name, _ in sq.PLACE_LAYOUT].index("statece")] = code
+    with zipfile.ZipFile(tmp_path / "places.zip", "w") as out:
+        out.writestr("g20205ak.csv", ",".join(cells) + "\n")
+    package = Package([tmp_path / "places.zip"], tmp_path)
+    if fine:
+        [row] = sq.place_rows(package)
+        assert row["state"] == "02" and "statece" not in row
+    else:
+        with pytest.raises(DamagedFileError, match="unexpected content"):
+            list(sq.place_rows(package))
+    package.close()
 
 
 def _five_year(folder: Path, year: int, how: str, *, tracts: set[str] = frozenset({"ak"}), other_places: bool = False) -> None:  # type: ignore[assignment]

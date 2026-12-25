@@ -54,7 +54,7 @@ _CELL_BYTES = b"0123456789.-,"
 _BATCH = 2_000
 #: The place list, field by field, with the width of each in the fixed-width edition. ``blank`` fields must stay empty.
 _LAYOUT = """
-    fileid:6 stusab:2 sumlevel:3 component:2 logrecno:7 us:1 region:1 division:1 blank:2 state:2 county:3 cousub:5 place:5 tract:6 blkgrp:1
+    fileid:6 stusab:2 sumlevel:3 component:2 logrecno:7 us:1 region:1 division:1 statece:2 state:2 county:3 cousub:5 place:5 tract:6 blkgrp:1
     concit:5 aianhh:4 aianhhfp:5 aihhtli:1 aitsce:3 aits:5 anrc:5 cbsa:5 csa:3 metdiv:5 macc:1 memi:1 necta:5 cnecta:3 nectadiv:5 ua:5 blank:5
     cdcurr:2 sldu:3 sldl:3 blank:6 blank:3 zcta5:5 submcd:5 sdelm:5 sdsec:5 sduni:5 ur:1 pci:1 blank:6 blank:5 puma5:5 blank:5 geo_id:40 name:1000
     bttr:6 btbg:1 blank:44"""
@@ -184,9 +184,11 @@ def place_rows(package: Package) -> Iterator[dict[str, str]]:
             if len(cells) != len(PLACE_LAYOUT):
                 raise DamagedFileError(f"place list of {state}, line {number}: {len(cells)} fields for {len(PLACE_LAYOUT)}")
             row = {_RENAMED.get(name, name): cell.strip() for (name, _), cell in zip(PLACE_LAYOUT, cells, strict=True) if name != "blank"}
+            # The Census Bureau's own state code. Only 2020 fills it, for legislative and tribal areas, and there it repeats the state.
+            other_state = row.pop("statece") not in ("", row["state"])
             head = row["sumlevel"] + row["component"] + "US"
             unnamed = [cell for (name, _), cell in zip(PLACE_LAYOUT, cells, strict=True) if name == "blank" and cell.strip()]
-            if unnamed or row["stusab"].lower() != state or not row["geo_id"].startswith(head) or not re.fullmatch(r"\d{7}", row["logrecno"]):
+            if unnamed or other_state or row["stusab"].lower() != state or not row["geo_id"].startswith(head) or not re.fullmatch(r"\d{7}", row["logrecno"]):
                 raise DamagedFileError(f"place list of {state}, line {number}: unexpected content {cells[:5]} {row['geo_id']} {unnamed}")
             row["published_geo_id"] = row["geo_id"]
             row["geo_id"] = f"{row['sumlevel']}00{row['component']}US{row['geo_id'].removeprefix(head)}"
