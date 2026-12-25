@@ -6,13 +6,14 @@ import json
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-import dagster as dg
 import pytest
 from db_cluster import cloned_database
 
-from opendiscourse_research import orchestration as view
 from opendiscourse_research.build import Step, load_manifest
 from opendiscourse_research.db import connect
+
+dg = pytest.importorskip("dagster", reason="needs the orchestration extra; CI runs this file with it")
+from opendiscourse_research import orchestration as view  # noqa: E402
 
 AT = datetime(2026, 12, 25, 3, tzinfo=UTC)
 
