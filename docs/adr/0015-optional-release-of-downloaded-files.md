@@ -47,7 +47,7 @@ A checksum proves what we had. It cannot bring a file back, and publishers repla
    The intent is written before a file is removed and the result after, so an interrupted release is finished or undone on the next run.
 8. **A released file reads as "released", never as missing or corrupt.** One function opens a file or explains its absence. A finished load is not repeated and its files are not fetched again.
    `CopyRemovedError` in `ingestion/bulk.py` already does this for removed copies and is generalised.
-9. **Commands:** `research-db files status`, `files release --dry-run`, `files restore <dataset>`. Restore downloads again and compares SHA-256; different bytes become a new version and are reported.
+9. **New commands, not built yet:** `files status`, `files release --dry-run` and `files restore <dataset>`. Restore downloads again and compares SHA-256; different bytes become a new version and are reported.
    A reload that needs released files says what it will download and how large it is.
 10. **Dagster and OpenTelemetry stay optional.** Release happens inside the command. Dagster may show the totals.
 
