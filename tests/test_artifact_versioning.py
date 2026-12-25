@@ -488,6 +488,28 @@ def test_download_concurrency_cache_and_same_byte_refresh(
         assert get_artifact(spec.dataset_id, spec.artifact_key)["artifact_version"] == 2
 
 
+def test_a_removed_copy_is_not_fetched_again(catalog_database, tmp_path, monkeypatch):
+    """A file removed because an archive holds the same bytes is only fetched when a refresh asks for it."""
+    monkeypatch.setattr(settings, "data_root", str(tmp_path))
+    monkeypatch.setattr(bulk, "client", lambda: httpx.Client(trust_env=False))
+    with _download_server() as (url, state):
+        spec = ArtifactSpec("census.tiger", _key("copy-removed"), url, "table.dat")
+        path = bulk.download(spec)
+        with connect() as conn:
+            conn.execute(
+                "UPDATE ingest.artifact SET metadata = metadata || %s::jsonb WHERE artifact_key = %s",
+                (json.dumps({"copy_removed": {"same_bytes_in": "/kept/5YRData.zip", "member": "table.dat"}}), spec.artifact_key))
+        assert bulk.download(spec) == path, "while the file is there it is used"
+        path.unlink()
+        for left in tmp_path.rglob("table*.dat"):
+            left.unlink()
+        asked = len(state["requests"])
+        with pytest.raises(bulk.CopyRemovedError, match="5YRData.zip holds the same bytes"):
+            bulk.download_retrying(spec, attempts=3)
+        assert len(state["requests"]) == asked
+        assert bulk.download(spec, overwrite=True).is_file()
+
+
 @pytest.mark.parametrize("ignore_range", [False, True])
 def test_download_failure_resume_and_provisional_promotion(
     catalog_database, tmp_path, monkeypatch, ignore_range
