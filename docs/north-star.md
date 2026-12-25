@@ -62,6 +62,7 @@ Measured 2026-12-25 on the live database (895 GB).
 1. Restore test, then remove what is proven to be a copy.
 2. Load the remaining censuses and area years; prove them; retire the old tables.
 3. Move the turn-taking and the free-space guard into `research-db`, so that `build` can be left alone on any machine.
-4. Point the reports at the new area tables and fix Connecticut.
+4. Point the reports at the new area tables (`fact.acs_area_value`) and fix Connecticut: 884 tracts and 2,717 block groups of 2022 have no match in `core.geography`, which has the old counties.
+   Run all 49 checks; 20 have a result on the live database so far.
 5. Replace `stage.fec_row` with typed tables, then the same for the other JSON tables.
 6. Rebuild everything from nothing on a clean machine.
