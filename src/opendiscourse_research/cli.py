@@ -1772,7 +1772,12 @@ def build_command(
         steps = builder.select(builder.load_manifest(), profile, only)
     except ValueError as exc:
         raise typer.BadParameter(str(exc), param_hint="--only") from None
-    rows = builder.overview(steps)
+    try:
+        rows = builder.overview(steps)
+    except psycopg.OperationalError as exc:
+        typer.secho(f"Cannot reach the database: {str(exc).splitlines()[0]}", err=True, fg=typer.colors.RED)
+        typer.echo("Check DATABASE_URL in .env. With Docker, start the database first: docker compose up -d --wait", err=True)
+        raise typer.Exit(1) from None
     for row in rows:
         state = "loaded" if not row["left"] else f"{row['left']} of {row['total']} to load" if row["total"] > 1 else "to load"
         notes = [f"about {row['gb']:.1f} GB"] if row["left"] and row["gb"] else []

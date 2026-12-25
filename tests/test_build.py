@@ -5,8 +5,10 @@ from __future__ import annotations
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
+import psycopg
 import pytest
 from typer.main import get_command
+from typer.testing import CliRunner
 
 from opendiscourse_research import build
 from opendiscourse_research.cli import app
@@ -105,3 +107,25 @@ def test_lobbying_key_is_read_under_either_name(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.delenv("LDA_API_KEY", raising=False)
     monkeypatch.setenv("LDA_GOV_KEY", "x")
     assert Settings(_env_file=None).lda_api_key == "x"
+
+
+def test_an_unreachable_database_is_explained_not_dumped(monkeypatch: pytest.MonkeyPatch) -> None:
+    def refuse() -> None:
+        raise psycopg.OperationalError("connection failed: server closed the connection\n\tmore detail")
+
+    monkeypatch.setattr(build, "finished_commands", refuse)
+    result = CliRunner().invoke(app, ["build", "--list"])
+    assert result.exit_code == 1
+    assert "docker compose up -d --wait" in result.output
+    assert "Traceback" not in result.output
+
+
+def test_the_example_settings_describe_one_database() -> None:
+    """The app, Docker and dbt settings a new user copies must name the same database."""
+    lines = (Path(__file__).parents[1] / ".env.example").read_text().splitlines()
+    env = dict(line.split("=", 1) for line in lines if "=" in line and not line.startswith("#"))
+    assert env["DATABASE_URL"] == (
+        f"postgresql://{env['POSTGRES_USER']}:{env['POSTGRES_PASSWORD']}@localhost:{env['POSTGRES_PORT']}/{env['POSTGRES_DB']}"
+    )
+    assert (env["DBT_PG_USER"], env["DBT_PG_PASSWORD"], env["DBT_PG_PORT"], env["DBT_PG_DBNAME"]) == (
+        env["POSTGRES_USER"], env["POSTGRES_PASSWORD"], env["POSTGRES_PORT"], env["POSTGRES_DB"])

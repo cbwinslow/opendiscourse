@@ -8,7 +8,8 @@ economics, markets, crime, elections, and public-policy research.
 ```bash
 git clone https://github.com/cbwinslow/opendiscourse.git && cd opendiscourse
 uv sync --extra ingest --extra spatial --extra marts
-cp .env.example .env            # set DATABASE_URL; `docker compose up -d` gives you a database
+cp .env.example .env            # already set for the Docker database; or point DATABASE_URL at your own server
+docker compose up -d --wait     # skip this with your own PostgreSQL 17
 uv run research-db build --list # what would load, how big, which free keys are missing
 uv run research-db build        # download and load it; run again to resume or update
 ```
