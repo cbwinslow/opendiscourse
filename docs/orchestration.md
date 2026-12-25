@@ -35,5 +35,6 @@ From another computer use `ssh -L 3070:127.0.0.1:3070 SERVER`.
 
 - Only finished commands appear, two to four minutes late. Running jobs and progress come with a later stage.
 - Only a command written exactly as in `build.yaml` counts. A run with other options, such as `--limit`, is counted in the sensor's log and not shown.
+- If the copier is stopped in the middle of a batch, it copies that batch again, so an entry can appear twice with the same command id.
 - The history starts at the oldest row of `ingest.command_run`, which is kept 90 days. About 200 commands a minute are copied on first start.
 - Dagster's usage reporting is off in `scripts/ops/dagster.yaml`. `dagster dev` without that file as `$DAGSTER_HOME/dagster.yaml` has it on.
