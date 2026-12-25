@@ -83,3 +83,16 @@ def test_a_changed_or_missing_file_is_found(tmp_path: Path) -> None:
             return [{"artifact_key": p.name, "local_path": str(p), "checksum_sha256": checksum} for p in (good, changed, tmp_path / "gone")]
 
     assert dc._sampled_files(Conn()) == ["changed: file changed since it was downloaded", "gone: file is missing"]
+
+
+@pytest.mark.db
+def test_a_report_view_nobody_built_is_named(database: None) -> None:
+    """Four views were described in the guides for days before anyone saw that the database lacked them."""
+    with connect() as conn:
+        assert dc._unbuilt_views(conn) == [], "nothing is expected before the first build"
+        conn.execute("CREATE SCHEMA IF NOT EXISTS mart")
+        conn.execute("CREATE VIEW mart.mart_county_year AS SELECT 1 AS x")
+        missing = dc._unbuilt_views(conn)
+        conn.rollback()
+    assert any(text.startswith("mart_amendment_votes: not built") for text in missing)
+    assert not any(text.startswith("mart_county_year:") for text in missing)
