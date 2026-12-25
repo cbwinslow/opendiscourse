@@ -68,6 +68,7 @@ Each step writes `meta/STEP.log`. Steps wait while less space is free than their
 
 | Decision | Why | Undo |
 |---|---|---|
+| Repeat the restore test on the night of 2026-12-26, with limits, although the server froze during the last one | Without a passed test no backup is proven and the old tables stay; the cause of the freeze is unknown. The test database gets 16 GB of memory and 6 processors, the server's state is written to `meta/drill-state.log` every 10 seconds, and each backup is tried once | `touch meta/queue/drill.hold` |
 | The 2020 census for newer districts stands in the census tables, under its own product name and its own range of numbers | The tables are the same 249, so one function and one guide serve both; without a Congress every existing question keeps its answer | `load-decennial` again without them; downgrade migration `b6e2d9c4f173` removes them |
 | Charts in the explorer are drawn by 170 lines of our own, not a chart package | One line over time is all they need; a package would add far more than that to a bundle everyone downloads | Replace `LineChart.tsx` |
 | Five indexes for lookups by place or document, not one for each of the 143 foreign keys without | Every index costs space and slows loads; only these five serve a real, slow question | Downgrade migration `a9c3e6f1d742` |
