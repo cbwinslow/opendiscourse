@@ -53,3 +53,9 @@ search, or export code. Wrap behind provenance.
 | Project | What it provides | Decision |
 |---|---|---|
 | [TimescaleDB](https://github.com/timescale/timescaledb) 2.32.3 | Column compression inside PostgreSQL. | Optional (ADR 0010). `repositories/compression.py` is the only code that calls it; tables stay ordinary without it. Compression is under the Timescale License: free to self-host, not open source by the usual definition. |
+
+## Census area tables before 2021 (2026-12-25)
+
+[census-postgres](https://github.com/censusreporter/census-postgres) and
+[census-postgres-scripts](https://github.com/censusreporter/census-postgres-scripts) (Census Reporter, MIT) load the same sequence files. Judged from their descriptions and file lists: they
+generate one set of tables per release and download on their own. Not adopted, because we need one layout for every year, kept files and a proof of every value. No code taken.

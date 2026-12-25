@@ -6,7 +6,8 @@ coverage:
     2020 has no standard one-year release (only experimental estimates). Published only for areas of 65,000 people or more, so no tracts or block groups.
     Six Puerto Rico tables of 2021 (B06004EPR, B07004CPR, B07004DPR, B07004EPR, B07203PR, B07404EPR) are described but have no file.
     In 2022-2024 five to eight tables of the same kind have a file without any place (fact.acs_area_table.area_count is 0).
-    2005-2019 use older sequence files: downloaded except 2006 and most of 2005, which the Census website refuses, and they need their own reader.
+    2009-2019 use older sequence files, read by acs_sequences. The 2009 list places three tables (C05001, C07202, C07203) in Puerto Rico's files, but neither the files nor the
+    publisher's templates hold them there. 2005-2008 are packed per state and need their own reader; 2006 and most of 2005 are refused by the Census website.
 grain: one row per release, table and published place; estimates and margins of error as lists in the file's order
 keys: {person: none, organisation: none, geography: "geo_id as published, always with the release year", time: "release year and window length (1)", legislation: none}
 entities: [published area, area table]
@@ -14,7 +15,7 @@ size_estimate_gb: "about 0.6 per release compressed (scaled from the five-year r
 licence_terms: "U.S. government work; terms page not read for this charter (unverified)"
 storage_tier: hot
 ingest:
-  connector: "acs_areas.AreaTablesConnector (research-db load-area-tables --window 1 --year N), after research-db download-census acs1_areas --year N"
+  connector: "acs_areas.AreaTablesConnector and, for 2009-2019, acs_sequences.SequenceTablesConnector (research-db load-area-tables --window 1 --year N), after research-db download-census acs1_areas --year N"
   endpoint: "https://www2.census.gov/programs-surveys/acs/summary_file/"
   resume: "groups of up to 10 tables commit on their own; a rerun continues with the next group"
   retry: downloads try twelve times with growing waits
@@ -25,6 +26,7 @@ verification:
   - states add up to the nation's population (check area-tables-add-up)
 reporting_uses: [yearly change of states, large counties, cities and congressional districts]
 risks:
+  - "unverified: 2499 and 250001 look like the open ends of an income scale, and margins of -1 stand beside unweighted counts; read the publisher's documentation before using them"
   - "negative markers such as -666666666 are published values, not amounts; exclude them before calculating"
   - one-year and five-year figures measure different spans; never join them into one series
   - an area can drop out of a release when its population falls below 65,000

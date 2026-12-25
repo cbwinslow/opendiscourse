@@ -88,21 +88,21 @@ def load_housing_survey(
 
 
 def load_area_tables(
-    year: int = typer.Option(..., "--year", help="Release year: 2021-2024 for five-year figures, 2021-2025 for one-year figures."),
+    year: int = typer.Option(..., "--year", help="Release year: 2021-2024 for five-year figures, 2009-2019 and 2021-2025 for one-year figures."),
     window: int = typer.Option(5, "--window", help="Years each figure describes: 5 (every area) or 1 (areas of 65,000 people or more)."),
     reload: bool = typer.Option(False, "--reload", help="Replace a release that is already loaded."),
     groups: int | None = typer.Option(None, "--groups", min=1, help="Stop after this many groups of up to 10 tables; a rerun continues."),
 ) -> None:
     """Load every Census survey table for every published area of the nation, checked value by value against the files."""
     try:
-        from .ingestion.acs_areas import AreaTablesConnector
+        from .ingestion.acs_areas import connector_for
     except ModuleNotFoundError as exc:
         typer.secho(f"load-area-tables needs {exc.name}; run `uv sync --extra ingest`", err=True, fg=typer.colors.RED)
         raise typer.Exit(1) from None
     try:
         apply_migrations()
         with spinner(f"Loading {window}-year area tables {year}") as update:
-            connector = AreaTablesConnector(year, window=window, reload=reload, groups=groups, report=update)
+            connector = connector_for(year, window, reload=reload, groups=groups, report=update)
             run_connector(connector)
     except Exception as exc:
         typer.secho(f"load-area-tables failed: {exc} (finished groups are kept; a rerun continues)", err=True, fg=typer.colors.RED)

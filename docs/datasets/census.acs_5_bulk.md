@@ -14,7 +14,7 @@ and more. Use it for income, rent, education, commuting, health cover or languag
 - **Load:** `research-db download-census acs5_areas --year 2022`, then `research-db load-area-tables --year 2022`. It compares every number with the published files, 10 tables
   at a time; a rerun continues. Releases 2021-2024 so far.
 - **One-year figures:** `research-db download-census acs1_areas --year 2024`, then `research-db load-area-tables --window 1 --year 2024`. They sit in the same tables with
-  `window_years = 1`; read them with a fourth value, `fact.acs_area_numbers('B19013_001', 2024, '040', 1)`. Fresher, but only for areas of 65,000 people or more and without
+  `window_years = 1`; read them with a fourth value, `fact.acs_area_numbers('B19013_001', 2024, '040', 1)`. Releases 2009-2019 and 2021 on. Fresher, but only for areas of 65,000 people or more and without
   tracts or block groups. 2020 has no standard one-year release.
 - **Read one number everywhere:** `fact.acs_area_numbers(field, year, level)`. Levels: `010` nation, `040` state, `050` county, `140` tract, `150` block group, `160` city or
   town, `500` congressional district, `860` ZIP area. An unknown field is an error.
@@ -31,6 +31,9 @@ and more. Use it for income, rent, education, commuting, health cover or languag
 - Small areas have wide margins of error, and many tables skip block groups.
 - `component` other than `00` marks part of a place, such as its rural part. Adding those to whole places counts people twice. `acs_area_numbers` gives whole places only.
 - **Do not mix the two lengths in one series.** A five-year figure is an average over five years; a one-year figure is one year.
+- **Before 2021** a NULL is a figure the publisher could not compute (printed as `.`), and no row means the table was not published for that place. `geo_id` has today's spelling
+  in every year; `published_geo_id` is what the older files print.
+- A table can change its lines between releases while keeping its number. Compare `fact.acs_area_field.label` before comparing years.
 - `area_no` changes between releases. Compare years on `geo_id`, and only where windows do not overlap.
 
 ## Example: the ten counties with the highest median household income
