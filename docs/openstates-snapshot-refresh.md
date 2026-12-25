@@ -7,7 +7,7 @@ Differences from the design below: the fingerprint is the row count of every tab
 kept as a comment on the restored database itself; a copy is refused when a needed table, or one state's bills, lost
 more than 2% of its rows, or when a needed table has a new, missing or retyped column. Nested JSON paths are not compared.
 Previous copies (about 38 GB each) are kept until the operator agrees to delete them; a restore stops if it would leave
-less than 300 GB free. To go back, rename the two databases again.
+less than 300 GB free. A copy is stored in the same tablespace as the active one, never in the server's default. To go back, rename the two databases again.
 
 The design as approved 2026-10-05 follows. It does not authorize a political-core migration, a state-data promotion, or a
 change to issue #100 / draft PR #107.

@@ -24,6 +24,7 @@ class Server:
         self.notes: dict[str, str | None] = {osr.ACTIVE: None}
         self.done: list[str] = []
         self.fail_on = "nothing"
+        self.folder = "/"
 
     def __enter__(self) -> Self:
         return self
@@ -36,6 +37,8 @@ class Server:
         rows: list[dict[str, object]] = []
         if "shobj_description" in text:
             rows = [{"note": self.notes[str(values[0])]}] if values[0] in self.notes else []
+        elif "pg_tablespace_location" in text:
+            rows = [{"name": "bigdisk", "folder": self.folder}]
         elif text.startswith("SELECT 1 FROM pg_database"):
             rows = [{"?column?": 1}] if values[0] in self.notes else []
         elif text.startswith("SELECT datname"):
@@ -78,7 +81,6 @@ def server(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Server:
     monkeypatch.setattr(osr, "_connect", lambda database, autocommit=False: nullcontext(SimpleNamespace(execute=lambda *a: None)))
     monkeypatch.setattr(osr, "_let_reader_in", lambda conn: None)
     monkeypatch.setattr(osr, "IngestionRun", lambda *a, **k: nullcontext(SimpleNamespace(record_count=0)))
-    monkeypatch.setattr(osr, "data_root", lambda: tmp_path)
     monkeypatch.setattr(osr, "FREE_SPACE_FLOOR", 0)
     monkeypatch.setattr(osr, "compare", lambda name: {"rows": {"opencivicdata_bill": {"new": 11, "old": 10}}, "problems": []})
     return made
@@ -101,6 +103,16 @@ def test_a_new_month_replaces_the_active_copy_and_the_old_one_stays(server: Serv
     assert osr.active_snapshot_key(server) == "data-2026-12"
     assert server.done[-1].endswith("ALLOW_CONNECTIONS true") and _restore()["already_active"]
     assert osr.activate_snapshot()["activated"] is None
+
+
+def test_the_copy_goes_to_the_disk_of_the_active_one(server: Server, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The server's default area was on a disk with 54 GB free; filling it would have stopped every database."""
+    asked: list[Path] = []
+    server.folder = "/var"
+    monkeypatch.setattr(osr.shutil, "disk_usage", lambda folder: asked.append(folder) or SimpleNamespace(free=1 << 60))
+    _restore()
+    assert asked == [Path("/var")]
+    assert any(text.startswith("CREATE DATABASE") and text.endswith('TABLESPACE "bigdisk"') for text in server.done)
 
 
 def test_a_failed_switch_is_undone(server: Server) -> None:
@@ -128,6 +140,9 @@ def test_damaged_files_and_a_full_disk_stop_before_anything_is_created(server: S
         _restore(tables=lambda path: set())
     monkeypatch.setattr(osr, "FREE_SPACE_FLOOR", 1 << 60)
     with pytest.raises(osr.SnapshotRejected, match="GB free"):
+        _restore()
+    server.folder = "/no/such/folder"
+    with pytest.raises(osr.SnapshotRejected, match="cannot see how much space"):
         _restore()
     monkeypatch.setattr(osr, "checksum", lambda path: "other")
     with pytest.raises(osr.SnapshotRejected, match="not the file that was downloaded"):

@@ -28,7 +28,6 @@ from ..openstatessnapshot import archive_tables, checksum, pg_restore_executable
 from ..repositories.artifacts import current_artifacts
 from ..spans import traced
 from .base import IngestionRun
-from .bulk import data_root
 from .openstates_audit import load_openstates_field_inventory
 
 SOURCE_ID = "openstates.dump"
@@ -55,6 +54,16 @@ def _connect(database: str, *, autocommit: bool = False) -> psycopg.Connection[d
 def _maintenance() -> psycopg.Connection[dict[str, Any]]:
     """The warehouse's own connection, outside a transaction: databases cannot be created or renamed inside one."""
     return psycopg.connect(settings.database_url, row_factory=dict_row, autocommit=True)
+
+
+def _storage(conn: Any) -> tuple[str, Path]:
+    """The storage area of the active copy and its folder. A new copy goes there too: the server's default area may be on a small disk."""
+    row = conn.execute(
+        "SELECT t.spcname AS name, coalesce(nullif(pg_tablespace_location(t.oid), ''), current_setting('data_directory')) AS folder "
+        "FROM pg_database d JOIN pg_tablespace t ON t.oid = d.dattablespace WHERE d.datname = %s", (ACTIVE,)).fetchone()
+    if row is None:
+        raise SnapshotRejected(f"there is no active database {ACTIVE!r} to compare with")
+    return str(row["name"]), Path(row["folder"])
 
 
 def described(conn: Any, database: str) -> dict[str, Any] | None:
@@ -156,13 +165,17 @@ def restore_snapshot(key: str | None = None, *, restore: Restore = pg_restore, t
         needed = {f"public.{table}" for table in load_openstates_field_inventory()}
         if missing := needed - tables(path):
             raise SnapshotRejected(f"{path.name} has no rows for {', '.join(sorted(missing))}")
-        free = shutil.disk_usage(data_root()).free
+        area, folder = _storage(conn)
+        try:
+            free = shutil.disk_usage(folder).free
+        except OSError as exc:
+            raise SnapshotRejected(f"cannot see how much space is free in {folder}, where the database keeps the active copy: {exc}") from None
         if free - path.stat().st_size * RESTORED_SIZE < FREE_SPACE_FLOOR:
             raise SnapshotRejected(f"restoring needs about {path.stat().st_size * RESTORED_SIZE // GiB} GB and would leave less than {FREE_SPACE_FLOOR // GiB} GB free")
         with IngestionRun(SOURCE_ID, {"step": "restore", "snapshot_key": key, "candidate": candidate}, mode="backfill") as run:
             # Only an unfinished copy of this same file can be here: a finished one was returned above.
             conn.execute(sql.SQL("DROP DATABASE IF EXISTS {}").format(sql.Identifier(candidate)))
-            conn.execute(sql.SQL("CREATE DATABASE {} TEMPLATE template0").format(sql.Identifier(candidate)))
+            conn.execute(sql.SQL("CREATE DATABASE {} TEMPLATE template0 TABLESPACE {}").format(sql.Identifier(candidate), sql.Identifier(area)))
             restore(candidate, Path(schema["local_path"]), path)
             with _connect(candidate, autocommit=True) as new:
                 new.execute("ANALYZE")
