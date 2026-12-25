@@ -13,9 +13,10 @@ import hashlib
 import time
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 import httpx
-from tenacity import Retrying, retry_if_exception_type, wait_none
+from tenacity import Retrying, retry_if_exception_type, wait_exponential
 from tenacity.stop import stop_base
 
 from ..config import settings
@@ -27,6 +28,7 @@ FALLBACK_LIMIT = 20_000
 WINDOW_SECONDS = 3600.0
 SAFETY = 25
 _SERVER_ATTEMPTS = 5
+_CONNECTION_ATTEMPTS = 10
 _THROTTLE_ATTEMPTS = 48
 
 
@@ -37,20 +39,43 @@ class CongressServerError(RuntimeError):
 class TransientCongressError(Exception):
     """Congress.gov failed in a way that is worth another try."""
 
-    def __init__(self, message: str, *, delay: float = 0, throttle: bool = False) -> None:
+    def __init__(self, message: str, *, delay: float = 0, throttle: bool = False, unreachable: bool = False) -> None:
         super().__init__(message)
         self.delay = delay
         self.throttle = throttle
+        self.unreachable = unreachable
 
 
 class CongressRetryStop(stop_base):
-    """Give a normal failure a few tries. A full hour may answer 429 many times."""
+    """Give one broken page a few tries and a lost connection more. A full hour may answer 429 many times."""
 
     def __call__(self, retry_state: object) -> bool:
         outcome = getattr(retry_state, "outcome", None)
         exc = outcome.exception() if outcome is not None else None
-        limit = _THROTTLE_ATTEMPTS if getattr(exc, "throttle", False) else _SERVER_ATTEMPTS
+        limit = _SERVER_ATTEMPTS
+        if getattr(exc, "throttle", False):
+            limit = _THROTTLE_ATTEMPTS
+        elif getattr(exc, "unreachable", False):
+            limit = _CONNECTION_ATTEMPTS
         return int(getattr(retry_state, "attempt_number", 1)) >= limit
+
+
+_backoff = wait_exponential(multiplier=1, min=1, max=60)
+
+
+def congress_wait(retry_state: Any) -> float:
+    """Pause longer after each failure, so that a short outage does not use up every try at once.
+
+    A 429 with a turnstile needs no pause here: the turnstile waits it out. About 15 seconds in all for a
+    server error, which may be one page that never works, and about five minutes for a lost connection.
+    """
+    exc = retry_state.outcome.exception() if retry_state.outcome else None
+    if isinstance(exc, TransientCongressError):
+        if exc.delay > 0:
+            return exc.delay
+        if exc.throttle:
+            return 0
+    return float(_backoff(retry_state))
 
 
 def congress_gate(
@@ -90,7 +115,7 @@ def congress_get(
             response = http.get(url, params=params, headers=headers)
         except httpx.HTTPError as exc:
             shared.release(token)
-            raise TransientCongressError(exc.__class__.__name__) from exc
+            raise TransientCongressError(exc.__class__.__name__, unreachable=True) from exc
         shared.observe(token, response.status_code, response.headers)
         if response.status_code == 429 or response.status_code >= 500:
             raise TransientCongressError(
@@ -103,7 +128,8 @@ def congress_get(
         for attempt in Retrying(
             retry=retry_if_exception_type(TransientCongressError),
             stop=CongressRetryStop(),
-            wait=wait_none(),
+            wait=congress_wait,
+            sleep=time.sleep,
             reraise=True,
         ):
             with attempt:

@@ -1,5 +1,9 @@
 # Project state and handoff
 
+**Congress.gov downloads now wait out a short outage (2026-12-25).** The nominations load stopped at 13:40 UTC after 22 minutes because one address did not answer: the client tried five times without
+a pause, so an outage of a few minutes used up every try. Now each pause doubles: ten tries over about four minutes for a lost connection, five tries over 15 seconds for a server error (that can be
+one page that never works, which bill loads skip and list). A 429 is still waited out by the shared turnstile. Both entry points use the same rule (`congress_api.congress_wait`).
+
 **One free-space rule for every load (2026-12-25).** Seven loaders each demanded 300 GB free, which nobody with a smaller disk could meet, other loaders kept 1 to 100 GB,
 some checked nothing, and `build` compared only the total before it started. Now `capacity.free_space_floor()` gives one floor: 300 GB, or 15% of the disk if that is less, or
 `FREE_SPACE_FLOOR_GB`. `build` checks before each load and stops the step with the room it needs; a rerun continues. `IngestionRun` refuses to start below 20 GB (2% of a small disk).

@@ -209,7 +209,9 @@ def test_parts_download_overlap() -> None:
     assert peak >= 2
 
 
-def test_a_server_error_is_not_the_same_as_a_refused_page() -> None:
+def test_a_server_error_is_not_the_same_as_a_refused_page(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("opendiscourse_research.providers.congress_api.time.sleep", lambda _seconds: None)
+
     class _Gate:
         def acquire(self) -> str:
             return "turn"

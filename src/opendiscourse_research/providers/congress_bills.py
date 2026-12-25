@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 from typing import Any
 
 import httpx
-from tenacity import Retrying, retry_if_exception_type, wait_exponential
+from tenacity import Retrying, retry_if_exception_type
 
 from ..config import settings
 from ..rate_gate import SharedRateGate
@@ -16,6 +17,7 @@ from .congress_api import (
     CongressServerError,
     TransientCongressError,
     congress_gate,
+    congress_wait,
 )
 
 ORIGIN = "https://api.congress.gov/v3"
@@ -70,22 +72,18 @@ class CongressBillClient:
                 "CONGRESS_API_KEY is not set. Congress.gov requires a key from api.congress.gov."
             )
         path = url.split("?", 1)[0]
-        backoff = wait_exponential(multiplier=1, min=1, max=30)
 
         def wait(retry_state: Any) -> float:
-            # The turnstile already waits out a 429. Without one, honor Retry-After, else back off.
-            exc = retry_state.outcome.exception() if retry_state.outcome else None
-            if isinstance(exc, TransientCongressError) and exc.delay > 0:
-                return exc.delay
-            if self._gate is not None:
-                return 0
-            return float(backoff(retry_state))
+            # Without a turnstile nothing else waits out a 429 that names no time.
+            pause = congress_wait(retry_state)
+            return pause if pause or self._gate is not None else 30.0
 
         try:
             for attempt in Retrying(
                 retry=retry_if_exception_type(TransientCongressError),
                 stop=CongressRetryStop(),
                 wait=wait,
+                sleep=time.sleep,
                 reraise=True,
             ):
                 with attempt:
@@ -111,7 +109,7 @@ class CongressBillClient:
         except httpx.HTTPError as exc:
             if self._gate is not None and token is not None:
                 self._gate.release(token)
-            raise TransientCongressError(exc.__class__.__name__) from exc
+            raise TransientCongressError(exc.__class__.__name__, unreachable=True) from exc
         if self._gate is not None and token is not None:
             self._gate.observe(token, response.status_code, response.headers)
         if response.status_code == 200:
