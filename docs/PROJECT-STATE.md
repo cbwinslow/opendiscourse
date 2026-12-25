@@ -1,5 +1,10 @@
 # Project state and handoff
 
+**Monthly state legislature copy (2026-12-25).** `refresh-openstates` could never download: it called a command that does not exist, and the timer skipped the step. Now `restore-openstates`
+restores a month into its own database and compares it with the active copy, and `activate-openstates` swaps the names; the previous copy is kept. Promoted rows name the file the active copy came from
+instead of a fixed `data-2026-07`. A test checks that each step of the job names a real command. Not yet run on live data. Where things are recorded: decisions and open questions in
+`docs/NIGHT-WORK.md`, dated changes here, code history in the pull requests.
+
 **Complete 2000, 2010 and 2020 censuses (2026-12-24).** `load-decennial --year` 2020, 2010 and 2000 (migrations `e2b7f4a9c156`, `f8d2a6b3e071`, `a4c9e1f7b382`) load every table for every area down to the
 block: 249 tables of the 2020 Demographic and Housing Characteristics file (14.2 GB) and 333 of 2010 Summary File 1, whose Urban/Rural Update replaces the files of 2011, and 286 of 2000 Summary File 1. Every figure is compared
 with the files before a table is kept. The 53 area lists of 2020 were read together: 11,263,667 areas, and states, counties, tracts, block groups and blocks each add up to 331,449,281 people.

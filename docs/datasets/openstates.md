@@ -3,8 +3,9 @@
 Bills, actions, sponsors, votes and legislators of the states, DC and Puerto Rico, from the monthly public database copy of the OpenStates project.
 
 - **Same tables as Congress:** `core.bill`, `core.bill_action`, `core.bill_sponsorship`, `core.roll_call`, `fact.member_vote`, `core.person`. `jurisdiction` is the two-letter state in lower case.
-- **How it arrives:** the copy is restored into a separate database, `openstates`, and read from there. We never write to it. Steps are in the [runbook](../runbook.md);
-  `research-db build` does not include it yet.
+- **How it arrives:** the copy is restored into a separate database, `openstates`, and read from there. We never write to it.
+  `research-db refresh-openstates` downloads the newest month, restores it beside the active copy, compares the two, switches and promotes the rows
+  ([how it works](../openstates-snapshot-refresh.md)). `research-db build` does not include it yet.
 - **People** are linked by OpenStates' own number (`namespace = 'ocd'`), never by name. `mart.mart_state_member_voting_profile` summarizes a legislator per session.
 
 ## Traps

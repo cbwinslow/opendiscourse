@@ -36,6 +36,7 @@ from ..db import connect
 from ..repositories.people import Identifier, lock_person_identity, resolve_person
 from .base import IngestionRun
 from .openstates_audit import check_openstates_fdw_drift
+from .openstates_restore import active_snapshot_key
 
 SOURCE_ID = "openstates.dump"
 _BILL_ID_RE = re.compile(r"^\s*([A-Za-z][A-Za-z0-9.\- ]*?)\s*([0-9]+[A-Za-z]?)\s*$")
@@ -104,7 +105,7 @@ def _resolve_snapshot_artifact_id(cur: Any, snapshot_key: str) -> str:
 def promote_openstates_jurisdiction(
     jurisdiction_id: str,
     *,
-    snapshot_key: str = "data-2026-07",
+    snapshot_key: str | None = None,
     source_schema: str = "openstates_source",
     check_drift: bool = True,
     conn: Any | None = None,
@@ -118,6 +119,7 @@ def promote_openstates_jurisdiction(
     owns_conn = conn is None
     active_conn = connect() if owns_conn else conn
     try:
+        snapshot_key = snapshot_key or active_snapshot_key(active_conn)
         if check_drift:
             drift = check_openstates_fdw_drift(active_conn, schema=source_schema)
             if not drift["passed"]:
@@ -232,7 +234,7 @@ def promote_openstates_batch(
     jurisdictions: list[str] | None = None,
     *,
     all_states: bool = False,
-    snapshot_key: str = "data-2026-07",
+    snapshot_key: str | None = None,
     source_schema: str = "openstates_source",
     limit: int | None = None,
     skip_existing: bool = False,
@@ -248,6 +250,7 @@ def promote_openstates_batch(
     owns_conn = conn is None
     active_conn = connect() if owns_conn else conn
     try:
+        snapshot_key = snapshot_key or active_snapshot_key(active_conn)
         if check_drift:
             drift = check_openstates_fdw_drift(active_conn, schema=source_schema)
             if not drift["passed"]:
@@ -1096,7 +1099,7 @@ def _promote_in_transaction(
 
 def backfill_openstates_auxiliary_tables(
     *,
-    snapshot_key: str = "data-2026-07",
+    snapshot_key: str | None = None,
     source_schema: str = "openstates_source",
     check_drift: bool = True,
     conn: Any | None = None,
@@ -1111,6 +1114,7 @@ def backfill_openstates_auxiliary_tables(
     owns_conn = conn is None
     active_conn = connect() if owns_conn else conn
     try:
+        snapshot_key = snapshot_key or active_snapshot_key(active_conn)
         if check_drift:
             drift = check_openstates_fdw_drift(active_conn, schema=source_schema)
             if not drift["passed"]:

@@ -1,7 +1,15 @@
 # OpenStates monthly snapshot refresh
 
-Status: design, not implemented. Approved direction, 2026-10-05.
-Does not authorize a political-core migration, a state-data promotion, or a
+Status: implemented 2026-12-25 in `ingestion/openstates_restore.py`; the operator approved the update that day.
+Commands, in order: `research-db bootstrap openstates-dump --data`, `restore-openstates`, `activate-openstates`,
+`promote-openstates --all-states`; `refresh-openstates` runs them all, and a timer does so on the 5th of each month.
+Differences from the design below: the fingerprint is the row count of every table the reader uses plus column types,
+kept as a comment on the restored database itself; a copy is refused when a needed table, or one state's bills, lost
+more than 2% of its rows, or when a needed table has a new, missing or retyped column. Nested JSON paths are not compared.
+Previous copies (about 38 GB each) are kept until the operator agrees to delete them; a restore stops if it would leave
+less than 300 GB free. To go back, rename the two databases again.
+
+The design as approved 2026-10-05 follows. It does not authorize a political-core migration, a state-data promotion, or a
 change to issue #100 / draft PR #107.
 
 ## What this is for

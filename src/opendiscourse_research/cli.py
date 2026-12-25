@@ -131,6 +131,11 @@ from .ingestion.openstates_promote import (
     promote_openstates_batch,
     promote_openstates_jurisdiction,
 )
+from .ingestion.openstates_restore import (
+    SnapshotRejected,
+    activate_snapshot,
+    restore_snapshot,
+)
 from .ingestion.pep_bulk import preview_pep_bulk_plan, write_pep_bulk_plan
 from .ingestion.pep_load import load_pep, stage_pep
 from .ingestion.refresh_congress import DEFAULT_REFRESH_CONGRESSES, run_refresh_congress
@@ -2131,15 +2136,15 @@ def publish_openstates_compatibility_views_command() -> None:
 
 @app.command("refresh-openstates")
 def refresh_openstates_command(
-    snapshot_key: str = typer.Option(
-        "data-2026-07",
+    snapshot_key: str | None = typer.Option(
+        None,
         "--snapshot-key",
-        help="Retained openstates.dump artifact_key in ingest.current_artifact.",
+        help="Kept file the rows come from, such as data-2026-12; the active copy says so itself unless it is older.",
     ),
     month: str | None = typer.Option(
         None,
         "--month",
-        help="Optional YYYY-MM month to pass to download-openstates-dump.",
+        help="Month to download and restore, as YYYY-MM; the newest published one if left out.",
     ),
     limit: int | None = typer.Option(
         None,
@@ -2150,7 +2155,7 @@ def refresh_openstates_command(
     skip: list[str] = typer.Option(
         None,
         "--skip",
-        help="Step name to skip (repeatable: download_dump, drift_check, promote_states, rebuild_marts).",
+        help="Step name to skip (repeatable: download_dump, restore_copy, activate_copy, drift_check, promote_states, rebuild_marts).",
     ),
     dry_run: bool = typer.Option(
         False,
@@ -2174,6 +2179,33 @@ def refresh_openstates_command(
         raise typer.Exit(1)
     if report["status"] == "partial":
         raise typer.Exit(2)
+
+
+@app.command("restore-openstates")
+def restore_openstates_command(
+    month: str | None = typer.Option(None, "--month", help="Month of a kept file, as YYYY-MM; the newest one if left out."),
+) -> None:
+    """Restore a downloaded OpenStates month into a database of its own and compare it with the active copy."""
+    try:
+        with render_spinner("Restoring and comparing the OpenStates copy"):
+            report = restore_snapshot(f"data-{month}" if month else None)
+    except (SnapshotRejected, FileNotFoundError) as exc:
+        raise typer.BadParameter(str(exc)) from None
+    typer.echo(json.dumps(report, indent=2, sort_keys=True))
+    if report.get("problems"):
+        raise typer.Exit(1)
+
+
+@app.command("activate-openstates")
+def activate_openstates_command(
+    candidate: str | None = typer.Option(None, "--copy", help="Name of a restored copy; the newest finished one if left out."),
+) -> None:
+    """Make a restored and compared OpenStates copy the active one; the previous copy is kept under another name."""
+    try:
+        report = activate_snapshot(candidate)
+    except (SnapshotRejected, ValueError) as exc:
+        raise typer.BadParameter(str(exc)) from None
+    typer.echo(json.dumps(report, indent=2, sort_keys=True))
 
 
 @app.command("promote-openstates")
@@ -2204,10 +2236,10 @@ def promote_openstates_command(
         "--auxiliary-only",
         help="Fast nationwide backfill of division, post, and bill_document for already-promoted states.",
     ),
-    snapshot_key: str = typer.Option(
-        "data-2026-07",
+    snapshot_key: str | None = typer.Option(
+        None,
         "--snapshot-key",
-        help="Retained openstates.dump artifact_key in ingest.current_artifact.",
+        help="Kept file the rows come from, such as data-2026-12; the active copy says so itself unless it is older.",
     ),
 ) -> None:
     """Promote one or more state jurisdictions from read-only openstates_source FDW into core/fact."""
