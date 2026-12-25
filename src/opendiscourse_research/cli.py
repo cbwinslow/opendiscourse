@@ -3265,39 +3265,114 @@ def openstates_dump(
         typer.echo(path)
 
 
+def _print_table(rows: list[dict[str, Any]]) -> None:
+    """Rows as comma-separated values on standard output."""
+    writer = csv.DictWriter(sys.stdout, fieldnames=list(rows[0]) if rows else [], lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(rows)
+
+
+def _number(value: float | None) -> str:
+    return "" if value is None else format(value, ",").removesuffix(".0")
+
+
 @app.command("series")
 def series_command(
     text: str = typer.Argument(..., help="Words to search for, such as 'federal funds rate', or a series id from that search."),
     start: datetime | None = typer.Option(None, formats=["%Y-%m-%d"], help="First date."),
-    limit: int = typer.Option(25, min=1, help="Most series or values to show."),
+    limit: int | None = typer.Option(None, min=1, help="Most series or values to show. Default 25; with --csv, all values of a series."),
     as_csv: bool = typer.Option(False, "--csv", help="Print comma-separated values."),
 ) -> None:
     """Find a national economic series, or print the values of one."""
     from .web import queries, series
 
+    more = False
     try:
         with queries.connect_readonly() as conn:
             if series.is_series_id(text):
-                found = series.get_series(conn, text, start=start.date() if start else None, limit=limit)
+                found = series.get_series(conn, text, start=start.date() if start else None, limit=limit or (series.MAX_VALUES if as_csv else 25))
                 if found is None:
                     raise typer.BadParameter(f"no series {text}")
-                about, rows = found["series"], found["values"]
+                about, rows, more = found["series"], found["values"], found["more"]
             else:
-                about, rows = None, series.find_series(conn, text, limit=limit)["series"]
+                about, rows = None, series.find_series(conn, text, limit=limit or 25)["series"]
     except ValueError as exc:
         raise typer.BadParameter(str(exc)) from None
     if as_csv:
-        writer = csv.DictWriter(sys.stdout, fieldnames=list(rows[0]) if rows else [], lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(rows)
+        _print_table(rows)
     elif about:
         typer.echo(f"{about['title']} ({about['frequency']}, {about['unit']})\n{about['publisher']}; {about['detail']}")
         for row in rows:
-            typer.echo(f"{row['period']}  {row['status'] if row['amount'] is None else format(row['amount'], ',').removesuffix('.0')}")
+            typer.echo(f"{row['period']}  {row['status'] if row['amount'] is None else _number(row['amount'])}")
     else:
         for row in rows:
             typer.echo(f"{row['id']}  {row['title']} ({row['frequency']}, {row['unit']}, {row['first_period']} to {row['last_period']}; {row['detail']})")
         typer.echo(f"{len(rows)} series. Run `research-db series ID` for the values." if rows else "No series has all of these words.")
+    if more:
+        typer.echo(f"Only the newest {len(rows)} values are shown; --limit shows more.", err=True)
+
+
+@app.command("census")
+def census_command(
+    text: str = typer.Argument(..., help="Words such as 'median rent', a table id such as B19013, or a figure id such as B19013_001."),
+    place: str | None = typer.Option(None, "--place", help="A place by name, code or geo_id: the figure in every release held."),
+    level: str | None = typer.Option(None, "--level", help="A kind of place (county, city, tract, zip, ...): the figure for all of them. With --place, the kind to look for."),
+    year: int | None = typer.Option(None, "--year", help="Release for --level; default the newest held."),
+    one_year: bool = typer.Option(False, "--one-year", help="For --level: figures of a single year, for places of 65,000 people or more."),
+    state: str | None = typer.Option(None, "--state", help="For --level: only this state (two-digit code)."),
+    lowest_first: bool = typer.Option(False, "--lowest-first", help="For --level: start with the lowest."),
+    limit: int | None = typer.Option(None, min=1, help="Most rows to show. Default 25; with --csv and --level, all places."),
+    as_csv: bool = typer.Option(False, "--csv", help="Print comma-separated values."),
+) -> None:
+    """Find a Census survey figure, follow it for one place over the years, or compare all places of one kind."""
+    from .web import census, queries
+
+    if (place or level) and not census.is_figure_id(text):
+        raise typer.BadParameter("--place and --level need a figure id such as B19013_001; search for its words first")
+    heading: list[str] = []
+    ending = ""
+    more = False
+    try:
+        with queries.connect_readonly() as conn:
+            if place:
+                choices = census.find_places(conn, place, level=level, limit=limit or 25)["places"]
+                exact = [one for one in choices if place.strip().lower() in (one["geo_id"].lower(), (one["name"] or "").lower())]
+                if len(exact or choices) != 1:
+                    for one in exact or choices:
+                        typer.echo(f"{one['geo_id']}  {one['name']} ({one['kind']})", err=True)
+                    raise typer.BadParameter("several places match; give the geo_id of one" if choices else f"no place {place}")
+                found = census.get_place_history(conn, text, (exact or choices)[0]["geo_id"])
+                if found is None:
+                    raise typer.BadParameter(f"no figure {text}")
+                rows = [{"years_covered": years, **row} for name, years in census.WINDOWS.items() for row in found[name]]
+                heading = [f"{found['figure']['table']}: {found['figure']['label']}", f"{found['place']['name']}; an average over five years is not comparable with a single year" + (f"; {found['note']}" if found["note"] else "")]
+                lines = [f"{'5-year average to' if row['years_covered'] == 5 else 'single year':>17} {row['year']}  {_number(row['estimate']):>12}"
+                         + (f" ± {_number(row['margin'])}" if row["margin"] is not None else "") + (f"  ({row['note']})" if row["note"] else "")
+                         + (f"  [line then: {row['other_label']}]" if row["other_label"] else "") for row in rows]
+            elif level:
+                compared = census.get_figure_by_place(conn, text, level, year=year, window=1 if one_year else 5, state=state, lowest_first=lowest_first,
+                                                      limit=limit or (census.MAX_PLACES if as_csv else 25))
+                if compared is None:
+                    raise typer.BadParameter(f"we hold no such release with {text}")
+                rows, more = compared["places"], compared["more"]
+                heading = [f"{compared['figure']['table']}: {compared['figure']['label']}", f"{compared['kind']}, {'single year' if one_year else '5-year average to'} {compared['year']}"]
+                lines = [f"{_number(row['estimate']):>14}" + (f" ± {_number(row['margin'])}" if row["margin"] is not None else "") + f"  {row['name']}  {row['geo_id']}" for row in rows]
+                ending = f"{compared['places_with_a_figure']} places have a figure, {compared['places_without_a_figure']} have none."
+            else:
+                searched = census.find_figures(conn, text, limit=limit or 25)
+                more = searched["more"]
+                rows = [{"id": one["id"], "label": one["label"], "table": one["table"], "universe": one["universe"], **{name: " ".join(map(str, one["releases"][name])) for name in census.WINDOWS}}
+                        for one in searched["figures"]]
+                lines = [f"{one['id']}  {one['label']}  [{one['table']}; {one['lines_in_table']} lines]" for one in searched["figures"]]
+                ending = f"{len(rows)} figures. Add --place or --level to a figure id for its values." if rows else "No figure has all of these words."
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from None
+    if as_csv:
+        _print_table(rows)
+    else:
+        typer.echo("\n".join([*heading, *lines, *([ending] if ending else [])]))
+    if more:
+        typer.echo(f"Only the first {len(rows)} are shown; --limit shows more.", err=True)
 
 
 @app.command("serve")

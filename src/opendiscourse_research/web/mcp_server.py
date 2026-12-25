@@ -17,7 +17,7 @@ from contextlib import AbstractContextManager
 from datetime import date
 from typing import Any, TextIO
 
-from . import queries, series
+from . import census, queries, series
 
 SERVER_INFO = {
     "name": "opendiscourse-warehouse",
@@ -206,6 +206,66 @@ TOOLS: list[dict[str, Any]] = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "find_census_figures",
+        "description": "Find Census survey (ACS) figures by words, such as 'median household income', or by table id. Returns ids and the releases held.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "q": {"type": "string", "description": "Words that must all occur, or a table id such as B19013 to list its lines."},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 200, "default": 25},
+            },
+            "required": ["q"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "find_census_places",
+        "description": "Find places in the Census survey by name or official code: states, counties, cities, tracts, districts, ZIP areas. Returns geo_id.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "q": {"type": "string", "description": "Name, FIPS code, ZIP code or geo_id."},
+                "level": {"type": "string", "description": f"Optional kind of place: {', '.join(census.LEVELS)}, or a three-digit summary level."},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 200, "default": 25},
+            },
+            "required": ["q"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "get_census_place_history",
+        "description": (
+            "One Census figure for one place in every release held, with margins of error. Five-year averages and single years are separate lists: never combine them."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "figure": {"type": "string", "description": "Id from find_census_figures, such as B19013_001."},
+                "geo_id": {"type": "string", "description": "Id from find_census_places, such as 0500000US51059."},
+            },
+            "required": ["figure", "geo_id"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "get_census_figure_by_place",
+        "description": "One Census figure for every place of one kind in one release, highest first, with margins of error.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "figure": {"type": "string", "description": "Id from find_census_figures, such as B19013_001."},
+                "level": {"type": "string", "description": f"Kind of place: {', '.join(census.LEVELS)}, or a three-digit summary level."},
+                "year": {"type": "integer", "description": "Release year; the newest held when left out."},
+                "window": {"type": "integer", "enum": [1, 5], "default": 5, "description": "5: average over five years, all places. 1: one year, places of 65,000 people or more."},
+                "state": {"type": "string", "description": "Optional two-digit state code."},
+                "lowest_first": {"type": "boolean", "default": False},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 50},
+            },
+            "required": ["figure", "level"],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 
@@ -288,6 +348,29 @@ def call_tool(
             if found is None:
                 raise ValueError(f"No series {args.get('series_id')}")
             return found
+        if name == "find_census_figures":
+            return census.find_figures(conn, str(args.get("q", "")), limit=int(args.get("limit", 25)))
+        if name == "find_census_places":
+            return census.find_places(conn, str(args.get("q", "")), level=args.get("level"), limit=int(args.get("limit", 25)))
+        if name == "get_census_place_history":
+            history = census.get_place_history(conn, str(args.get("figure", "")), str(args.get("geo_id", "")))
+            if history is None:
+                raise ValueError(f"No figure {args.get('figure')} or no place {args.get('geo_id')}")
+            return history
+        if name == "get_census_figure_by_place":
+            compared = census.get_figure_by_place(
+                conn,
+                str(args.get("figure", "")),
+                str(args.get("level", "")),
+                year=int(args["year"]) if args.get("year") else None,
+                window=int(args.get("window", 5)),
+                state=args.get("state"),
+                lowest_first=bool(args.get("lowest_first", False)),
+                limit=int(args.get("limit", 50)),
+            )
+            if compared is None:
+                raise ValueError(f"No release held with {args.get('figure')}")
+            return compared
     raise KeyError(f"Unknown tool: {name}")
 
 

@@ -24,7 +24,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import brief, queries, series
+from . import brief, census, queries, series
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -311,6 +311,56 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc)) from None
         if result is None:
             raise HTTPException(status_code=404, detail=f"No series {series_id}")
+        return result
+
+    @app.get("/api/census/figures")
+    def census_figures(q: str = Query(..., min_length=1, max_length=200), limit: int = Query(25, ge=1, le=200)) -> dict[str, Any]:
+        try:
+            with open_conn() as conn:
+                return census.find_figures(conn, q, limit=limit)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+
+    @app.get("/api/census/places")
+    def census_places(
+        q: str = Query(..., min_length=1, max_length=200),
+        level: str | None = Query(default=None),
+        limit: int = Query(25, ge=1, le=200),
+    ) -> dict[str, Any]:
+        try:
+            with open_conn() as conn:
+                return census.find_places(conn, q, level=level, limit=limit)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+
+    @app.get("/api/census/{figure}/place/{geo_id}")
+    def census_place_history(figure: str, geo_id: str) -> dict[str, Any]:
+        try:
+            with open_conn() as conn:
+                result = census.get_place_history(conn, figure, geo_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+        if result is None:
+            raise HTTPException(status_code=404, detail=f"No figure {figure} or no place {geo_id}")
+        return result
+
+    @app.get("/api/census/{figure}/level/{level}")
+    def census_figure_by_place(
+        figure: str,
+        level: str,
+        year: int | None = None,
+        window: int = 5,
+        state: str | None = None,
+        lowest_first: bool = False,
+        limit: int = Query(100, ge=1, le=census.MAX_PLACES),
+    ) -> dict[str, Any]:
+        try:
+            with open_conn() as conn:
+                result = census.get_figure_by_place(conn, figure, level, year=year, window=window, state=state, lowest_first=lowest_first, limit=limit)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+        if result is None:
+            raise HTTPException(status_code=404, detail=f"No {window}-year release with {figure}")
         return result
 
     @app.get("/api/brief/status")

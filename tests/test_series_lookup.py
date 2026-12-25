@@ -71,5 +71,7 @@ def test_the_command_the_api_and_the_tools_agree(both: None) -> None:
     assert "frb:H8:S1  Loans & leases" in run.invoke(app, ["series", "leases"]).output
     assert "2026-12-01  1,500,000,000\n" in run.invoke(app, ["series", "frb:H8:S1"]).output
     assert run.invoke(app, ["series", "frb:H8:S1", "--csv"]).output == "period,amount,status\n2026-12-01,1500000000.0,\n"
+    first = run.invoke(app, ["series", "bea:A191RC:Q", "--limit", "1"])
+    assert first.exit_code == 0 and "Only the newest" not in first.output, "one value is all there is"
     assert "No series has all" in run.invoke(app, ["series", "nowhere"]).output
     assert run.invoke(app, ["series", "frb:H8:NO"]).exit_code == 2

@@ -70,7 +70,7 @@ _BILL_TYPE_CONGRESS_GOV_SLUG: dict[str, str] = {
 class ReadOnlyConnection(Protocol):
     """Minimal psycopg-compatible connection protocol for query helpers."""
 
-    def execute(self, sql: str, params: tuple[Any, ...] = ...) -> Any: ...
+    def execute(self, sql: str, params: tuple[Any, ...] | dict[str, Any] = ...) -> Any: ...
 
 
 @contextmanager
