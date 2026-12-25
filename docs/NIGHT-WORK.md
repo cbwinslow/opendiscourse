@@ -121,6 +121,10 @@ They wait for each other, for the nightly backup and for calm disks. They do not
 On 2026-12-25 the operator wrote "if you just need permissions go ahead i approve". Read as a yes to question 3, to the area releases of 2021, 2023 and 2024, and to option (b) of question 2.
 Not read as covering restarts, deletions, money, new accounts or non-government sources. Question 1 stays open: only the operator can register.
 
+Also on 2026-12-25: the 2,317 loose Census tables of 2021-2024 (119 GB) repeat the four kept archives. Asked whether to delete them if a byte check proves them identical, the operator answered "Yes, once proven".
+The unit `od-acs-copies-remove` does it after the check, and only when the four archives are on Google Drive with the same checksum. A file that is not identical stays. Result in `meta/acs-copies-remove.log`; each removed
+file is noted in the registry as `copy_removed` with the archive and member that hold the same bytes.
+
 1. **Answered 2026-12-25: the operator added a BLS key.**
 2. **May the project keep FRED series?** The FRED Services terms (https://fred.stlouisfed.org/legal/) say its content may not be "incorporated in any other database or compilation" without prior written
    permission, and may not be used to develop or train AI. The API's own terms (https://fred.stlouisfed.org/docs/api/terms_of_use.html) allow applications but ask for a notice that the project does not show.
