@@ -1,5 +1,12 @@
 # Project state and handoff
 
+**Loose Census copies removed, and the old survey table is fully covered by its proof (2026-12-25).**
+- 2,304 loose table files of the five-year releases 2021-2024 (119 GB, removal approved by the operator) are gone. Each had been read and equalled a member of the four kept `5YRData` archives, and the archives on
+  Google Drive have the same checksum as ours. The registry keeps every record, with the archive and member that hold the same bytes. 13 files that were not proven stay.
+- `stage.acs_pums_record`: its own list of files and rows was compared with the proof. All 1,706 files and 153,558,515 rows are covered, by year and record type, with none left over. Not dropped yet: a restore test
+  has to pass, and the copy of all original files on Google Drive has to finish.
+- `docs/TAKEOVER-PLAN.md` was a day behind and still pointed at finished jobs; its state, order and running loads are rewritten.
+
 **Congress.gov downloads now wait out a short outage (2026-12-25).** The nominations load stopped at 13:40 UTC after 22 minutes because one address did not answer: the client tried five times without
 a pause, so an outage of a few minutes used up every try. Now each pause doubles: ten tries over about four minutes for a lost connection, five tries over 15 seconds for a server error (that can be
 one page that never works, which bill loads skip and list). A 429 is still waited out by the shared turnstile. Both entry points use the same rule (`congress_api.congress_wait`).
