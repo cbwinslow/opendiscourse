@@ -72,12 +72,13 @@ def events(step: Step, row: dict[str, Any]) -> list[dg.AssetMaterialization | dg
     }
     if result != "loaded":
         metadata["reason"] = row["error"] or f"none recorded; see: research-db runs show {row['command_id']}"
+    key = dg.AssetKey(step.id)  # given as text, a materialization would split "survey-tables" into two parts
     found: list[dg.AssetMaterialization | dg.AssetCheckEvaluation] = []
     if result != "failed":
-        found.append(dg.AssetMaterialization(asset_key=step.id, metadata=metadata))
+        found.append(dg.AssetMaterialization(asset_key=key, metadata=metadata))
     severity = dg.AssetCheckSeverity.ERROR if result == "failed" else dg.AssetCheckSeverity.WARN
     found.append(dg.AssetCheckEvaluation(
-        asset_key=dg.AssetKey(step.id), check_name=CHECK, passed=result == "loaded", severity=severity, metadata=metadata,
+        asset_key=key, check_name=CHECK, passed=result == "loaded", severity=severity, metadata=metadata,
     ))
     return found
 

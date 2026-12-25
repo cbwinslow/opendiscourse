@@ -53,6 +53,13 @@ def test_a_run_is_reported_as_what_it_was(gaps: bool, code: int, result: str, ve
     assert ("reason" in checks[0].metadata) is (result != "loaded")
 
 
+def test_every_entry_belongs_to_a_shown_load() -> None:
+    """A name with a hyphen must not become another asset."""
+    shown = view.defs.resolve_asset_graph().get_all_asset_keys()
+    for step in load_manifest():
+        assert {event.asset_key for event in view.events(step, _row(list(step.commands[0])))} == {dg.AssetKey(step.id)} <= shown
+
+
 def test_commands_outside_the_list_are_counted() -> None:
     found, other = view.collect([_step()], [_row(["load-a"]), _row(["load-a", "--limit", "5"]), _row(["runs", "list"])])
     assert (len(found), other) == (2, 2)
