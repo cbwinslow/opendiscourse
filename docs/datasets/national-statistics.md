@@ -14,6 +14,8 @@ sit next to votes, awards and survey data through the same FIPS codes. Each cove
 | Regional accounts, BEA (`regional_economy`) | 1929-2025 | `fact.regional_economy_value` | a line of a BEA table for an area and year (a view) |
 | National accounts, BEA (`national_accounts`) | 1901-2026 | `fact.national_account` | a national series in a year, quarter or month, with its description (a view) |
 | | | `fact.national_account_line`, `fact.national_account_table` | the lines of the printed tables a series is on; the title of a table |
+| Federal Reserve Board releases (`federal_reserve`) | 1919-2026 | `fact.federal_reserve` | a series on a day or in a week, month, quarter or year, with its description (a view) |
+| | | `fact.federal_reserve_attribute`, `fact.federal_reserve_group` | what sets a series apart (maturity, holder, sector), in words; the groups of a release |
 | Government finances (`government_finances`) | 1992-2024, except 2004 (in the 2005 folder) | `fact.government_finance_item` | an amount for one government, item and year (none for 1993, 1994 and 2007-2011) |
 | | | `fact.government_finance_total` | the published total of a state, level of government and item |
 | | | `fact.government_finance_unit` | a government in the directory of a year |
@@ -205,6 +207,11 @@ WHERE r.item = 'C9a' AND b.item = 'C1b' AND b.value >= 5000 ORDER BY 5 DESC NULL
 SELECT period_start, round(100 * (value / lag(value, 12) OVER (ORDER BY period_start) - 1), 1) AS pct
 FROM fact.national_account WHERE series_code = 'DPCCRG' AND frequency = 'M' ORDER BY 1 DESC LIMIT 12;
 
+-- Find a Federal Reserve series by its words, then read it. H15 is interest rates, H6 money, H8 bank loans, G17 industry, G19 consumer
+-- credit, H41 the Federal Reserve's balance sheet, Z1 the financial accounts of every sector. Always name the release: it makes the query fast.
+SELECT series_code, title, frequency FROM fact.federal_reserve_series WHERE release = 'H15' AND title ILIKE '%10-year%' AND frequency = 'Annual';
+SELECT period_end, value FROM fact.federal_reserve WHERE release = 'H15' AND series_code = 'RIFLGFCY10_N.A' ORDER BY 1 DESC LIMIT 12;
+
 -- Find a national series by its words, then read the table it is printed on (3.2 is the federal budget)
 SELECT DISTINCT series_code, label, metric FROM fact.national_account_series WHERE label ILIKE '%customs%';
 SELECT l.line_no, s.label, v.amount FROM fact.national_account_line l JOIN fact.national_account_series s USING (series_code)
@@ -216,4 +223,4 @@ SELECT year, value FROM fact.regional_economy_value WHERE table_name = 'CAINC1' 
 ```
 
 Publishers: [SAIPE](https://www.census.gov/programs-surveys/saipe.html), [SAHIE](https://www.census.gov/programs-surveys/sahie.html),
-[Building Permits](https://www.census.gov/construction/bps/), [FHFA](https://www.fhfa.gov/data/hpi), [BEA](https://www.bea.gov/data/economic-accounts/regional) ([national](https://www.bea.gov/data/economic-accounts/national)), [BLS QCEW](https://www.bls.gov/cew/).
+[Building Permits](https://www.census.gov/construction/bps/), [FHFA](https://www.fhfa.gov/data/hpi), [BEA](https://www.bea.gov/data/economic-accounts/regional) ([national](https://www.bea.gov/data/economic-accounts/national)), [Board of Governors of the Federal Reserve System](https://www.federalreserve.gov/data.htm), [BLS QCEW](https://www.bls.gov/cew/).

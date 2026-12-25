@@ -1,0 +1,19 @@
+dataset: frb.releases
+audited_on: '2026-12-25'
+origin: https://www.federalreserve.gov/data.htm
+capture:
+  whole_record: null
+  notes: Whole archives are kept unchanged with checksums; every row names its file and line.
+fields:
+- name: SERIES_NAME, Short Description, Long Description, FREQ, UNIT, UNIT_MULT, CURRENCY
+  status: typed
+  where: fact.federal_reserve_series (frequency and unit in the publisher's words; the long description where it says more; two multipliers printed as rounded binary numbers are stored as 1000000000 and 0.01)
+- name: DataSet id and its name
+  status: typed
+  where: fact.federal_reserve_group
+- name: Every other attribute of a series (SA, MATURITY, INSTRUMENT, HOLDER, SERIES_SECTOR and so on)
+  status: typed
+  where: fact.federal_reserve_attribute, with the meaning of the code from the structure file
+- name: TIME_PERIOD, OBS_VALUE, OBS_STATUS
+  status: typed
+  where: fact.federal_reserve_value (status A, normal, is empty; the fillers -9999 and -999999 are no value)

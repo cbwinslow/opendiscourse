@@ -230,6 +230,25 @@ checks:
       SELECT frequency || ' ' || period_start AS item, 'parts ' || sum(value) FILTER (WHERE series_code <> 'A191RC') || ', GDP ' || max(value) FILTER (WHERE series_code = 'A191RC') AS detail
       FROM fact.national_account_value WHERE series_code IN ('A191RC', 'DPCERC', 'A006RC', 'A019RC', 'A822RC') AND frequency <> 'M' GROUP BY frequency, period_start
       HAVING count(*) <> 5 OR abs(sum(value) FILTER (WHERE series_code <> 'A191RC') - max(value) FILTER (WHERE series_code = 'A191RC')) > 3 ORDER BY 1
+  - id: federal-reserve-complete
+    dataset: frb.releases
+    title: All eighteen releases of the Federal Reserve Board are loaded, and the ones that go on have recent figures
+    sql: |
+      WITH wanted (release, days) AS (VALUES ('CHGDEL', 200), ('CP', 21), ('DSR', 260), ('E2', NULL), ('FOR', NULL), ('G17', 90), ('G19', 100), ('G20', 120), ('H10', 21), ('H15', 21), ('H3', NULL),
+        ('H41', 28), ('H6', 90), ('H8', 35), ('PRATES', 35), ('SCOOS', 200), ('SLOOS', 200), ('Z1', 200)),
+      last AS (SELECT s.release, max(v.period_end) AS newest FROM fact.federal_reserve_series s CROSS JOIN LATERAL (
+        SELECT period_end FROM fact.federal_reserve_value v WHERE v.release = s.release AND v.series_code = s.series_code ORDER BY period_end DESC LIMIT 1) v GROUP BY s.release),
+      held AS (SELECT w.release, w.days, l.newest FROM wanted w LEFT JOIN last l USING (release))
+      SELECT release AS item, coalesce('the newest figure is of ' || newest, 'not loaded') AS detail FROM held
+      WHERE (newest IS NULL OR newest < current_date - days) AND EXISTS (SELECT 1 FROM fact.federal_reserve_series)
+  - id: federal-reserve-adds-up
+    dataset: frb.releases
+    title: Revolving and other consumer credit add up to the Federal Reserve's own total in every month
+    sql: |
+      SELECT t.period_end::text AS item, 'total ' || t.value || ', parts ' || r.value + n.value AS detail
+      FROM fact.federal_reserve_value t LEFT JOIN fact.federal_reserve_value r ON (r.release, r.series_code, r.period_end) = ('G19', 'DTCTLR_N.M', t.period_end)
+      LEFT JOIN fact.federal_reserve_value n ON (n.release, n.series_code, n.period_end) = ('G19', 'DTCTLN_N.M', t.period_end)
+      WHERE t.release = 'G19' AND t.series_code = 'DTCTL_N.M' AND abs(t.value - coalesce(r.value, 0) - coalesce(n.value, 0)) > 0.02 ORDER BY 1
   - id: permits-add-up
     dataset: census.building_permits
     title: State building permits add up to the Census Bureau's own United States line

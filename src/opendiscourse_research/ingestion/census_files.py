@@ -72,7 +72,16 @@ class Product:
         """Folder rules that apply to ``year``, with the year filled in."""
         chosen = [f for f in self.folders if f.get("from", 0) <= year <= f.get("to", 9999) and year not in f.get("except", [])]
         fill = {"year": year, "yy": f"{year % 100:02d}", "before": year - 1, "bb": f"{(year - 1) % 100:02d}"}
-        return [{**f, **{k: [self._fill(p, year) for p in f.get(k, [])] for k in ("include", "expect")}, "path": f.get("path", "").format(**fill), "state_pattern": self._fill(f.get("state_pattern"), year), "files": [u.format(**fill) for u in f.get("files", [])]} for f in chosen]
+        return [{**f, **{k: [self._fill(p, year) for p in f.get(k, [])] for k in ("include", "expect")}, "path": f.get("path", "").format(**fill), "state_pattern": self._fill(f.get("state_pattern"), year), "files": [_named(u, fill) for u in f.get("files", [])]} for f in chosen]
+
+
+def _named(file: str | dict[str, str], fill: dict[str, Any]) -> str | dict[str, str]:
+    """A listed file with the year filled in: its path, or a path that names no file with the name to keep it under."""
+    return file.format(**fill) if isinstance(file, str) else {key: value.format(**fill) for key, value in file.items()}
+
+
+def _file_name(file: str | dict[str, str]) -> str:
+    return unquote(file.rsplit("/", 1)[-1]) if isinstance(file, str) else file["name"]
 
 
 def _years(value: Any) -> tuple[int, ...]:
@@ -93,7 +102,7 @@ def products(path: Path = PRODUCTS_FILE) -> dict[str, Product]:
 
 def require_whole_country(names: list[str], folder: dict[str, Any], label: str) -> None:
     """Stop unless ``names`` cover everything the folder rule promises."""
-    if absent := [name for name in (unquote(path.rsplit("/", 1)[-1]) for path in folder.get("files", [])) if name not in names]:
+    if absent := [name for name in map(_file_name, folder.get("files", [])) if name not in names]:
         raise IncompleteCoverageError(f"{label}: files missing: {', '.join(absent)}")
     missing = [p for p in folder["expect"] if not any(re.fullmatch(p, n) for n in names)]
     if missing:
@@ -108,7 +117,7 @@ def require_whole_country(names: list[str], folder: dict[str, Any], label: str) 
 def _entries_in(folder: dict[str, Any], host: str, listing: Callable[[str], list[DirectoryEntry]], folders: Callable[[str], list[str]]) -> list[DirectoryEntry]:
     """Everything one folder rule points at: named files, a folder, or one folder per state."""
     if folder["files"]:
-        return [remote_entry(host + name) for name in folder["files"]]
+        return [remote_entry(host + file) if isinstance(file, str) else remote_entry(host + file["path"], file["name"]) for file in folder["files"]]
     if not folder.get("each_subfolder"):
         return listing(host + folder["path"])
     places = folders(host + folder["path"])
@@ -171,6 +180,8 @@ class CensusFilesConnector(BaseConnector):
 
     def _spec(self, url: str, **metadata: Any) -> ArtifactSpec:
         path = unquote(urlparse(url).path)
+        if urlparse(url).query:  # the address of a program, not of a file: the catalog gives the name
+            path = f"{path}/{next(entry.name for entry in self.files if entry.url == url)}"
         return ArtifactSpec(
             self.source_id, f"{self.product.name}:{self.year}:{path}", url, f"{self.product.name}/{self.year}/{path.rsplit('/', 1)[-1]}",
             metadata={"product": self.product.name, "year": self.year, **metadata},

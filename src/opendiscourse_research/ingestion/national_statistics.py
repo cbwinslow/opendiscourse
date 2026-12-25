@@ -11,7 +11,8 @@ from __future__ import annotations
 import csv
 import io
 import re
-from collections.abc import Callable, Iterable, Iterator
+from array import array
+from collections.abc import Callable, Collection, Iterable, Iterator
 from contextlib import closing
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
@@ -40,6 +41,7 @@ from .county_population import check_population, population_file, read_populatio
 from .cps_voting import check_voting, read_voting, voting_file
 from .election_results import check_results, read_results, results_file
 from .election_survey import check_survey, read_survey, survey_file
+from .federal_reserve import check_reserve, read_reserve, reserve_file
 from .finance_history import check_history, history_file, read_history
 from .government_finance import check_finance, finance_file, read_finance
 from .jobs_and_wages import check_jobs, code_file, jobs_file, load_jobs, read_codes
@@ -68,6 +70,7 @@ class Statistics:
     whole_history: bool = False
     check: Callable[[Connection[Any], int], None] | None = None
     national_file: bool = False  # one file may hold every state, so the states inside count and not the file names
+    file_by_file: bool = False  # files share no key and change on days of their own: one that did not change keeps its rows
     bulk: Callable[[Connection[Any], Member, int, int], dict[str, int]] | None = None  # in place of ``read``: loads and proves one file itself
 
 
@@ -334,6 +337,9 @@ STATISTICS: dict[str, Statistics] = {
     "national_accounts": Statistics(
         ("national_account_table", "national_account_series", "national_account_line", "national_account_value"),
         accounts_file, read_accounts, whole_history=True, check=check_accounts, national_file=True),
+    "federal_reserve": Statistics(
+        ("federal_reserve_series", "federal_reserve_group", "federal_reserve_attribute", "federal_reserve_value"),
+        reserve_file, read_reserve, whole_history=True, check=check_reserve, national_file=True, file_by_file=True),
     "government_finances": Statistics(
         ("government_finance_unit", "government_finance_item", "government_finance_total", "government_finance_county", "government_finance_county_area"),
         finance_file, read_finance, check=check_finance),
@@ -375,9 +381,14 @@ class _Keys:
             self._where[name] = [columns.index(key) for key in keys]
         self._name = {name: _columns(name)[2:].index("name") for name in names if "name" in _columns(name)}
         self._seen: dict[int, int] = {}  # hash of the key, not the key: millions of rows
-        self._contents: list[tuple[int, int]] = []
+        self._contents, self._names = array("q"), array("q")
         self.repeats = 0
         self.other_names: list[str] = []
+
+    def forget(self) -> None:
+        """Start anew, for a product whose files share no key."""
+        self._seen.clear()
+        del self._contents[:], self._names[:]
 
     def is_new(self, table: str, values: tuple[Any, ...], where: str) -> bool:
         key = (table, *(values[place] for place in self._where[table]))
@@ -386,11 +397,12 @@ class _Keys:
         name = "" if place is None else values[place]
         content = hash(values if place is None else values[:place] + values[place + 1 :])
         if before == len(self._contents):
-            self._contents.append((content, hash(name)))
+            self._contents.append(content)
+            self._names.append(hash(name))
             return True
-        if self._contents[before][0] != content and key not in KNOWN_CONTRADICTIONS:
+        if self._contents[before] != content and key not in KNOWN_CONTRADICTIONS:
             raise DamagedFileError(f"{where}: {key[1:]} was already read with other values")
-        if self._contents[before] != (content, hash(name)):
+        if (self._contents[before], self._names[before]) != (content, hash(name)):
             self.other_names.append(f"{where}: {name}")
         self.repeats += 1
         return False
@@ -402,12 +414,15 @@ def _comparable(values: Iterable[Any]) -> int:
 
 
 @traced()
-def load(conn: Connection[Any], product: str, year: int, sources: list[Source], report: Callable[[str], None] = lambda text: None) -> dict[str, Any]:
-    """Replace one release of ``product`` in the caller's transaction; raise unless every stored value equals the files."""
+def load(conn: Connection[Any], product: str, year: int, sources: list[Source], report: Callable[[str], None] = lambda text: None, kept: Collection[tuple[Any, str]] = ()) -> dict[str, Any]:
+    """Replace one release of ``product`` in the caller's transaction; raise unless every stored value equals the files.
+
+    Files in ``kept`` (artifact and member) stay as they are and are not among ``sources``."""
     kind = STATISTICS[product]
     replaced = "product = %s" if kind.whole_history else "product = %s AND release_year = %s"
     old = [row["file_no"] for row in conn.execute(
-        f"SELECT file_no FROM fact.statistics_file WHERE {replaced}", (product,) if kind.whole_history else (product, year)).fetchall()]
+        f"SELECT file_no, source_artifact_id, member FROM fact.statistics_file WHERE {replaced}", (product,) if kind.whole_history else (product, year)).fetchall()
+        if (row["source_artifact_id"], row["member"]) not in kept]
     if kind.bulk:
         return _load_bulk(conn, product, year, sources, old, report)
     assert kind.read is not None
@@ -426,7 +441,9 @@ def load(conn: Connection[Any], product: str, year: int, sources: list[Source], 
             (product, year, source.artifact_id, name)).fetchone()
         assert made is not None
         new.append(made["file_no"])
-        kept = 0
+        added = 0
+        if kind.file_by_file:
+            keys.forget()
         for table, batch in _batches(source.member, year, kind.read):
             fresh = [(new[-1], line, *values) for line, values in batch if keys.is_new(table, values, f"{name} line {line}")]
             with conn.cursor() as cur, cur.copy(copies[table]) as copy:
@@ -434,8 +451,8 @@ def load(conn: Connection[Any], product: str, year: int, sources: list[Source], 
                     copy.write_row([list(value) if isinstance(value, tuple) else value for value in row])
             expected[table] = (expected[table] + sum(map(_comparable, fresh))) % 2**64
             counts[table] += len(fresh)
-            kept += len(fresh)
-        conn.execute("UPDATE fact.statistics_file SET row_count = %s WHERE file_no = %s", (kept, new[-1]))
+            added += len(fresh)
+        conn.execute("UPDATE fact.statistics_file SET row_count = %s WHERE file_no = %s", (added, new[-1]))
     if not kind.check and not all(counts.values()):
         raise IncompleteCoverageError(f"{product} {year}: no rows for {[table for table, n in counts.items() if not n]}")
     for table in kind.tables:
@@ -557,7 +574,10 @@ class NationalStatisticsConnector(BaseConnector):
             newest = conn.execute("SELECT max(release_year) AS year FROM fact.statistics_file WHERE product = %s", (self.product,)).fetchone()
             if STATISTICS[self.product].whole_history and newest and (newest["year"] or 0) > self.year:
                 raise ValueError(f"{self.product}: the {newest['year']} release is loaded and holds the whole history; {self.year} is older")
-            self.result = load(conn, self.product, self.year, self.sources, self._report)
+            held = {(source.artifact_id, source.member.name) for source in self.sources}
+            kept = loaded & held if STATISTICS[self.product].file_by_file and not self.reload else set()
+            changed = [source for source in self.sources if (source.artifact_id, source.member.name) not in kept]
+            self.result = load(conn, self.product, self.year, changed, self._report, kept)
             conn.commit()
             for table in STATISTICS[self.product].tables:
                 conn.execute(sql.SQL("ANALYZE fact.{}").format(sql.Identifier(table)))

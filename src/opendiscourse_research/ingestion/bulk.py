@@ -87,6 +87,10 @@ def _upsert(spec: ArtifactSpec, path: Path, status: str, **values: object) -> No
     )
 
 
+class CopyRemovedError(RuntimeError):
+    """The file was a proven copy of a member of a kept archive and was removed; fetching it again would only bring the copy back."""
+
+
 def download(
     spec: ArtifactSpec, *, overwrite: bool = False, chunk_size: int = 1024 * 1024
 ) -> Path:
@@ -162,6 +166,10 @@ def _download_locked(spec: ArtifactSpec, *, overwrite: bool, chunk_size: int) ->
         # A failed latest version is an unfinished refresh: fall through so this
         # call resumes it (Story 1.7 spec) rather than returning the older bytes.
         latest = get_artifact(spec.dataset_id, spec.artifact_key)
+        if latest and (kept := (latest["metadata"] or {}).get("copy_removed")) and not Path(latest["local_path"]).exists():
+            raise CopyRemovedError(
+                f"{spec.filename} was removed because {Path(kept['same_bytes_in']).name} holds the same bytes as {kept['member']}; "
+                f"load from that archive, {kept['same_bytes_in']}")
         if (
             latest
             and latest["checksum_sha256"]

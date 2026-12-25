@@ -224,6 +224,20 @@ providers:
         cadence: monthly
         priority: 1
         notes: Loaded by `research-db load-statistics national_accounts --year 2026` into fact.national_account_value, without the API or a key. Replaces the FRED copies of these series.
+  - id: frb
+    name: Board of Governors of the Federal Reserve System
+    base_url: https://www.federalreserve.gov/
+    auth: none
+    datasets:
+      - id: frb.releases
+        title: Statistical releases of the Federal Reserve Board
+        access: One archive per release with every series
+        client: httpx
+        grain: series × day, week, month, quarter or year
+        identifiers: [release, series_code, period_end]
+        cadence: weekly
+        priority: 1
+        notes: Loaded by `research-db load-statistics federal_reserve --year 2026` into fact.federal_reserve_value, without a key. Replaces the FRED copies of these series.
   - id: fhfa
     name: Federal Housing Finance Agency
     base_url: https://www.fhfa.gov/hpi/download

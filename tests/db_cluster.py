@@ -68,6 +68,25 @@ def cloned_database() -> Iterator[str]:
     Yields the copy's database name. The caller's ``settings.database_url`` is
     restored even when the body fails, and the copy is then dropped.
     """
+    with _patient_connections():
+        yield from _clone()
+
+
+@contextmanager
+def _patient_connections() -> Iterator[None]:
+    """Allow 30 seconds to connect: with busy disks the first connection to a fresh copy takes longer than the 3 of conftest.py."""
+    before = os.environ.get("PGCONNECT_TIMEOUT")
+    os.environ["PGCONNECT_TIMEOUT"] = "30"
+    try:
+        yield
+    finally:
+        if before is None:
+            del os.environ["PGCONNECT_TIMEOUT"]
+        else:
+            os.environ["PGCONNECT_TIMEOUT"] = before
+
+
+def _clone() -> Iterator[str]:
     cluster = _ensure_cluster()
     name = f"od_clone_{os.getpid()}_{cluster.clones}"
     cluster.clones += 1
