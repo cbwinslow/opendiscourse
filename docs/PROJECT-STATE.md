@@ -91,6 +91,8 @@ housing starts, construction, factory orders, state taxes, new businesses), some
 agree with their regions; the trial load on the test server waits for disk space, and nothing is live yet. The publisher left test numbers for 2014 in the old mobile-home file: kept in the table, out of the view.
 Checks: `economic-indicators-complete`, `economic-indicators-add-up`. Also fixed: `statistics-match-files` did not count the Federal Reserve tables and the jobs-and-wages tables, so its first run (it has never run live) would have reported good files as failures; a test now
 compares its list with the loader's tables.
+- `research-db series "retail sales"` finds them too: 13,960 series, ids like `census:MARTS:SM.44X72.US.SA`, millions and thousands written out in full. Timed on all 21 real files on the test server: 0.3 to 0.5 seconds.
+  The publisher's error measures (`E_...`) are in `fact.economic_indicator` and not in the search.
 
 **A data check now says when it had nothing to check (2026-12-25).** On an almost empty test database `check-data` reported "36 of 36 checks passed" (found by the fresh-setup test). Every check in
 `inventory/checks.yaml` now names the data it `needs`; without rows there the result is `not_loaded` (migration `f1b9d3e7a268`), counted apart and raising no alarm. A check asked for with `--only` then exits 2, so a

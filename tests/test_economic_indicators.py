@@ -21,6 +21,7 @@ from opendiscourse_research.ingestion.census_files import (
     select_files,
 )
 from opendiscourse_research.providers.census import DirectoryEntry
+from opendiscourse_research.web import queries, series
 
 FILE = """CATEGORIES
 cat_idx,cat_code,cat_desc,cat_indent
@@ -183,3 +184,20 @@ def test_only_the_program_that_changed_is_replaced(keep: Keep, tmp_path: Path, s
     assert after["MHS"] == before["MHS"] and after["MARTS"] != before["MARTS"]
     assert query("SELECT category, measure, is_error, unit, area, state_fips, value FROM fact.economic_indicator WHERE program = 'MARTS' ORDER BY period_start") == [
         ("Total, all", "Sales", False, "MLN$", "Nebraska", "31", 13), ("Bread", "Error of sales", True, "PCT", "Midwest", None, None)]
+
+
+@pytest.mark.db
+def test_a_series_is_found_by_words_and_by_id(keep: Keep, tmp_path: Path, small: None) -> None:  # noqa: F811
+    publish(keep, tmp_path, "MARTS", FILE)
+    publish(keep, tmp_path, "MHS", OLD + "2014,T,SH,NE,0" + ",343434" * 12 + "\n")
+    load("economic_indicators", 2026)
+    with queries.connect_readonly() as conn:
+        [sales] = series.find_series(conn, "retail sales", source="census")["series"]
+        assert (sales["id"], sales["title"], sales["unit"], sales["frequency"]) == ("census:MARTS:SM.TOTAL.NE.NSA", "Sales: Total, all", "Dollars", "Monthly")
+        assert series.find_series(conn, "bread", source="census")["series"] == [], "only an error is published for bread"
+        found = series.get_series(conn, sales["id"].lower())
+        assert found is not None and found["values"] == [{"period": "1992-01-01", "amount": 12_500_000.0, "status": None}] and len(found["files"]) == 1
+        homes = series.get_series(conn, "census:MHS:SH.T.NE.NSA")
+        assert homes is not None and homes["series"]["last_period"] == "2000-12-01", "test numbers of 2014 are not figures"
+        assert [value["amount"] for value in homes["values"][:2]] == [None, 11_000.0] and homes["values"][0]["status"] == "NA"
+        assert series.get_series(conn, "census:MARTS:SM.FOOD.NE.NSA") is None

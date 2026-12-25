@@ -1,7 +1,8 @@
 """Find a national economic series by its words and read its values, whoever published it.
 
 A series has one id: ``bea:A191RC:Q`` (national accounts: code and frequency), ``bls:CUUR0000SA0:M`` (prices and
-employment: code and frequency) or ``frb:H15:RIFLGFCY10_N.A`` (Federal Reserve: release and code). A new publisher needs one entry in ``SOURCES``; the command, the API and the
+employment: code and frequency), ``frb:H15:RIFLGFCY10_N.A`` (Federal Reserve: release and code) or ``census:MARTS:SM.44X72.US.SA`` (Census indicators:
+program, then measure, category, area, and SA or NSA for seasonally adjusted or not). A new publisher needs one entry in ``SOURCES``; the command, the API and the
 AI tools then find its series too.
 """
 
@@ -123,6 +124,47 @@ SOURCES: dict[str, SeriesSource] = {
           AND v.period_end BETWEEN %(start)s AND %(end)s ORDER BY 1 DESC LIMIT %(limit)s
         """,
     ),
+    "census": SeriesSource(
+        "Census Bureau, economic indicators",
+        """
+        WITH described AS (
+            SELECT p.program, p.title AS program_title, p.frequency, m.unit, m.code AS measure_code, c.code AS category_code, a.code AS area_code, j.adjusted,
+                   concat_ws('.', m.code, c.code, a.code, CASE WHEN j.adjusted THEN 'SA' ELSE 'NSA' END) AS code, m.title || ': ' || c.title AS title,
+                   a.title || CASE WHEN j.adjusted THEN ', seasonally adjusted' ELSE ', not seasonally adjusted' END AS place,
+                   (a.code = 'US')::int * 10000 + j.adjusted::int * 5000 - c.position AS printed
+            FROM fact.economic_indicator_program p
+            JOIN fact.economic_indicator_code m ON m.program = p.program AND m.kind = 'measure'
+            JOIN fact.economic_indicator_code c ON c.program = p.program AND c.kind = 'category'
+            JOIN fact.economic_indicator_code a ON a.program = p.program AND a.kind = 'area'
+            CROSS JOIN (VALUES (true), (false)) j(adjusted)
+        ), found AS (
+            SELECT d.*, d.title ILIKE ALL (%(words)s) AS in_title FROM described d
+            -- Most combinations of the codes were never published: one step into the index tells, instead of a pass over all values.
+            CROSS JOIN LATERAL (SELECT FROM fact.economic_indicator_value v WHERE v.program = d.program AND v.category_code = d.category_code
+                                AND v.measure_code = d.measure_code AND v.area_code = d.area_code AND v.seasonally_adjusted = d.adjusted LIMIT 1) held
+            WHERE lower(d.code) = lower(%(code)s) OR concat_ws(' ', d.program, d.code, d.program_title, d.title, d.place) ILIKE ALL (%(words)s)
+            ORDER BY lower(d.code) = lower(%(code)s) DESC, d.title ILIKE ALL (%(words)s) DESC, length(d.title), d.printed DESC, d.program, d.code
+            LIMIT %(cap)s
+        )
+        SELECT 'census:' || f.program || ':' || f.code AS id, f.title, f.program_title || '; ' || f.place AS detail,
+               CASE f.unit WHEN 'MLN$' THEN 'Dollars' WHEN 'DOL' THEN 'Dollars' WHEN 'K' THEN 'Number' WHEN 'UNITS' THEN 'Number' WHEN 'PCT' THEN 'Percent'
+                           WHEN 'RATIO' THEN 'Ratio' WHEN 'MO' THEN 'Months' ELSE f.unit END AS unit,
+               CASE f.frequency WHEN 'month' THEN 'Monthly' ELSE 'Quarterly' END AS frequency, p.first_period, p.last_period, f.in_title, f.printed
+        FROM found f
+        CROSS JOIN LATERAL (SELECT min(v.period_start) AS first_period, max(v.period_start) AS last_period FROM fact.economic_indicator_value v
+                            WHERE v.program = f.program AND v.category_code = f.category_code AND v.measure_code = f.measure_code AND v.area_code = f.area_code
+                              AND v.seasonally_adjusted = f.adjusted AND NOT (v.program = 'MHS' AND v.period_start >= '2014-01-01')) p
+        """,
+        """
+        SELECT v.period_start AS period, v.value * CASE m.unit WHEN 'MLN$' THEN 1000000 WHEN 'K' THEN 1000 ELSE 1 END AS amount, v.status, v.file_no
+        FROM fact.economic_indicator_value v
+        JOIN fact.economic_indicator_code m ON m.program = v.program AND m.kind = 'measure' AND m.code = v.measure_code
+        WHERE v.program = %(first)s AND v.measure_code = split_part(%(second)s, '.', 1) AND v.category_code = split_part(%(second)s, '.', 2)
+          AND v.area_code = split_part(%(second)s, '.', 3) AND v.seasonally_adjusted = (split_part(%(second)s, '.', 4) = 'SA')
+          AND NOT (v.program = 'MHS' AND v.period_start >= '2014-01-01')
+          AND v.period_start BETWEEN %(start)s AND %(end)s ORDER BY 1 DESC LIMIT %(limit)s
+        """,
+    ),
 }
 
 
@@ -169,7 +211,7 @@ def get_series(conn: ReadOnlyConnection, series_id: str, *, start: date | None =
     name, first, second = wanted.split(":")
     source = SOURCES[name]
     # Its own search describes it; one code can stand for several frequencies or releases.
-    described = conn.execute(source.search, {"code": second if name == "frb" else first, "words": _NO_WORDS, "cap": 100, "listed": _listed()}).fetchall()
+    described = conn.execute(source.search, {"code": second if name in ("frb", "census") else first, "words": _NO_WORDS, "cap": 100, "listed": _listed()}).fetchall()
     about = next((row for row in described if row["id"].lower() == wanted), None)
     if about is None:
         return None
