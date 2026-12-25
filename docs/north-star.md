@@ -62,7 +62,10 @@ Measured 2026-12-25 on the live database (895 GB).
 1. Restore test, then remove what is proven to be a copy.
 2. Load the remaining censuses and area years; prove them; retire the old tables.
 3. Move the turn-taking and the free-space guard into `research-db`, so that `build` can be left alone on any machine.
-4. Point the reports at the new area tables (`fact.acs_area_value`) and fix Connecticut: 884 tracts and 2,717 block groups of 2022 have no match in `core.geography`, which has the old counties.
+4. Point the reports at the new area tables (`fact.acs_area_value`) and close the gaps in `core.geography`. Measured on the 2022 release: missing are Connecticut's 884 tracts, 2,717 block groups
+   and 174 county subdivisions under its nine new regions, plus 44 county subdivisions and 296 places elsewhere (278 of them in Indiana). The cause is wider than Connecticut: the list was filled from
+   older releases and nothing adds the areas of a newer one. So the area loader should add every area it loads, for every release. Old and new Connecticut tracts then need a dated link: all 889 tract codes
+   appear on both sides, only the water codes 990000 and 990100 repeat. An equal code is not yet proof of an equal area: check it against the Census Bureau's own relationship file first.
    Run all 49 checks; 20 have a result on the live database so far.
 5. Replace `stage.fec_row` with typed tables, then the same for the other JSON tables.
 6. Rebuild everything from nothing on a clean machine.

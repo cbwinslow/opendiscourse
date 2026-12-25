@@ -35,7 +35,8 @@ exact state, and the ordered work. Read this file and `AGENTS.md`; that is enoug
 **Approved 2026-12-23, no need to ask again:** delete `stage.acs_pums_record` and `fact.acs_bulk_estimate`, each only after (1) its replacement is loaded,
 (2) every row and value it holds is proven present in the replacement, and (3) a test restore from backup works. Record all three results in
 `docs/PROJECT-STATE.md` before the drop. The nightly backup leaves out the rows of the replacement tables, so the test restore does
-not cover them: also require that every original file they were loaded from is present with its registered checksum (`meta/pums-files-proof.log` for the survey records). If any check fails or cannot be run, keep the table and tell the operator.
+not cover them: also require that every original file they were loaded from is present with its registered checksum (`meta/pums-files-proof.log` for the survey records).
+The drop of `stage.acs_pums_record` also waits until `meta/raw-to-drive.log` ends in COMPLETE, because part of `census/acs_housing_archive` has no copy off this server yet. If any check fails or cannot be run, keep the table and tell the operator.
 
 **Still needs a yes from the operator, each time:** restarting PostgreSQL or installing TimescaleDB on the live server; deleting the
 JSON stage tables or the Parquet folder; deleting their files; spending money;
