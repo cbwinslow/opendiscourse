@@ -1,5 +1,12 @@
 # Project state and handoff
 
+**Census survey figures can be found and followed without SQL (2026-12-25).** `web/census.py` serves the area tables to `research-db census`, `/api/census/...` and four AI tools: find a figure by its words, find a place by name or
+code, one figure for one place in every release held, one figure for all places of a kind. Live timings: under a second for each search, 0.03 s for a place's history, 3.6 s for all counties including the program's start.
+- `fact.acs_area_value` has 867 pieces today. A join or lateral into it opens all of them (stopped after 50 s); keys looked up first and bound as values open one each. Any new query on it has to do the same.
+- Negative markers never come out as numbers. Five-year averages and single years are separate lists. A line whose label differs from the newest release is pointed out, because tables change their lines and keep their number.
+- `research-db series ID --csv` printed 25 values without saying so; it now prints all of them, and any shortened output says it is.
+- Not done: the reports (`mart`) still use `census.acs_5` from the API for districts; a page in the web explorer.
+
 **National series can be found by their words (2026-12-25).** The national accounts and Federal Reserve tables were loaded, but only SQL could reach them. `web/series.py` gives one search and one reader for both:
 `research-db series`, `/api/series/search`, `/api/series/{id}`, and the AI tools `find_series` and `get_series`. A series id is `bea:CODE:FREQUENCY` or `frb:RELEASE:CODE`; values come in full units with the files they were read from.
 A new publisher is one entry in `SOURCES`. A search takes about 0.4 seconds on the live tables. Not done: a page in the web explorer; the older `fact.measurement` series (FRED, BLS, Treasury) are not searched.

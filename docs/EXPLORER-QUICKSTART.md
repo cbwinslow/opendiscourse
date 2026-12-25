@@ -94,8 +94,12 @@ uv run research-db mcp-serve
 8. `search_bill_clauses` — full-text search across GovInfo federal bill clauses with highlighted excerpts.
 9. `find_series` — national economic series (GDP, prices, federal budget, interest rates, money, bank loans) by words or publisher code.
 10. `get_series` — the values of one series by the id from `find_series`, in full units, with the publisher's files.
+11. `find_census_figures` and `find_census_places` — Census survey figures by words, and places by name or official code.
+12. `get_census_place_history` — one figure for one place in every release held, with margins of error.
+13. `get_census_figure_by_place` — one figure for every county, city, tract or other kind of place, highest first.
 
-The same search is `research-db series "federal funds"` on the command line and `GET /api/series/search?q=...` and `GET /api/series/{id}` in the API.
+Census lookups are also `research-db census` and `GET /api/census/figures?q=`, `/api/census/places?q=`, `/api/census/{figure}/place/{geo_id}` and `/api/census/{figure}/level/{level}`.
+The series search is `research-db series "federal funds"` on the command line and `GET /api/series/search?q=...` and `GET /api/series/{id}` in the API.
 
 ---
 

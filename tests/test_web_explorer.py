@@ -288,6 +288,10 @@ def test_mcp_server_protocol_and_tools() -> None:
         "search_bill_clauses",
         "find_series",
         "get_series",
+        "find_census_figures",
+        "find_census_places",
+        "get_census_place_history",
+        "get_census_figure_by_place",
     }
     assert lines[2]["result"]["isError"] is False
     payload = json.loads(lines[2]["result"]["content"][0]["text"])
