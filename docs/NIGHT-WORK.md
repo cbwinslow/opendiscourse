@@ -19,7 +19,7 @@ A step that finished or failed is not repeated, an interrupted one is, and one t
 | `od-queue@bls` | `bls.list`, `bls.log` | Unemployment, a day's requests at a time |
 
 Each step writes `meta/STEP.log`. Steps wait while less space is free than their list line asks for.
-**Waiting for a yes, no longer blocking the loads:** the void restore test left about 227 GB (container `od-restore-drill-2471163`, folder `raw/runtime/drill`). Removing it needs the operator's yes.
+The void restore test of 2026-12-25 (container `od-restore-drill-2471163` and its folder, 227 GB) was deleted at 21:42 UTC with the operator's yes.
 
 ## Tasks
 
