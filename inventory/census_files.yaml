@@ -499,6 +499,34 @@ products:
     years: [2026]                 # current release; each file holds every published year
     folders:
       - files: [annual/hpi_at_tract.csv, annual/hpi_at_zip5.xlsx, annual/hpi_at_zip3.xlsx, annual/hpi_at_county.xlsx, annual/hpi_at_cbsa.xlsx, annual/hpi_at_state.xlsx, annual/hpi_at_national.xlsx, monthly/hpi_master.csv]
+  economic_indicators:
+    dataset: census.economic_indicators
+    title: "Economic indicators: retail sales, trade, housing starts, construction, factory orders, state taxes, new businesses"
+    host: "https://www.census.gov/"
+    years: [2026]                 # current edition; each file holds every published month or quarter
+    folders:
+      - files:                    # the 21 programs listed at https://www.census.gov/econ_datasets/ (read 2026-12-25)
+          - {path: "econ_getzippedfile/?programCode=M3ADV", name: M3ADV.zip}
+          - {path: "econ_getzippedfile/?programCode=MARTS", name: MARTS.zip}
+          - {path: "econ_getzippedfile/?programCode=MRTSADV", name: MRTSADV.zip}
+          - {path: "econ_getzippedfile/?programCode=FTDADV", name: FTDADV.zip}
+          - {path: "econ_getzippedfile/?programCode=MWTSADV", name: MWTSADV.zip}
+          - {path: "econ_getzippedfile/?programCode=BFS", name: BFS.zip}
+          - {path: "econ_getzippedfile/?programCode=VIP", name: VIP.zip}
+          - {path: "econ_getzippedfile/?programCode=HV", name: HV.zip}
+          - {path: "econ_getzippedfile/?programCode=MHS", name: MHS.zip}
+          - {path: "econ_getzippedfile/?programCode=MHS2", name: MHS2.zip}
+          - {path: "econ_getzippedfile/?programCode=M3", name: M3.zip}
+          - {path: "econ_getzippedfile/?programCode=MTIS", name: MTIS.zip}
+          - {path: "econ_getzippedfile/?programCode=MRTS", name: MRTS.zip}
+          - {path: "econ_getzippedfile/?programCode=MWTS", name: MWTS.zip}
+          - {path: "econ_getzippedfile/?programCode=RESSALES", name: RESSALES.zip}
+          - {path: "econ_getzippedfile/?programCode=RESCONST", name: RESCONST.zip}
+          - {path: "econ_getzippedfile/?programCode=QFR", name: QFR.zip}
+          - {path: "econ_getzippedfile/?programCode=QSS", name: QSS.zip}
+          - {path: "econ_getzippedfile/?programCode=QTAX", name: QTAX.zip}
+          - {path: "econ_getzippedfile/?programCode=QPR", name: QPR.zip}
+          - {path: "econ_getzippedfile/?programCode=FTD", name: FTD.zip}
   federal_reserve:
     dataset: frb.releases
     title: "Statistical releases of the Federal Reserve Board: interest rates, money, bank loans, industry, household and business debt"

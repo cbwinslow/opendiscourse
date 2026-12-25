@@ -98,7 +98,7 @@ def members(path: Path, wanted: Callable[[str], bool] | str | tuple[str, ...] = 
         raise DamagedFileError(f"{path.name}: {exc}") from exc
     for item in entries:
         inside = PurePosixPath(item.filename.replace("\\", "/"))
-        if inside.is_absolute() or ".." in inside.parts:
+        if ".." in inside.parts:  # a leading "/" is harmless, since nothing is unpacked by name (the Census Bureau writes "/README")
             raise DamagedFileError(f"{path.name}: unsafe member name {item.filename}")
     return [Member(path, item.filename, item.file_size) for item in entries if keep(item.filename)]
 

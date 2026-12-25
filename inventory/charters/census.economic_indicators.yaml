@@ -1,0 +1,20 @@
+source_id: census.economic_indicators
+status: active
+coverage:
+  vintages: ["editions read 2026-12-25: 21 programs, 2,614,901 values, the oldest from 1956 (housing vacancies)"]
+  publisher_limits: >-
+    Only the latest estimate of each period is published, so earlier estimates exist here only in the files kept from earlier downloads. Most programs start in 1992, housing in the
+    1950s and 1960s, new businesses in 2004. MHS (mobile homes, 1980-2013) has not changed since 2019; its lines for 2014 hold test numbers (343434, 232323, 555555), which the current
+    program MHS2 replaces. Detail by product or trading partner (USA Trade) is not in these files.
+grain: program by category, measure, area, seasonal adjustment and month or quarter
+keys: {person: none, organisation: none, geography: "nation, four regions, and states in BFS and QTAX (state_fips)", time: "month or quarter, by its first day", legislation: none}
+entities: [national economy, states, industries]
+size_estimate_gb: 0.6
+licence_terms: >-
+  The README in every archive (read 2026-12-25) calls the series official statistics released by the Census Bureau and allows use on two conditions: do not alter the precision of the values, and name the U.S. Census Bureau and the program in every product made from them. Values are stored exactly as printed.
+storage_tier: hot
+ingest: {connector: "NationalStatisticsConnector (research-db load-statistics economic_indicators); files by download-census", endpoint: inventory/census_files.yaml, resume: "finished files are kept; the changed programs are one transaction", retry: waits as long as the server asks}
+refresh: {cadence: "monthly or quarterly, by program, on days of their own", freshness_check: "load-statistics economic_indicators --year 2026 --refresh fetches every file and replaces the rows of the programs that changed"}
+verification: ["every stored value is read back and compared with its file before the load is saved", "every code a value points at is in its file's own list", "inventory/checks.yaml: economic-indicators-complete, economic-indicators-add-up and statistics-match-files"]
+reporting_uses: [state tax revenue and new businesses beside votes and awards, housing and construction over time, trade and factory orders beside tariff debates]
+risks: ["the whole history can be revised, so a new edition replaces the old one", "letters stand where there is no number and mean different things by program: they are kept, and the notes explain them", "the publisher leaves X in MHS unexplained"]

@@ -151,6 +151,15 @@ providers:
         cadence: annual
         priority: 1
         notes: Loaded by `research-db load-statistics health_insurance --year N` into fact.health_insurance_estimate.
+      - id: census.economic_indicators
+        title: Economic indicators (21 monthly and quarterly programs)
+        access: One archive per program with every published period
+        client: httpx
+        grain: program × category × measure × area × seasonal adjustment × month or quarter
+        identifiers: [program, category_code, measure_code, area_code, seasonally_adjusted, period_start]
+        cadence: weekly
+        priority: 1
+        notes: Loaded by `research-db load-statistics economic_indicators --year 2026` into fact.economic_indicator_value, without a key. Replaces the FRED copies of these series.
       - id: census.building_permits
         title: Building Permits Survey
         access: Official Census file folders

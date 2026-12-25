@@ -274,6 +274,47 @@ fact_federal_reserve_value = _statistics(
     CheckConstraint("(value IS NULL) = (status IS NOT NULL)", name="federal_reserve_value_status_check"),
 )
 
+#: Economic indicators of the Census Bureau. ``notes`` are the publisher's own, with their HTML; they say what the letters in ``status`` mean.
+fact_economic_indicator_program = _statistics(
+    "economic_indicator_program",
+    Column("program", Text, nullable=False),
+    Column("title", Text, nullable=False),
+    Column("frequency", Text, nullable=False),
+    Column("published_at", DateTime(timezone=True), nullable=False),
+    Column("notes", Text),
+    PrimaryKeyConstraint("program"),
+    CheckConstraint("frequency IN ('month', 'quarter')", name="economic_indicator_program_frequency_check"),
+)
+#: What the codes of a program stand for. ``parent_code`` is the category this one is part of; ``state_fips`` is set for an area that is a state.
+fact_economic_indicator_code = _statistics(
+    "economic_indicator_code",
+    Column("program", Text, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("code", Text, nullable=False),
+    Column("position", SmallInteger, nullable=False),
+    Column("parent_code", Text),
+    Column("title", Text, nullable=False),
+    Column("unit", Text),
+    Column("state_fips", Text),
+    PrimaryKeyConstraint("program", "kind", "code"),
+    CheckConstraint("kind IN ('category', 'measure', 'error', 'area')", name="economic_indicator_code_kind_check"),
+)
+#: One value as printed, for the month or quarter that starts on ``period_start``. ``measure_code`` is a figure or the sampling error of one.
+#: Without a number ``status`` holds the publisher's letter for the reason.
+fact_economic_indicator_value = _statistics(
+    "economic_indicator_value",
+    Column("program", Text, nullable=False),
+    Column("category_code", Text, nullable=False),
+    Column("measure_code", Text, nullable=False),
+    Column("area_code", Text, nullable=False),
+    Column("seasonally_adjusted", Boolean, nullable=False),
+    Column("period_start", Date, nullable=False),
+    Column("value", Numeric),
+    Column("status", Text),
+    PrimaryKeyConstraint("program", "category_code", "measure_code", "area_code", "seasonally_adjusted", "period_start"),
+    CheckConstraint("(value IS NULL) = (status IS NOT NULL)", name="economic_indicator_value_status_check"),
+)
+
 #: State and local government finances. Amounts are thousands of dollars. ``government_id`` is the Census Bureau's own number:
 #: 14 characters before 2017 (9 in 1992), 12 since, and the two kinds do not join. ``state_fips`` is translated for the years before 2017.
 fact_government_finance_unit = _statistics(

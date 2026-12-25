@@ -17,7 +17,7 @@ Addresses were asked for their headers on 2026-12-25; no file was opened yet.
 | Federal Reserve Board | `https://www.federalreserve.gov/datadownload/Output.aspx?rel=RELEASE&filetype=zip`; 18 releases are listed, six were asked | 200; size not stated | Interest rates and yields (H15), money (H6), reserves and assets (H41), bank loans (H8), consumer credit (G19), exchange rates (H10), industry (G17), financial accounts (Z1) |
 | Treasury Fiscal Data | `https://api.fiscaldata.treasury.gov/services/api/fiscal_service/` | 200, no key | Monthly receipts, outlays and deficit; debt |
 | Bureau of Labor Statistics | API; the website refuses programs | needs the operator's free key for the full list | Prices, jobs, wages, productivity |
-| Census Bureau, economic indicators | `https://www.census.gov/econ/currentdata/datasets/` | 400: the file names tried are wrong; find the right ones | Housing starts, retail sales, trade, durable goods |
+| Census Bureau, economic indicators | `https://www.census.gov/econ_datasets/` | Built 2026-12-25 (`load-statistics economic_indicators`): 21 archives of one layout, no key | Housing starts, retail sales, trade, durable goods |
 | Energy Information Administration, Department of Labor | bulk files | 403 to our request | Oil, gas and fuel prices; weekly jobless claims. Look for an official interface; do not work around the refusal |
 
 **The Federal Reserve's packages are being retired** (read 2026-12-25 in the header of `H15_data.xml`): the preformatted packages end on 2027-03-31 and the Data Download Program on 2027-07-01. The notice points to

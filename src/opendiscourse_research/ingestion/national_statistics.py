@@ -39,6 +39,7 @@ from .county_income import check_income, income_file, read_income
 from .county_migration import check_migration, migration_file, read_migration
 from .county_population import check_population, population_file, read_population
 from .cps_voting import check_voting, read_voting, voting_file
+from .economic_indicators import check_indicators, indicator_file, read_indicators
 from .election_results import check_results, read_results, results_file
 from .election_survey import check_survey, read_survey, survey_file
 from .federal_reserve import check_reserve, read_reserve, reserve_file
@@ -340,6 +341,9 @@ STATISTICS: dict[str, Statistics] = {
     "federal_reserve": Statistics(
         ("federal_reserve_series", "federal_reserve_group", "federal_reserve_attribute", "federal_reserve_value"),
         reserve_file, read_reserve, whole_history=True, check=check_reserve, national_file=True, file_by_file=True),
+    "economic_indicators": Statistics(
+        ("economic_indicator_program", "economic_indicator_code", "economic_indicator_value"),
+        indicator_file, read_indicators, whole_history=True, check=check_indicators, national_file=True, file_by_file=True),
     "government_finances": Statistics(
         ("government_finance_unit", "government_finance_item", "government_finance_total", "government_finance_county", "government_finance_county_area"),
         finance_file, read_finance, check=check_finance),
