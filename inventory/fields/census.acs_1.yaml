@@ -1,18 +1,28 @@
 dataset: census.acs_1
 audited_on: '2026-12-25'
-origin: https://www2.census.gov/programs-surveys/acs/summary_file/ table-based summary files, one-year releases 2021 onward
+origin: https://www2.census.gov/programs-surveys/acs/summary_file/ table-based summary files, one-year releases 2021 onward; sequence files 2009-2019
 capture:
   whole_record: fact.acs_area_value (every number of every table and place), fact.acs_area (every column of the place list), both with window_years 1
 fields:
 - name: estimate and margin of every cell in every table
   status: typed
-  where: fact.acs_area_value.estimates and margins, in the order of fact.acs_area_field.position; markers such as -666666666 kept as published
+  where: fact.acs_area_value.estimates and margins, in the order of fact.acs_area_field.position; markers such as -666666666 kept as published. Before 2021 a "." (could not be computed) is
+    NULL and a table left empty for a place has no row
 - name: GEO_ID
   status: typed
-  where: fact.acs_area.geo_id; the value table holds its line number in the place list (area_no)
+  where: fact.acs_area.geo_id, before 2021 in the later spelling, with the printed one in published_geo_id; the value table holds its line number in the place list (area_no)
 - name: place list (45 columns, including summary level, component, state, county and name)
   status: typed
   where: fact.acs_area, same names in lower case, codes as text
 - name: table descriptions (line, indent, unique id, label, title, universe, type)
   status: typed
   where: fact.acs_area_field and fact.acs_area_table
+- name: subject area of a table (before 2021)
+  status: typed
+  where: fact.acs_area_table.subject
+- name: LOGRECNO, the place's number within its state file (before 2021)
+  status: typed
+  where: fact.acs_area.logrecno
+- name: sequence number and start position of a table (before 2021)
+  status: not_stored
+  reason: only says where the numbers stood in the files; fact.acs_area_table.source_member names the files

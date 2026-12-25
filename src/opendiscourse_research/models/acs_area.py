@@ -41,6 +41,14 @@ AREA_COLUMNS = _names("""
 """)
 
 
+#: What only the releases before 2021 print: the place's number within its state file, and its code in the older spelling.
+OLDER_COLUMNS = ["logrecno", "published_geo_id"]
+_OLDER_COMMENTS = {
+    "logrecno": "Record number within the state file, only in releases before 2021",
+    "published_geo_id": "The code as releases before 2021 print it (05000US51059); geo_id holds the later spelling (0500000US51059) for every year",
+}
+
+
 def _artifact(name: str = "source_artifact_id") -> Column:
     return Column(name, PostgreSQLUUID(as_uuid=True), ForeignKey("ingest.artifact.artifact_id"), nullable=False)
 
@@ -53,6 +61,7 @@ fact_acs_area = Table(
     Column("window_years", SmallInteger, primary_key=True, autoincrement=False),
     Column("area_no", Integer, primary_key=True, autoincrement=False),
     *(Column(name, Text, nullable=name != "geo_id") for name in AREA_COLUMNS),
+    *(Column(name, Text, comment=_OLDER_COMMENTS[name]) for name in OLDER_COLUMNS),
     _artifact(),
     UniqueConstraint("geo_id", "release_year", "window_years", name="acs_area_geo_id_key"),
     Index("acs_area_level_idx", "release_year", "window_years", "sumlevel", "component"),
@@ -69,6 +78,7 @@ fact_acs_area_table = Table(
     Column("table_id", Text, nullable=False),
     Column("title", Text, nullable=False),
     Column("universe", Text),
+    Column("subject", Text),
     Column("source_member", Text, nullable=False),
     Column("field_count", SmallInteger, nullable=False),
     Column("has_margins", Boolean, nullable=False),
@@ -88,9 +98,9 @@ fact_acs_area_field = Table(
     Column("line", Numeric, primary_key=True, autoincrement=False),
     Column("position", SmallInteger),
     Column("field_id", Text),
-    Column("indent", SmallInteger, nullable=False),
+    Column("indent", SmallInteger),
     Column("label", Text, nullable=False),
-    Column("value_type", Text, nullable=False),
+    Column("value_type", Text),
     UniqueConstraint("table_key", "position", name="acs_area_field_position_key"),
     schema="fact",
 )

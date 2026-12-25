@@ -101,6 +101,23 @@ def members(path: Path, wanted: Callable[[str], bool] | str | tuple[str, ...] = 
     return [Member(path, item.filename, item.file_size) for item in entries if keep(item.filename)]
 
 
+def combine(parts: Sequence[Member], target: Path) -> Path:
+    """Write several members of one archive after each other, opening the archive once; each ends with a line break."""
+    if len({part.archive for part in parts}) != 1 or _kind(parts[0].archive) != "zip":
+        raise ValueError("combine needs members of one ZIP archive")
+    try:
+        with zipfile.ZipFile(parts[0].archive) as zipped, target.open("wb") as out:
+            for part in parts:
+                data = zipped.read(part.name)
+                out.write(data)
+                if data and not data.endswith(b"\n"):
+                    out.write(b"\n")
+    except (zipfile.BadZipFile, zlib.error, EOFError) as exc:
+        target.unlink(missing_ok=True)
+        raise DamagedFileError(f"{parts[0].archive.name}: {exc}") from exc
+    return target
+
+
 def csv_header(member: Member, *, encoding: str = "utf-8-sig", delimiter: str = ",") -> list[str]:
     """Column names, refused when one is blank or repeated because values would be lost."""
     with member.open() as raw:

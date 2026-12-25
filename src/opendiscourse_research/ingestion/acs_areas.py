@@ -1,4 +1,4 @@
-"""Every ACS table for every published area of the nation, one release at a time (2021 onward).
+"""Every ACS table for every published area of the nation, one release at a time (2021 onward; ``acs_sequences`` reads the older format).
 
 Reads the complete national package kept by ``download-census acs5_areas`` (five-year figures) or ``acs1_areas``
 (one-year figures, for areas of 65,000 people or more): one text file per table, the publisher's place list and
@@ -30,8 +30,8 @@ from psycopg import Connection
 from ..capacity import GiB, RemoteObject, storage_preview
 from ..config import settings
 from ..db import connect
-from ..files import DamagedFileError, Member, members
-from ..models.acs_area import AREA_COLUMNS
+from ..files import DamagedFileError, members
+from ..models.acs_area import AREA_COLUMNS, OLDER_COLUMNS
 from ..repositories.artifacts import current_artifacts
 from ..repositories.census_places import add_acs_places
 from ..repositories.compression import (
@@ -123,7 +123,7 @@ def descriptions(path: Path) -> dict[str, list[list[str]]]:
     return tables
 
 
-def _array(cells: list[bytes]) -> bytes:
+def pg_array(cells: list[bytes]) -> bytes:
     return b"{" + b",".join(cells if all(cells) else [c or b"NULL" for c in cells]) + b"}"
 
 
@@ -140,10 +140,10 @@ def _lines(path: Path, key: int, table_id: str, header: Header, areas: dict[byte
             if area is None or len(cells) != header.width - 1 or rest.translate(None, _NUMBER_BYTES):
                 raise DamagedFileError(f"{table_id} line {number}: unlisted place, wrong number of values or not a number: {line[:80]!r}")
             if paired:
-                estimates, margins = _array(cells[0::2]), _array(cells[1::2])
+                estimates, margins = pg_array(cells[0::2]), pg_array(cells[1::2])
             else:
-                estimates = _array([cells[at - 1] for at in header.estimates])
-                margins = _array([cells[at - 1] for at in header.margins]) if header.margins else rb"\N"
+                estimates = pg_array([cells[at - 1] for at in header.estimates])
+                margins = pg_array([cells[at - 1] for at in header.margins]) if header.margins else rb"\N"
             batch.append(b"%d\t%d\t%b\t%b\n" % (key, area, estimates, margins))
             if len(batch) == _BATCH:
                 counted[0] += _BATCH
@@ -198,7 +198,7 @@ class Loaded:
 
     key: int
     table_id: str
-    member: Member
+    member: Any  # anything with a ``name``: the file or files it came from
     header: Header
     published: tuple[int, int]
 
@@ -206,12 +206,15 @@ class Loaded:
 class AreaTablesConnector(BaseConnector):
     """Load one release; groups already loaded from the same package are left alone unless ``reload``."""
 
+    years: dict[int, range] = YEARS
+
     def __init__(self, year: int, *, window: int = 5, reload: bool = False, groups: int | None = None, report: Callable[[str], None] | None = None) -> None:
         super().__init__()
         if window not in SOURCES:
             raise ValueError(f"the survey is published for 1 and for 5 years, not for {window}")
-        if year not in YEARS[window]:
-            raise ValueError(f"this reader covers the {window}-year releases {YEARS[window][0]}-{YEARS[window][-1]}, not {year}")
+        covered = self.years.get(window, range(0))
+        if year not in covered:
+            raise ValueError(f"this reader covers the {window}-year releases {covered[0]}-{covered[-1]}, not {year}" if covered else f"this reader has no {window}-year releases")
         self.window, self.source_id = window, SOURCES[window]
         self.year, self.reload, self.groups = year, reload, groups
         self._report = report or (lambda text: None)
@@ -220,10 +223,14 @@ class AreaTablesConnector(BaseConnector):
     def run_parameters(self) -> dict[str, Any]:
         return {"release_year": self.year, "window_years": self.window, "product": f"acs{self.window}_areas"}
 
+    def _wanted(self) -> dict[str, str]:
+        """The kept files of the release: numbers, places and table descriptions."""
+        return {"data": f"{self.window}YRData.zip", "places": f"Geos{self.year}{self.window}YR.txt",
+                "descriptions": f"ACS{self.year}{self.window}YR_Table_Shells.txt"}
+
     def discover(self, ctx: ConnectorContext) -> ConnectorContext:
-        """Find the three kept files of the release."""
-        wanted = {"data": f"{self.window}YRData.zip", "places": f"Geos{self.year}{self.window}YR.txt",
-                  "descriptions": f"ACS{self.year}{self.window}YR_Table_Shells.txt"}
+        """Find the kept files of the release."""
+        wanted = self._wanted()
         kept = {key: row for key, row in current_artifacts(self.source_id).items() if key.startswith(f"acs{self.window}_areas:{self.year}:")}
         for part, name in wanted.items():
             found = [row for key, row in kept.items() if key.endswith(f"/{name}") and row["local_path"] and Path(row["local_path"]).is_file()]
@@ -253,7 +260,28 @@ class AreaTablesConnector(BaseConnector):
     def _artifact(self, part: str) -> str:
         return str(self._kept[part]["artifact_id"])
 
-    def _tables(self) -> list[tuple[int, str, Member]]:
+    def _descriptions(self) -> dict[str, list[list[Any]]]:
+        """The description lines of every listed table."""
+        return descriptions(self._path("descriptions"))
+
+    def _known_gaps(self) -> frozenset[str]:
+        """Tables the publisher lists without giving them any numbers."""
+        return NOT_PUBLISHED.get((self.year, self.window), frozenset())
+
+    def _places(self) -> Iterator[list[str]]:
+        """The place list, in the order of AREA_COLUMNS and OLDER_COLUMNS."""
+        for cells in _pipe_rows(self._path("places"), [name.upper() for name in AREA_COLUMNS]):
+            yield [*cells, *("" for _ in OLDER_COLUMNS)]
+
+    def _place_keys(self, conn: Connection[Any]) -> dict[bytes, int]:
+        """How the number files name a place, and its number in the database."""
+        return {row["geo_id"].encode(): row["area_no"] for row in conn.execute(
+            "SELECT geo_id, area_no FROM fact.acs_area WHERE release_year = %s AND window_years = %s", (self.year, self.window))}
+
+    def _start_group(self, work: Path) -> None:
+        """Make the working folder ready for the next group."""
+
+    def _tables(self) -> list[tuple[int, str, Any]]:
         """(key, table id, file) of every table in the package, numbered in table order."""
         found = []
         for member in members(self._path("data")):
@@ -268,9 +296,9 @@ class AreaTablesConnector(BaseConnector):
 
     def publish(self, ctx: ConnectorContext) -> ConnectorContext:
         run = self.start_run()
-        tables, lines = self._tables(), descriptions(self._path("descriptions"))
+        tables, lines = self._tables(), self._descriptions()
         without_file = lines.keys() - {table for _, table, _ in tables}
-        known = NOT_PUBLISHED.get((self.year, self.window), frozenset())
+        known = self._known_gaps()
         if differing := ({table for _, table, _ in tables} - lines.keys()) | (without_file - known):
             raise DamagedFileError(f"tables without a file or without a description: {sorted(differing)[:10]}")
         rows = done = 0
@@ -284,8 +312,7 @@ class AreaTablesConnector(BaseConnector):
                 compressed = prepare(conn, VALUES)
                 self._load_areas(conn, tables)
                 added = add_acs_places(conn, self.year, self.window)
-                areas = {row["geo_id"].encode(): row["area_no"] for row in conn.execute(
-                    "SELECT geo_id, area_no FROM fact.acs_area WHERE release_year = %s AND window_years = %s", (self.year, self.window))}
+                areas = self._place_keys(conn)
                 conn.commit()
                 held = self._held(conn)
                 waiting = [group for _, items in groupby(tables, key=lambda t: VALUES.span(t[0])[0]) for group in [list(items)]
@@ -313,7 +340,7 @@ class AreaTablesConnector(BaseConnector):
             "SELECT table_id FROM fact.acs_area_table WHERE release_year = %s AND window_years = %s AND source_artifact_id = %s",
             (self.year, self.window, self._artifact("data")))}
 
-    def _load_areas(self, conn: Connection[Any], tables: list[tuple[int, str, Member]]) -> None:
+    def _load_areas(self, conn: Connection[Any], tables: list[tuple[int, str, Any]]) -> None:
         """Load the place list; a new list, a new package or ``reload`` clears the release, because place numbers may move."""
         release = (self.year, self.window)
         current = {
@@ -330,19 +357,20 @@ class AreaTablesConnector(BaseConnector):
         conn.execute("DELETE FROM fact.acs_area WHERE release_year = %s AND window_years = %s", release)
         self._report(f"{self.year}: loading the place list")
         with conn.cursor() as cur, cur.copy(
-            f"COPY fact.acs_area (release_year, window_years, area_no, source_artifact_id, {', '.join(AREA_COLUMNS)}) FROM STDIN"
+            f"COPY fact.acs_area (release_year, window_years, area_no, source_artifact_id, {', '.join((*AREA_COLUMNS, *OLDER_COLUMNS))}) FROM STDIN"
         ) as copy:
-            for number, cells in enumerate(_pipe_rows(self._path("places"), [name.upper() for name in AREA_COLUMNS]), 1):
+            for number, cells in enumerate(self._places(), 1):
                 copy.write_row((*release, number, self._artifact("places"), *(cell or None for cell in cells)))
         conn.commit()
         conn.execute("ANALYZE fact.acs_area")
 
-    def _load_group(self, conn: Connection[Any], group: list[tuple[int, str, Member]], lines: dict[str, list[list[str]]],
+    def _load_group(self, conn: Connection[Any], group: list[tuple[int, str, Any]], lines: dict[str, list[list[Any]]],
                     areas: dict[bytes, int], work: Path, title: str) -> int:
         """Copy, compress and prove one group inside the caller's transaction; any difference raises and undoes it."""
         low, high = VALUES.span(group[0][0])
         clear_range(conn, VALUES, low)
         conn.execute("DELETE FROM fact.acs_area_table WHERE table_key >= %s AND table_key < %s", (low, high))
+        self._start_group(work)
         copied = []
         for key, table, member in group:
             self._report(f"{title}, loading {table}")
@@ -358,7 +386,7 @@ class AreaTablesConnector(BaseConnector):
         return sum(item.published[0] for item in copied)
 
     @traced()
-    def _copy(self, conn: Connection[Any], key: int, table: str, member: Member, areas: dict[bytes, int], work: Path) -> Loaded:
+    def _copy(self, conn: Connection[Any], key: int, table: str, member: Any, areas: dict[bytes, int], work: Path) -> Loaded:
         path = member.copy_to(work / "source.dat")
         try:
             with path.open(encoding="utf-8") as source:
@@ -378,19 +406,28 @@ class AreaTablesConnector(BaseConnector):
             raise DamagedFileError(f"{table}: {counted[0]} lines copied, {published[0]} in the file")
         return Loaded(key, table, member, header, published)
 
-    def _record(self, conn: Connection[Any], item: Loaded, lines: list[list[str]]) -> None:
+    def _record(self, conn: Connection[Any], item: Loaded, lines: list[list[Any]]) -> None:
         """Write what the table is and what each position means, from the publisher's description."""
         places = {field: n for n, field in enumerate(item.header.field_ids, 1)}
         if sorted(line[3] for line in lines if line[3]) != sorted(places) or len({(line[5], line[6]) for line in lines}) != 1:
             raise DamagedFileError(f"{item.table_id}: the description names other numbers than the file")
         conn.execute(
             "INSERT INTO fact.acs_area_table (table_key, release_year, window_years, table_id, title, universe, source_member, field_count, "
-            "has_margins, area_count, source_artifact_id) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            "has_margins, area_count, source_artifact_id, subject) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
             (item.key, self.year, self.window, item.table_id, lines[0][5], lines[0][6] or None, item.member.name, len(places),
-             bool(item.header.margins), item.published[0], self._artifact("data")),
+             bool(item.header.margins), item.published[0], self._artifact("data"),
+             getattr(item.member, "subject", None) or None),
         )
         with conn.cursor() as cur:
             cur.executemany(
                 "INSERT INTO fact.acs_area_field (table_key, line, position, field_id, indent, label, value_type) VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                [(item.key, line[1], places.get(line[3]), line[3] or None, int(line[2]), line[4], line[7]) for line in lines],
+                [(item.key, line[1], places.get(line[3]), line[3] or None, None if line[2] is None else int(line[2]), line[4], line[7]) for line in lines],
             )
+
+
+def connector_for(year: int, window: int = 5, **options: Any) -> AreaTablesConnector:
+    """The reader for one release: the publisher changed its files in 2021."""
+    from .acs_sequences import SequenceTablesConnector
+
+    kind = SequenceTablesConnector if year in SequenceTablesConnector.years.get(window, ()) else AreaTablesConnector
+    return kind(year, window=window, **options)
