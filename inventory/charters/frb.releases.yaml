@@ -1,7 +1,7 @@
 source_id: frb.releases
 status: active
 coverage:
-  vintages: ["editions read 2026-12-25: 18 releases, 54,308 series entries, 15.1 million values; the oldest start in 1919"]
+  vintages: ["editions read 2026-12-25: 18 releases, 54,111 series, 15,001,894 values; the oldest start in 1919"]
   publisher_limits: >-
     Only the latest estimate of each period is published, so earlier estimates exist here only in the files kept from earlier downloads. E2 (terms of business lending) ends in 2017,
     H3 (reserves) in 2020 and FOR (financial obligations) in 2024. Four releases (DSR, E2, H3, FOR) are only behind the Data Download Program, whose packages end on 2027-03-31 and which
@@ -10,7 +10,7 @@ coverage:
 grain: series by day, week, month, quarter or year
 keys: {person: none, organisation: none, geography: nation, time: "day, or the period that ends on the date", legislation: none}
 entities: [national economy, financial system]
-size_estimate_gb: 3
+size_estimate_gb: 2
 licence_terms: >-
   https://www.federalreserve.gov/disclaimer.htm (read 2026-12-25): unless otherwise indicated, information on the Board's website is in the public domain and may be copied and distributed
   without permission. Please cite the Board as the source. Material identified as coming from others needs their permission.

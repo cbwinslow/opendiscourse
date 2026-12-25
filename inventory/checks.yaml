@@ -236,7 +236,9 @@ checks:
     sql: |
       WITH wanted (release, days) AS (VALUES ('CHGDEL', 200), ('CP', 21), ('DSR', 260), ('E2', NULL), ('FOR', NULL), ('G17', 90), ('G19', 100), ('G20', 120), ('H10', 21), ('H15', 21), ('H3', NULL),
         ('H41', 28), ('H6', 90), ('H8', 35), ('PRATES', 35), ('SCOOS', 200), ('SLOOS', 200), ('Z1', 200)),
-      held AS (SELECT w.release, w.days, (SELECT max(period_end) FROM fact.federal_reserve_value v WHERE v.release = w.release) AS newest FROM wanted w)
+      last AS (SELECT s.release, max(v.period_end) AS newest FROM fact.federal_reserve_series s CROSS JOIN LATERAL (
+        SELECT period_end FROM fact.federal_reserve_value v WHERE v.release = s.release AND v.series_code = s.series_code ORDER BY period_end DESC LIMIT 1) v GROUP BY s.release),
+      held AS (SELECT w.release, w.days, l.newest FROM wanted w LEFT JOIN last l USING (release))
       SELECT release AS item, coalesce('the newest figure is of ' || newest, 'not loaded') AS detail FROM held
       WHERE (newest IS NULL OR newest < current_date - days) AND EXISTS (SELECT 1 FROM fact.federal_reserve_series)
   - id: federal-reserve-adds-up
