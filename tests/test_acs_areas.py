@@ -17,6 +17,7 @@ pytest.importorskip("duckdb", reason="needs the ingest extra")
 from opendiscourse_research.artifact_storage import retained_path
 from opendiscourse_research.catalog import sync_inventory
 from opendiscourse_research.config import settings
+from opendiscourse_research.data_checks import _problems, load_checks
 from opendiscourse_research.db import connect
 from opendiscourse_research.files import DamagedFileError
 from opendiscourse_research.ingestion import acs_areas as aa
@@ -25,7 +26,7 @@ from opendiscourse_research.models.acs_area import AREA_COLUMNS
 from opendiscourse_research.repositories import compression
 from opendiscourse_research.repositories.legislation import register_artifact
 
-BASE = "https://www2.census.gov/programs-surveys/acs/summary_file/2022/table-based-SF"
+BASE = "https://www2.census.gov/programs-surveys/acs/summary_file/{}/table-based-SF"
 PLACES = [("0100000US", "United States", "010"), ("0400000US01", "Alabama", "040"), ("1500000US010010201001", "Block Group 1", "150")]
 FILES = {
     "b01001": "GEO_ID|B01001_E001|B01001_M001|B01001_E002|B01001_M002\n0100000US|331097593|-555555555|164200298|8084\n"
@@ -41,28 +42,29 @@ SHELLS = (
 )
 
 
-def _keep(folder: Path, name: str, url: str, version: str = "") -> None:
+def _keep(folder: Path, name: str, url: str, year: int, window: int) -> None:
     path = folder / name
     digest = sha256(path.read_bytes()).hexdigest()
     kept = retained_path(path, digest)
     shutil.copy(path, kept)
-    register_artifact(aa.SOURCE_ID, url, str(kept), f"acs5_areas:2022:{url.removeprefix('https://www2.census.gov')}",
+    register_artifact(aa.SOURCES[window], url, str(kept), f"acs{window}_areas:{year}:{url.removeprefix('https://www2.census.gov')}",
                       status="downloaded", checksum_sha256=digest, bytes_downloaded=kept.stat().st_size)
 
 
-def _package(folder: Path, files: dict[str, str] | None = None, shells: str = SHELLS) -> None:
+def _package(folder: Path, files: dict[str, str] | None = None, shells: str = SHELLS, *, year: int = 2022, window: int = 5) -> None:
     folder.mkdir(exist_ok=True)
-    with zipfile.ZipFile(folder / "5YRData.zip", "w") as out:
+    base, span = BASE.format(year), f"{window}YR"
+    with zipfile.ZipFile(folder / f"{span}Data.zip", "w") as out:
         for table, text in (files or FILES).items():
-            out.writestr(f"acsdt5y2022-{table}.dat", text)
+            out.writestr(f"acsdt{window}y{year}-{table}.dat", text)
     rows = [{**dict.fromkeys(AREA_COLUMNS, ""), "geo_id": g, "name": n, "sumlevel": s, "component": "00",
              "state": g[9:11], "county": g[11:14] if s == "150" else ""} for g, n, s in PLACES]
-    (folder / "Geos20225YR.txt").write_text(
+    (folder / f"Geos{year}{span}.txt").write_text(
         "\ufeff" + "\n".join("|".join(cells) for cells in [[c.upper() for c in AREA_COLUMNS], *([row[c] for c in AREA_COLUMNS] for row in rows)]) + "\n", encoding="utf-8", newline="\n")
-    (folder / "ACS20225YR_Table_Shells.txt").write_text(shells, encoding="utf-8", newline="\n")
-    _keep(folder, "5YRData.zip", f"{BASE}/data/5YRData/5YRData.zip")
-    for name in ("Geos20225YR.txt", "ACS20225YR_Table_Shells.txt"):
-        _keep(folder, name, f"{BASE}/documentation/{name}")
+    (folder / f"ACS{year}{span}_Table_Shells.txt").write_text(shells, encoding="utf-8", newline="\n")
+    _keep(folder, f"{span}Data.zip", f"{base}/data/{span}Data/{span}Data.zip", year, window)
+    for name in (f"Geos{year}{span}.txt", f"ACS{year}{span}_Table_Shells.txt"):
+        _keep(folder, name, f"{base}/documentation/{name}", year, window)
 
 
 @pytest.fixture(params=["off", "auto"])
@@ -82,8 +84,8 @@ def database(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch, tm
         yield packed
 
 
-def _load(**options: object) -> dict[str, object]:
-    connector = aa.AreaTablesConnector(2022, **options)  # type: ignore[arg-type]
+def _load(year: int = 2022, **options: object) -> dict[str, object]:
+    connector = aa.AreaTablesConnector(year, **options)  # type: ignore[arg-type]
     run_connector(connector)
     return connector.result
 
@@ -106,6 +108,54 @@ def test_header_layouts() -> None:
 def test_only_covered_releases() -> None:
     with pytest.raises(ValueError, match="2021-2024"):
         aa.AreaTablesConnector(2020)
+    with pytest.raises(ValueError, match="1-year releases 2021-2025"):
+        aa.AreaTablesConnector(2020, window=1)
+    with pytest.raises(ValueError, match="not for 3"):
+        aa.AreaTablesConnector(2022, window=3)
+    assert aa.table_key(2022, 17, 1) == 202210017
+
+
+def _check(name: str) -> list[str]:
+    check = next(c for c in load_checks() if c.id == name)
+    with connect() as conn:
+        return _problems(conn, check)
+
+
+@pytest.mark.db
+def test_one_year_and_five_year_figures_stand_side_by_side(database: bool, tmp_path: Path) -> None:
+    """The same table and release in both lengths: each keeps its own numbers, source and checks."""
+    states = "GEO_ID|B01003_E001|B01003_M001\n0100000US|{0}|-1\n0400000US01|{0}|-1\n"
+    shell = SHELLS + "B01003|1.0|0|B01003_001|Total|Total Population|Total population|int\n"
+    _package(tmp_path / "five", {**FILES, "b01003": states.format(500)}, shell)
+    _package(tmp_path / "one", {**FILES, "b01003": states.format(700)}, shell, window=1)
+    _load()
+    result = _load(window=1)
+    assert (result["window_years"], result["tables_loaded"], result["tables_listed_without_a_file"]) == (1, 4, [])
+    assert _load(window=1)["tables_loaded"] == 0
+    assert _rows("SELECT w, estimate FROM (VALUES (5), (1)) v (w) CROSS JOIN LATERAL fact.acs_area_numbers('B01003_001', 2022, '010', w) ORDER BY w") == [(1, 700), (5, 500)]
+    assert _rows("SELECT t.window_years, a.dataset_id FROM fact.acs_area_table t JOIN ingest.artifact a ON a.artifact_id = t.source_artifact_id GROUP BY 1, 2 ORDER BY 1") == [
+        (1, "census.acs_1"), (5, "census.acs_5_bulk")]
+    found = _check("area-tables-add-up")  # one state holds everyone; the five-year figures lack counties, tracts and block groups
+    assert [line.split(":")[0] for line in found] == ["2022, 5-year, level 050", "2022, 5-year, level 140", "2022, 5-year, level 150"]
+    assert _check("area-tables-complete") == ["2022, 1-year: 4 tables held, 1422 published", "2022, 5-year: 4 tables held, 1182 published"]
+    with connect() as conn:
+        conn.execute("UPDATE fact.acs_area_value SET estimates = ARRAY[699] WHERE table_key / 10000 = 20221 AND area_no = 2 AND estimates = ARRAY[700::float8]")
+    assert _check("area-tables-add-up")[0] == "2022, 1-year, level 040: 699 people in 1 places, 700 published for the nation"
+
+
+@pytest.mark.db
+def test_a_table_the_publisher_lists_without_a_file_is_named(database: bool, tmp_path: Path) -> None:
+    """Six Puerto Rico tables of 2021 are described and never published; any other missing file still stops the load."""
+    known = SHELLS + "".join(f"{t}|1.0|0|{t}_001|Total:|Moved|Population|int\n" for t in ("B07203PR", "B07404EPR"))
+    empty = {"b07404epr": "GEO_ID|B07404EPR_E001|B07404EPR_M001\n"}  # a file without places: nothing published for this small group
+    _package(tmp_path / "in", {**FILES, **empty}, known, year=2021, window=1)
+    result = _load(2021, window=1)
+    assert (result["tables_loaded"], result["tables_listed_without_a_file"]) == (4, ["B07203PR"])
+    assert _rows("SELECT area_count FROM fact.acs_area_table WHERE table_id = 'B07404EPR'") == [(0,)]
+    assert _check("area-values-match-list") == []
+    _package(tmp_path / "other", shells=known + "B07204PR|1.0|0|B07204PR_001|Total:|Moved|Population|int\n", year=2021, window=1)
+    with pytest.raises(DamagedFileError, match="B07204PR"):
+        _load(2021, window=1)
 
 
 @pytest.mark.db

@@ -261,11 +261,13 @@ datasets:
     existing: census.acs_1
     priority: P1
     stage: 3
-    native: [state, congressional_district]
+    native: [state, county, place, congressional_district]
     rule: direct
     gate: slice_proven
-    status: planned
-    verified: false
+    status: downloaded
+    verified: true   # every retained file of 2021-2024 read, 2026-12-25
+    connector: acs_areas.AreaTablesConnector (load-area-tables --window 1)
+    notes: Only areas of 65,000 people or more. Releases 2005-2019 use the older sequence files and need their own reader; 2020 has no standard release.
   - id: census.acs_pums
     existing: census.acs_housing_archive
     priority: P1

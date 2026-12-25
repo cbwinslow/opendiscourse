@@ -1,0 +1,18 @@
+dataset: census.acs_1
+audited_on: '2026-12-25'
+origin: https://www2.census.gov/programs-surveys/acs/summary_file/ table-based summary files, one-year releases 2021 onward
+capture:
+  whole_record: fact.acs_area_value (every number of every table and place), fact.acs_area (every column of the place list), both with window_years 1
+fields:
+- name: estimate and margin of every cell in every table
+  status: typed
+  where: fact.acs_area_value.estimates and margins, in the order of fact.acs_area_field.position; markers such as -666666666 kept as published
+- name: GEO_ID
+  status: typed
+  where: fact.acs_area.geo_id; the value table holds its line number in the place list (area_no)
+- name: place list (45 columns, including summary level, component, state, county and name)
+  status: typed
+  where: fact.acs_area, same names in lower case, codes as text
+- name: table descriptions (line, indent, unique id, label, title, universe, type)
+  status: typed
+  where: fact.acs_area_field and fact.acs_area_table
