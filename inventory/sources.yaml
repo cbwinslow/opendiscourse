@@ -235,7 +235,7 @@ providers:
         client: httpx
         grain: series × day, week, month, quarter or year
         identifiers: [release, series_code, period_end]
-        cadence: daily to quarterly, by release
+        cadence: weekly
         priority: 1
         notes: Loaded by `research-db load-statistics federal_reserve --year 2026` into fact.federal_reserve_value, without a key. Replaces the FRED copies of these series.
   - id: fhfa

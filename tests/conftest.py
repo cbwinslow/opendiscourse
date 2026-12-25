@@ -30,7 +30,7 @@ _DB_FILES = {
 DB_TIMEOUT_SECONDS = 300
 
 # Tests without a database must fail to connect quickly (a Windows localhost can hang for minutes).
-os.environ.setdefault("PGCONNECT_TIMEOUT", "30")  # 3 seconds failed 37 tests while the disks were busy
+os.environ.setdefault("PGCONNECT_TIMEOUT", "3")
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
