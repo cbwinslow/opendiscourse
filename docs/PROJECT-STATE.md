@@ -1,5 +1,10 @@
 # Project state and handoff
 
+**One-year Census area tables (2026-12-25).** `load-area-tables --window 1 --year N` loads the one-year survey figures of 2021-2025 beside the five-year ones, in the same tables; no migration. Every
+retained file of 2021-2024 was read first. The publisher describes six Puerto Rico tables of 2021 without giving them a file; the loader names them and still stops for any other gap. The checks
+`area-tables-complete` and `area-tables-add-up` now know both lengths and every release: before, the first one would have failed after the queued loads of 2021, 2023 and 2024. Not on the live database
+yet. Next: a reader for 2005-2019 and the five-year releases 2009-2020, which use other files.
+
 **Federal Reserve Board releases have a loader (2026-12-25).** `load-statistics federal_reserve --year 2026` (migration `d2f6b8c1e945`): 18 releases, 15.0 million values since 1919 (2 GB), each series with the
 publisher's words for its codes. A refresh replaces only the releases that changed. Second step of taking national series from their publishers. Tried in full on the test server (18 minutes): every stored value was read back and equals the files, and four series equal the copies we hold from FRED on all 23,645 days both have. Not on the live
 database yet. The Board closes its download program in

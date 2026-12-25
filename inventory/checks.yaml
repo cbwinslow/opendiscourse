@@ -507,24 +507,25 @@ checks:
       UNION ALL SELECT survey_year || ' state ' || state, 'not in the publisher''s list' FROM homes WHERE (survey_year, state) NOT IN (SELECT year, state FROM published) ORDER BY 1
   - id: area-tables-complete
     dataset: census.acs_5_bulk
-    title: Every table of a loaded Census area release is held (the publisher's 2022 list has 1,182)
+    title: Every table of a loaded Census area release is held (counted in the publisher's own table lists)
     sql: |
-      WITH published (year, n) AS (VALUES (2022, 1182)), held AS (SELECT release_year AS year, count(*) AS n FROM fact.acs_area_table WHERE window_years = 5 GROUP BY 1)
-      SELECT h.year || '' AS item, h.n || ' tables held, ' || p.n || ' published' AS detail FROM held h JOIN published p USING (year) WHERE h.n <> p.n
-      UNION ALL SELECT year || '', 'the publisher''s number of tables is not in this check yet' FROM held WHERE year NOT IN (SELECT year FROM published)
-      ORDER BY 1
+      WITH published (year, span, n) AS (VALUES (2021, 5, 1145), (2022, 5, 1182), (2023, 5, 1193), (2024, 5, 1199), (2021, 1, 1383), (2022, 1, 1422), (2023, 1, 1432), (2024, 1, 1440)),
+      held AS (SELECT release_year AS year, window_years AS span, count(*) AS n FROM fact.acs_area_table GROUP BY 1, 2)
+      SELECT year || ', ' || span || '-year' AS item, coalesce(h.n || ' tables held, ' || p.n || ' published', 'the publisher''s number of tables is not in this check yet') AS detail
+      FROM held h LEFT JOIN published p USING (year, span) WHERE h.n IS DISTINCT FROM p.n ORDER BY 1
   - id: area-tables-add-up
     dataset: census.acs_5_bulk
-    title: States, counties, tracts and block groups each add up to the nation's published population (Puerto Rico is outside the national figure)
-    each: SELECT DISTINCT release_year FROM fact.acs_area_table WHERE table_id = 'B01003' AND window_years = 5 ORDER BY 1
+    title: States, and in the five-year figures counties, tracts and block groups, add up to the nation's published population (Puerto Rico is outside the national figure)
+    each: SELECT DISTINCT table_key / 10000 FROM fact.acs_area_table WHERE table_id = 'B01003' ORDER BY 1  # release and span, such as 20225
     sql: |
-      WITH nation AS (SELECT estimate FROM fact.acs_area_numbers('B01003_001', %(each)s, '010')),
+      WITH nation AS (SELECT estimate FROM fact.acs_area_numbers('B01003_001', %(each)s / 10, '010', %(each)s %% 10)),
+      wanted AS (SELECT level FROM (VALUES ('040'), ('050'), ('140'), ('150')) l (level) WHERE level = '040' OR %(each)s %% 10 = 5),
       levels AS (
-        SELECT l.level, count(*) AS places, sum(v.estimate) AS people FROM (VALUES ('040'), ('050'), ('140'), ('150')) l (level)
-        CROSS JOIN LATERAL fact.acs_area_numbers('B01003_001', %(each)s, l.level) v WHERE split_part(v.geo_id, 'US', 2) NOT LIKE '72%%' GROUP BY 1)
-      SELECT %(each)s || ' level ' || level AS item, people || ' people in ' || places || ' places, ' || estimate || ' published for the nation' AS detail
-      FROM levels CROSS JOIN nation WHERE people <> estimate
-      UNION ALL SELECT %(each)s::text, count(*) || ' of 4 levels held' FROM levels HAVING count(*) < 4 ORDER BY 1
+        SELECT l.level, count(*) AS places, sum(v.estimate) AS people FROM wanted l
+        CROSS JOIN LATERAL fact.acs_area_numbers('B01003_001', %(each)s / 10, l.level, %(each)s %% 10) v WHERE split_part(v.geo_id, 'US', 2) NOT LIKE '72%%' GROUP BY 1)
+      SELECT %(each)s / 10 || ', ' || %(each)s %% 10 || '-year, level ' || w.level AS item,
+             coalesce(l.people || ' people in ' || l.places || ' places, ' || n.estimate || ' published for the nation', 'no places or no national figure held') AS detail
+      FROM wanted w LEFT JOIN levels l USING (level) LEFT JOIN nation n ON true WHERE l.people IS DISTINCT FROM n.estimate OR l.people IS NULL ORDER BY 1
   - id: area-places-linked
     dataset: census.acs_5_bulk
     title: Every state, county, county subdivision, tract, block group, place and ZIP area of a loaded release is in core.geography
@@ -558,7 +559,7 @@ checks:
       stated AS (SELECT * FROM fact.acs_area_table WHERE table_key >= %(each)s * 50 AND table_key < (%(each)s + 1) * 50)
       SELECT coalesce(t.release_year || ' ' || t.table_id, h.table_key::text) AS item,
              coalesce(h.n, 0) || ' places held, ' || coalesce(h.listed, 0) || ' in the place list, ' || coalesce(t.area_count, 0) || ' proved' AS detail
-      FROM held h FULL JOIN stated t USING (table_key) WHERE h.n IS DISTINCT FROM t.area_count OR h.listed IS DISTINCT FROM h.n ORDER BY 1
+      FROM held h FULL JOIN stated t USING (table_key) WHERE coalesce(h.n, 0) IS DISTINCT FROM t.area_count OR h.listed <> h.n ORDER BY 1
   - id: census-tables-complete
     dataset: census.decennial
     title: Every table of a loaded census is held (the publisher lists 286 for 2000, 333 for 2010 and 249 for 2020)

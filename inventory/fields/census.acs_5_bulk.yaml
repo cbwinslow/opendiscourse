@@ -4,7 +4,7 @@ origin: https://www2.census.gov/programs-surveys/acs/summary_file/ table-based s
 capture:
   whole_record: fact.acs_area_value (every number of every table and place), fact.acs_area (every column of the place list)
   notes: >-
-    Loaded for release 2022 by load-area-tables. The older fact.acs_table_row and fact.acs_bulk_estimate hold parts of
+    Loaded for release 2022 by load-area-tables. The one-year figures (census.acs_1) use the same tables, with window_years 1. The older fact.acs_table_row and fact.acs_bulk_estimate hold parts of
     the same data and stay until the new tables cover their years.
 fields:
 - name: estimate and margin of every cell in every table

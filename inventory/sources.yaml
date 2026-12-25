@@ -25,7 +25,7 @@ providers:
         identifiers: [GEOID, variable_id, vintage]
         cadence: annual
         priority: 1
-        notes: Use only for published population thresholds; retain estimate and MOE.
+        notes: Every table for every area of 65,000 people or more. `load-area-tables --window 1` loads releases 2021 onward whole into fact.acs_area_value; 2020 has no standard release.
       - id: census.acs_5
         title: American Community Survey 5-Year
         access: REST API and summary downloads

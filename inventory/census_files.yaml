@@ -184,7 +184,7 @@ products:
   acs1_areas:
     dataset: census.acs_1
     title: American Community Survey 1-year, every table for every area of 65,000 people or more
-    years: {from: 2005, to: 2024, except: [2020]}
+    years: {from: 2005, to: 2025, except: [2020]}
     folders:
       - to: 2006                  # one folder per state, each with one file holding all of that state's tables
         path: "programs-surveys/acs/summary_file/{year}/data/"
