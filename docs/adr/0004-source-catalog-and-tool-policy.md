@@ -61,10 +61,10 @@ are allowed candidates since 2026-12-23 (the operator removed the ban).
 | `pygris` (TIGER), `datamade/census` | **Evaluate when the source's story starts**; adopt if the licence and maintenance are fine. Our current Census loaders keep working meanwhile |
 | `fredapi` | Already an optional extra; our FRED client stays |
 | Disclosure and trading repos (`congress-trading-pipeline`, PoliTracker, Quantgress, `us-congress-stock-transactions-retrieval`), `pyCFR` | **Evaluate when the source's story starts**: try them, keep what is maintained and correct, wrap behind provenance. Official House, Senate and eCFR sources stay canonical |
-| Prefect | Not needed yet, and not because it is a poor tool: idempotent commands plus cron cover today's needs. The review's claim that we already use it is wrong (an optional extra no code imports). Revisit when many sources need scheduling. No second orchestrator |
+| Prefect | **Amended 2026-12-25 by ADR 0013: Dagster is the orchestrator.** Not needed yet, and not because it is a poor tool: idempotent commands plus cron cover today's needs. The review's claim that we already use it is wrong (an optional extra no code imports). Revisit when many sources need scheduling. No second orchestrator |
 | Pandera | **Adopt** when the first loader needs frame validation |
 | Polars, DuckDB, PyArrow | Already optional (`analytics` extra); use where a loader benefits |
-| `dlt` | REST to `stage` only (unchanged) |
+| `dlt` | REST to `stage` only (unchanged; ADR 0013: only for new paged feeds) |
 | Parquet "normalized lake" | **Plan a benchmark story soon**, because database size is a real constraint (see the storage plan). If it wins, adopt it as a derived, rebuildable layer for the largest sources. Postgres stays the system of record (ADR-0001); Parquet is never the authority |
 | Data.gov | Discovery only; ingest from the publisher's endpoint |
 | Disclosures keep the reported range (no invented midpoint) | **Accepted** |

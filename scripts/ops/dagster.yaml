@@ -1,0 +1,10 @@
+# Settings of the Dagster view (docs/orchestration.md). Its own history is small, in SQLite beside this file, and can be rebuilt
+# from ingest.command_run: delete the folder and it is read again.
+telemetry:
+  enabled: false
+retention:
+  sensor:
+    purge_after_days:
+      skipped: 3
+      success: 30
+      failure: 90

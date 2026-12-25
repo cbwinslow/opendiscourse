@@ -140,6 +140,8 @@ jobs:
         run: uv run python scripts/render_baseline_ddl.py --check
       - name: Run deterministic and isolated database tests
         run: bash scripts/ci/check_full.sh
+      - name: Dagster view (its packages are optional, so the other jobs skip this file)
+        run: uv run --locked --extra ingest --extra spatial --extra orchestration pytest tests/test_orchestration.py
 
   compressed:
     # The same area-table tests on a server that has TimescaleDB, where the large table is compressed.

@@ -110,6 +110,9 @@ together: whatever is in the database can be downloaded, loaded, refreshed, chec
   fail; an AI may suggest checks or explain a failure, never decide one.
 - **Everything is tracked.** `ingest.command_run` records every command with its error and code version; `ingest.span`
   times each connector stage, download and database step. Decorate a slow or fragile function with `spans.traced`.
+- **Jobs are visible, honest and safe to restart** (operator, 2026-12-25; ADR 0013). Every job runs as a `research-db` command, so it is recorded. A failure says what
+  happened, why, and what to do next, and is never swallowed; "loaded with gaps" is never reported as complete. A stopped job carries on when started again.
+  Monitoring never breaks a load. New loads go in `inventory/build.yaml`, which Dagster reads (`docs/orchestration.md`), not in a shell script that waits on another.
 - Extensions, packages and tools may be added when they earn their place; record the choice in `reuse.md`.
 
 ## Working beside other AI sessions

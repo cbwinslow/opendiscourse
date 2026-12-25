@@ -24,6 +24,7 @@
 | [Runtime](runtime.md), [Data folder](lake.md) | The database server and where files are kept |
 | [Backups](storage-and-backup-plan.md) | What is backed up, and the restore test |
 | [Telemetry](telemetry.md) | Logs, runs, anomalies and alerts |
+| [Dagster](orchestration.md) | Every load and its last result on one screen |
 | [Assistant connections](mcp-servers.md) | Servers that let an AI assistant read the data |
 
 ## Change it
