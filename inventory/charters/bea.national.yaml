@@ -1,0 +1,21 @@
+source_id: bea.national
+status: active
+coverage:
+  vintages: ["release of December 2026: 17,364 series on 431 tables; years 1901-2025, quarters 1947-2026, months 1959-2026"]
+  publisher_limits: >-
+    Only the latest estimate of each period is published in these files, so earlier estimates exist here only in the files kept from earlier downloads.
+    The table FAAt210 has lines but no title. Not in these files, and not loaded: BEA's international, industry (GDP by industry, input-output) and satellite accounts.
+    BEA lists its datasets in https://www.bea.gov/data.json (compared 2026-12-25); the folder with these text files cannot be listed, so its contents are checked by the registers inside it.
+grain: series by year, quarter or month
+keys: {person: none, organisation: none, geography: nation, time: "year, quarter or month", legislation: none}
+entities: [national economy]
+size_estimate_gb: 0.6
+licence_terms: >-
+  https://www.bea.gov/help/faq/147 (read 2026-12-25): unless stated otherwise, information on the site may be used or reproduced without specific permission. BEA would appreciate
+  the citation "Source: U.S. Bureau of Economic Analysis", and a reference must not suggest that BEA endorses the user.
+storage_tier: hot
+ingest: {connector: "NationalStatisticsConnector (research-db load-statistics national_accounts); files by download-census", endpoint: inventory/census_files.yaml, resume: "finished files are kept; a release is one transaction", retry: waits as long as the server asks}
+refresh: {cadence: monthly, freshness_check: "load-statistics national_accounts --year 2026 --refresh replaces the rows when BEA has newer files"}
+verification: ["every stored value is read back and compared with its file before the release is saved", "every series with values is described and the other way round", "inventory/checks.yaml: national-accounts-complete, national-accounts-add-up and statistics-match-files", "GDP, real GDP and two price indexes were compared with the FRED copies on 2026-12-25"]
+reporting_uses: [inflation and real pay beside votes, deficits and debt by term, growth and saving over time]
+risks: ["the whole history is revised, so a new release replaces the old one", "a series can be on several tables: join tables through the line table and do not add up its rows"]

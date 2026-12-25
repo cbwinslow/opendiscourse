@@ -1,6 +1,6 @@
 # National statistics for places
 
-Twelve official datasets that describe states, counties, governments, school districts, ZIP areas and census tracts. They share one loader and
+Official datasets that describe the nation, states, counties, governments, school districts, ZIP areas and census tracts. They share one loader and
 sit next to votes, awards and survey data through the same FIPS codes. Each covers the whole nation and every year published, except the gaps named below.
 
 | Product (`load-statistics` name) | Years | Tables | One row is |
@@ -12,6 +12,8 @@ sit next to votes, awards and survey data through the same FIPS codes. Each cove
 | House prices, FHFA (`house_prices`) | 1975-2025 | `fact.house_price_year` | an area in a year: tract, ZIP5, ZIP3, county, metro area, state, nation |
 | | 1975-2026 | `fact.house_price_period` | a large area in a month or quarter, per kind of index |
 | Regional accounts, BEA (`regional_economy`) | 1929-2025 | `fact.regional_economy_value` | a line of a BEA table for an area and year (a view) |
+| National accounts, BEA (`national_accounts`) | 1901-2026 | `fact.national_account` | a national series in a year, quarter or month, with its description (a view) |
+| | | `fact.national_account_line`, `fact.national_account_table` | the lines of the printed tables a series is on; the title of a table |
 | Government finances (`government_finances`) | 1992-2024, except 2004 (in the 2005 folder) | `fact.government_finance_item` | an amount for one government, item and year (none for 1993, 1994 and 2007-2011) |
 | | | `fact.government_finance_total` | the published total of a state, level of government and item |
 | | | `fact.government_finance_unit` | a government in the directory of a year |
@@ -73,6 +75,9 @@ The election survey uses `county_fips`. In New England, and in Wisconsin since 2
 - **Poverty and health figures are estimates.** Use the bounds or margins (90 percent) before calling two places different.
 - **House prices:** an index, not a price. Compare changes of one area, never the levels of two areas.
 - **BEA:** a missing value has the publisher's mark in `note`: `(D)` withheld to protect a business, `(NA)` not available.
+- **National accounts:** `value` is as printed, mostly millions of dollars; `amount` is in single dollars or persons. Quarterly and monthly dollar figures are yearly rates (a quarter's GDP is
+  not a quarter of a year's), except where `metric` says "Period Rate". `metric` separates current dollars, dollars without inflation ("Chained Dollars"), and price and quantity indexes.
+- **National accounts are revised every month** and only the newest estimate is held: a chart made last month can differ in its latest quarters. Always filter `frequency`.
 - **Government finances are in thousands of dollars.** `item_code` titles are in `fact.government_finance_code`; the meaning of some codes changed in 2005.
 - **Only years ending in 2 or 7 cover every government.** Other years are a sample: use `fact.government_finance_total` for a state, never a sum of its governments.
 - **Government numbers changed in 2017**, and their first two digits changed from Census's own state numbers to FIPS. Do not follow a government across 2017 by number; use `state_fips`.
@@ -140,6 +145,7 @@ The election survey uses `county_fips`. In New England, and in Wisconsin since 2
 - **Migration income** is in thousands of dollars and is missing for 1991 and 1992. `part = 2` marks a second, different line for the same group in 2012 and 2013; add both.
 
 ## Known gaps
+- **National accounts:** BEA's industry, international and satellite accounts are not loaded, nor are earlier estimates of a period.
 - County income: two state totals of 2001 have a word in place of a figure (returns of Massachusetts, interest of Kentucky). The 1989 file numbers California 90; it is stored as `06`. In 14 states and years the published counties do not add up to the state, by up to 14 percent
   (New Mexico and Idaho, 2011); the check `county-income-adds-up` lists them. Use the state's own line for a state.
 - School finances: 1993 is a sample in nine states and 1994 in seven, with `weight`; California 1994 is incomplete and has no weights. Census's text file of 2022 stops after 1,729 of 14,105 systems, so the
@@ -194,10 +200,19 @@ SELECT o.name, o.state, r.value AS rejected, b.value AS returned, round(100 * r.
 FROM fact.election_survey_answer r JOIN fact.election_survey_answer b USING (year, edition, area, copy) JOIN office o USING (year, edition, area, copy)
 WHERE r.item = 'C9a' AND b.item = 'C1b' AND b.value >= 5000 ORDER BY 5 DESC NULLS LAST LIMIT 10;
 
+-- Inflation as the Federal Reserve measures it: consumer prices without food and energy, against a year earlier
+SELECT period_start, round(100 * (value / lag(value, 12) OVER (ORDER BY period_start) - 1), 1) AS pct
+FROM fact.national_account WHERE series_code = 'DPCCRG' AND frequency = 'M' ORDER BY 1 DESC LIMIT 12;
+
+-- Find a national series by its words, then read the table it is printed on (3.2 is the federal budget)
+SELECT DISTINCT series_code, label, metric FROM fact.national_account_series WHERE label ILIKE '%customs%';
+SELECT l.line_no, s.label, v.amount FROM fact.national_account_line l JOIN fact.national_account_series s USING (series_code)
+JOIN fact.national_account v USING (series_code) WHERE l.table_id = 'T30200' AND v.frequency = 'A' AND v.period_start = '2025-01-01' ORDER BY 1;
+
 -- What a BEA table measures, then one line of it for one county
 SELECT line_code, description, unit FROM fact.regional_economy_line WHERE table_name = 'CAINC1' ORDER BY 1;
 SELECT year, value FROM fact.regional_economy_value WHERE table_name = 'CAINC1' AND line_code = 3 AND geo_fips = '01001' ORDER BY 1;
 ```
 
 Publishers: [SAIPE](https://www.census.gov/programs-surveys/saipe.html), [SAHIE](https://www.census.gov/programs-surveys/sahie.html),
-[Building Permits](https://www.census.gov/construction/bps/), [FHFA](https://www.fhfa.gov/data/hpi), [BEA](https://www.bea.gov/data/economic-accounts/regional), [BLS QCEW](https://www.bls.gov/cew/).
+[Building Permits](https://www.census.gov/construction/bps/), [FHFA](https://www.fhfa.gov/data/hpi), [BEA](https://www.bea.gov/data/economic-accounts/regional) ([national](https://www.bea.gov/data/economic-accounts/national)), [BLS QCEW](https://www.bls.gov/cew/).

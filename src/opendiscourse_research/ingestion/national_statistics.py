@@ -1,5 +1,5 @@
 """Load the national statistics that ``download-census`` keeps: poverty, health insurance, building permits, house prices,
-the regional accounts, government finances, county population by age, the voting survey, and county jobs and wages.
+the regional and national accounts, government finances, county population by age, the voting survey, and county jobs and wages.
 
 Each product has one reader that turns its published files into typed rows, or for the largest one its own bulk load. Everything else is shared: the files are fetched
 when none are held, the rows go into the database in one transaction, every stored value is compared with the file, and the
@@ -43,6 +43,7 @@ from .election_survey import check_survey, read_survey, survey_file
 from .finance_history import check_history, history_file, read_history
 from .government_finance import check_finance, finance_file, read_finance
 from .jobs_and_wages import check_jobs, code_file, jobs_file, load_jobs, read_codes
+from .national_accounts import accounts_file, check_accounts, read_accounts
 from .school_finance import check_schools, read_schools, school_file
 
 #: A stored row: table name, then its values after ``file_no`` and ``source_line``.
@@ -330,6 +331,9 @@ STATISTICS: dict[str, Statistics] = {
     "building_permits": Statistics(("building_permit",), _permit_file, read_permits),
     "house_prices": Statistics(("house_price_year", "house_price_period"), _price_file, read_prices, whole_history=True),
     "regional_economy": Statistics(("regional_economy_line", "regional_economy"), _economy_file, read_economy, whole_history=True),
+    "national_accounts": Statistics(
+        ("national_account_table", "national_account_series", "national_account_line", "national_account_value"),
+        accounts_file, read_accounts, whole_history=True, check=check_accounts, national_file=True),
     "government_finances": Statistics(
         ("government_finance_unit", "government_finance_item", "government_finance_total", "government_finance_county", "government_finance_county_area"),
         finance_file, read_finance, check=check_finance),

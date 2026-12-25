@@ -1,0 +1,19 @@
+dataset: bea.national
+audited_on: '2026-12-25'
+origin: https://apps.bea.gov/national/Release/TXT/
+capture:
+  whole_record: null
+  notes: Whole files are kept unchanged with checksums; every row names its file and line.
+fields:
+- name: SeriesCode, Period, Value
+  status: typed
+  where: fact.national_account_value (the period as a frequency and the day it starts)
+- name: SeriesLabel, MetricName, CalculationType, DefaultScale, SeriesCodeParents
+  status: typed
+  where: fact.national_account_series
+- name: "TableId:LineNo"
+  status: typed
+  where: fact.national_account_line
+- name: TableId, TableTitle
+  status: typed
+  where: fact.national_account_table

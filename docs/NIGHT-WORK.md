@@ -47,6 +47,7 @@ They wait for each other, for the nightly backup and for calm disks. They do not
 - [x] 21. Documentation: one index (`docs/README.md`), 27 finished handoffs, audits and older plans moved to `docs/archive/`, a front page without FRED and without a path of this server.
       *Tests now fail on a dead link, a document missing from the index, or a command that does not exist.*
 - [ ] 20. National series from the agencies that publish them, in place of FRED (question 2, option b, approved 2026-12-25). *[Plan written](superpowers/specs/2026-12-25-national-series-from-publishers.md): the national accounts and the Federal Reserve Board come first; both offer complete files without a key.*
+      *Step 1 of 5 built 2026-12-25: all 17,364 series of the national accounts and fixed assets (4.1 million values, 1901-2026). Four series held from FRED equal BEA's in 2,256 of 2,266 values; the other ten are months BEA has revised since. Load it on the live database when the disks are calm. Next: the Federal Reserve Board.*
 - [ ] 14. `core.geography` types the parts of states and counties as whole ones (8,106 rows). *Written on branch `feat/retire-old-dhc`: they get types of their own, and the older two-figure table goes once every figure of it is found in the complete tables. Merge after the 2020 load.*
 - [ ] 17. Precincts: load the 2020 block assignment files, so that blocks add up to voting districts as they already can for 2000 and 2010. *Not started. Worth it once we hold precinct election results; the known collections are not government sources, so that needs a yes.*
 - [x] 15. Every New York City bill: 200 of 11,622 were held. *Written and checked against the city's count; load it after the merge.*
@@ -82,6 +83,8 @@ They wait for each other, for the nightly backup and for calm disks. They do not
 | Keep the 1967-2012 finance archive apart from the yearly finance files | Census restated the archive on one classification and other numbers; mixing them would count governments twice | Drop the five `fact.finance_history*` tables |
 | Store four school figures of 1991 under what they are, not under the guide's order | The guide's order would call lunch charges a corporation tax; 1990 and 1992 show what they are | Remove `MOVED` in `school_finance_early.py` |
 | Load the federal survey of election offices (2008-2024) | It answers how each county runs elections, and it names offices, not people | Drop the three `fact.election_survey_*` tables |
+| Keep only the newest estimate of the national accounts in the database | BEA publishes no other; the files kept from each download hold the older ones. FRED kept revisions | Load an older kept file |
+| Give BEA's accounts their own four tables instead of tables shared by all publishers | Table lines, parent series and kinds of measure exist for BEA only; a view can join publishers later | Move the rows into shared tables |
 | Keep corrected state files of that survey beside the national ones | Researchers may need what was first published | Filter `edition` |
 | Count a backup's rows in the same frozen view as the dump | Counting later made a good backup look incomplete | Revert `backup_opendiscourse.sh` |
 | Trust a survey office's own code before the second one printed in 2008 | They differ in ten rows, where the second takes a place with the same name | Swap the order in `_geography` |

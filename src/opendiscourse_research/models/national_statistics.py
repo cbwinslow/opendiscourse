@@ -188,6 +188,45 @@ fact_regional_economy = _statistics(
     CheckConstraint("notes IS NULL OR cardinality(notes) = cardinality(\"values\")", name="regional_economy_notes_check"),
 )
 
+#: BEA national accounts and fixed assets: the printed tables. One table (FAAt210) has lines but no title in the publisher's list.
+fact_national_account_table = _statistics(
+    "national_account_table",
+    Column("table_id", Text, nullable=False),
+    Column("title", Text, nullable=False),
+    PrimaryKeyConstraint("table_id"),
+)
+#: What a series measures. A value times 10 to the power of minus ``scale`` is in single dollars, persons or units; percentages and
+#: indexes have scale 0. ``parents`` are the series it is part of, as printed; a few of those codes are not published themselves.
+fact_national_account_series = _statistics(
+    "national_account_series",
+    Column("series_code", Text, nullable=False),
+    Column("label", Text, nullable=False),
+    Column("metric", Text, nullable=False),
+    Column("calculation", Text, nullable=False),
+    Column("scale", SmallInteger, nullable=False),
+    Column("parents", ARRAY(Text)),
+    PrimaryKeyConstraint("series_code"),
+)
+#: Where a series is printed. One series can be on many tables, and twice on one.
+fact_national_account_line = _statistics(
+    "national_account_line",
+    Column("table_id", Text, nullable=False),
+    Column("line_no", SmallInteger, nullable=False),
+    Column("series_code", Text, nullable=False),
+    PrimaryKeyConstraint("table_id", "line_no", "series_code"),
+    Index("national_account_line_series_idx", "series_code"),
+)
+#: One value as printed, for the year (A), quarter (Q) or month (M) that starts on ``period_start``. Only the latest estimate is published.
+fact_national_account_value = _statistics(
+    "national_account_value",
+    Column("series_code", Text, nullable=False),
+    Column("frequency", Text, nullable=False),
+    Column("period_start", Date, nullable=False),
+    Column("value", Numeric, nullable=False),
+    PrimaryKeyConstraint("series_code", "frequency", "period_start"),
+    CheckConstraint("frequency IN ('A', 'Q', 'M')", name="national_account_value_frequency_check"),
+)
+
 #: State and local government finances. Amounts are thousands of dollars. ``government_id`` is the Census Bureau's own number:
 #: 14 characters before 2017 (9 in 1992), 12 since, and the two kinds do not join. ``state_fips`` is translated for the years before 2017.
 fact_government_finance_unit = _statistics(
