@@ -1,0 +1,20 @@
+[Unit]
+Description=OpenDiscourse Dagster history copier: reads finished commands, starts nothing
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=%h/workspace/opendiscourse
+# Its own package folder: running loads use .venv, which must not change under them.
+Environment=UV_PROJECT_ENVIRONMENT=.venv-dagster DAGSTER_HOME=%h/workspace/opendiscourse/.dagster
+ExecStartPre=/usr/bin/mkdir -p .dagster
+ExecStartPre=/usr/bin/cp scripts/ops/dagster.yaml .dagster/dagster.yaml
+ExecStart=%h/.local/bin/uv run --locked --no-dev --extra orchestration dagster-daemon run -m opendiscourse_research.orchestration
+Restart=on-failure
+RestartSec=30
+TimeoutStartSec=600
+Nice=10
+MemoryMax=2G
+
+[Install]
+WantedBy=default.target

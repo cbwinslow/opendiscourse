@@ -33,6 +33,7 @@ fred = ["fredapi>=0.5,<1"]
 ingest = ["duckdb>=1.2,<2", "openpyxl>=3.1,<4", "pdfplumber>=0.11,<1", "xlrd>=2.0.1,<3"]
 marts = ["dbt-core>=1.9,<2", "dbt-postgres>=1.9,<2"]
 browser = ["textual>=0.85,<9"]
+orchestration = ["dagster>=1.13,<2", "dagster-webserver>=1.13,<2"]
 search = [
     "pgvector>=0.3,<1",
 ]
@@ -42,6 +43,7 @@ research-db = "opendiscourse_research.command_tracker:main"
 
 [dependency-groups]
 dev = [
+  "dagster>=1.13,<2",
   "hypothesis>=6.100,<7",
   "polyfactory>=2.16,<4",
   "pytest>=8.2,<10",

@@ -142,6 +142,7 @@ refresh cadence. Alert hook (file/log first, email/webhook later). Reuses the te
 `od-command-monitor.timer` installed and enabled on the server running alert, status and prune daily, and automatic
 SQL-batch spans (`executemany`, `COPY`, single statements over 1,000 rows), and optional JSON webhook delivery for
 alert changes. Still open: email alert delivery.
+**Next stages (2026-12-25):** ADR 0013 lists them: Dagster as scheduler, OpenTelemetry under the spans, live progress, release checks, one screen.
 
 ## 8. Reporting and research tools (after the data, but designed now)
 
