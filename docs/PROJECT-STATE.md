@@ -1,5 +1,10 @@
 # Project state and handoff
 
+**Indexes for looking up one place or one document (2026-12-25, migration `a9c3e6f1d742`).** 143 foreign keys have no index that starts with them. Most should not: they lead to evidence and run records that are never deleted or
+searched from that side, or their table is small (a lookup in `fact.measurement` takes 42 ms without one). Five got an index: `fact.business_pattern` by place (every year of one county read all 20 GB), the LODES
+district tables by place (3) and `core.bill_document` by document; the smaller four took 2 to 3 seconds per lookup. `core.roll_call_bill_id_idx` is gone, because `roll_call_bill_idx` covers it. Which large indexes are never used
+cannot be told yet: the server's counters started again with the crash of 09:20 UTC. Look again after a week of normal use before removing any.
+
 **Loose Census copies removed, and the old survey table is fully covered by its proof (2026-12-25).**
 - 2,304 loose table files of the five-year releases 2021-2024 (119 GB, removal approved by the operator) are gone. Each had been read and equalled a member of the four kept `5YRData` archives, and the archives on
   Google Drive have the same checksum as ours. The registry keeps every record, with the archive and member that hold the same bytes. 13 files that were not proven stay.

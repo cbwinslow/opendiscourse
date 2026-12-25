@@ -100,7 +100,7 @@ script source `meta/quiet.sh` and call `wait_calm` first.
 3. Live award marts still hold an old 200-award sample.
 4. `pillow` 13.0.0 (through `pdfplumber`) has one open security alert, about `ImageMath`, which neither our code nor `pdfplumber` was seen to call; no fixed
    version exists yet. `orjson` is gone: `dlt` and `prefect` brought it in, no code used them, and both were removed on 2026-12-24.
-5. 182 of 323 foreign keys have no index on the referencing column; `acs_bulk_estimate_lookup_idx` (24 GB) shows no use.
+5. Large indexes with no recorded use (`acs_bulk_estimate_lookup_idx` 24 GB, `business_pattern_lookup_idx` 4 GB): the counters restarted on 2026-12-25; look again from 2027-01-01 before removing any.
 
 ## 5. Work, in order
 
