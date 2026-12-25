@@ -334,7 +334,8 @@ class SequenceTablesConnector(AreaTablesConnector):
             raise DamagedFileError(f"the {self.year} package and its table list name different sequences, or states are missing")
         if uneven := [name for names in found.values() for name in names if self._package.count(name) != len(self._archives())]:
             raise DamagedFileError(f"files that are repeated or missing in one of the archives: {uneven[:5]}")
-        return found
+        # By state: rows are paired by position, and the archives of 2010 hold estimates and margins in different orders.
+        return {key: sorted(names) for key, names in found.items()}
 
     def _tables(self) -> list[tuple[int, str, Any]]:
         assert self._files

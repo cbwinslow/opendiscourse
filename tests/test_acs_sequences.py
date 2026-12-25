@@ -159,8 +159,8 @@ def _packed(files: dict[str, bytes], how: str) -> bytes:
     """The same files the way the publisher packed them in one year or another; states sit in archives of their own."""
     if how == "zip":
         return _zip(files)
-    if how == "tar.gz":
-        return _tar({f"group1/{name}": data for name, data in files.items()}, "w:gz")
+    if how == "tar.gz":  # in no order, as in 2010
+        return _tar({f"group1/{name}": files[name] for name in sorted(files, key=lambda name: sha256(name.encode()).hexdigest())}, "w:gz")
     half = len(files) // 2
     states = {f"{n}.zip": _zip(dict(part)) for n, part in enumerate((list(files.items())[:half], list(files.items())[half:]))}
     return _tar(states, "w") if how == "tar" else _zip(states, how=zipfile.ZIP_STORED if how == "stored" else zipfile.ZIP_DEFLATED)
