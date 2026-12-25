@@ -354,6 +354,7 @@ checks:
       SELECT c.geoid AS item, CASE WHEN a.area_code IS NULL THEN 'BLS was not asked about it' ELSE 'the Census Bureau lists it, BLS does not publish it' END AS detail
       FROM census c LEFT JOIN fact.local_unemployment_area a ON a.geoid = c.geoid AND a.kind IN ('state', 'county')
       WHERE a.published IS NOT TRUE AND EXISTS (SELECT 1 FROM fact.local_unemployment_area WHERE kind = 'county')
+        AND c.geoid <> '15005'  -- Kalawao, Hawaii (about 80 people): BLS has no series for it
       UNION ALL
       SELECT d.name, 'years from ' || d.first_year || ' are not loaded' FROM due d
       WHERE NOT EXISTS (SELECT 1 FROM fact.local_unemployment_window w WHERE w.area_code = d.area_code AND w.first_year = d.first_year AND NOT w.seasonally_adjusted)

@@ -5,7 +5,7 @@ coverage:
   publisher_limits: >-
     BLS's website and its list of areas refuse programs, so the loader asks the data service about every area of the Census place list and records each
     answer. Areas that are not on that list are not asked about: combined metro areas (CA), metropolitan divisions (DV) and small labor market areas.
-    Territories other than Puerto Rico have no series. Whether further kinds of areas exist is unverified.
+    Territories other than Puerto Rico have no series, and neither has Kalawao County, Hawaii. Asked 2026-12-25: 3,225 counties and equivalents are published. Whether further kinds of areas exist is unverified.
 grain: area, seasonal adjustment, year and month (13 is the yearly average)
 keys: {person: none, organisation: none, geography: "Census code of the state, county, metro area, place or New England town (fact.local_unemployment_area.geoid)", time: month, legislation: none}
 entities: [geography]
