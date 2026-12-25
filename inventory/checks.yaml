@@ -194,6 +194,8 @@ checks:
         UNION ALL SELECT file_no, count(*) FROM fact.health_insurance_estimate GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.building_permit GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.house_price_year GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.house_price_period GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.regional_economy_line GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.regional_economy GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.national_account_table GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.national_account_series GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.national_account_line GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.national_account_value GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.government_finance_unit GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.government_finance_item GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.government_finance_total GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.government_finance_county GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.government_finance_county_area GROUP BY 1
@@ -212,6 +214,22 @@ checks:
         UNION ALL SELECT file_no, count(*) FROM fact.cps_voting_person GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.cps_voting_weight GROUP BY 1)
       SELECT f.product || ' ' || f.member AS item, coalesce(sum(h.n), 0) || ' rows held, ' || f.row_count || ' compared' AS detail
       FROM fact.statistics_file f LEFT JOIN held h USING (file_no) GROUP BY f.file_no HAVING coalesce(sum(h.n), 0) <> f.row_count
+  - id: national-accounts-complete
+    dataset: bea.national
+    title: All eight files of BEA's national accounts and fixed assets are loaded, and every series the publisher lists has values and the other way round
+    sql: |
+      SELECT 'files' AS item, count(*) || ' of 8 loaded' AS detail FROM fact.statistics_file WHERE product = 'national_accounts' AND row_count > 0 HAVING count(*) NOT IN (0, 8)
+      UNION ALL SELECT s.series_code, 'described, but without values' FROM fact.national_account_series s
+        WHERE NOT EXISTS (SELECT 1 FROM fact.national_account_value v WHERE v.series_code = s.series_code)
+      UNION ALL SELECT v.series_code, 'values without a description' FROM (SELECT DISTINCT series_code FROM fact.national_account_value) v
+        WHERE NOT EXISTS (SELECT 1 FROM fact.national_account_series s WHERE s.series_code = v.series_code)
+  - id: national-accounts-add-up
+    dataset: bea.national
+    title: Consumption, investment, net exports and government add up to BEA's own GDP in every year and quarter
+    sql: |
+      SELECT frequency || ' ' || period_start AS item, 'parts ' || sum(value) FILTER (WHERE series_code <> 'A191RC') || ', GDP ' || max(value) FILTER (WHERE series_code = 'A191RC') AS detail
+      FROM fact.national_account_value WHERE series_code IN ('A191RC', 'DPCERC', 'A006RC', 'A019RC', 'A822RC') AND frequency <> 'M' GROUP BY frequency, period_start
+      HAVING count(*) <> 5 OR abs(sum(value) FILTER (WHERE series_code <> 'A191RC') - max(value) FILTER (WHERE series_code = 'A191RC')) > 3 ORDER BY 1
   - id: permits-add-up
     dataset: census.building_permits
     title: State building permits add up to the Census Bureau's own United States line

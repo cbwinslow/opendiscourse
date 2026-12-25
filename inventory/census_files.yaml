@@ -355,6 +355,14 @@ products:
     years: [2026]                 # current release; each file holds every year since 1969 or the series start
     folders:
       - files: [CAINC1.zip, CAINC4.zip, CAINC5N.zip, CAINC5S.zip, CAINC6N.zip, CAINC30.zip, CAINC91.zip, CAGDP1.zip, CAGDP2.zip, CAGDP9.zip, CAGDP11.zip, SAGDP.zip, SAINC.zip, SAPCE.zip, SARPP.zip, MARPP.zip, PARPP.zip]
+  national_accounts:
+    dataset: bea.national
+    title: National accounts and fixed assets, every series of every table
+    host: "https://apps.bea.gov/national/"
+    years: [2026]                 # current release, revised every month; each file holds every period since the series start
+    folders:
+      - files: [Release/TXT/NipaDataA.txt, Release/TXT/NipaDataQ.txt, Release/TXT/NipaDataM.txt, Release/TXT/SeriesRegister.txt, Release/TXT/TablesRegister.txt,
+                FixedAssets/Release/TXT/FixedAssets.txt, FixedAssets/Release/TXT/SeriesRegister.txt, FixedAssets/Release/TXT/TablesRegister.txt]
   jobs_and_wages:
     dataset: bls.qcew
     title: Jobs, wages and workplaces by county, industry and ownership, yearly averages

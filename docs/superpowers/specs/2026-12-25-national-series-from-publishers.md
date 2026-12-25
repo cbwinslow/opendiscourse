@@ -1,6 +1,6 @@
 # National series from the agencies that publish them
 
-Date: 2026-12-25. Status: plan; the operator approved the direction (question 2, option b, in `docs/NIGHT-WORK.md`). No code yet.
+Date: 2026-12-25. Status: plan; the operator approved the direction (question 2, option b, in `docs/NIGHT-WORK.md`). Step 1, the national accounts, is built (`load-statistics national_accounts`, charter `inventory/charters/bea.national.yaml`).
 
 ## Why
 
@@ -24,7 +24,9 @@ No official source, so not replaced: S&P 500, Dow Jones, NASDAQ, VIX, ICE bond s
 
 ## Design
 
-- Two typed tables for all publishers: a list of series (publisher, release, code, title, unit, multiplier, frequency, adjustment) and a table of
+- *Changed while building step 1:* BEA has tables of its own (`fact.national_account_*`), because its table lines, parent series and kinds of measure exist for no other publisher. The next publisher gets
+  the shared pair below, and one view then offers every publisher's series in the same columns.
+- Two typed tables for the other publishers: a list of series (publisher, release, code, title, unit, multiplier, frequency, adjustment) and a table of
   values (series, period start, value, the publisher's status mark). One table for each publisher would repeat the same columns; one table per
   release would mean dozens.
 - Whole releases, every series and period, never a chosen list.

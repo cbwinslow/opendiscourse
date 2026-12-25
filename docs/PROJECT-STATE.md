@@ -1,5 +1,9 @@
 # Project state and handoff
 
+**National accounts from their publisher (2026-12-25).** `load-statistics national_accounts` loads BEA's complete text files of the national accounts and fixed assets: 17,364 series, 4.1 million values, 1901-2026
+(migration `b6d1f8a3c927`; view `fact.national_account`). First step of replacing FRED copies: GDP, real GDP, PCE and core PCE prices equal the FRED rows except in July-October 2026, which BEA revised in December.
+Proved on a trial database; not yet loaded live.
+
 **One documentation index (2026-12-25).** `docs/README.md` lists every current document; finished handoffs, audits and superseded plans are in `docs/archive/` with their links repaired. Older entries
 below name those files at their former place in `docs/`. `tests/test_documentation.py` checks links, the index and command names.
 

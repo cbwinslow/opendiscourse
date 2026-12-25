@@ -8,6 +8,9 @@ National time series, interest rates, and the yearly count of businesses in ever
 | `fact.measurement`, `bls.cpi` and `bls.laus` | consumer prices; five national employment series | `bootstrap bls-core` |
 | `fact.business_pattern` | a county, industry and year: businesses, jobs, pay, 2000-2023 | `load-business-patterns` |
 
+GDP, inflation (PCE), income, saving, profits and government budgets come straight from their publisher in `fact.national_account`: see [National statistics](national-statistics.md). Use it instead of
+the FRED series `GDP` (`A191RC`), `GDPC1` (`A191RX`), `PCEPI` (`DPCERG`) and `PCEPILFE` (`DPCCRG`): the values were compared and are the same, apart from later revisions.
+
 County figures for jobs, pay, income, poverty, house prices and more are in [National statistics](national-statistics.md).
 
 **Not here yet:** unemployment by state and county. The `bls.laus` rows are national.

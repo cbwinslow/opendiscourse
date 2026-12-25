@@ -215,6 +215,15 @@ providers:
         cadence: quarterly_or_annual
         priority: 1
         notes: Annual regional files loaded by `research-db load-statistics regional_economy --year 2026` into fact.regional_economy, without the API or a key.
+      - id: bea.national
+        title: National income and product accounts, and fixed assets
+        access: Text files with every series
+        client: httpx
+        grain: series × year, quarter or month
+        identifiers: [series_code, frequency, period_start]
+        cadence: monthly
+        priority: 1
+        notes: Loaded by `research-db load-statistics national_accounts --year 2026` into fact.national_account_value, without the API or a key. Replaces the FRED copies of these series.
   - id: fhfa
     name: Federal Housing Finance Agency
     base_url: https://www.fhfa.gov/hpi/download
