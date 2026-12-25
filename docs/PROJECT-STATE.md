@@ -3,14 +3,6 @@
 **Dagster chosen, first stage built (2026-12-25).** ADR 0013: Dagster (free, self-hosted) becomes the scheduler, OpenTelemetry goes under `spans.py`, dbt stays, `dlt` only for new paged feeds.
 Stage 1 (`orchestration.py`, `docs/orchestration.md`) shows the 79 steps of `inventory/build.yaml` and copies finished commands from `ingest.command_run`. It cannot start a load. Next is stage 2: alerts that arrive.
 
-||||||| parent of 26e8da3 (Write down the north star and the least-effort rule; accept BLS_TOKEN as the BLS key)
-
-||||||| parent of 086f527 (Add the areas of each Census release to the place list)
-
-||||||| parent of b380b6e (Let the build and any scheduler ask whether the machine is calm)
-
-||||||| parent of 4754df2 (Link Connecticut's old counties, tracts and block groups to its regions)
-
 **Connecticut's old and new areas are linked (2026-12-25).** `load-district-crosswalk` now also loads `connecticut_regions.py`: 19 county, 886 tract and 2,719 block group links, 2020 to 2022, from the
 Census file `acs22_cousub22_blkgrp20_st09.txt`. Check: `connecticut-linked`. Not on the live database yet: run the command once after the merge.
 
@@ -203,11 +195,9 @@ operator's Google Drive (`backups/opendiscourse`). Storage measured: `stage.acs_
 under the 2 KB size at which PostgreSQL starts compressing); one real file is 111 bytes per row as Parquet, about 16 GB for the table. Moving it needs an
 operator decision, because ADR 0007 says PostgreSQL only.
 
-
 **Jobs by district: Connecticut, Illinois and New Hampshire (2026-12-22).** The full LODES load finished with 1,079 state-years and refused
 every year of CT, IL and NH, because the crosswalk marks a few blocks (81, 72 and 3, mostly open water) as district `9999`. Those blocks are now
 left out and the jobs in them are reported as `jobs_in_no_district` (0 for CT and NH in 2022); above 0.5 percent of jobs the load stops.
-
 
 **House stock trades, and better tracking (2026-12-22).**
 - Operator approved linking House trade reports to members by seat and filing date. Measured on all 7,986 listed reports
@@ -897,7 +887,6 @@ clean re-promotion). Smoke comparison of Alabama CD119 against `pygris` confirme
 GEOID match across all 7 districts with centroid coordinates identical to 15 decimal places.
 Story 10.2 is complete; issue #117 closed; Story 10.3 (issue #118) is unblocked.
 ADR-0006 remains the storage contract at `docs/adr/0006-district-period-and-packed-acs.md`.
-
 
 **ACS loader stopped; district-linked plan drafted (2026-10-05).** The operator
 stopped the ACS PUMS/AHS staging service after 153.3 M rows (1,731 members, 0
