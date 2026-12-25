@@ -15,7 +15,11 @@ from test_national_statistics import Keep, keep, load, query  # noqa: F401
 from opendiscourse_research.files import DamagedFileError
 from opendiscourse_research.ingestion import census_files
 from opendiscourse_research.ingestion import federal_reserve as fr
-from opendiscourse_research.ingestion.census_files import CensusFilesConnector, products, select_files
+from opendiscourse_research.ingestion.census_files import (
+    CensusFilesConnector,
+    products,
+    select_files,
+)
 from opendiscourse_research.ingestion.national_statistics import published_members
 from opendiscourse_research.providers.census import DirectoryEntry
 
