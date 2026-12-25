@@ -4,7 +4,8 @@
 some checked nothing, and `build` compared only the total before it started. Now `capacity.free_space_floor()` gives one floor: 300 GB, or 15% of the disk if that is less, or
 `FREE_SPACE_FLOOR_GB`. `build` checks before each load and stops the step with the room it needs; a rerun continues. `IngestionRun` refuses to start below 20 GB (2% of a small disk).
 Small refreshes keep their own low reserve on purpose, so that daily votes still arrive when the floor is reached. The older plan-based Census loaders keep the 100 GB of their
-contracts. The PAC-money files, which had the old default of 100 GB, now follow the floor. A database on another disk than `DATA_ROOT` is not checked.
+contracts. Loaders that relied on the old default of 100 GB (the Census archive, the older Census downloads, the older FEC staging and
+`govplan`) now follow the floor. A database on another disk than `DATA_ROOT` is not checked.
 
 **One-year Census area tables of 2009-2019 (2026-12-25).** The same command reads the older format (`acs_sequences.py`, migration `b7c4e9d2a618`): about 180 files of numbers per state and year, and a separate
 list that says which columns belong to which table. Decisions: a table left empty for a place gets no row and a `.` becomes NULL (in the files read the two never meet in one row, and the loader insists); place codes

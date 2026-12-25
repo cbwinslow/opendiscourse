@@ -37,7 +37,7 @@ They wait for each other, for the nightly backup and for calm disks. They do not
 - [ ] 9c. Amendments of 1981-2002: none are held before the 108th Congress, although Congress.gov lists them back to the 97th. *Written and tested; loads after the older bills.*
 - [ ] 9b. Unemployment by state, county, city and metro area (BLS LAUS). *Unblocked: the operator added a BLS key on 2026-12-25. Written on `feat/local-unemployment` and tried with real answers; the live load
       takes several days of requests and starts after the merge.*
-- [ ] 10. After the restore test passes: record the three results and drop `stage.acs_pums_record` (approved 2026-12-23).
+- [ ] 10. After the restore test passes: record the three results and drop `stage.acs_pums_record` (approved 2026-12-23). *The 90 original survey files still equal their registered checksums (2026-12-25 11:50 UTC). Left: the restore test, and every raw file on Drive.*
 
 - [x] 11. A joined view of every county and year (`mart_county_year`), so a report on a place needs one query.
 - [x] 12. The restore test fails when the restore is cut off; its exit code was ignored before.
