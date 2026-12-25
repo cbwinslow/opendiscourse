@@ -1,6 +1,6 @@
 # ADR 0015: Downloaded files are kept, and may be released after a proven load
 
-Status: proposed 2026-12-25. The operator approved the principle that day ("Yes, optional"); this design awaits their review, and nothing is built. The number is settled at merge.
+Status: accepted 2026-12-25 by the operator. Not built yet; the steps are at the end.
 Amends ADR 0007 ("evidence files are never deleted to save space").
 
 ## Problem
