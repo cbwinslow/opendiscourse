@@ -13,6 +13,7 @@ import io
 import json
 from collections.abc import Callable
 from contextlib import AbstractContextManager
+from datetime import date
 from pathlib import Path
 from typing import Any, Literal
 
@@ -23,7 +24,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import brief, queries
+from . import brief, queries, series
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -283,6 +284,34 @@ def create_app(
                 return queries.search_bill_clauses(conn, q, congress=congress, limit=limit)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from None
+
+    @app.get("/api/series/search")
+    def series_search(
+        q: str = Query(..., min_length=1, max_length=200),
+        source: str | None = Query(default=None),
+        limit: int = Query(25, ge=1, le=100),
+    ) -> dict[str, Any]:
+        try:
+            with open_conn() as conn:
+                return series.find_series(conn, q, source=source, limit=limit)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+
+    @app.get("/api/series/{series_id}")
+    def series_values(
+        series_id: str,
+        start: date | None = None,
+        end: date | None = None,
+        limit: int = Query(1_000, ge=1, le=series.MAX_VALUES),
+    ) -> dict[str, Any]:
+        try:
+            with open_conn() as conn:
+                result = series.get_series(conn, series_id, start=start, end=end, limit=limit)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+        if result is None:
+            raise HTTPException(status_code=404, detail=f"No series {series_id}")
+        return result
 
     @app.get("/api/brief/status")
     def brief_status() -> dict[str, Any]:

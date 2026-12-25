@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import csv
 import json
 import subprocess
+import sys
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -3260,6 +3263,41 @@ def openstates_dump(
         raise typer.BadParameter(str(exc)) from None
     for path in paths:
         typer.echo(path)
+
+
+@app.command("series")
+def series_command(
+    text: str = typer.Argument(..., help="Words to search for, such as 'federal funds rate', or a series id from that search."),
+    start: datetime | None = typer.Option(None, formats=["%Y-%m-%d"], help="First date."),
+    limit: int = typer.Option(25, min=1, help="Most series or values to show."),
+    as_csv: bool = typer.Option(False, "--csv", help="Print comma-separated values."),
+) -> None:
+    """Find a national economic series, or print the values of one."""
+    from .web import queries, series
+
+    try:
+        with queries.connect_readonly() as conn:
+            if series.is_series_id(text):
+                found = series.get_series(conn, text, start=start.date() if start else None, limit=limit)
+                if found is None:
+                    raise typer.BadParameter(f"no series {text}")
+                about, rows = found["series"], found["values"]
+            else:
+                about, rows = None, series.find_series(conn, text, limit=limit)["series"]
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from None
+    if as_csv:
+        writer = csv.DictWriter(sys.stdout, fieldnames=list(rows[0]) if rows else [], lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    elif about:
+        typer.echo(f"{about['title']} ({about['frequency']}, {about['unit']})\n{about['publisher']}; {about['detail']}")
+        for row in rows:
+            typer.echo(f"{row['period']}  {row['status'] if row['amount'] is None else format(row['amount'], ',').removesuffix('.0')}")
+    else:
+        for row in rows:
+            typer.echo(f"{row['id']}  {row['title']} ({row['frequency']}, {row['unit']}, {row['first_period']} to {row['last_period']}; {row['detail']})")
+        typer.echo(f"{len(rows)} series. Run `research-db series ID` for the values." if rows else "No series has all of these words.")
 
 
 @app.command("serve")

@@ -1,0 +1,142 @@
+"""Find a national economic series by its words and read its values, whoever published it.
+
+A series has one id: ``bea:A191RC:Q`` (national accounts: code and frequency) or ``frb:H15:RIFLGFCY10_N.A``
+(Federal Reserve: release and code). A new publisher needs one entry in ``SOURCES``; the command, the API and the
+AI tools then find its series too.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date
+from typing import Any
+
+from .queries import ReadOnlyConnection, serialize_rows
+
+MAX_VALUES = 20_000
+_SPELLED_OUT = {"gdp": "gross domestic product", "gdi": "gross domestic income", "gni": "gross national income", "pce": "personal consumption expenditures"}
+_NO_WORDS = ["\x01"]  # stands in no title, so only the code can match
+
+
+@dataclass(frozen=True)
+class SeriesSource:
+    """How one publisher's series are searched and read.
+
+    ``search`` returns id, title, detail, unit, frequency, first_period, last_period, in_title (the words
+    are in the title itself) and printed (which of equally
+    long titles comes first: plain levels, then what the publisher prints most), given ``words`` (LIKE patterns that must all match), ``code`` and ``cap``. ``values`` returns period, amount,
+    status and file_no, newest first, given ``first``, ``second`` (the parts of the id), ``start``, ``end`` and ``limit``.
+    """
+
+    publisher: str
+    search: str
+    values: str
+
+
+SOURCES: dict[str, SeriesSource] = {
+    "bea": SeriesSource(
+        "Bureau of Economic Analysis, national accounts",
+        """
+        WITH found AS (
+            SELECT s.series_code, s.label, s.label ILIKE ALL (%(words)s) AS in_title, s.metric, s.calculation, count(l.line_no) AS printed, min(t.title) AS table_title
+            FROM fact.national_account_series s
+            LEFT JOIN fact.national_account_line l USING (series_code)
+            LEFT JOIN fact.national_account_table t USING (table_id)
+            GROUP BY s.series_code
+            HAVING lower(s.series_code) = lower(%(code)s)
+                OR concat_ws(' ', s.label, s.metric, string_agg(t.title, ' ')) ILIKE ALL (%(words)s)
+            ORDER BY lower(s.series_code) = lower(%(code)s) DESC, s.label ILIKE ALL (%(words)s) DESC, length(s.label), s.calculation = 'Level' DESC, count(l.line_no) DESC, s.series_code
+            LIMIT %(cap)s
+        )
+        SELECT 'bea:' || f.series_code || ':' || q.frequency AS id, f.label AS title, f.table_title AS detail, concat_ws(', ', f.metric, nullif(f.calculation, 'Level')) AS unit,
+               CASE q.frequency WHEN 'A' THEN 'Annual' WHEN 'Q' THEN 'Quarterly' ELSE 'Monthly' END AS frequency,
+               p.first_period, p.last_period, f.in_title, f.printed + CASE f.calculation WHEN 'Level' THEN 100000 ELSE 0 END AS printed
+        FROM found f CROSS JOIN (VALUES ('A'), ('Q'), ('M')) q(frequency)
+        CROSS JOIN LATERAL (SELECT min(v.period_start) AS first_period, max(v.period_start) AS last_period FROM fact.national_account_value v
+                            WHERE v.series_code = f.series_code AND v.frequency = q.frequency) p
+        WHERE p.first_period IS NOT NULL
+        """,
+        """
+        SELECT v.period_start AS period, v.amount, NULL::text AS status, r.file_no
+        FROM fact.national_account v JOIN fact.national_account_value r USING (series_code, frequency, period_start)
+        WHERE v.series_code = %(first)s AND v.frequency = %(second)s
+          AND v.period_start BETWEEN %(start)s AND %(end)s ORDER BY 1 DESC LIMIT %(limit)s
+        """,
+    ),
+    "frb": SeriesSource(
+        "Board of Governors of the Federal Reserve System",
+        """
+        WITH found AS (
+            SELECT s.*, s.title ILIKE ALL (%(words)s) AS in_title FROM fact.federal_reserve_series s
+            WHERE lower(s.series_code) = lower(%(code)s) OR concat_ws(' ', s.release, s.title, s.description, s.frequency) ILIKE ALL (%(words)s)
+            ORDER BY lower(s.series_code) = lower(%(code)s) DESC, s.title ILIKE ALL (%(words)s) DESC, length(s.title), s.release, s.series_code
+            LIMIT %(cap)s
+        )
+        SELECT 'frb:' || f.release || ':' || f.series_code AS id, f.title, 'Release ' || f.release AS detail,
+               CASE WHEN f.unit = 'Currency' THEN coalesce(f.currency, 'Currency') ELSE f.unit END AS unit, f.frequency, p.first_period, p.last_period, f.in_title, 1 AS printed
+        FROM found f
+        CROSS JOIN LATERAL (SELECT min(v.period_end) AS first_period, max(v.period_end) AS last_period FROM fact.federal_reserve_value v
+                            WHERE v.release = f.release AND v.series_code = f.series_code) p
+        """,
+        """
+        SELECT v.period_end AS period, v.amount, v.status, r.file_no
+        FROM fact.federal_reserve v JOIN fact.federal_reserve_value r USING (release, series_code, period_end)
+        WHERE v.release = %(first)s AND v.series_code = %(second)s
+          AND v.period_end BETWEEN %(start)s AND %(end)s ORDER BY 1 DESC LIMIT %(limit)s
+        """,
+    ),
+}
+
+
+def _public(row: dict[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in row.items() if key not in ("in_title", "printed")}
+
+
+def is_series_id(text: str) -> bool:
+    """Whether ``text`` looks like an id of this module, not like words to search for."""
+    parts = text.strip().split(":")
+    return len(parts) == 3 and parts[0].lower() in SOURCES and all(parts)
+
+
+def find_series(conn: ReadOnlyConnection, q: str, *, source: str | None = None, limit: int = 25) -> dict[str, Any]:
+    """Series whose title or printed table has every word of ``q``, or whose code is ``q``; the shortest titles come first."""
+    cleaned = " ".join((q or "").split())
+    if not cleaned:
+        raise ValueError("Search query 'q' must not be empty.")
+    if source is not None and source not in SOURCES:
+        raise ValueError(f"source must be one of {sorted(SOURCES)}")
+    cap = max(1, min(limit, 100))
+    escaped = cleaned.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    words = [part for word in escaped.split(" ") for part in _SPELLED_OUT.get(word.lower(), word).split(" ")]
+    given = {"code": cleaned, "words": [f"%{word}%" for word in words], "cap": cap}
+    rows: list[dict[str, Any]] = []
+    for name in [source] if source else SOURCES:
+        rows += [{**row, "publisher": SOURCES[name].publisher} for row in conn.execute(SOURCES[name].search, given).fetchall()]
+    rows.sort(key=lambda row: (cleaned.lower() not in row["id"].lower().split(":")[1:], not row["in_title"], len(row["title"]), -row["printed"], row["id"]))
+    return {"query": cleaned, "series": serialize_rows([_public(row) for row in rows[:cap]])}
+
+
+def get_series(conn: ReadOnlyConnection, series_id: str, *, start: date | None = None, end: date | None = None, limit: int = 1_000) -> dict[str, Any] | None:
+    """The values of one series, newest first, in full units, with the files they come from; None when there is no such series."""
+    if not is_series_id(series_id):
+        raise ValueError(f"A series id looks like bea:A191RC:Q or frb:H15:RIFLGFCY10_N.A, not {series_id!r}")
+    wanted = series_id.strip().lower()
+    name, first, second = wanted.split(":")
+    source = SOURCES[name]
+    # Its own search describes it; one code can stand for several frequencies or releases.
+    described = conn.execute(source.search, {"code": second if name == "frb" else first, "words": _NO_WORDS, "cap": 100}).fetchall()
+    about = next((row for row in described if row["id"].lower() == wanted), None)
+    if about is None:
+        return None
+    code = about["id"].split(":")  # as the publisher spells it
+    cap = max(1, min(limit, MAX_VALUES))
+    rows = conn.execute(source.values, {"first": code[1], "second": code[2], "start": start or date(1, 1, 1), "end": end or date(9999, 12, 31), "limit": cap + 1}).fetchall()
+    files = conn.execute(
+        "SELECT a.remote_url, a.checksum_sha256, a.downloaded_at, f.member FROM fact.statistics_file f JOIN ingest.artifact a ON a.artifact_id = f.source_artifact_id "
+        "WHERE f.file_no = ANY(%s) ORDER BY 1, 4", (sorted({row["file_no"] for row in rows[:cap]}),)).fetchall()
+    return {
+        "series": serialize_rows([{**_public(about), "publisher": source.publisher}])[0],
+        "values": serialize_rows([{key: row[key] for key in ("period", "amount", "status")} for row in rows[:cap]]),
+        "more": len(rows) > cap,
+        "files": serialize_rows([dict(row) for row in files]),
+    }

@@ -92,6 +92,10 @@ uv run research-db mcp-serve
 6. `get_bill_dossier` — federal bill dossier with clauses, citations, sponsors, actions, and votes.
 7. `get_state_bill_dossier` — state/territory bill dossier from OpenStates with governor signings/vetoes/overrides, sponsors, actions, and votes.
 8. `search_bill_clauses` — full-text search across GovInfo federal bill clauses with highlighted excerpts.
+9. `find_series` — national economic series (GDP, prices, federal budget, interest rates, money, bank loans) by words or publisher code.
+10. `get_series` — the values of one series by the id from `find_series`, in full units, with the publisher's files.
+
+The same search is `research-db series "federal funds"` on the command line and `GET /api/series/search?q=...` and `GET /api/series/{id}` in the API.
 
 ---
 
