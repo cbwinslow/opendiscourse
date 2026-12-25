@@ -1,9 +1,11 @@
 # Session handoff — ACS PUMS and AHS full archive — 2026-09-27
 
+> **Archived 2026-12-25.** Kept as history; it may contradict the current rules and code. Start at [the documentation index](../README.md).
+
 ## Start here
 
 Read `AGENTS.md`, `docs/PROJECT-STATE.md`, this file, and then
-`docs/SESSION-HANDOFF-2026-09-27-ACS.md`. This file supersedes the older ACS
+`docs/archive/SESSION-HANDOFF-2026-09-27-ACS.md`. This file supersedes the older ACS
 handoff for the housing-microdata work, but does not replace its safety rules
 for the separate 2021–2024 ACS Detailed Table job.
 

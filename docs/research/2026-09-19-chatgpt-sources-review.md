@@ -923,7 +923,7 @@ That is particularly appropriate for:
 
 Postgres becomes the **research database**, not your ZIP-file warehouse.
 
-That is consistent with the direction your current `docs/blueprint.md` already takes.
+That is consistent with the direction your current `docs/archive/blueprint.md` already takes.
 
 ---
 

@@ -1,5 +1,5 @@
 -- One row per roll call: bill identity, chamber, jurisdiction, session, and
--- vote tallies. See docs/blueprint.md's "mart" layer examples ("bill
+-- vote tallies. See docs/archive/blueprint.md's "mart" layer examples ("bill
 -- timelines"). Position values are lowercase and provider-normalized
 -- ('yes'/'no'/'not voting'/'other') by the loaders that write
 -- fact.member_vote, not raw provider text.

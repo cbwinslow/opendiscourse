@@ -2,8 +2,8 @@
 
 Status: **the operator decided; the backup is built, scheduled and proven** (see "What is in place").
 Facts marked (measured) were read from the live server on 2026-09-19. Items marked (not verified) are
-inferences. Server layout and sizes come from `docs/data-inventory-2026-09-19.md` and
-`docs/performance-audit-2026-09-19.md`.
+inferences. Server layout and sizes come from `docs/archive/data-inventory-2026-09-19.md` and
+`docs/archive/performance-audit-2026-09-19.md`.
 
 ## Decisions (operator, 2026-09-19)
 

@@ -1,5 +1,7 @@
 # Session handoff: ACS archive audit and run ledger
 
+> **Archived 2026-12-25.** Kept as history; it may contradict the current rules and code. Start at [the documentation index](../README.md).
+
 **Date:** 2026-09-29 UTC
 
 Read this file first, then `docs/PROJECT-STATE.md`, `AGENTS.md`, and the

@@ -46,7 +46,7 @@ context:
 - `src/opendiscourse_research/ingestion/acs_bulk.py` and `acs_load.py` -- do not reuse as microdata model; they parse modern table-based estimate cells only.
 - `src/opendiscourse_research/repositories/artifacts.py` and `ingestion/base.py` -- mandatory current-artifact and ingest-run provenance boundary.
 - `inventory/sources.yaml` and `inventory/contracts/` -- add stable datasets/contracts, never a central dispatch path.
-- `migrations/`, `src/opendiscourse_research/models/`, `docs/persistence-migration-status.md` -- Alembic-owned source-shaped microdata schema and durable model documentation.
+- `migrations/`, `src/opendiscourse_research/models/`, `docs/archive/persistence-migration-status.md` -- Alembic-owned source-shaped microdata schema and durable model documentation.
 - `tests/test_connector.py`, `tests/test_census_bulk_integration.py`, and DB fixtures -- patterns for lifecycle, lineage, resume, and idempotency coverage.
 
 ## Tasks & Acceptance

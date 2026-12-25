@@ -1,10 +1,12 @@
 # Session handoff — ACS/AHS staging and dataset inventory — 2026-09-29
 
+> **Archived 2026-12-25.** Kept as history; it may contradict the current rules and code. Start at [the documentation index](../README.md).
+
 ## Start here
 
 Read `AGENTS.md`, `docs/PROJECT-STATE.md`, and this file. This handoff
 supersedes the transfer-status portions of
-`docs/SESSION-HANDOFF-2026-09-28-ACS-RECOVERY.md`; retain that older handoff
+`docs/archive/SESSION-HANDOFF-2026-09-28-ACS-RECOVERY.md`; retain that older handoff
 for the Census HTML-rejection investigation and fallback evidence.
 
 ## Plain status

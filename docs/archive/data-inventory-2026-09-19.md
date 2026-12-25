@@ -1,5 +1,7 @@
 # Server data inventory and organization plan
 
+> **Archived 2026-12-25.** Kept as history; it may contradict the current rules and code. Start at [the documentation index](../README.md).
+
 Read-only inventory taken 2026-09-19. Sizes are allocated filesystem sizes
 unless noted. This is an inventory and target layout, not authorization to move
 or delete any data.

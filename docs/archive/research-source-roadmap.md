@@ -1,5 +1,7 @@
 # Research source roadmap
 
+> **Archived 2026-12-25.** Kept as history; it may contradict the current rules and code. Start at [the documentation index](../README.md).
+
 OpenDiscourse is a provenance-first research database, not a claim that every
 public dataset is already loaded. `inventory/sources.yaml` is the authoritative
 source catalog and `inventory/progress.yaml` is the operational truth. This
@@ -41,6 +43,6 @@ add coverage without bypassing contracts, capacity checks, or provenance.
   source evidence, roll calls, and officially bounded election data.
 
 Do not make causal claims merely by joining geography to policy data. How
-geography identities resolve and marts are built, per `docs/blueprint.md`'s
+geography identities resolve and marts are built, per `docs/archive/blueprint.md`'s
 layered data model, and the source coverage recorded in
 `inventory/progress.yaml`, are both part of every analysis's provenance.

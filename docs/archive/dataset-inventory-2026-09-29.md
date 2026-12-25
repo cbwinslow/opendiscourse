@@ -1,5 +1,7 @@
 # Dataset inventory and priority review
 
+> **Archived 2026-12-25.** Kept as history; it may contradict the current rules and code. Start at [the documentation index](../README.md).
+
 Last reviewed: 2026-10-01. This is the plain-language view of the approved
 source catalog. `inventory/sources.yaml` defines what the project may build;
 `inventory/progress.yaml`, `docs/PROJECT-STATE.md`, and the current session
@@ -82,7 +84,7 @@ loaded or approved for a new transfer.
 
 ## Operational references
 
-- Current run and safety rules: `docs/SESSION-HANDOFF-2026-09-29-ACS-STAGING-AND-INVENTORY.md`
+- Current run and safety rules: `docs/archive/SESSION-HANDOFF-2026-09-29-ACS-STAGING-AND-INVENTORY.md`
 - Current exceptions and verified counts: `docs/PROJECT-STATE.md`
 - Approved catalog and tracked state: `inventory/sources.yaml` and `inventory/progress.yaml`
 - ACS product/coverage rules: `_bmad-output/specs/spec-longitudinal-source-coverage/`

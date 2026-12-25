@@ -1,5 +1,7 @@
 # Folder and naming audit (2026-09-19)
 
+> **Archived 2026-12-25.** Kept as history; it may contradict the current rules and code. Start at [the documentation index](../README.md).
+
 Scope: repository layout, the data lake (`DATA_ROOT` and its siblings), artifact
 names, `research-db` command names, module names and docs, checked against
 `docs/conventions.md`, `docs/lake.md` and `AGENTS.md`. Read-only measurement, then
@@ -35,7 +37,7 @@ tracked elsewhere or out of scope for a small PR.
 | 10 | **Module names mix styles.** `censushealth`, `legload`, `legvalidate`, `legreconcile`, `openstatesstage` (words run together) against `artifact_storage`, `acs_bulk`, `billstatus_record`. Old fixed-path loaders (`leg*`, `audit`, `govbackfill`) predate Connectors. | `ls src/opendiscourse_research` | **debt**: new modules use snake_case; rename only when a module is replaced (4b) |
 | 11 | **Top-level clutter and near-duplicates.** `ops/` (systemd, census script) and `scripts/ops/` (backup, restore, tuning); `plans/` (operation notes and a manifest template) beside `inventory/plans.yaml`; `docs/superpowers/` (Aug 2026 onboarding design) beside `docs/`; `dbt/` with `dbt/logs` and `dbt/target` generated. | `git ls-files` | **debt**: merge `ops/` into `scripts/ops/` and fold `plans/` into `docs/` in a later tidy; nothing depends on it now |
 | 12 | **Three tracked copies of every skill.** `.agents/`, `.agent/` and `.claude/` are byte-identical (about 970 files each, 2,875 in all); `.agent/` is the Antigravity launcher and this project does not delegate to Antigravity. | `diff -rq`, `git ls-files` | **decision**: keep `.agents` and `.claude`, untrack `.agent`? (the `.gitignore` comment says the installer regenerates them) |
-| 13 | **Docs**: 25 files in `docs/` with no index; dated names for reports only partly (`performance-audit-2026-09-19`, `data-inventory-2026-09-19`). `docs/data-inventory-2026-09-19.md` is untracked (written by an earlier session; not touched here). | `git status`, `ls docs` | **decision**: commit or drop the inventory file; an index is a later chore |
+| 13 | **Docs**: 25 files in `docs/` with no index; dated names for reports only partly (`performance-audit-2026-09-19`, `data-inventory-2026-09-19`). `docs/archive/data-inventory-2026-09-19.md` is untracked (written by an earlier session; not touched here). | `git status`, `ls docs` | **decision**: commit or drop the inventory file; an index is a later chore |
 | 14 | **`OD_LAKE_ROOT` and `DATA_ROOT` are two settings for one tree.** Compose reads only `OD_LAKE_ROOT`; the CLI reads only `DATA_ROOT`. `.env.example` defaults them consistently, but nothing enforces it. | `compose.yaml`, `config.py` | **debt** |
 
 ## Fixes in this PR
@@ -46,7 +48,7 @@ tracked elsewhere or out of scope for a small PR.
   runs before the autouse one) and is read-only.
 - `docs/lake.md`: layout and naming rewritten to match the lake and the code.
 - `docs/conventions.md`: new "Names" section.
-- `docs/data-acquisition-plan.md`: `update` marked planned.
+- `docs/archive/data-acquisition-plan.md`: `update` marked planned.
 - `docs/PROJECT-STATE.md`: step 0 done, links here.
 
 ## Proposal for finding 1 (needs a yes)
