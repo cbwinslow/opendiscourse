@@ -64,7 +64,9 @@ Measured 2026-12-25 on the live database (895 GB).
 3. Move the turn-taking and the free-space guard into `research-db`, so that `build` can be left alone on any machine.
 4. Point the reports at the new area tables (`fact.acs_area_value`). `core.geography` lacked 4,115 areas of the 2022 release (Connecticut's nine new regions, 296 places, 218 county subdivisions),
    because nothing added a newer release's areas. The area loader now adds them for every release, and the check `area-places-linked` watches it. Still to do: a dated link between Connecticut's old and
-   new tracts. All 889 tract codes appear on both sides and only the water codes 990000 and 990100 repeat, but an equal code is not yet proof of an equal area: use the Census Bureau's relationship file.
+   new tracts, from `acs22_cousub22_blkgrp20_st09.txt` (Census Bureau, geo/docs/maps-data/data/rel2022), which puts every 2020 block group in its 2022 town and so in its region. Tested 2026-12-25
+   against all 883 old and 884 new tracts: apart from the water codes 990000 and 990100, each old tract has one new tract with the same code. A 160 m2 sliver of tract 343101 falls in a second region,
+   and 11 new tracts differ slightly in area from the old block groups inside them. Store it in `core.geography_crosswalk` with the areas as evidence, from vintage 2020 to 2022, as a relationship.
    Then run all 50 checks; 20 have a result on the live database so far.
 5. Replace `stage.fec_row` with typed tables, then the same for the other JSON tables.
 6. Rebuild everything from nothing on a clean machine.
