@@ -19,3 +19,6 @@ fields:
 - name: table descriptions (line, indent, unique id, label, title, universe, type)
   status: typed
   where: fact.acs_area_field and fact.acs_area_table
+- name: STATECE, the Census Bureau's own state code (place lists of the five-year release 2020 only)
+  status: excluded
+  reason: It repeats the ordinary state code in all 11,082 rows that have it. The loader compares the two and stops at any other value.
