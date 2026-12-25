@@ -110,7 +110,7 @@ def upgrade() -> None:
         """
     )
     op.execute(
-        "COMMENT ON FUNCTION fact.decennial_numbers IS 'One published figure, such as P0010001, for every whole area of one level (040 state, "
+        "COMMENT ON FUNCTION fact.decennial_numbers(text, integer, text, text) IS 'One published figure, such as P0010001, for every whole area of one level (040 state, "
         "050 county, 140 tract, 150 block group, 100 block), for the country or one state by its two-digit code'"
     )
     op.execute(

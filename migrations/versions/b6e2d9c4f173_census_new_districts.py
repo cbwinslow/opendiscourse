@@ -61,6 +61,7 @@ def _function(congress: bool) -> None:
 def upgrade() -> None:
     """Replace the function; a second one beside it would make every call with four arguments ambiguous."""
     op.execute("DROP FUNCTION fact.decennial_numbers(text, integer, text, text)")
+    op.execute("DROP FUNCTION IF EXISTS fact.decennial_numbers(text, integer, text, text, integer)")  # an adopted database without a revision can have it already
     _function(True)
 
 
