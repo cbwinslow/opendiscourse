@@ -288,13 +288,14 @@ providers:
     auth: varies_by_endpoint
     datasets:
       - id: treasury.fiscal_data
-        title: Fiscal Data API
-        access: REST API and CSV
+        title: Every table of the Treasury's Fiscal Data (debt, receipts, spending, auctions, interest, trust funds)
+        access: REST API without a key
         client: httpx
-        grain: dataset-specific record
-        identifiers: [record_date, dataset_specific_id]
-        cadence: daily_or_monthly
-        priority: 2
+        grain: one row as the Treasury describes it for each table (treasury.published_table.row_means)
+        identifiers: [record_date]
+        cadence: daily
+        priority: 1
+        notes: Loaded by `research-db load-treasury` into the schema treasury, one typed table for each of the 186 published tables.
       - id: treasury.yield_curve
         title: Daily Treasury par nominal, real, and bill yield curves
         access: Treasury daily-rate historical pages and CSV/XML feeds

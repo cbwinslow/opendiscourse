@@ -397,7 +397,7 @@ def failed_checks(conn: Connection) -> list[dict[str, Any]]:
     """The newest result of each data check, where it is not a pass."""
     rows = conn.execute(
         "SELECT * FROM (SELECT DISTINCT ON (check_id) check_id, dataset_id, severity, status, problem_count, problems, checked_at "
-        "FROM ingest.data_check ORDER BY check_id, checked_at DESC) newest WHERE status <> 'pass'"
+        "FROM ingest.data_check ORDER BY check_id, checked_at DESC) newest WHERE status NOT IN ('pass', 'not_loaded')"
     ).fetchall()
     return [
         {

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 
+import psycopg
 import pytest
 
 from opendiscourse_research import command_tracker as ct
@@ -133,3 +134,27 @@ def test_a_command_that_prints_its_error_and_exits_still_records_the_reason():
 
 def test_the_code_version_is_a_commit_or_the_package_version():
     assert len(ct.code_version()) >= 5
+
+
+@pytest.mark.db
+def test_an_empty_database_is_explained_in_one_line(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """A loader run before ``init-db`` printed pages of SQL (2026-12-25)."""
+    from db_cluster import cloned_database
+
+    from opendiscourse_research import cli
+    from opendiscourse_research.db import connect
+
+    def loader() -> None:
+        with connect() as conn:
+            conn.execute("SELECT 1 FROM core.no_such_table")
+
+    monkeypatch.setattr(cli, "app", loader)
+    monkeypatch.setattr("sys.argv", ["research-db", "load-executives"])
+    with cloned_database():
+        with pytest.raises(psycopg.errors.UndefinedTable):  # set up, so a missing table is a real error
+            ct.main()
+        with connect() as conn:
+            conn.execute("DROP TABLE public.alembic_version")
+        with pytest.raises(SystemExit) as stopped:
+            ct.main()
+    assert stopped.value.code == 1 and "research-db init-db" in capsys.readouterr().err

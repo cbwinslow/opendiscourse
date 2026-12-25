@@ -86,6 +86,19 @@ retained file of 2021-2024 was read first. The publisher describes six Puerto Ri
 `area-tables-complete` and `area-tables-add-up` now know both lengths and every release: before, the first one would have failed after the queued loads of 2021, 2023 and 2024. Not on the live database
 yet. Next: a reader for 2005-2019 and the five-year releases 2009-2020, which use other files.
 
+**A data check now says when it had nothing to check (2026-12-25).** On an almost empty test database `check-data` reported "36 of 36 checks passed" (found by the fresh-setup test). Every check in
+`inventory/checks.yaml` now names the data it `needs`; without rows there the result is `not_loaded` (migration `f1b9d3e7a268`), counted apart and raising no alarm. A check asked for with `--only` then exits 2, so a
+queued job cannot take an empty table for proof. On the live database nine checks had nothing to check: amendment votes, the national accounts (2), the Federal Reserve (2) and the new census tables (4). A loader run before `init-db` now says so in one line. Two registry rows of `census.acs_5_bulk` (2022 B06008, 2024 B18121) were firewall pages marked as
+downloaded; they are now `failed`. Nothing was lost: the first is in the kept archive, the second was never published.
+
+**Census completeness list (2026-12-25).** The Census Bureau's own folder listings for the ACS and the 2000, 2010 and 2020 censuses were compared with what we hold:
+[the list, with an order of work](research/2026-12-25-census-completeness.md). Never fetched: 2000 Summary Files 2-4, 2010 Summary File 2, all 3-year ACS releases, the 2020 redistricting file, the 2025 1-year ACS.
+
+**The Treasury's Fiscal Data has a loader (2026-12-25).** `load-treasury` (migration `e4a7c2d9b516`, schema `treasury`, [ADR 0014](adr/0014-treasury-tables-as-published.md)): one typed table for each of the
+186 published tables, with the Treasury's meanings as comments and in two lists. Third step of taking national series from their publishers. Tried on the test server with 17 tables, the awkward ones included: every
+stored row equals its file. The full load (19.2 million rows, an estimated 8 GB) has not run, on the test server or live. Checks: `treasury-complete`, `treasury-debt-adds-up`. Guide:
+[treasury.fiscal_data](datasets/treasury.fiscal_data.md).
+
 **Federal Reserve Board releases have a loader (2026-12-25).** `load-statistics federal_reserve --year 2026` (migration `d2f6b8c1e945`): 18 releases, 15.0 million values since 1919 (2 GB), each series with the
 publisher's words for its codes. A refresh replaces only the releases that changed. Second step of taking national series from their publishers. Tried in full on the test server (18 minutes): every stored value was read back and equals the files, and four series equal the copies we hold from FRED on all 23,645 days both have. Not on the live
 database yet. The Board closes its download program in

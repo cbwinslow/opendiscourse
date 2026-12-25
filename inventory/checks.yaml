@@ -1,8 +1,10 @@
 # Each check is one read-only query that returns the problems it finds as (item, detail). No rows = passed.
-# A check must stay silent for a dataset that is not loaded. Mark one that reads a whole large table slow: true.
+# A check must stay silent for a dataset that is not loaded. `needs` names the table (and, if needed, WHERE) that has rows once it is loaded:
+# without rows the result is "not loaded", never "passed". Mark one that reads a whole large table slow: true.
 checks:
   - id: votes-no-gaps
     dataset: congress.house_votes
+    needs: "core.roll_call WHERE jurisdiction = 'us'"
     title: House and Senate vote numbers have no gaps since 1993
     sql: |
       SELECT chamber || ' ' || roll_year || ' session ' || coalesce(congress_session::text, '?') AS item,
@@ -11,6 +13,7 @@ checks:
       GROUP BY chamber, roll_year, congress_session HAVING count(DISTINCT roll_number) <> max(roll_number) ORDER BY 1
   - id: votes-have-members
     dataset: congress.house_votes
+    needs: "core.roll_call WHERE jurisdiction = 'us'"
     title: Votes since 2001 say how each member voted (not vacated votes, or quorum calls before 2003, which print surnames only)
     severity: warning
     slow: true
@@ -23,6 +26,7 @@ checks:
       GROUP BY v.chamber, v.roll_year ORDER BY 1
   - id: current-members
     dataset: congress.legislators
+    needs: "core.membership"
     title: Congress has a believable number of sitting members
     sql: |
       SELECT role AS item, count(DISTINCT person_id) || ' sitting now' AS detail FROM core.membership
@@ -30,6 +34,7 @@ checks:
       HAVING count(DISTINCT person_id) NOT BETWEEN CASE role WHEN 'senator' THEN 97 ELSE 425 END AND CASE role WHEN 'senator' THEN 100 ELSE 441 END
   - id: laws-per-congress
     dataset: congress.congress_gov_bills
+    needs: "core.bill_law"
     title: Every finished Congress since the 98th has at least 200 laws
     sql: |
       SELECT 'Congress ' || b.legislative_session AS item, count(DISTINCT l.bill_id) || ' bills became law' AS detail
@@ -38,6 +43,7 @@ checks:
       GROUP BY b.legislative_session HAVING count(DISTINCT l.bill_id) < 200 AND count(DISTINCT b.bill_id) > 5000 ORDER BY 1
   - id: nominations-complete
     dataset: congress.nominations
+    needs: "core.nomination"
     title: Every Congress since the 97th has nominations, and as many nominees as Congress.gov counts for each, once any are loaded
     sql: |
       SELECT 'Congress ' || c AS item, 'no nominations' AS detail FROM generate_series(97, (SELECT max(congress) FROM core.nomination)) c
@@ -48,6 +54,7 @@ checks:
       GROUP BY n.citation, p.congress, p.number, p.part, p.entry, p.nominee_count HAVING count(m.entry) <> p.nominee_count ORDER BY 1
   - id: executive-business-complete
     dataset: congress.nominations
+    needs: "core.nomination"
     title: Nominations since the 97th, treaties since the 81st and amendments of the 97th-107th Congress are all held, as many as Congress.gov listed
     sql: |
       WITH kinds(kind, target, first, last) AS (VALUES ('nominations', 'core.nomination', 97, 9999), ('treaties', 'core.treaty', 81, 9999), ('amendments', 'core.bill_amendment', 97, 107)),
@@ -66,6 +73,7 @@ checks:
       WHERE EXISTS (SELECT 1 FROM listed x WHERE x.target = k.target) AND (l.n IS NULL OR coalesce(h.n, 0) < l.n) ORDER BY k.kind, c
   - id: amendments-every-congress
     dataset: congress.congress_gov_amendments
+    needs: "core.bill_amendment"
     title: Every Congress since the 97th has amendments, once any before the 108th are loaded
     sql: |
       SELECT 'Congress ' || c AS item, 'no amendments' AS detail FROM generate_series(97, 119) c
@@ -73,6 +81,7 @@ checks:
         AND NOT EXISTS (SELECT 1 FROM core.bill_amendment WHERE amendment_congress = c) ORDER BY c
   - id: amendment-votes-exist
     dataset: congress.congress_gov_amendments
+    needs: "core.amendment_action"
     title: Every roll call since 1990 that an amendment names is loaded
     sql: |
       SELECT v.amendment_congress || ' ' || v.amendment_type || ' ' || v.amendment_number AS item, v.vote_chamber || ' vote ' || v.vote_roll || ' of session ' || v.vote_session AS detail
@@ -81,6 +90,7 @@ checks:
           AND left(r.congress_session, 1) = v.vote_session::text AND r.roll_number = v.vote_roll) ORDER BY 1
   - id: executive-votes-have-their-record
     dataset: congress.nominations
+    needs: "core.nomination"
     title: Every Senate vote that names a nomination or treaty finds it, once they are loaded
     sql: |
       SELECT r.legislative_session || ' vote ' || r.roll_number AS item, r.document_type || ' ' || r.document_number || ' is not loaded' AS detail FROM core.roll_call r
@@ -92,12 +102,14 @@ checks:
       ORDER BY 1
   - id: award-districts-complete
     dataset: usaspending.award_districts
+    needs: "fact.award_district_total"
     title: Federal award totals cover every district and award type each year
     sql: |
       SELECT 'fiscal ' || fiscal_year AS item, count(DISTINCT geography_id) || ' districts, ' || count(DISTINCT award_group) || ' award types' AS detail
       FROM fact.award_district_total GROUP BY fiscal_year HAVING count(DISTINCT geography_id) < 436 OR count(DISTINCT award_group) < 5 ORDER BY 1
   - id: jobs-every-state
     dataset: census.lehd_lodes
+    needs: "fact.lodes_district_measure"
     title: Job counts exist for every state once more than half the states are loaded
     sql: |
       WITH held AS (SELECT DISTINCT left(g.geoid, 2) AS fips FROM fact.lodes_district_measure m JOIN core.geography g USING (geography_id) WHERE m.measure = 'C000'),
@@ -106,6 +118,7 @@ checks:
       WHERE fips NOT IN (SELECT fips FROM held) AND (SELECT count(*) FROM held) > 25 ORDER BY 1
   - id: trades-complete
     dataset: disclosures.financial
+    needs: "fact.house_trade_report"
     title: Each readable trade report has as many trades as it prints (a form that prints no count is skipped)
     sql: |
       SELECT 'report ' || r.doc_id AS item, count(t.*) || ' trades stored, ' || r.trades_expected || ' printed' AS detail
@@ -114,6 +127,7 @@ checks:
       GROUP BY r.doc_id, r.trades_expected HAVING count(t.*) <> r.trades_expected ORDER BY 1
   - id: trades-after-filing
     dataset: disclosures.financial
+    needs: "fact.house_trade_report"
     title: No trade is dated after the report that lists it
     severity: warning
     sql: |
@@ -121,6 +135,7 @@ checks:
       FROM fact.house_trade t JOIN fact.house_trade_report r USING (document_id) WHERE t.traded_on > r.filed_on ORDER BY 1
   - id: trades-linked-to-seat-holder
     dataset: disclosures.financial
+    needs: "fact.house_trade_report"
     title: Every linked trade report belongs to someone in the House when it was filed
     sql: |
       SELECT 'report ' || r.doc_id AS item, 'linked to a person without a House term around ' || r.filed_on AS detail
@@ -128,6 +143,7 @@ checks:
         SELECT 1 FROM core.membership m WHERE m.person_id = r.person_id AND m.role = 'representative' AND m.start_date <= r.filed_on AND m.end_date >= r.filed_on - 45)
   - id: one-person-per-id
     dataset: congress.legislators
+    needs: "core.person_identifier"
     title: No official member id belongs to two people
     sql: |
       SELECT namespace || ' ' || external_id AS item, count(DISTINCT person_id) || ' people' AS detail FROM core.person_identifier
@@ -142,6 +158,7 @@ checks:
     sql: unbuilt_views
   - id: donations-complete
     dataset: fec.campaign_finance
+    needs: "fact.fec_individual_file"
     title: Every two-year cycle of individual contributions since 1980 is completely loaded, once any is
     sql: |
       WITH held AS (SELECT cycle FROM fact.fec_individual_file WHERE completed_at IS NOT NULL)
@@ -149,6 +166,7 @@ checks:
       WHERE EXISTS (SELECT 1 FROM held) AND c NOT IN (SELECT cycle FROM held) ORDER BY 1
   - id: donations-match-ledger
     dataset: fec.campaign_finance
+    needs: "fact.fec_individual_file"
     title: Each cycle of individual contributions still has the rows and the total that were proved against the FEC's file
     slow: true
     each: SELECT file_no FROM fact.fec_individual_file WHERE completed_at IS NOT NULL ORDER BY 1
@@ -160,6 +178,7 @@ checks:
       WHERE f.file_no = %(each)s AND (h.n, h.amount) IS DISTINCT FROM (f.row_count::bigint, f.amount_total)
   - id: statistics-years-complete
     dataset: census.saipe
+    needs: "fact.statistics_file"
     title: Every published year of poverty, health insurance, building permits and government finances is loaded, and every state is in every year, once any is
     sql: |
       WITH expected AS (
@@ -186,6 +205,7 @@ checks:
       WHERE EXISTS (SELECT 1 FROM fact.statistics_file f WHERE f.product = e.product) AND coalesce(s.n, 0) < 51 ORDER BY 1
   - id: statistics-match-files
     dataset: census.saipe
+    needs: "fact.statistics_file"
     title: The national statistics tables still hold the rows that were compared with each published file
     slow: true
     sql: |
@@ -216,6 +236,7 @@ checks:
       FROM fact.statistics_file f LEFT JOIN held h USING (file_no) GROUP BY f.file_no HAVING coalesce(sum(h.n), 0) <> f.row_count
   - id: national-accounts-complete
     dataset: bea.national
+    needs: "fact.national_account_value"
     title: All eight files of BEA's national accounts and fixed assets are loaded, and every series the publisher lists has values and the other way round
     sql: |
       SELECT 'files' AS item, count(*) || ' of 8 loaded' AS detail FROM fact.statistics_file WHERE product = 'national_accounts' AND row_count > 0 HAVING count(*) NOT IN (0, 8)
@@ -225,13 +246,30 @@ checks:
         WHERE NOT EXISTS (SELECT 1 FROM fact.national_account_series s WHERE s.series_code = v.series_code)
   - id: national-accounts-add-up
     dataset: bea.national
+    needs: "fact.national_account_value"
     title: Consumption, investment, net exports and government add up to BEA's own GDP in every year and quarter
     sql: |
       SELECT frequency || ' ' || period_start AS item, 'parts ' || sum(value) FILTER (WHERE series_code <> 'A191RC') || ', GDP ' || max(value) FILTER (WHERE series_code = 'A191RC') AS detail
       FROM fact.national_account_value WHERE series_code IN ('A191RC', 'DPCERC', 'A006RC', 'A019RC', 'A822RC') AND frequency <> 'M' GROUP BY frequency, period_start
       HAVING count(*) <> 5 OR abs(sum(value) FILTER (WHERE series_code <> 'A191RC') - max(value) FILTER (WHERE series_code = 'A191RC')) > 3 ORDER BY 1
+  - id: treasury-complete
+    dataset: treasury.fiscal_data
+    needs: "treasury.table_file"
+    title: Every table of the Treasury's Fiscal Data is loaded, and the debt is no older than ten days
+    sql: |
+      SELECT t.table_name AS item, 'not loaded' AS detail FROM treasury.published_table t
+      WHERE NOT EXISTS (SELECT 1 FROM treasury.table_file f WHERE f.table_name = t.table_name)
+      UNION ALL SELECT 'debt_to_penny', 'the newest day is ' || max(record_date) FROM treasury.debt_to_penny HAVING max(record_date) < current_date - 10 ORDER BY 1
+  - id: treasury-debt-adds-up
+    dataset: treasury.fiscal_data
+    needs: "treasury.debt_to_penny"
+    title: Debt held by the public and debt the government owes itself add up to the total, to the dollar, on every day that states both
+    sql: |
+      SELECT record_date AS item, 'the parts differ from the total by ' || (debt_held_public_amt + intragov_hold_amt - tot_pub_debt_out_amt) AS detail FROM treasury.debt_to_penny
+      WHERE abs(debt_held_public_amt + intragov_hold_amt - tot_pub_debt_out_amt) > 1 ORDER BY 1
   - id: federal-reserve-complete
     dataset: frb.releases
+    needs: "fact.federal_reserve_series"
     title: All eighteen releases of the Federal Reserve Board are loaded, and the ones that go on have recent figures
     sql: |
       WITH wanted (release, days) AS (VALUES ('CHGDEL', 200), ('CP', 21), ('DSR', 260), ('E2', NULL), ('FOR', NULL), ('G17', 90), ('G19', 100), ('G20', 120), ('H10', 21), ('H15', 21), ('H3', NULL),
@@ -243,6 +281,7 @@ checks:
       WHERE (newest IS NULL OR newest < current_date - days) AND EXISTS (SELECT 1 FROM fact.federal_reserve_series)
   - id: federal-reserve-adds-up
     dataset: frb.releases
+    needs: "fact.federal_reserve_series"
     title: Revolving and other consumer credit add up to the Federal Reserve's own total in every month
     sql: |
       SELECT t.period_end::text AS item, 'total ' || t.value || ', parts ' || r.value + n.value AS detail
@@ -251,6 +290,7 @@ checks:
       WHERE t.release = 'G19' AND t.series_code = 'DTCTL_N.M' AND abs(t.value - coalesce(r.value, 0) - coalesce(n.value, 0)) > 0.02 ORDER BY 1
   - id: permits-add-up
     dataset: census.building_permits
+    needs: "fact.building_permit"
     title: State building permits add up to the Census Bureau's own United States line
     sql: |
       SELECT year || '' AS item, 'states ' || sum(one_unit_homes) FILTER (WHERE state_fips <= '56' AND state_fips NOT IN ('43', '52')) || ', published ' || max(one_unit_homes) FILTER (WHERE state_fips = 'US') AS detail
@@ -258,6 +298,7 @@ checks:
       HAVING abs(sum(one_unit_homes) FILTER (WHERE state_fips <= '56' AND state_fips NOT IN ('43', '52')) - max(one_unit_homes) FILTER (WHERE state_fips = 'US')) > 0 ORDER BY 1
   - id: nyc-laws-complete
     dataset: local.nyc_council
+    needs: "core.bill WHERE jurisdiction = 'ny_nyc'"
     title: Every New York City bill the last full load counted is held, from every year since 1998
     sql: |
       SELECT 'bills' AS item, count(*) || ' held; the city published 11,622 on 2026-12-24' AS detail
@@ -267,6 +308,7 @@ checks:
         AND NOT EXISTS (SELECT 1 FROM core.bill WHERE jurisdiction = 'ny_nyc' AND legislative_session = y || '')
   - id: election-survey-complete
     dataset: eac.eavs
+    needs: "fact.election_survey_area"
     title: Every survey of election offices since 2008 is loaded with all 50 states and DC, once any is
     sql: |
       SELECT y || '' AS item, count(DISTINCT a.state) || ' states' AS detail
@@ -274,6 +316,7 @@ checks:
       WHERE EXISTS (SELECT 1 FROM fact.election_survey_area) GROUP BY y HAVING count(DISTINCT a.state) FILTER (WHERE a.state <> '') <> 51 ORDER BY 1
   - id: election-survey-numbers-read
     dataset: eac.eavs
+    needs: "fact.election_survey_answer"
     title: No answer of the election survey that looks like a number was stored as text, and no missing-answer sign as a number
     slow: true
     sql: |
@@ -282,6 +325,7 @@ checks:
       GROUP BY year, item ORDER BY 1
   - id: election-survey-matches-code-book
     dataset: eac.eavs
+    needs: "fact.election_survey_answer"
     title: As many offices answered each numeric question since 2018 as the code book counts (up to 40 differ where a state corrected its figures later)
     slow: true  # left out: free text and D9 of 2018, where the code book counts "not applicable" as an answer or "Refused" as none
     sql: |
@@ -291,6 +335,7 @@ checks:
       WHERE abs(i.published_valid - coalesce(h.n, 0)) > 40 AND i.item NOT LIKE '%%Other' AND (i.year, i.item) <> (2018, 'D9') ORDER BY 1
   - id: election-results-complete
     dataset: fec.election_results
+    needs: "fact.election_line"
     title: Every election year since 2002 is loaded with candidates in all 50 states, DC and the territories, once any is
     sql: |
       SELECT y || '' AS item, count(DISTINCT l.state) || ' states and territories' AS detail
@@ -298,6 +343,7 @@ checks:
       WHERE EXISTS (SELECT 1 FROM fact.election_line) GROUP BY y HAVING count(DISTINCT l.state) < 54 ORDER BY 1
   - id: election-results-add-up
     dataset: fec.election_results
+    needs: "fact.election_line"
     title: Candidates' general-election votes add up to every total the FEC prints for a district, or for a state's presidential vote (Texas 2020 differs by 460 as published)
     sql: |
       WITH contest AS (
@@ -310,6 +356,7 @@ checks:
       FROM contest WHERE published IS NOT NULL AND candidates IS DISTINCT FROM published AND (year, state, office) <> (2020, 'TX', 'P') ORDER BY 1
   - id: county-income-adds-up
     dataset: irs.soi_county
+    needs: "fact.county_income"
     title: Returns and income of a state's counties add up to the state's own line within 0.1 percent, except in the 14 states and years listed here, where the published files differ
     sql: |
       SELECT year || ' ' || state_fips AS item, 'counties ' || sum(a00100) FILTER (WHERE county_fips <> '000') || ', state ' || max(a00100) FILTER (WHERE county_fips = '000') AS detail
@@ -320,6 +367,7 @@ checks:
           OR abs(sum(n1) FILTER (WHERE county_fips <> '000') / max(n1) FILTER (WHERE county_fips = '000') - 1) > 0.001 ORDER BY 1
   - id: finance-history-adds-up
     dataset: census.government_finance
+    needs: "fact.finance_history"
     title: In the 1967-2012 archive, the totals of every government equal their parts (before 1977 to within rounding), and each year has the governments its guide counts
     slow: true
     sql: |
@@ -335,6 +383,7 @@ checks:
       UNION ALL SELECT 'all years', count(*) || ' governments, the guide counts 1702111' FROM fact.finance_history HAVING count(*) NOT IN (0, 1702111)
   - id: school-finances-match-published-totals
     dataset: census.school_finances
+    needs: "fact.school_finance"
     title: Federal and state revenue of all school systems add up to the national totals in table 1 of Census's yearly report, 2002-2024 (2007, 2019 and 2021 to the totals of Census's own files)
     # Census's data files of three years differ from its report in a few states, by 0.1% or less of a national total: 2007 mostly Illinois;
     # 2019 Montana and South Carolina; 2021 Mississippi, Kansas, Colorado and Indiana. Report: 2007 46433892 and 264801609, 2019 57878962 and
@@ -351,6 +400,7 @@ checks:
       HAVING (sum(s.tfedrev), sum(s.tstrev)) IS DISTINCT FROM (p.federal, p.state) ORDER BY 1
   - id: migration-both-ways
     dataset: irs.migration
+    needs: "fact.county_migration"
     title: A move between two counties that both the IRS inflow file and its outflow file print has the same figures in both (2015 differs in 95 of 36,000 pairs as published)
     slow: true
     sql: |
@@ -361,6 +411,7 @@ checks:
       GROUP BY i.year HAVING count(*) FILTER (WHERE (i.returns, i.people) IS DISTINCT FROM (o.returns, o.people) OR abs(i.income_thousands - o.income_thousands) > 1) > CASE i.year WHEN 2015 THEN 95 ELSE 0 END ORDER BY 1
   - id: unemployment-covers-every-county
     dataset: bls.laus
+    needs: "fact.local_unemployment"
     title: Every state and every county of the newest Census release is loaded for all of its years, or BLS says it publishes none
     sql: |
       WITH census AS (
@@ -380,6 +431,7 @@ checks:
       ORDER BY 1
   - id: unemployment-adds-up
     dataset: bls.laus
+    needs: "fact.local_unemployment"
     title: Employed and unemployed make the labor force, the printed rate follows from them, and the counties of a state add up to it
     sql: |
       WITH months AS (
@@ -398,6 +450,7 @@ checks:
       GROUP BY s.name ORDER BY 1
   - id: jobs-and-wages-add-up
     dataset: bls.qcew
+    needs: "fact.jobs_and_wages_year"
     title: Jobs and wages of the 50 states and DC add up to the published national line in every year since 1990, and every loaded row is still there
     slow: true
     sql: |
@@ -415,6 +468,7 @@ checks:
         OR h.state_wages IS DISTINCT FROM h.nation_wages OR abs(h.state_jobs - h.nation_jobs) > 26 OR h.nation_jobs IS NULL) ORDER BY 1
   - id: voting-survey-turnout
     dataset: census.cps_voting
+    needs: "fact.cps_voting_person"
     title: Weighted adult citizens, registered people and voters equal the Census Bureau's published totals (P20 table 1, in thousands)
     slow: true
     sql: |
@@ -429,6 +483,7 @@ checks:
       FROM published p LEFT JOIN own o USING (year) WHERE EXISTS (SELECT 1 FROM own) AND (o.citizens, o.registered, o.voted) IS DISTINCT FROM (p.citizens, p.registered, p.voted) ORDER BY 1
   - id: population-ages-add-up
     dataset: census.population_estimates
+    needs: "fact.county_population_age_sex"
     title: The age groups, and the single ages, of every county and date add up to its published total population
     slow: true
     sql: |
@@ -441,6 +496,7 @@ checks:
       GROUP BY a.series_end, a.state_fips, a.county_fips, a.estimate_date, a.estimate_kind HAVING sum(a.tot_pop) IS DISTINCT FROM max(t.popestimate) ORDER BY 1
   - id: government-finances-add-up
     dataset: census.government_finance
+    needs: "fact.government_finance_item"
     title: Each state government's own amounts equal the Census Bureau's published total for that state's government
     slow: true
     sql: |
@@ -458,6 +514,7 @@ checks:
       GROUP BY o.year, o.state_fips ORDER BY 1
   - id: awards-match-publisher
     dataset: usaspending.awards
+    needs: "fact.federal_award_year"
     title: Yearly award totals (for loans, their cost to the government) are within 1 percent of USAspending's own (read 2026-12-22 and 2026-12-24, billions of dollars; its search has no 2007)
     slow: true
     sql: |
@@ -469,6 +526,7 @@ checks:
       FROM published p JOIN held h USING (year, family) WHERE abs(h.billions / p.billions - 1) > 0.01 ORDER BY 1
   - id: housing-survey-complete
     dataset: census.acs_housing_archive
+    needs: "fact.ahs_file"
     title: The American Housing Survey holds every sample the publisher released, 1973-2023 (its folders were listed 2026-12-23)
     sql: |
       WITH published AS (
@@ -482,6 +540,7 @@ checks:
       ORDER BY 1
   - id: housing-survey-matches-publisher
     dataset: census.acs_housing_archive
+    needs: "fact.ahs_file"
     title: Weighted homes add up to the estimates the publisher computed from the same files (thousands; its workbooks exist for 2017-2023)
     slow: true
     sql: |
@@ -496,6 +555,7 @@ checks:
       FROM published p JOIN held h USING (year) WHERE abs(h.all_homes - p.all_homes) > 0.51 OR abs(h.occupied - p.occupied) > 0.51 ORDER BY 1
   - id: survey-test-counties-complete
     dataset: census.acs_housing_archive
+    needs: "fact.acs_test_county_person"
     title: All 16 test-county files of 1996-1998 are held, and every home has the number of people it states
     sql: |
       WITH published (year, state) AS (VALUES (1996,'12'), (1996,'36'), (1996,'41'), (1997,'12'), (1997,'31'), (1997,'36'), (1997,'39'), (1997,'41'), (1997,'48'), (1998,'12'), (1998,'31'), (1998,'36'), (1998,'39'), (1998,'41'), (1998,'45'), (1998,'48')),
@@ -507,6 +567,7 @@ checks:
       UNION ALL SELECT survey_year || ' state ' || state, 'not in the publisher''s list' FROM homes WHERE (survey_year, state) NOT IN (SELECT year, state FROM published) ORDER BY 1
   - id: area-tables-complete
     dataset: census.acs_5_bulk
+    needs: "fact.acs_area_table"
     title: Every table of a loaded Census area release is held (counted in the publisher's own table lists)
     sql: |
       WITH published (year, span, n) AS (VALUES (2009, 5, 930), (2010, 5, 940), (2011, 5, 942), (2012, 5, 1028), (2013, 5, 1043), (2014, 5, 1045), (2015, 5, 1045), (2016, 5, 1046), (2017, 5, 1127), (2018, 5, 1135), (2019, 5, 1136), (2020, 5, 1140),
@@ -517,6 +578,7 @@ checks:
       FROM held h LEFT JOIN published p USING (year, span) WHERE h.n IS DISTINCT FROM p.n ORDER BY 1
   - id: area-tables-add-up
     dataset: census.acs_5_bulk
+    needs: "fact.acs_area_table"
     title: States, and in the five-year figures counties, tracts and block groups, add up to the nation's published population (Puerto Rico is outside the national figure)
     each: SELECT DISTINCT table_key / 10000 FROM fact.acs_area_table WHERE table_id = 'B01003' ORDER BY 1  # release and span, such as 20225
     sql: |
@@ -530,6 +592,7 @@ checks:
       FROM wanted w LEFT JOIN levels l USING (level) LEFT JOIN nation n ON true WHERE l.people IS DISTINCT FROM n.estimate OR l.people IS NULL ORDER BY 1
   - id: area-places-linked
     dataset: census.acs_5_bulk
+    needs: "fact.acs_area"
     title: Every state, county, county subdivision, tract, block group, place and ZIP area of a loaded release is in core.geography
     sql: |
       WITH levels (sumlevel, geography_type) AS (VALUES ('040', 'state'), ('050', 'county'), ('060', 'county_subdivision'), ('140', 'tract'), ('150', 'block_group'), ('160', 'place'), ('860', 'zcta'))
@@ -539,6 +602,7 @@ checks:
       GROUP BY a.release_year, l.geography_type, a.state ORDER BY 1
   - id: connecticut-linked
     dataset: census.redistricting_relationship
+    needs: "fact.acs_area"
     title: Every Connecticut tract and block group of a survey release since 2022 is linked to the old area it came from
     sql: |
       WITH kinds (sumlevel, geography_type) AS (VALUES ('140', 'tract'), ('150', 'block_group')),
@@ -550,6 +614,7 @@ checks:
       GROUP BY a.release_year, k.geography_type ORDER BY 1
   - id: area-values-match-list
     dataset: census.acs_5_bulk
+    needs: "fact.acs_area_table"
     title: Each loaded Census area table has exactly the places counted when it was proved, each of them in the publisher's place list
     slow: true
     each: SELECT DISTINCT table_key / 50 FROM fact.acs_area_table ORDER BY 1
@@ -564,6 +629,7 @@ checks:
       FROM held h FULL JOIN stated t USING (table_key) WHERE coalesce(h.n, 0) IS DISTINCT FROM t.area_count OR h.listed <> h.n ORDER BY 1
   - id: census-tables-complete
     dataset: census.decennial
+    needs: "fact.decennial_table"
     title: Every table of a loaded census is held (the publisher lists 286 for 2000, 333 for 2010 and 249 for 2020, the same 249 for the districts of the 118th and 119th Congress, and 6 in the redistricting file)
     sql: |
       WITH published (year, product, n) AS (VALUES (2000, 'decennial_sf1', 286), (2010, 'decennial_sf1', 333), (2020, 'decennial_dhc', 249), (2020, 'decennial_cd118', 249), (2020, 'decennial_cd119', 249), (2020, 'decennial_pl', 6)),
@@ -573,6 +639,7 @@ checks:
       ORDER BY 1
   - id: census-new-districts-add-up
     dataset: census.decennial
+    needs: "fact.decennial_table WHERE product LIKE 'decennial_cd%'"
     title: The congressional districts of the 118th and 119th Congress cover all 50 states, DC and Puerto Rico and hold exactly the people and homes of each state in 2020
     sql: |
       WITH state AS (SELECT state, pop100, hu100 FROM fact.decennial_area WHERE census_year = 2020 AND sumlev = '040' AND geocomp = '00'),
@@ -586,6 +653,7 @@ checks:
       ORDER BY 1
   - id: census-voting-districts-add-up
     dataset: census.decennial
+    needs: "fact.decennial_table WHERE product = 'decennial_pl'"
     title: Every voting district of 2020 holds exactly the people and homes of the blocks that name it, and no such district is missing
     slow: true
     sql: |
@@ -601,6 +669,7 @@ checks:
       ORDER BY 1
   - id: census-adds-up
     dataset: census.decennial
+    needs: "fact.decennial_table"
     title: States, counties, tracts, block groups and blocks each add up to the national count of 281,421,906 people in 2000, 308,745,538 in 2010 and 331,449,281 in 2020 (without Puerto Rico)
     slow: true
     each: SELECT DISTINCT census_year FROM fact.decennial_table WHERE table_id IN ('P1', 'P001') ORDER BY 1
@@ -612,6 +681,7 @@ checks:
       UNION ALL SELECT %(each)s::text, count(*) || ' of 6 levels held' FROM levels HAVING count(*) < 6 ORDER BY 1
   - id: census-district-parts-add-up
     dataset: census.decennial
+    needs: "fact.decennial_area"
     title: The parts of the congressional districts of 2000 hold as many people and homes as the same parts of their state (the state files of Census do not)
     sql: |
       WITH parts AS (
@@ -622,6 +692,7 @@ checks:
       WHERE d.sumlev = '500' AND (d.people, d.homes) IS DISTINCT FROM (s.people, s.homes) ORDER BY 1
   - id: census-values-match-list
     dataset: census.decennial
+    needs: "fact.decennial_table"
     title: Each loaded census table has exactly the areas counted when it was proved
     slow: true
     each: SELECT table_key FROM fact.decennial_table ORDER BY 1
@@ -631,6 +702,7 @@ checks:
       WHERE t.table_key = %(each)s AND h.n <> t.area_count
   - id: survey-records-complete
     dataset: census.acs_housing_archive
+    needs: "fact.acs_pums_file"
     title: Census survey records hold every year since 2000, with as many people and homes as the publisher counts (its counts exist for 2017-2024)
     sql: |
       WITH held AS (SELECT survey_year, record_type, sum(record_count) AS n FROM fact.acs_pums_file GROUP BY 1, 2),
@@ -641,6 +713,7 @@ checks:
       ORDER BY 1
   - id: survey-records-match-publisher
     dataset: census.acs_housing_archive
+    needs: "fact.acs_pums_file"
     title: People by sex and age, and homes by ownership, add up to the publisher's own totals for every state (none published for 2000-2002 and 2020)
     slow: true
     each: SELECT DISTINCT survey_year FROM fact.acs_pums_control_total ORDER BY 1

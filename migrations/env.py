@@ -8,7 +8,7 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 from opendiscourse_research.config import settings
-from opendiscourse_research.models import acs_area, catalog, core, decennial_area, executive_business, fec_individual, housing_survey, ingest, local_unemployment, national_statistics, stage, survey_records, test_counties  # noqa: F401 - register metadata
+from opendiscourse_research.models import acs_area, catalog, core, decennial_area, executive_business, fec_individual, housing_survey, ingest, local_unemployment, national_statistics, stage, survey_records, test_counties, treasury  # noqa: F401 - register metadata
 from sqlmodel import SQLModel
 
 config = context.config
@@ -26,7 +26,7 @@ target_metadata = SQLModel.metadata
 def include_name(name: str | None, type_: str, parent_names: dict[str, str]) -> bool:
     """Reflect only schemas explicitly adopted by Alembic."""
     if type_ == "schema":
-        return name in {"catalog", "core", "fact", "ingest", "stage"}
+        return name in {"catalog", "core", "fact", "ingest", "stage", "treasury"}
     return True
 
 

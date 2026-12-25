@@ -431,6 +431,17 @@ datasets:
     verified: true
     connector: ingestion/federal_reserve.py
     notes: Opened 2026-12-25 to take national series from their publisher and not from FRED.
+  - id: treasury.fiscal_data
+    existing: treasury.fiscal_data
+    priority: P1
+    stage: 8
+    native: [nation]
+    rule: direct
+    gate: slice_proven
+    status: loading
+    verified: true
+    connector: ingestion/treasury_tables.py
+    notes: Opened 2026-12-25 to take national series from their publisher and not from FRED.
   - id: census.decennial_pl_dhc
     existing: census.decennial
     priority: P1

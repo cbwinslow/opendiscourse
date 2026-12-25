@@ -72,6 +72,7 @@ steps:
   - {id: unemployment, title: "Unemployment by month for every state, county, city and metro area, 1976-2026 (several days of requests)", group: economy, profile: standard, needs: [core-maps], key: BLS_API_KEY, run: load-unemployment, refresh_days: 1, gb: 1, gaps: true}
   - {id: prices-and-unemployment, title: Consumer prices and national employment since 2000, group: economy, profile: standard, faster_with: BLS_API_KEY, run: bootstrap bls-core, refresh_days: 30, gb: 0.1}
   - {id: economic-series, title: Federal Reserve economic series, group: economy, profile: standard, key: FRED_API_KEY, run: bootstrap fred-core, refresh_days: 7, gb: 0.3}
+  - {id: treasury, title: "The Treasury's own figures: federal debt, receipts, spending, auctions, interest and trust funds", group: economy, profile: standard, run: load-treasury, refresh_days: 1, gb: 8}
   - {id: treasury-rates, title: Treasury interest rates since 2000, group: economy, profile: standard, run: "bootstrap treasury-curve --year {n}", each: {from: this_year, to: 2000}, refresh_days: 7, gb: 0.1}
   - {id: business-by-county, title: "Businesses, jobs and pay by county, 2000-2023", group: economy, profile: standard, needs: [core-maps], run: "load-business-patterns --year {n}", each: {from: 2023, to: 2000}, gb: 38}
   - {id: business-by-district, title: "Businesses, jobs and pay by district, 2018-2023", group: economy, profile: standard, needs: [district-maps, historical-district-maps], run: "load-cbp-districts --year {n}", each: {from: 2023, to: 2018}, gb: 0.1}

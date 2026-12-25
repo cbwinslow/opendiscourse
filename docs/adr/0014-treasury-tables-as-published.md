@@ -1,6 +1,6 @@
 # ADR 0014: One typed table for each table the Treasury publishes, in a schema of its own
 
-Status: accepted 2026-12-25 (made while the operator was away; open to review). Not built yet.
+Status: accepted 2026-12-25 (made while the operator was away; open to review). The loader is written; the full load has not run yet.
 
 ## Problem
 Fiscal Data, the Treasury's open data service, has 56 datasets with 192 tables: 186 with data behind an address, 19.2 million rows. They range from 5 rows to 3.6 million and from 5 columns to 225. The project loads every
@@ -33,11 +33,15 @@ The catalogue `https://api.fiscaldata.treasury.gov/services/dtg/metadata/` descr
   column it does not know.
 - **The calendar columns are left out** where the loader has compared each one with `record_date`; it stops at the first that differs. Tables without `record_date` keep all columns.
 - **JSON is the form to fetch.** Each table and year is one kept file with the count the service gave; a year is replaced when its file changes.
-- **Values as published.** `null` is empty. A column that breaks its declared type is stored as text, or as the date it holds, and the list says so.
+- **Values as published.** `null` is empty. A column that holds words or dates against its declared type is stored as what it holds (`STORED_AS` in the loader).
+- **An asterisk is not an amount.** Four tables of the monthly debt statement print `*` or `(*)`, which their notes explain as less than $500 thousand. The amounts stay numbers, so they can be added up; these are empty,
+  and a column `marks` says which column printed what.
+- **Rows carry no file reference of their own.** `treasury.table_file` names the kept file of each table and year; a reference in each of 19 million rows would repeat it.
 
 ## Left out, and named in the charter
 Six catalogue entries have no data behind an address: four lists of discontinued tax credit bond rates, and the Combined Statement and the Account of Receipts and Expenditures (1793-1890), which are documents.
 
 ## Consequences
 - About 190 more tables, two of them lists. `fact` does not grow.
-- Still to verify on loading: the 51 tables with more than 10,000 rows, and that JSON never carries the apostrophe.
+- Of the 51 tables with more than 10,000 rows, five places in each were sampled on 2026-12-25; five tables broke their stated types and have rules now. The full load still has to prove the rest: it stops a table at a value it cannot explain.
+- A figure the Treasury corrects in an older year without changing the row count is only found with `--everything`.

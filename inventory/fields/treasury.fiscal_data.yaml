@@ -1,0 +1,13 @@
+dataset: treasury.fiscal_data
+audited_on: '2026-12-25'
+origin: https://fiscaldata.treasury.gov/
+capture:
+  whole_record: treasury/fiscal_data/TABLE/YEAR.jsonl.gz under DATA_ROOT
+  notes: Every row is kept as the service sent it, with all columns. The saved catalogue inventory/treasury_tables.json lists all 3,221 columns with the Treasury's titles and meanings; treasury.published_column holds the same list in the database.
+fields:
+- name: Every published column except the six below (2,351 columns in 186 tables)
+  status: typed
+  where: a column of the same name in the table of the same name in the schema treasury
+- name: record_calendar_year, record_calendar_quarter, record_calendar_month, record_calendar_day, record_fiscal_year, record_fiscal_quarter
+  status: whole_record_only
+  reason: They repeat a part of record_date. The loader compares each value with record_date and stops at the first that differs. The federal fiscal year starts in October.
