@@ -23,7 +23,9 @@ Then open **http://127.0.0.1:8080** in your browser.
 
 ### What you can do in the Explorer
 - Press **`/`** anywhere to jump straight to the unified search bar.
-- Filter by **All Records**, **Politicians**, **Organizations**, **Bills**, or **Bill Clauses**.
+- Filter by **All Records**, **Politicians**, **Organizations**, **Bills**, **Bill Clauses**, **National Figures** or **Census Figures**.
+- Open a **National Figure** (GDP, prices, interest rates, the federal budget) for its chart, every value and a CSV file.
+- Open a **Census Figure** to rank states, counties, cities, districts or ZIP areas by it, or type a place to follow it over the years with margins of error.
 - Open any **Politician Dossier** (federal `bioguide:...` or state `openstates:ocd-person/...`) to inspect 1980–2026 campaign finance, separated PAC direct contributions vs. outside spending FOR/AGAINST, optional cold-tier **Individual Donors**, state voting profiles, executive terms, sponsored bills, roll-call votes, committees, and a dated evidence timeline.
 - Open any **Organization Dossier** to inspect IRS Form 990 history, Senate LDA lobbying filings and linked bills (`matched_by_identifier` vs. `ambiguous_congress`), and USAspending federal awards.
 - Open any **Federal or State Bill Dossier** (e.g. `119 hr 1` or `SD HB 1174`) to inspect CRS summaries, extracted `U.S.C.` / `Pub. L.` / `$` appropriation citations, GovInfo XML bill clauses, state governor signings/vetoes/overrides, sponsors, actions, and roll-call votes.

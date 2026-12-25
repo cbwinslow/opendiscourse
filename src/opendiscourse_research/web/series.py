@@ -13,7 +13,7 @@ from typing import Any
 
 from .queries import ReadOnlyConnection, serialize_rows
 
-MAX_VALUES = 20_000
+MAX_VALUES = 100_000  # a daily series since 1900 has about 46,000
 _SPELLED_OUT = {"gdp": "gross domestic product", "gdi": "gross domestic income", "gni": "gross national income", "pce": "personal consumption expenditures"}
 _NO_WORDS = ["\x01"]  # stands in no title, so only the code can match
 

@@ -78,6 +78,77 @@ export interface BriefResponse {
   setup_hint?: string;
 }
 
+export interface SeriesInfo {
+  id: string;
+  title: string;
+  detail: string | null;
+  unit: string | null;
+  frequency: string;
+  first_period: string | null;
+  last_period: string | null;
+  publisher: string;
+}
+
+export interface SourceFile {
+  remote_url: string;
+  checksum_sha256: string | null;
+  downloaded_at: string | null;
+}
+
+export interface SeriesValues {
+  series: SeriesInfo;
+  values: Array<{ period: string; amount: number | null; status: string | null }>;
+  more: boolean;
+  files: SourceFile[];
+}
+
+export interface CensusFigure {
+  id: string;
+  label: string;
+  table: string;
+  universe: string | null;
+}
+
+export interface CensusFigureFound extends CensusFigure {
+  lines_in_table: number;
+  releases: { five_year: number[]; one_year: number[] };
+}
+
+export interface CensusPlace {
+  geo_id: string;
+  name: string | null;
+  kind: string;
+}
+
+export interface CensusReading {
+  estimate: number | null;
+  margin: number | null;
+  note: string | null;
+}
+
+export type CensusYear = CensusReading & { year: number; other_label: string | null };
+
+export interface CensusHistory {
+  figure: CensusFigure;
+  place: { geo_id: string; name: string | null };
+  note: string | null;
+  five_year: CensusYear[];
+  one_year: CensusYear[];
+  files: SourceFile[];
+}
+
+export interface CensusComparison {
+  figure: CensusFigure;
+  year: number;
+  years_covered: number;
+  kind: string;
+  places: Array<CensusReading & { geo_id: string; name: string | null }>;
+  places_with_a_figure: number;
+  places_without_a_figure: number;
+  more: boolean;
+  files: SourceFile[];
+}
+
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
   if (!res.ok) {
@@ -113,6 +184,21 @@ export const apiClient = {
     fetchJson<any>(
       `/api/state-bills/${encodeURIComponent(jurisdiction)}/${encodeURIComponent(session)}/${encodeURIComponent(billType)}/${encodeURIComponent(billNumber)}`
     ),
+  findSeries: (q: string, limit = 25) =>
+    fetchJson<{ query: string; series: SeriesInfo[] }>(`/api/series/search?q=${encodeURIComponent(q)}&limit=${limit}`),
+  getSeries: (id: string) => fetchJson<SeriesValues>(`/api/series/${encodeURIComponent(id)}?limit=100000`),
+  findCensusFigures: (q: string, limit = 25) =>
+    fetchJson<{ query: string; figures: CensusFigureFound[]; more: boolean }>(
+      `/api/census/figures?q=${encodeURIComponent(q)}&limit=${limit}`
+    ),
+  findCensusPlaces: (q: string, limit = 12) =>
+    fetchJson<{ places: CensusPlace[]; more: boolean }>(`/api/census/places?q=${encodeURIComponent(q)}&limit=${limit}`),
+  getCensusHistory: (figure: string, geoId: string) =>
+    fetchJson<CensusHistory>(`/api/census/${encodeURIComponent(figure)}/place/${encodeURIComponent(geoId)}`),
+  compareCensusPlaces: (figure: string, level: string, window: number, lowestFirst: boolean, limit = 100) =>
+    fetchJson<CensusComparison>(
+      `/api/census/${encodeURIComponent(figure)}/level/${encodeURIComponent(level)}?window=${window}&lowest_first=${lowestFirst}&limit=${limit}`
+    ),
   generateBrief: (payload: Record<string, unknown>) =>
     fetchJson<BriefResponse>("/api/brief", {
       method: "POST",
@@ -139,4 +225,26 @@ export function fmtNum(value: number | null | undefined): string {
 export function fmtDate(value: string | null | undefined): string {
   if (!value) return "—";
   return value.slice(0, 10);
+}
+
+/** A figure as published, without rounding away its decimals. */
+export function fmtExact(value: number | null | undefined): string {
+  if (value === null || value === undefined || Number.isNaN(value)) return "—";
+  return value.toLocaleString(undefined, { maximumFractionDigits: 6 });
+}
+
+/** Save rows as a CSV file, made in the browser. */
+export function saveCsv(name: string, rows: Array<Record<string, unknown>>): void {
+  if (!rows.length) return;
+  const cell = (value: unknown) => {
+    const text = value === null || value === undefined ? "" : String(value);
+    return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  };
+  const columns = Object.keys(rows[0]);
+  const text = [columns.join(","), ...rows.map((row) => columns.map((c) => cell(row[c])).join(","))].join("\n");
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([text + "\n"], { type: "text/csv" }));
+  link.download = `${name.replace(/[^\w.-]+/g, "_")}.csv`;
+  link.click();
+  URL.revokeObjectURL(link.href);
 }
