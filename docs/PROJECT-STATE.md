@@ -1116,6 +1116,14 @@ ledger-backed staging pass was started. Do not start another copy; inspect its
 unit status, journal, and `research-db source-status census.acs_housing_archive`
 instead.
 
+## 2026-12-25: the server stopped at 09:20 UTC; waiting loads now survive a restart
+
+- The server stopped without a shutdown and was back at 09:26. The live database recovered by itself in seconds and nothing was being written. The cause is unknown: no kernel
+  message, no hardware log entry, load 7 and 80 GB of memory available ten minutes earlier. The stop of 2026-12-24 was a hardware watchdog reset after memory pressure.
+- Lost: the restore test after five and a half hours, with no result. It runs with crash protection off, so its copy cannot be continued. It repeats on the next backup.
+  Until it passes, `stage.acs_pums_record` and `fact.acs_bulk_estimate` stay. Also lost: the trial load of the 2008 one-year areas (its comparison with the files had passed).
+- The loads that were waiting had stored nothing and wait again, now in lists run by `od-queue@disk`, `@web` and `@bls` (`docs/NIGHT-WORK.md`). One disk-heavy step runs at a time.
+
 ## Reliable ACS/AHS source recovery (2026-09-28)
 
 The housing-archive connector now retries a temporary Census ZIP failure before

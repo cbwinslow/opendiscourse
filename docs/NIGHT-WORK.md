@@ -8,18 +8,17 @@ official government files (anything else is written up as a question); every loa
 
 ## Running by themselves (2026-12-25)
 
-They wait for each other, for the nightly backup and for calm disks. They do not start again by themselves after a server restart.
+Since the server stopped at 09:20 UTC on 2026-12-25, the waiting loads run from lists that survive a restart. Each list runs one step at a time.
+A step that finished or failed is not repeated, an interrupted one is, and one that was cut off three times is set aside.
 
-| Unit | Doing | Log in `meta/` |
+| Unit | List and progress in `meta/queue/` | Doing |
 |---|---|---|
-| `od-donations` | Donation cycles, now 2016 back to 1982 | `donations.log` |
-| `od-precheck-2010`, `od-precheck-2000` | Area lists of every state and sample files, storing nothing | `precheck-YEAR.log` |
-| `od-restore-drill` | Restore test of tonight's dump; everything below and above waits for it. If it passes, task 10 | `restore-drill.log` |
-| `od-openstates-restore` | Restores the December state copy beside the active one; does not switch | `openstates-restore.log` |
-| `od-census-2020`, `-2010`, `-2000` | The complete censuses, one after the other | `census-YEAR.log` |
-| `od-area-releases` | Area releases 2024, 2023, 2021, after the censuses | `area-releases.log` |
-| `od-night-loads` | Nominations by Congress, then the rest of the list | `night-loads.log` |
-| `od-billtext-backfill` | Older bill text and bills | `journalctl --user -u od-billtext-backfill` |
+| `od-queue@disk` | `disk.list`, `disk.log` | Byte check of the copied Census files and their removal, national accounts, Federal Reserve, one-year Census areas 2009-2024, Treasury trial, state legislature copy, survey file check, censuses 2020, 2010, 2000, five-year areas, donations. The restore test goes first once a backup newer than 2026-12-25 12:00 UTC exists and 400 GB is free |
+| `od-queue@web` | `web.list`, `web.log` | Nominations by Congress, then older bills and bill text |
+| `od-queue@bls` | `bls.list`, `bls.log` | Unemployment, a day's requests at a time |
+
+Each step writes `meta/STEP.log`. Steps wait while less space is free than their list line asks for.
+**Blocked:** the void restore test left about 227 GB (container `od-restore-drill-2471163`, folder `raw/runtime/drill`). Removing it needs the operator's yes.
 
 ## Tasks
 
