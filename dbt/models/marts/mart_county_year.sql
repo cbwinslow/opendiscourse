@@ -1,7 +1,8 @@
 -- One row per county and year since 1969 with the main national figures side by side: income, population, poverty, health insurance, homes, jobs,
--- tax returns and moves. An empty figure means the source has none for that county and year; it is never a zero. Codes are the ones the sources
+-- unemployment, tax returns and moves. An empty figure means the source has none for that county and year; it is never a zero. Codes are the ones the sources
 -- printed that year, so Connecticut appears as counties and, in newer releases, as planning regions. BEA joins some Virginia counties with their
--- independent cities under codes of its own (51901 and up). Dollars are not adjusted for inflation.
+-- independent cities under codes of its own (51901 and up). Unemployment is the yearly average on today's areas: Connecticut's old counties have none.
+-- Dollars are not adjusted for inflation.
 with bea as not materialized (
     select geo_fips, geo_name, line_code, first_year, "values"
     from {{ source('fact', 'regional_economy') }}
@@ -46,7 +47,8 @@ select
     b.one_unit_homes + b.two_units_homes + b.three_four_units_homes + b.five_plus_units_homes as homes_permitted,
     v.hpi as house_price_index, v.change_pct as house_price_change_pct,
     i.n1 as tax_returns, i.a00100 as adjusted_gross_income_thousands,
-    m.people_in, m.people_out, m.people_in - m.people_out as people_net
+    m.people_in, m.people_out, m.people_in - m.people_out as people_net,
+    u.labor_force, u.unemployed, u.unemployment_rate
 from places c
 left join population p using (state_fips, county_fips, year)
 left join bea b1 on b1.geo_fips = c.geoid and b1.line_code = 1
@@ -62,6 +64,9 @@ left join {{ source('fact', 'building_permit') }} b
     on b.level = 'county' and b.year = c.year and b.state_fips = c.state_fips and b.county_fips = c.county_fips
 left join {{ source('fact', 'house_price_year') }} v on v.level = 'county' and v.area_code = c.geoid and v.year = c.year
 left join {{ source('fact', 'county_income') }} i on i.state_fips = c.state_fips and i.county_fips = c.county_fips and i.year = c.year and i.agi_class = 0
+-- BLS writes a county as CN, its code and zeros up to 15 characters; month 13 is the average of the year
+left join {{ source('fact', 'local_unemployment') }} u
+    on u.area_code = 'CN' || c.geoid || '00000000' and not u.seasonally_adjusted and u.year = c.year and u.month = 13
 left join lateral (
     -- the row for all movers is 96 000 since 1996 and 00 001 before
     select sum(people) filter (where direction = 'in') as people_in, sum(people) filter (where direction = 'out') as people_out

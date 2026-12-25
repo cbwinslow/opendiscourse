@@ -8,7 +8,7 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 from opendiscourse_research.config import settings
-from opendiscourse_research.models import acs_area, catalog, core, decennial_area, executive_business, fec_individual, housing_survey, ingest, national_statistics, stage, survey_records, test_counties  # noqa: F401 - register metadata
+from opendiscourse_research.models import acs_area, catalog, core, decennial_area, executive_business, fec_individual, housing_survey, ingest, local_unemployment, national_statistics, stage, survey_records, test_counties  # noqa: F401 - register metadata
 from sqlmodel import SQLModel
 
 config = context.config

@@ -3,6 +3,13 @@
 **Dagster chosen, first stage built (2026-12-25).** ADR 0013: Dagster (free, self-hosted) becomes the scheduler, OpenTelemetry goes under `spans.py`, dbt stays, `dlt` only for new paged feeds.
 Stage 1 (`orchestration.py`, `docs/orchestration.md`) shows the 79 steps of `inventory/build.yaml` and copies finished commands from `ingest.command_run`. It cannot start a load. Next is stage 2: alerts that arrive.
 
+**One backup copy here, one on Drive (2026-12-25).** The operator ended the second dump copy on the system disk. [Storage and backup](storage-and-backup-plan.md) is rewritten to match how it works now; the
+September plan is archived.
+
+**Unemployment for every state, county, city and metro area (2026-12-25).** `load-unemployment` (migration `c8e3a5f1d704`, `ingestion/local_unemployment.py`) reads the Local Area Unemployment Statistics from
+BLS's data service: states from 1976, the others from 1990. The site's list of areas refuses programs, so it asks about every area of `core.geography` and records which ones BLS does not publish. A key
+allows 500 requests a day; the load stops there with exit code 2 and goes on the next day. Checks: `unemployment-covers-every-county`, `unemployment-adds-up`. Not on the live database yet.
+
 **Connecticut's old and new areas are linked (2026-12-25).** `load-district-crosswalk` now also loads `connecticut_regions.py`: 19 county, 886 tract and 2,719 block group links, 2020 to 2022, from the
 Census file `acs22_cousub22_blkgrp20_st09.txt`. Check: `connecticut-linked`. Not on the live database yet: run the command once after the merge.
 

@@ -340,6 +340,43 @@ checks:
            AND o.other_state_fips = i.state_fips AND o.other_county_fips = i.county_fips AND o.part = i.part
       WHERE i.direction = 'in' AND i.other_state_fips BETWEEN '01' AND '56' AND NOT i.withheld AND NOT o.withheld
       GROUP BY i.year HAVING count(*) FILTER (WHERE (i.returns, i.people) IS DISTINCT FROM (o.returns, o.people) OR abs(i.income_thousands - o.income_thousands) > 1) > CASE i.year WHEN 2015 THEN 95 ELSE 0 END ORDER BY 1
+  - id: unemployment-covers-every-county
+    dataset: bls.laus
+    title: Every state and every county of the newest Census release is loaded for all of its years, or BLS says it publishes none
+    sql: |
+      WITH census AS (
+        SELECT DISTINCT split_part(geo_id, 'US', 2) AS geoid FROM fact.acs_area
+        WHERE sumlevel IN ('040', '050') AND component = '00' AND release_year = (SELECT max(release_year) FROM fact.acs_area)),
+      due AS (
+        SELECT a.area_code, a.name, y AS first_year FROM fact.local_unemployment_area a
+        CROSS JOIN LATERAL generate_series(CASE a.kind WHEN 'county' THEN 1990 ELSE 1976 END, extract(year FROM now())::integer, 20) y
+        WHERE a.kind IN ('state', 'county') AND a.published)
+      SELECT c.geoid AS item, CASE WHEN a.area_code IS NULL THEN 'BLS was not asked about it' ELSE 'the Census Bureau lists it, BLS does not publish it' END AS detail
+      FROM census c LEFT JOIN fact.local_unemployment_area a ON a.geoid = c.geoid AND a.kind IN ('state', 'county')
+      WHERE a.published IS NOT TRUE AND EXISTS (SELECT 1 FROM fact.local_unemployment_area WHERE kind = 'county')
+        AND c.geoid <> '15005'  -- Kalawao, Hawaii (about 80 people): BLS has no series for it
+      UNION ALL
+      SELECT d.name, 'years from ' || d.first_year || ' are not loaded' FROM due d
+      WHERE NOT EXISTS (SELECT 1 FROM fact.local_unemployment_window w WHERE w.area_code = d.area_code AND w.first_year = d.first_year AND NOT w.seasonally_adjusted)
+      ORDER BY 1
+  - id: unemployment-adds-up
+    dataset: bls.laus
+    title: Employed and unemployed make the labor force, the printed rate follows from them, and the counties of a state add up to it
+    sql: |
+      WITH months AS (
+        SELECT a.kind, left(a.geoid, 2) AS state, a.name, u.* FROM fact.local_unemployment u JOIN fact.local_unemployment_area a USING (area_code)
+        WHERE NOT u.seasonally_adjusted AND a.kind IN ('state', 'county')),
+      counties AS (
+        SELECT state, year, month, sum(labor_force) AS labor_force, sum(unemployed) AS unemployed, count(*) AS n, max(count(*)) OVER (PARTITION BY state) AS most
+        FROM months WHERE kind = 'county' GROUP BY state, year, month HAVING count(*) = count(unemployed))
+      SELECT kind || ' ' || name AS item, count(*) || ' months, such as ' || min(year * 100 + month) || ': the parts do not make the labor force or the rate' AS detail
+      FROM months WHERE labor_force <> employed + unemployed OR abs(100.0 * unemployed / nullif(labor_force, 0) - unemployment_rate) > 0.0501 GROUP BY kind, name
+      UNION ALL
+      SELECT s.name, count(*) || ' months, such as ' || min(s.year * 100 + s.month) || ': the counties differ from the state by more than 0.1 percent of the labor force'
+      FROM counties c JOIN months s ON s.kind = 'state' AND s.state = c.state AND s.year = c.year AND s.month = c.month
+      WHERE c.n > 0.95 * c.most  -- the newest month is out for a few large counties first
+        AND greatest(abs(c.labor_force - s.labor_force), abs(c.unemployed - s.unemployed)) > 0.001 * s.labor_force
+      GROUP BY s.name ORDER BY 1
   - id: jobs-and-wages-add-up
     dataset: bls.qcew
     title: Jobs and wages of the 50 states and DC add up to the published national line in every year since 1990, and every loaded row is still there

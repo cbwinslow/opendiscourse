@@ -21,7 +21,32 @@ Addresses were asked for their headers on 2026-12-25; no file was opened yet.
 | Energy Information Administration, Department of Labor | bulk files | 403 to our request | Oil, gas and fuel prices; weekly jobless claims. Look for an official interface; do not work around the refusal |
 
 **The Federal Reserve's packages are being retired** (read 2026-12-25 in the header of `H15_data.xml`): the preformatted packages end on 2027-03-31 and the Data Download Program on 2027-07-01. The notice points to
-the "data release pages" for complete releases. Before building step 2, find those files and check that they hold the same series and history; load the packages now only as a one-time full history if they do not.
+the "data release pages" for complete releases. Those files exist: read
+2026-12-25, 14 of the 18 releases have a complete package at `https://www.federalreserve.gov/releases/RELEASE/data/FRB_CODE_xml.zip` (80 MB together; upper and lower case matter, `FRB_g17_xml.zip`). Use these.
+
+| Release | Series entries | Values | Years |
+|---|---|---|---|
+| Z1 financial accounts | 41,667 | 7,794,858 | 1945-2026 |
+| H41 Federal Reserve balance sheet | 1,332 | 1,668,996 | 2002-2026 |
+| CP commercial paper | 202 | 1,454,538 | 1954-2026 |
+| G17 industrial production | 2,681 (2,516 different) | 1,079,796 | 1919-2026 |
+| H8 bank assets and liabilities | 1,411 | 985,279 | 1947-2026 |
+| H15 interest rates | 263 | 926,576 | 1919-2026 |
+| H10 exchange rates | 87 | 349,042 | 1971-2026 |
+| H6 money stock | 169 (137 different) | 217,487 | 1959-2026 |
+| SCOOS dealer financing survey | 2,796 | 140,162 | 2010-2026 |
+| G19 consumer credit | 118 | 78,329 | 1943-2026 |
+| G20 finance companies | 156 | 65,849 | 1943-2026 |
+| SLOOS bank lending survey | 638 | 62,978 | 1966-2026 |
+| CHGDEL charge-offs and delinquencies | 264 | 41,976 | 1985-2026 |
+| PRATES policy rates | 3 | 11,331 | 2008-2026 |
+| Only in the Data Download Program: E2, H3, FOR, DSR | 2,425; 89; 4; 3 | 147,607; 85,226; 706; 261 | E2 to 2017, H3 to 2020, FOR to 2024, DSR to 2026 |
+
+54,308 entries and 15.1 million values in all. What the design must hold:
+- **DSR (household debt service) still gets new figures but has no new package:** load it from the program now and look for its new address before 2027-03-31. E2, H3 and FOR have ended, so one load is enough.
+- **A series printed in two groups of a release has the same values and descriptions in both** (all 32 repeats of H6 and all 165 of G17): store the values once and list the groups.
+- Every value has a status (`A` normal, `ND` no data, `NA` not available, `NC` not calculable). A value that is not `A` prints a filler number (-9999, in H41 -999999) and must become empty, not zero.
+- The attributes that classify a series differ for each release (maturity, holder, sector, and so on): keep them together in one JSON column, with the meaning of each code from `*_struct.xml`.
 Reuse: https://www.federalreserve.gov/disclaimer.htm says information on the Board's site is in the public domain unless otherwise indicated, and asks to be cited. H15 holds 263 series; its files are SDMX XML with a status for each value.
 
 No official source, so not replaced: S&P 500, Dow Jones, NASDAQ, VIX, ICE bond spread, Michigan sentiment, Freddie Mac mortgage rate.

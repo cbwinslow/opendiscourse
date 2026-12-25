@@ -1,137 +1,56 @@
-# Storage and backup plan (decided and implemented, 2026-09-19)
+# Storage and backup
 
-Status: **the operator decided; the backup is built, scheduled and proven** (see "What is in place").
-Facts marked (measured) were read from the live server on 2026-09-19. Items marked (not verified) are
-inferences. Server layout and sizes come from `docs/archive/data-inventory-2026-09-19.md` and
-`docs/archive/performance-audit-2026-09-19.md`.
+What is backed up, where the copies are, and how to get the data back. Sizes measured 2026-12-25. The reasons of the first plan are in
+[the archived version](archive/storage-and-backup-plan-2026-09-19.md).
 
-## Decisions (operator, 2026-09-19)
+## The three layers
 
-1. **One backup copy only**, because the database will keep growing. The database is rebuilt from the
-   downloaded raw files rather than backed up in full: keep the schema plus the small hard-to-rebuild data.
-   An off-machine copy (for example Google Drive through `rclone`) is welcome but optional and needs the
-   operator to sign in once (`rclone config`); not done.
-2. **No point-in-time recovery.** "Rebuild `fact` and `stage` from raw" is acceptable.
-3. **Fix the backup job**, keeping one copy and keeping the root disk in mind. Done, see below.
-4. **Rebuildable duplicates in `stage` may be dropped** once the backup is proven (done: the drill passed)
-   **and** there are scripts that make re-downloading and re-ingesting easy. The second condition is not met
-   yet (see "Still to do"), so nothing has been dropped.
+| Layer | What it holds | If it is lost |
+|---|---|---|
+| Kept files, `DATA_ROOT` | every file as its publisher sent it, with a checksum in `ingest.artifact` | download again; publishers do revise and remove files, so a copy elsewhere is worth having |
+| The nightly dump | the whole schema, and the rows that are hard to rebuild: people, bills, votes, documents, the file register, the run ledger | restore the newest copy |
+| Rows left out of the dump | large tables a loader rebuilds from the kept files | restore the dump, then `research-db build` |
 
-## Second copy (operator, 2026-11-27)
+`EXCLUDE_DATA` in [`backup_opendiscourse.sh`](../scripts/ops/backup_opendiscourse.sh) is the only list of the rows left out. For the tables of the Census area releases, the censuses and the donations it leaves
+out the list of loaded parts as well, so that a restored database knows they are missing. **A table may join that list only when its loader notices missing rows after a restore.**
 
-The operator chose to keep backups on this server. The database, raw files and the main backup share
-the RAID array `md0`, so the nightly script also keeps one mirror of the dump (about 2 GB) in
-`OPENDISCOURSE_BACKUP_MIRROR_DIR`, set to a directory on the root disk, which is a separate physical
-disk. The mirror is skipped with an error unless 20 GB stays free there. It protects against losing
-the array, not against losing the machine.
+## Backup
 
-## What is in place
+```bash
+bash scripts/ops/backup_opendiscourse.sh --dry-run
+```
 
-- **`scripts/ops/backup_opendiscourse.sh`**: dumps the whole schema plus the rows of everything hard to rebuild
-  (identities, bills, terms, the artifact registry, the run ledger, small fact tables). It leaves out the rows
-  (not the empty tables) of `stage.*`, `fact.acs_bulk_estimate`, `fact.business_pattern`, `fact.acs_area*` (rebuilt by `research-db load-area-tables`), `fact.decennial_area`, `_table`, `_field` and `_value` (rebuilt by `research-db load-decennial`), `fact.acs_pums_person`, `fact.acs_pums_housing` (rebuilt by `research-db load-survey-records`), `fact.cvap_estimate` (rebuilt by `research-db load-cvap`), `fact.cbp_district_estimate` (rebuilt by `research-db load-cbp-districts`), `fact.irs_soi_district_value` (rebuilt by `research-db load-irs-soi-districts`), `fact.lodes_district_measure` and `fact.lodes_district_flow` (rebuilt by `research-db load-lodes`), `fact.award_district_total` (rebuilt by `research-db load-award-districts`), `fact.acs_table_row*` (packed district facts, rebuilt by
-  `research-db pack-acs-districts`; it points at the boundary rows), `core.geography_boundary` and `core.division_boundary` (which only points at those shapes; added
-  2026-11-27), all rebuilt from raw files by their loaders. After reloading the shapes, `research-db ingest link-divisions`
-  rebuilds the links. Result: **about 0.75 GB instead of 238 GB**, in about
-  2 minutes. It writes to `/mnt/storage/data-lake/backups/opendiscourse/` (a different volume from the
-  workspace, on the same RAID pool, 817 GB free), refuses any target on the root disk, uses the right `pg_dump`
-  version (the default one on this machine is older than the server), and holds **exactly one copy**: the new
-  dump is written beside the old one, checked, then renamed over it, so a failed run keeps the old backup.
-  Files are readable only by their owner.
-- **Nightly at 03:30** from the operator's crontab (log: `~/workspace/data-lake/opendiscourse/meta/backup.log`).
-  The older infra jobs (`validated_backup.sh`) still cover PostgreSQL 16 only and were not touched.
-- **`scripts/ops/restore_drill.sh`**: restores the dump into a throwaway PostGIS container and compares row counts
-  with the manifest. **Passed 2026-09-19** (172,709 bills, 172,703 records, 45,535 memberships, 12,771 people,
-  99,368 identifiers, 2,655 artifacts, 301 runs; migration head matches). It is also the recipe for restoring on a
-  new machine. **Since 2026-11-27 it also fails on any unexpected restore error**, not only on a count
-  mismatch: a run that day passed on counts while the link from `core.division_boundary` to the left-out
-  shapes could not be created. The restored database is about 200 GB: set `DRILL_DIR` to a folder on a big disk.
-  A dump with compressed tables restores with one worker and TimescaleDB's own steps; the script does this by itself, in an image built from
-  `docker/postgres-timescaledb.Dockerfile`.
+- `OPENDISCOURSE_BACKUP_DIR` names the folder. Without it the dump goes to a `backup` folder beside `DATA_ROOT`. The system disk is refused, because it often holds the database's own log.
+- One copy is kept. The new dump is written beside the old one, checked, and only then takes its place, so a failed run costs nothing.
+- `OPENDISCOURSE_BACKUP_MIRROR_DIR` adds a second copy on another disk. It needs the size of the dump plus 20 GB free there while the old copy still exists. Leave it empty if you keep a copy elsewhere.
+- Heavy loads wait while a backup runs: see [the runbook](runbook.md).
 
-## Power cuts and restarts (measured 2026-09-19)
+## Restore, and proof that it works
 
-PostgreSQL 17 is set up to survive a sudden power loss: `fsync`, `synchronous_commit` and `full_page_writes` are
-on, so after a cut it replays its write-ahead log and starts clean. The cluster starts automatically at boot
-(`start.conf` = auto), and systemd mounts local disks before regular services. The RAID 5 array is healthy (5 of 5
-disks, write-intent bitmap on), the filesystems are ext4, and WAL is capped at 16 GB (`max_wal_size`) on a root disk
-with 120 GB free. What remains, in order of value:
+```bash
+DRILL_DIR=/large/disk/folder bash scripts/ops/restore_drill.sh /path/to/opendiscourse.dump
+```
 
-- **A UPS** is the real protection. Without one, a cut during heavy writes can leave a RAID 5 stripe inconsistent
-  (the "write hole"); it only matters if a disk also fails before the next resync, but it is why hardware
-  matters more than settings. (not verified whether a UPS is present)
-- **Optional hardening, needs sudo (not applied):** tell systemd explicitly that PostgreSQL 17 needs the workspace
-  mount (its data is on it), by adding a drop-in `RequiresMountsFor=/home/cbwinslow/workspace` for
-  `postgresql@17-main`. The default ordering already mounts it first, so this is belt and braces.
-- `data_checksums` is off, so silent disk corruption would go unnoticed; turning it on needs the cluster stopped and
-  is a maintenance-window job, not urgent.
-- Keep watching the root disk (77% used); it holds the WAL. A full root disk stops the database (no corruption; free
-  space and it restarts).
+It restores the dump into a throwaway container, compares the row counts with the manifest written beside the dump, and fails on any unexpected error. The restored database needs about 235 GB for a while.
+The same steps restore a new machine. A dump with compressed tables needs TimescaleDB, which the image of the script has.
 
-## What we found (before the fix)
+## This server
 
-1. **The OpenDiscourse database appears to have no working backup.** (measured, from the script and
-   the monitor log; not run by us) The cron job `~/workspace/infra/scripts/validated_backup.sh`
-   (daily, weekly, monthly) calls `pg_dump` and `pg_dumpall` with `-h localhost -U postgres` and no
-   port, so it reaches PostgreSQL 16 on port 5432 (`mlb`, `govdata`), not PostgreSQL 17 on port 5434
-   (`opendiscourse`). It writes to `/srv/backups/postgres/` on the root disk. The monitor
-   (`sys_mon/logs/backup_status.log`) reports `backup_status: stale`, last backup 4.7 GB.
-2. **The root disk is the wrong place for a large backup.** (measured) `/` is 547 GB, 77% used, 120 GB
-   free. `opendiscourse` is 238 GB (schemas: `stage` 111 GB, `fact` 111 GB, `core` 14 GB, `ingest` 13 MB).
-   Even compressed, a full dump is unlikely to fit beside what already lives there.
-3. **Where new data goes is right.** (measured) Raw files land under
-   `~/workspace/data-lake/opendiscourse/raw/` on the six-disk RAID volume (2.9 TB, 2.1 TB free). The
-   database's default tablespace is `odspace`, also on that volume, so every new table lands there too
-   (checked for `bill_source_record`, `bill_summary`, `membership`). Only PostgreSQL 17's control files and
-   its WAL (write-ahead log) sit on `/`.
-4. **RAID is not a backup.** (not verified whether anything copies it elsewhere) A six-disk RAID
-   survives a disk failure. It does not survive an accidental delete, a corrupted table, a bad
-   migration or losing the whole array. `/home/cbwinslow/workspace` and `/mnt/storage` are on the same
-   RAID/LVM pool. *Operator: is there a copy of this pool outside the machine?*
+- **Every night from 00:00 UTC** one job of the operator's `infra` repository backs up all databases one after another. OpenDiscourse's dump of 25 December was finished at 03:46 UTC and is 43 GB (33 GB on the 23rd: the
+  statistics loaded since then are in it).
+- **Copies:** `/mnt/storage/data-lake/backups/opendiscourse/`, and an encrypted one on Google Drive. The operator ended the copy on the system disk on 2026-12-25; it is removed once the Drive copy has been
+  read back and equals the dump.
+- **The dump and the live database share one RAID array.** The Drive copy is what survives the loss of the array or the machine. The kept files are being copied to Drive too.
+- The live database keeps its log and control files on the system disk and its tables on the RAID (`odspace`). A full system disk stops the database.
+- Docker keeps volumes on the system disk. Give test databases a folder elsewhere: `just test-db FOLDER`.
+- `data_checksums` is off, so silent damage on disk would go unnoticed; turning it on needs the server stopped. Whether a UPS is present is not verified.
 
-## What is hard to rebuild and what is not
+## Making it smaller
 
-| Layer | Size | If lost |
-|---|---:|---|
-| Raw files under `raw/` (bill zips, legislators YAML, Census, FEC, OpenStates) | 0.6 GB congress; 121 GB Census; 10 GB OpenStates | re-downloadable from the publisher, but slow (Census 121 GB) and sources revise or remove data |
-| `core` (people, bills, terms, records) and `ingest` (artifact registry, run ledger) | 14 GB | **rebuildable only from raw files that are still present**; the registry is what proves what each file is, so keep it |
-| `fact` (mostly ACS 99 GB) and `stage` (mostly FEC 74 GB, CBP, TIGER) | 222 GB | rebuildable from raw by rerunning the loaders (hours to days); AGENTS.md already allows wiping and reloading derived rows |
-| Legacy lake `/mnt/storage/data-lake/government` | 692 GB | unverified copy; `epstein` (658 GB) is a hold corpus, not ours to move or delete |
+| Step | Gives back | Waits for |
+|---|---|---|
+| Drop `stage.acs_pums_record` | 286 GB in the database | the restore test, the checksums of the original files, and their copy on Drive |
+| Drop `fact.acs_bulk_estimate` | 105 GB in the database | the area releases of 2021, 2023 and 2024, then proof of every value |
+| Leave the federal award tables and the housing survey out of the dump | most of its growth; 120 GB in the database | equal checksums on Drive and a restore test that reloads one year of each ([conditions](north-star.md)) |
 
-## How the tiers were decided
-
-Tier A (small, hard to rebuild: `core`, `ingest`, `catalog`, small `fact` tables) is what the nightly dump holds.
-Tier B (big and rebuildable: `fact` and `stage`) is deliberately not dumped; the raw files and the registry are its
-backup, and reloading is the restore. Tier C (physical backup with WAL archiving for point-in-time recovery) was
-declined by the operator.
-
-## Ways to make the database smaller (measure first; nothing dropped yet)
-
-- `stage` holds copies of data already loaded into `fact`/`core` (about 37 GB across CBP, TIGER and ACS
-  staging, per `PROJECT-STATE.md`). They are rebuildable and duplicate loaded data.
-- `fact.acs_bulk_estimate` carries 63 GB of indexes whose usage counters are empty; check which are used before
-  dropping any.
-- `stage.fec_row` (74 GB, keyed jsonb) has a compact-layout and partitioning decision pending (ADR-0003).
-- A Parquet side cache (ADR-0004: a derived, rebuildable cache, never an authority) may hold the very
-  large sources in a fraction of the space. Benchmark before adopting.
-- Move PostgreSQL 17's WAL and control files off `/` (planned in the inventory note; a database
-  operation with its own runbook).
-
-## Rules going forward
-
-- Every source estimated over 50 GB names its target volume and its backup tier in its spec (ADR-0004).
-- Raw files always go to `DATA_ROOT` on the RAID volume; never to `/`.
-- Before a large backfill, check free space (`storage_preview` does this for downloads) and the
-  backup status (`docs/runbook.md`).
-- Do not delete `stage` copies, indexes or old artifact versions to save space without the
-  operator's approval and a measured reason; retained artifact files are never deleted.
-
-## Still to do
-
-1. **A rebuild kit**, which is the condition for dropping the `stage` duplicates: one documented command sequence
-   that downloads and ingests every loaded source on a fresh machine (`research-db sync-billstatus`,
-   `load-legislators`, the Census `*-bulk-*` commands, and so on), tested from an empty `DATA_ROOT`. A project skill
-   (`opendiscourse-rebuild`) can then point agents at it. Until this exists and works, `stage` stays.
-2. Optional off-machine copy of the 0.75 GB dump (Google Drive via `rclone`; needs the operator to sign in once).
-3. Optional: the systemd mount drop-in above; a UPS if none is present.
-4. Re-measure the dump size each month; if it passes about 5 GB, revisit the exclusion list.
+Kept files are evidence and are not deleted to save space. A second copy of the same bytes may go after a byte-for-byte proof and the operator's yes.

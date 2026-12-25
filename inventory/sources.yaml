@@ -245,12 +245,13 @@ providers:
     datasets:
       - id: bls.laus
         title: Local Area Unemployment Statistics
-        access: API plus series metadata downloads
+        access: API with a free key, 500 requests a day
         client: httpx
-        grain: BLS series × period
-        identifiers: [series_id, period]
+        grain: area × month, for states, counties, metro areas, cities and New England towns
+        identifiers: [area_code, geoid, year, month]
         cadence: monthly
         priority: 1
+        notes: Loaded by `research-db load-unemployment` into fact.local_unemployment; five national series come from `bootstrap bls-core` into fact.measurement.
       - id: bls.qcew
         title: Quarterly Census of Employment and Wages
         access: one national CSV archive per year

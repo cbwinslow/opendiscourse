@@ -1,0 +1,19 @@
+source_id: bls.laus
+status: loading
+coverage:
+  vintages: ["every month and yearly average, states and groups of states 1976-now, counties, metro areas, cities and New England towns 1990-now"]
+  publisher_limits: >-
+    BLS's website and its list of areas refuse programs, so the loader asks the data service about every area of the Census place list and records each
+    answer. Areas that are not on that list are not asked about: combined metro areas (CA), metropolitan divisions (DV) and small labor market areas.
+    Territories other than Puerto Rico have no series, and neither has Kalawao County, Hawaii. Asked 2026-12-25: 3,225 counties and equivalents are published. Whether further kinds of areas exist is unverified.
+grain: area, seasonal adjustment, year and month (13 is the yearly average)
+keys: {person: none, organisation: none, geography: "Census code of the state, county, metro area, place or New England town (fact.local_unemployment_area.geoid)", time: month, legislation: none}
+entities: [geography]
+size_estimate_gb: 1
+licence_terms: "U.S. government work; terms page not read for this charter (unverified, the site refuses programs)"
+storage_tier: hot
+ingest: {connector: "local_unemployment.LocalUnemploymentConnector (research-db load-unemployment)", endpoint: "https://api.bls.gov/publicAPI/v2/timeseries/data/", resume: "each request is one transaction; a run goes on where the last one stopped", retry: "five attempts with growing waits; at the daily limit it stops with exit code 2"}
+refresh: {cadence: monthly, freshness_check: "the current years are read again after 25 days, older years after 330 days, when BLS has revised them"}
+verification: ["every county of the Census list is loaded or recorded as not published", "counties add up to their state in every month", "employed and unemployed add up to the labor force, and the printed rate follows from them", "every stored row is compared with the answer before it is kept"]
+reporting_uses: [unemployment in a district's counties over time, a place against its state, change under a law or an administration]
+risks: ["BLS recodes the whole history to today's areas: Connecticut's regions have figures from 1990 and its old counties have none", "the newest months are preliminary (note P)", "county figures are model estimates, not counts"]
