@@ -120,6 +120,11 @@ def test_the_table_list_is_cut_the_way_the_files_are() -> None:
             sq.table_list(LIST.replace(old, new, 1).encode(), ABSENT)
 
 
+def test_the_list_of_2011_has_other_headings() -> None:
+    other = LIST.replace("File ID,Table ID,Sequence Number,Line Number,Start Position", "fileid,Table ID,seq,Line Number Decimal M Lines,position")
+    assert other != LIST and sq.table_list(other.encode(), ABSENT) == sq.table_list(LIST.encode(), ABSENT)
+
+
 def test_which_reader_takes_which_release() -> None:
     assert type(aa.connector_for(2019, 1)) is sq.SequenceTablesConnector and type(aa.connector_for(2021, 1)) is aa.AreaTablesConnector
     assert type(aa.connector_for(2022)) is aa.AreaTablesConnector

@@ -56,6 +56,10 @@ PLACE_LAYOUT = tuple((name, int(width)) for name, _, width in (item.partition(":
 _RENAMED = {"aitsce": "aits", "aits": "aitsfp"}
 
 
+_LIST_HEADS = (["File ID", "Table ID", "Sequence Number", "Line Number", "Start Position"],
+               ["fileid", "Table ID", "seq", "Line Number Decimal M Lines", "position"])  # 2011
+
+
 @dataclass(frozen=True)
 class Part:
     """Where one table sits in one sequence: the first column after the six identifying ones, and how many follow."""
@@ -109,7 +113,7 @@ def table_list(data: bytes, listed_only: frozenset[tuple[str, int]] = frozenset(
     fresh = False
     written: dict[str, list[list[list[Any]]]] = defaultdict(list)  # description lines of each edition
     rows = csv.reader(io.StringIO(_text(data)))
-    if [cell.strip() for cell in next(rows, [])][:5] != ["File ID", "Table ID", "Sequence Number", "Line Number", "Start Position"]:
+    if [cell.strip() for cell in next(rows, [])][:5] not in _LIST_HEADS:
         raise DamagedFileError("the table list has other columns than expected")
     for number, row in enumerate(rows, 2):
         cells = [cell.strip() for cell in row]
