@@ -67,8 +67,11 @@ Supersedes the story-by-story habit. Plan: `docs/MASTER-PLAN.md`; decision: `doc
 - **One database.** PostgreSQL holds everything (operator, 2026-12-23); no Parquet tier, ClickHouse or DuckDB store. DuckDB may be
   used inside a loader. Do not add new JSON-per-row stage tables for tabular files: use typed columns. Large yearly tables will use
   TimescaleDB compression as designed in `docs/superpowers/specs/2026-12-23-postgres-only-storage-design.md`.
-  Never delete retained evidence to save space.
   This includes FEC individual donations: they load into a typed PostgreSQL table, not a Parquet folder.
+  Never delete retained evidence to save space. One exception, once built (operator, 2026-12-25; ADR 0015): a user may set
+  `RAW_FILES=release` to drop a dataset release's files after its load is proven complete. The default is `keep`; an AI session never switches it on.
+- **No cloud provider in the workflow** (operator, 2026-12-25). Archives and backups go to a folder the user chooses; nothing in this repo may need Google Drive or
+  any other account.
 - **Weigh decisions.** Any hard-to-undo design choice gets written options with pros, cons and downstream effects (ADR).
 - **Everything flows through the command center** (Master Plan section 7): commands, spans, errors, durations, anomalies.
 - **A stranger can rebuild it.** Each source ships its connector, charter, tests and a `bootstrap` profile entry with a size preview.
