@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     # "auto" compresses the largest tables where the server has TimescaleDB; "off" keeps ordinary tables.
     table_compression: Literal["auto", "off"] = "auto"
 
+    # Names of this machine's own backup scripts, comma separated: heavy work waits while one runs (calm.py).
+    backup_scripts: str = ""
+
     @field_validator("data_root", mode="after")
     @classmethod
     def _anchor_data_root(cls, value: str, info: ValidationInfo) -> str:

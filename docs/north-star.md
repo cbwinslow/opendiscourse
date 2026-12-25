@@ -55,6 +55,7 @@ Measured 2026-12-25 on the live database (895 GB).
 | Compression | Three tables: 241 GB became 41 GB |
 | Each file kept once | About 119 GB of loose Census tables repeat files inside kept ZIPs, by name and size; the byte comparison is queued |
 | Links | People, bills, votes and places are linked. The new area tables are not yet used by reports, and `core.geography` gets the areas it lacks when the new loader has run on the live database |
+| Rebuildable rows stay out of the backup | Not yet: about 110 GB of federal award tables and the housing survey (before compression of the dump) are in it. Leave them out once their original files are on Drive and a loader is known to notice that rows are missing after a restore |
 | Loads never overload the machine | `research-db build` waits before each load while a backup runs or the disks, memory or swap are overloaded (`calm.py`, `server-calm`). Order and parallel limits are left to the scheduler; until then `meta/quiet.sh` lets two jobs run at a time on this server |
 
 ## Next, in this order

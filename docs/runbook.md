@@ -76,5 +76,6 @@ until the source passes that review.
 ## Is the server calm?
 
 `research-db server-calm` says whether heavy work may start now: no backup or restore running, disks, memory and swap not overloaded. It prints each reason and ends with exit code 2 when busy.
-`--wait` holds until it is calm, `--limit-minutes` gives up. `research-db build` asks by itself before each load and goes on after two hours. In Python: `calm.busy()` and `calm.wait()`.
+`--wait` holds until it is calm, `--limit-minutes` gives up. `research-db build` asks by itself before each load: it waits for a backup however long that takes, and goes on after two hours of
+overload without one. Set `BACKUP_SCRIPTS` in `.env` to the names of your own backup scripts, if you have any. In Python: `calm.busy()` and `calm.wait()`.
 It reads Linux's `/proc`; on macOS and Windows it always answers calm.

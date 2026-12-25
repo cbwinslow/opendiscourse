@@ -28,7 +28,7 @@ from .db import connect
 MANIFEST = PROJECT_ROOT / "inventory" / "build.yaml"
 PROFILES = ("core", "standard", "full")
 RESERVE_GB = 20
-CALM_LIMIT_SECONDS = 2 * 3600
+OVERLOAD_LIMIT_SECONDS = 2 * 3600
 Report = Callable[[str], None]
 
 
@@ -189,9 +189,9 @@ def free_gb() -> float:
 
 
 def wait_for_calm(report: Report) -> None:
-    """Let a backup or an overloaded moment pass; after two hours go on, so that a busy machine still gets built."""
-    if not calm.wait(lambda text: report(f"    {text}"), limit_seconds=CALM_LIMIT_SECONDS):
-        report("    still busy after two hours, going on")
+    """Let a backup end, however long it takes, and an overloaded moment pass; after two hours of overload go on, or a busy machine is never built."""
+    if not calm.wait(lambda text: report(f"    {text}"), overload_limit_seconds=OVERLOAD_LIMIT_SECONDS):
+        report("    still overloaded after two hours, going on")
 
 
 def build(
