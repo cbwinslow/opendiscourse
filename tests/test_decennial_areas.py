@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import zipfile
 from collections.abc import Iterator
@@ -26,7 +27,9 @@ from opendiscourse_research.files import DamagedFileError
 from opendiscourse_research.ingestion import decennial_areas as da
 from opendiscourse_research.ingestion.census_files import products
 from opendiscourse_research.ingestion.connector import run_connector
-from opendiscourse_research.models.decennial_area import AREA_COLUMNS_2020 as AREA_COLUMNS
+from opendiscourse_research.models.decennial_area import (
+    AREA_COLUMNS_2020 as AREA_COLUMNS,
+)
 from opendiscourse_research.repositories import compression
 from opendiscourse_research.repositories.legislation import register_artifact
 
@@ -236,6 +239,96 @@ def test_missing_files_and_full_disks_are_refused(database: bool, tmp_path: Path
     monkeypatch.setattr(settings, "free_space_floor_gb", 10**9)
     with pytest.raises(RuntimeError, match="capacity gate"):
         _load()
+
+
+# --- districts of later Congresses ------------------------------------------------------------------------------------
+DISTRICT = [("0000001", "0400000US50", "040", "Vermont", 20, 7), ("0000002", "5001900US5000", "500", "Congressional District (at Large)", 20, 7),
+            ("0000003", "610U900US50ADD", "610", "Doña District", 5, 0)]
+DISTRICT_PARTS = {1: ["7|20|20|9|11", "7|20|20|9|11", "0|5|5|5|0"], 2: ["42.9|41.0", "42.9|41.0", ".|."]}
+
+
+def _package_districts(folder: Path, parts: dict[int, list[str]] | None = None, areas: list[tuple[object, ...]] = DISTRICT, congress: int = 119) -> None:  # type: ignore[assignment]
+    folder.mkdir(exist_ok=True)
+    end = f"2020.cd{congress % 100}"
+    with zipfile.ZipFile(folder / f"vt{end}.zip", "w") as out:
+        lines = []
+        for line, geoid, level, name, people, homes in areas:
+            row = dict.fromkeys(AREA_COLUMNS, "") | {
+                "fileid": f"CD{congress}", "stusab": "VT", "sumlev": level, "geovar": "00", "geocomp": "00", "chariter": "000", "cifsn": "00", "logrecno": line,
+                "geoid": geoid, "name": name, "state": "50", "pop100": str(people), "hu100": str(homes), "intptlat": "+44.05895361", "arealand": "23873081385"}
+            lines.append("|".join(row.values()))  # type: ignore[arg-type]
+        out.writestr(f"vtgeo{end}", ("\n".join(lines) + "\n").encode("latin-1"))
+        for part, figures in (parts or DISTRICT_PARTS).items():
+            out.writestr(f"vt{part:05d}{end}", "".join(f"CD{congress}|VT|000|{part:02d}|{n:07d}|{text}\n" for n, text in enumerate(figures, 1)))
+    path = folder / f"vt{end}.zip"
+    digest = sha256(path.read_bytes()).hexdigest()
+    kept = retained_path(path, digest)
+    shutil.copy(path, kept)
+    register_artifact(da.SOURCE_ID, f"https://www2.census.gov/z/{path.name}", str(kept), f"decennial_cd{congress}:2020:/z/{path.name}", status="downloaded",
+                      checksum_sha256=digest, bytes_downloaded=kept.stat().st_size)
+
+
+def test_the_district_files_are_named_as_published() -> None:
+    for congress, census in da.DISTRICTS.items():
+        [folder] = products()[census.product].folders_for(2020)
+        for code in da.FILES.keys() - {"us"}:
+            assert re.fullmatch(folder["include"][0], census.archives(code)[code])
+        assert f"{congress}th-congressional" in folder["path"]
+    assert [census.lines for census in da.DISTRICTS.values()] == [(5_000_000, 6_000_000), (6_000_000, 7_000_000)]
+    with pytest.raises(ValueError, match="118 and 119, not 117 of 2020"):
+        da.DecennialAreasConnector(2020, congress=117)
+    with pytest.raises(ValueError, match="not 118 of 2010"):
+        da.DecennialAreasConnector(2010, congress=118)
+
+
+@pytest.mark.db
+def test_the_districts_of_a_later_congress(database: bool, tmp_path: Path) -> None:
+    _package(tmp_path / "in")
+    _package_districts(tmp_path / "new")
+    with pytest.raises(RuntimeError, match="0 of 4 tables of the 2020 census are loaded: run `research-db load-decennial --year 2020` first"):
+        _load(congress=119)
+    _load()
+    before = _rows(STORED)
+    result = _load(congress=119)
+    assert (result["product"], result["tables_loaded"], result["tables_held"], result["areas"], result["areas_printed_twice_and_equal"], result["rows_loaded"]) == (
+        "decennial_cd119", 4, 4, 2, 1, 8)
+    assert _rows("SELECT area_no, geoid, name FROM fact.decennial_area WHERE sumlev IN ('500', '610') ORDER BY 1") == [
+        (506000002, "5001900US5000", "Congressional District (at Large)"), (506000003, "610U900US50ADD", "Doña District")]
+    assert _rows("SELECT * FROM fact.decennial_numbers('P012AA02', 2020, '500', NULL, 119)") == [("5001900US5000", "Congressional District (at Large)", 9)]
+    assert _rows("SELECT * FROM fact.decennial_numbers('P012AA02', 2020, '610', '50', 119)") == [("610U900US50ADD", "Doña District", 5)]
+    assert _rows("SELECT * FROM fact.decennial_numbers('P012AA02', 2020, '500')") == []  # without a Congress only the census itself answers
+    assert _rows("SELECT * FROM fact.decennial_numbers('P012AA02', 2020, '040')") == [("0400000US50", "Vermont", 9)]
+    assert _rows("SELECT table_id, figures FROM fact.decennial_profile('610U900US50ADD', 2020) ORDER BY table_key") == [
+        ("H1", [0]), ("P1", [5]), ("P12AA", [5, 5, 0]), ("P13", [None, None])]
+    with connect() as conn, pytest.raises(Exception, match="the districts of Congress 119 have no areas of level 050"):
+        conn.execute("SELECT * FROM fact.decennial_numbers('P012AA02', 2020, '050', NULL, 119)")
+    with connect() as conn, pytest.raises(Exception, match="no field P012AA02"):
+        conn.execute("SELECT * FROM fact.decennial_numbers('P012AA02', 2020, '500', NULL, 118)")
+    # Each product is replaced by itself; the other one keeps its rows.
+    everything = _rows(STORED)
+    assert _load(congress=119)["tables_loaded"] == _load()["tables_loaded"] == 0
+    assert _load(reload=True)["tables_loaded"] == _load(congress=119, reload=True)["tables_loaded"] == 4
+    assert _rows(STORED) == everything
+    assert [row for row in everything if row in before] == before
+
+
+@pytest.mark.db
+@pytest.mark.parametrize(("parts", "areas", "message", "left"), [
+    ({**DISTRICT_PARTS, 1: ["7|20|20|11|9", *DISTRICT_PARTS[1][1:]]}, DISTRICT, "P12AA: 1 areas whose figures differ from the census", 2),
+    (DISTRICT_PARTS, [(*DISTRICT[0][:3], "Vermunt", 20, 7), *DISTRICT[1:]], "1 areas described differently than in the census", 0),
+    ({1: DISTRICT_PARTS[1][:2], 2: DISTRICT_PARTS[2][:2]}, DISTRICT[1:], "1 states not found in it", 0),
+    ({1: ["7|20|20|9|11", "7|19|20|9|11", "0|5|5|5|0"], 2: DISTRICT_PARTS[2]}, DISTRICT, "not the area's printed total", 0),
+])
+def test_damaged_district_files_stop_the_load(
+    database: bool, tmp_path: Path, parts: dict[int, list[str]], areas: list[tuple[object, ...]], message: str, left: int) -> None:
+    _package(tmp_path / "in")
+    _load()
+    before = _rows(STORED)
+    _package_districts(tmp_path / "new", parts, areas)
+    with pytest.raises(DamagedFileError, match=message):
+        _load(congress=119)
+    assert _rows("SELECT count(*) FROM fact.decennial_table WHERE product = 'decennial_cd119'") == [(left,)]
+    assert [row for row in _rows(STORED) if not row[1].startswith(("500", "610"))] == before  # type: ignore[attr-defined]
 
 
 # --- 2010 -------------------------------------------------------------------------------------------------------------

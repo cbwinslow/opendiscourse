@@ -14,6 +14,11 @@ block groups and single blocks. Use it for exact counts of people by age, sex, r
 - **Load:** `research-db download-census decennial_dhc --year 2020` (14.2 GB), then `research-db load-decennial --year 2020`; for 2010 and 2000 `decennial_sf1` and that year. Every figure is compared with the files, one table at a time; a rerun continues.
 - **Read one figure everywhere:** `fact.decennial_numbers(field, year, level, state)`. Levels: `010` nation, `040` state, `050` county, `140` tract, `150` block group, `100` block,
   `160` city or town, `500` congressional district, `860` ZIP area. The state (two digits) is optional; give it for blocks.
+- **Districts of today:** `decennial_numbers` takes a Congress as its last argument: `fact.decennial_numbers('P0010001', 2020, '500', NULL, 119)` counts the people of 2020 in the districts of the 119th Congress.
+  118 and 119 are loaded with `research-db download-census decennial_cd119 --year 2020` and `research-db load-decennial --year 2020 --congress 119`, after the census itself. State senate (`610`) and state house (`620`)
+  districts are those of 2022 beside the 118th and those of 2024 beside the 119th.
+- **Which tracts and counties lie in a district, and how many of their people:** levels `511` (tract by congressional district), `510` (county), `631` and `636` (tract by state senate and house district) of the same
+  call. These are counts of the census, not estimates by area, so they are the best weights for moving tract figures to a district.
 - **Read every table of one area:** `fact.decennial_profile('0500000US51059', 2020)`.
 - **Find a field:** search `fact.decennial_field.label` and `fact.decennial_table.title`. Labels are indented by meaning only: read them in order of `position`.
 - **Join** on the code after `US` in `geoid`: `0500000US51059` is county `51059`. Blocks have 15 digits.
@@ -21,6 +26,7 @@ block groups and single blocks. Use it for exact counts of people by age, sex, r
 ## Traps
 - **The same table can have another name in the other census**, and its fields always do (`P0010001` in 2020, `P001001` in 2010 and 2000). Compare titles and labels, not names.
 - **Areas change between censuses.** Tracts, block groups and blocks were redrawn; districts of 2010 are those of the 111th Congress and of 2000 those of the 106th. Metro areas of 2000 follow older rules (`msacmsa`, `pmsa`, `necma`). States and most counties can be compared directly.
+- **Without a Congress, level `500` of 2020 means the old lines of the 116th Congress** (elected in 2018). For districts drawn after the census, always give 118 or 119. Their GEOIDs differ in the version: `5001600US`, `5001800US`, `5001900US`.
 - Census prints no GEOID for 2010 or 2000. Ours follow the API's pattern: about 42,000 of 25 kinds of area were compared for 2010 and 48,670 of 66 kinds for 2000. The rarer kinds of 2010 (parts
   of tribal and metro areas) were not.
 - **Blocks are level 101 in the 2000 area list** and 100 in the other two. `fact.decennial_numbers` takes 100 for all three.

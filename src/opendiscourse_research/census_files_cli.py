@@ -112,6 +112,7 @@ def load_area_tables(
 
 def load_decennial(
     year: int = typer.Option(2020, "--year", help="Census year: 2000, 2010 or 2020."),
+    congress: int = typer.Option(0, "--congress", help="118 or 119: the 2020 census for the districts of that Congress and the state legislative districts of its time."),
     reload: bool = typer.Option(False, "--reload", help="Replace a census that is already loaded."),
     parts: int | None = typer.Option(None, "--parts", min=1, help="Stop after this many of the 44 (2010: 48, 2000: 39) file parts; a rerun continues."),
 ) -> None:
@@ -124,7 +125,7 @@ def load_decennial(
     try:
         apply_migrations()
         with spinner(f"Loading the {year} census") as update:
-            connector = DecennialAreasConnector(year, reload=reload, parts=parts, report=update)
+            connector = DecennialAreasConnector(year, congress=congress, reload=reload, parts=parts, report=update)
             run_connector(connector)
     except Exception as exc:
         typer.secho(f"load-decennial failed: {exc} (finished tables are kept; a rerun continues)", err=True, fg=typer.colors.RED)

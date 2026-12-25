@@ -26,6 +26,9 @@ fields:
 - name: every figure of the 249 tables of 2020, the 333 of 2010 and the 286 of 2000
   status: typed
   where: fact.decennial_value.figures, in the order of fact.decennial_field.position; the marker "." (no figure) is NULL
+- name: the 249 tables of 2020 for the districts of the 118th and 119th Congress, with their area lists
+  status: typed
+  where: the same tables; fact.decennial_table.product is decennial_cd118 or decennial_cd119. The line of the whole state is not stored again, after it was found equal to the census
 - name: geographic header (97 columns, among them level, codes, name, land and water, total people and homes, a point inside the area)
   status: typed
   where: fact.decennial_area, same names in lower case; codes as text

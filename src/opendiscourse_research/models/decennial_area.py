@@ -53,6 +53,7 @@ def _artifact() -> Column:
 
 
 #: One area of one census. ``area_no`` is the file (0 for the nation, else the state's code) times ten million plus the area's line number in it.
+#: The districts of a later Congress lie five million (118th) or six million (119th) further on among the numbers of their state.
 fact_decennial_area = Table(
     "decennial_area",
     SQLModel.metadata,
