@@ -13,7 +13,7 @@ from opendiscourse_research.build import Step, load_manifest
 from opendiscourse_research.db import connect
 
 dg = pytest.importorskip("dagster", reason="needs the orchestration extra; CI runs this file with it")
-from opendiscourse_research import orchestration as view  # noqa: E402
+from opendiscourse_research import orchestration as view
 
 AT = datetime(2026, 12, 25, 3, tzinfo=UTC)
 
