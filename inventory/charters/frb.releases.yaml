@@ -1,0 +1,22 @@
+source_id: frb.releases
+status: active
+coverage:
+  vintages: ["editions read 2026-12-25: 18 releases, 54,308 series entries, 15.1 million values; the oldest start in 1919"]
+  publisher_limits: >-
+    Only the latest estimate of each period is published, so earlier estimates exist here only in the files kept from earlier downloads. E2 (terms of business lending) ends in 2017,
+    H3 (reserves) in 2020 and FOR (financial obligations) in 2024. Four releases (DSR, E2, H3, FOR) are only behind the Data Download Program, whose packages end on 2027-03-31 and which
+    closes on 2027-07-01; the other fourteen have lasting files on their release pages. The Board has other pages with data outside these releases (such as yield curve models, the Survey of
+    Consumer Finances and the Distributional Financial Accounts); they are not in these files and not loaded.
+grain: series by day, week, month, quarter or year
+keys: {person: none, organisation: none, geography: nation, time: "day, or the period that ends on the date", legislation: none}
+entities: [national economy, financial system]
+size_estimate_gb: 3
+licence_terms: >-
+  https://www.federalreserve.gov/disclaimer.htm (read 2026-12-25): unless otherwise indicated, information on the Board's website is in the public domain and may be copied and distributed
+  without permission. Please cite the Board as the source. Material identified as coming from others needs their permission.
+storage_tier: hot
+ingest: {connector: "NationalStatisticsConnector (research-db load-statistics federal_reserve); files by download-census", endpoint: inventory/census_files.yaml, resume: "finished files are kept; the changed releases are one transaction", retry: waits as long as the server asks}
+refresh: {cadence: "daily to quarterly, by release", freshness_check: "load-statistics federal_reserve --year 2026 --refresh fetches every file and replaces the rows of the releases that changed"}
+verification: ["every stored value is read back and compared with its file before the load is saved", "every series has values and every value a series", "every code is in the publisher's own list", "inventory/checks.yaml: federal-reserve-complete, federal-reserve-adds-up and statistics-match-files"]
+reporting_uses: [interest rates and credit beside economic votes, household and federal debt over time, industry and jobs, the Federal Reserve's own balance sheet]
+risks: ["the whole history can be revised, so a new edition replaces the old one", "a filler number stands where there is no value: it is stored as empty, with the reason", "DSR loses its address in 2027"]

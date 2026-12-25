@@ -46,7 +46,10 @@ the "data release pages" for complete releases. Those files exist: read
 - **DSR (household debt service) still gets new figures but has no new package:** load it from the program now and look for its new address before 2027-03-31. E2, H3 and FOR have ended, so one load is enough.
 - **A series printed in two groups of a release has the same values and descriptions in both** (all 32 repeats of H6 and all 165 of G17): store the values once and list the groups.
 - Every value has a status (`A` normal, `ND` no data, `NA` not available, `NC` not calculable). A value that is not `A` prints a filler number (-9999, in H41 -999999) and must become empty, not zero.
-- The attributes that classify a series differ for each release (maturity, holder, sector, and so on): keep them together in one JSON column, with the meaning of each code from `*_struct.xml`.
+- The attributes that classify a series differ for each release (maturity, holder, sector, and so on): one row each, with the meaning of the code from `*_struct.xml`. A column for each would mean dozens that
+  are mostly empty, and JSON would hide the words from a plain search.
+
+*Built 2026-12-25* as four tables of the Board's own (`fact.federal_reserve_*`) and one view. The shared pair of tables planned under Design is dropped: each publisher describes its series differently.
 Reuse: https://www.federalreserve.gov/disclaimer.htm says information on the Board's site is in the public domain unless otherwise indicated, and asks to be cited. H15 holds 263 series; its files are SDMX XML with a status for each value.
 
 No official source, so not replaced: S&P 500, Dow Jones, NASDAQ, VIX, ICE bond spread, Michigan sentiment, Freddie Mac mortgage rate.

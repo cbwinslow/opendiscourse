@@ -227,6 +227,53 @@ fact_national_account_value = _statistics(
     CheckConstraint("frequency IN ('A', 'Q', 'M')", name="national_account_value_frequency_check"),
 )
 
+#: Statistical releases of the Federal Reserve Board. A series belongs to one release; the same code in two releases is two rows, as published.
+#: A value times ``multiplier`` is in single dollars, units or percent. ``description`` is set where it says more than ``title``.
+fact_federal_reserve_series = _statistics(
+    "federal_reserve_series",
+    Column("release", Text, nullable=False),
+    Column("series_code", Text, nullable=False),
+    Column("title", Text, nullable=False),
+    Column("description", Text),
+    Column("frequency", Text, nullable=False),
+    Column("unit", Text, nullable=False),
+    Column("multiplier", Numeric, nullable=False),
+    Column("currency", Text),
+    PrimaryKeyConstraint("release", "series_code"),
+)
+#: The groups of a release a series is printed in; a few series are in two.
+fact_federal_reserve_group = _statistics(
+    "federal_reserve_group",
+    Column("release", Text, nullable=False),
+    Column("group_code", Text, nullable=False),
+    Column("series_code", Text, nullable=False),
+    Column("title", Text, nullable=False),
+    PrimaryKeyConstraint("release", "group_code", "series_code"),
+)
+#: What sets a series apart in its release (maturity, holder, sector, adjustment, ...): the code and the publisher's words for it.
+fact_federal_reserve_attribute = _statistics(
+    "federal_reserve_attribute",
+    Column("release", Text, nullable=False),
+    Column("series_code", Text, nullable=False),
+    Column("attribute", Text, nullable=False),
+    Column("code", Text, nullable=False),
+    Column("meaning", Text),
+    PrimaryKeyConstraint("release", "series_code", "attribute"),
+    Index("federal_reserve_attribute_code_idx", "release", "attribute", "code"),
+)
+#: One value as printed, for the day, or the period that ends on ``period_end``. Without a number ``status`` says why: ND no data,
+#: NA not available, NC not calculable.
+fact_federal_reserve_value = _statistics(
+    "federal_reserve_value",
+    Column("release", Text, nullable=False),
+    Column("series_code", Text, nullable=False),
+    Column("period_end", Date, nullable=False),
+    Column("value", Numeric),
+    Column("status", Text),
+    PrimaryKeyConstraint("release", "series_code", "period_end"),
+    CheckConstraint("(value IS NULL) = (status IS NOT NULL)", name="federal_reserve_value_status_check"),
+)
+
 #: State and local government finances. Amounts are thousands of dollars. ``government_id`` is the Census Bureau's own number:
 #: 14 characters before 2017 (9 in 1992), 12 since, and the two kinds do not join. ``state_fips`` is translated for the years before 2017.
 fact_government_finance_unit = _statistics(

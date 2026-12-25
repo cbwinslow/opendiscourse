@@ -1,7 +1,7 @@
 # Whole national file sets: the Census Bureau, plus BEA and FHFA figures for the same places. `research-db download-census PRODUCT --year N` keeps every file.
 # expect: patterns that must each match a file, or the download is refused.
 # state_pattern: for sets published one file per state; all fifty states and DC must be listed.
-# files: exact file names when a publisher has no folder page. each_subfolder: read every folder inside, one per state.
+# files: exact file names when a publisher has no folder page; {path, name} for an address that names no file. each_subfolder: read every folder inside, one per state.
 # bundles: archives in which the publisher offers a folder as one file; used only when the site refuses a single file of it.
 # pause: seconds to wait after each downloaded file, for sets of many small files.
 # {year} and {yy} are filled in. Folder rules apply between their `from` and `to` years.
@@ -448,3 +448,29 @@ products:
     years: [2026]                 # current release; each file holds every published year
     folders:
       - files: [annual/hpi_at_tract.csv, annual/hpi_at_zip5.xlsx, annual/hpi_at_zip3.xlsx, annual/hpi_at_county.xlsx, annual/hpi_at_cbsa.xlsx, annual/hpi_at_state.xlsx, annual/hpi_at_national.xlsx, monthly/hpi_master.csv]
+  federal_reserve:
+    dataset: frb.releases
+    title: "Statistical releases of the Federal Reserve Board: interest rates, money, bank loans, industry, household and business debt"
+    host: "https://www.federalreserve.gov/"
+    years: [2026]                 # current edition; each file holds every published year
+    folders:
+      - files:
+          - releases/z1/data/FRB_Z1_xml.zip
+          - releases/h41/data/FRB_H41_xml.zip
+          - releases/cp/data/FRB_CP_xml.zip
+          - releases/g17/data/FRB_g17_xml.zip
+          - releases/h8/data/FRB_H8_xml.zip
+          - releases/h15/data/FRB_H15_xml.zip
+          - releases/h10/data/FRB_H10_xml.zip
+          - releases/h6/data/FRB_H6_xml.zip
+          - releases/scoos/data/FRB_SCOOS_xml.zip
+          - releases/g19/data/FRB_G19_xml.zip
+          - releases/g20/data/FRB_G20_xml.zip
+          - releases/sloos/data/FRB_SLOOS_xml.zip
+          - releases/chargeoff/data/FRB_CHGDEL_xml.zip
+          - releases/prates/data/FRB_PRATES_xml.zip
+          # Only behind the Data Download Program, which closes on 2027-07-01. E2, H3 and FOR have ended; DSR needs another address before then.
+          - {path: "datadownload/Output.aspx?rel=DSR&filetype=zip", name: FRB_DSR.zip}
+          - {path: "datadownload/Output.aspx?rel=E2&filetype=zip", name: FRB_E2.zip}
+          - {path: "datadownload/Output.aspx?rel=H3&filetype=zip", name: FRB_H3.zip}
+          - {path: "datadownload/Output.aspx?rel=FOR&filetype=zip", name: FRB_FOR.zip}

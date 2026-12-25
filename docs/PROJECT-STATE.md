@@ -1,5 +1,9 @@
 # Project state and handoff
 
+**Federal Reserve Board releases have a loader (2026-12-25).** `load-statistics federal_reserve --year 2026` (migration `d2f6b8c1e945`): 18 releases, 15.1 million values since 1919, each series with the
+publisher's words for its codes. A refresh replaces only the releases that changed. Second step of taking national series from their publishers. Not on the live database yet. The Board closes its download program in
+2027: fourteen releases have lasting files, DSR (household debt service) still needs one. Checks: `federal-reserve-complete`, `federal-reserve-adds-up`.
+
 **Dagster chosen, first stage built (2026-12-25).** ADR 0013: Dagster (free, self-hosted) becomes the scheduler, OpenTelemetry goes under `spans.py`, dbt stays, `dlt` only for new paged feeds.
 Stage 1 (`orchestration.py`, `docs/orchestration.md`) shows the 79 steps of `inventory/build.yaml` and copies finished commands from `ingest.command_run`. It cannot start a load. Next is stage 2: alerts that arrive.
 

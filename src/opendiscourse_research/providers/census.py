@@ -130,13 +130,14 @@ def list_folders(index_url: str) -> list[str]:
     return found
 
 
-def remote_entry(url: str) -> DirectoryEntry:
-    """One named file with the size its server reports; a description from the API is measured."""
+def remote_entry(url: str, name: str | None = None) -> DirectoryEntry:
+    """One named file with the size its server reports. An answer that is made on request (a description from the API, or an address that
+    needs a ``name`` given) states no size and is measured."""
     response = _polite("HEAD", url)
     size = response.headers.get("content-length")
-    if not size and url.endswith(".json"):  # the API writes its descriptions on request and states no size: read it once to measure
+    if not size and (name or url.endswith(".json")):  # read it once to measure
         size = str(len(_polite("GET", url).content))
-    return DirectoryEntry(url.rsplit("/", 1)[-1], url, int(size) if size else None)
+    return DirectoryEntry(name or url.rsplit("/", 1)[-1], url, int(size) if size else None)
 
 
 @dataclass(frozen=True)
