@@ -55,7 +55,8 @@ def _package(folder: Path, files: dict[str, str] | None = None, shells: str = SH
     with zipfile.ZipFile(folder / "5YRData.zip", "w") as out:
         for table, text in (files or FILES).items():
             out.writestr(f"acsdt5y2022-{table}.dat", text)
-    rows = [{**dict.fromkeys(AREA_COLUMNS, ""), "geo_id": g, "name": n, "sumlevel": s, "component": "00"} for g, n, s in PLACES]
+    rows = [{**dict.fromkeys(AREA_COLUMNS, ""), "geo_id": g, "name": n, "sumlevel": s, "component": "00",
+             "state": g[9:11], "county": g[11:14] if s == "150" else ""} for g, n, s in PLACES]
     (folder / "Geos20225YR.txt").write_text(
         "\ufeff" + "\n".join("|".join(cells) for cells in [[c.upper() for c in AREA_COLUMNS], *([row[c] for c in AREA_COLUMNS] for row in rows)]) + "\n", encoding="utf-8", newline="\n")
     (folder / "ACS20225YR_Table_Shells.txt").write_text(shells, encoding="utf-8", newline="\n")
@@ -129,6 +130,25 @@ def test_every_number_is_kept_as_published(database: bool, tmp_path: Path) -> No
         assert _rows("SELECT count(*) FROM timescaledb_information.chunks WHERE is_compressed") == [(2,)]
     with connect() as conn, pytest.raises(Exception, match="no field B01001_009"):
         conn.execute("SELECT * FROM fact.acs_area_numbers('B01001_009', 2022, '040')")
+
+
+@pytest.mark.db
+def test_areas_missing_from_the_place_list_are_added_once(database: bool, tmp_path: Path) -> None:
+    """A known place keeps its row and name; a new one is added with its state and county codes; a held release still adds."""
+    _package(tmp_path / "in")
+    with connect() as conn:
+        kept = conn.execute("INSERT INTO core.geography (geography_type, geoid, name, state_fips) VALUES ('state', '01', 'Alabama', '01') RETURNING geography_id").fetchone()
+    assert _load()["places_added"] == {"block_group": 1}
+    held = "SELECT geography_type, geoid, name, state_fips, county_fips FROM core.geography WHERE geography_type IN ('state', 'block_group') ORDER BY 1, 2"
+    both = [("block_group", "010010201001", None, "01", "001"), ("state", "01", "Alabama", "01", None)]
+    assert _rows(held) == both
+    assert _load()["places_added"] == {}
+    assert _rows("SELECT geography_id FROM core.geography WHERE geography_type = 'state'") == [(kept["geography_id"],)]
+    with connect() as conn:
+        conn.execute("DELETE FROM core.geography WHERE geography_type = 'block_group'")
+    result = _load()
+    assert (result["tables_loaded"], result["places_added"]) == (0, {"block_group": 1})
+    assert _rows(held) == both
 
 
 @pytest.mark.db

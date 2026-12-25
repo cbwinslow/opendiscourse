@@ -469,6 +469,15 @@ checks:
       SELECT %(each)s || ' level ' || level AS item, people || ' people in ' || places || ' places, ' || estimate || ' published for the nation' AS detail
       FROM levels CROSS JOIN nation WHERE people <> estimate
       UNION ALL SELECT %(each)s::text, count(*) || ' of 4 levels held' FROM levels HAVING count(*) < 4 ORDER BY 1
+  - id: area-places-linked
+    dataset: census.acs_5_bulk
+    title: Every state, county, county subdivision, tract, block group, place and ZIP area of a loaded release is in core.geography
+    sql: |
+      WITH levels (sumlevel, geography_type) AS (VALUES ('040', 'state'), ('050', 'county'), ('060', 'county_subdivision'), ('140', 'tract'), ('150', 'block_group'), ('160', 'place'), ('860', 'zcta'))
+      SELECT a.release_year || ' ' || l.geography_type || ' state ' || COALESCE(a.state, '-') AS item, count(*) || ' areas missing, such as ' || min(a.geo_id) AS detail
+      FROM fact.acs_area a JOIN levels l USING (sumlevel)
+      WHERE a.component = '00' AND NOT EXISTS (SELECT 1 FROM core.geography g WHERE g.geography_type = l.geography_type AND g.geoid = split_part(a.geo_id, 'US', 2))
+      GROUP BY a.release_year, l.geography_type, a.state ORDER BY 1
   - id: area-values-match-list
     dataset: census.acs_5_bulk
     title: Each loaded Census area table has exactly the places counted when it was proved, each of them in the publisher's place list

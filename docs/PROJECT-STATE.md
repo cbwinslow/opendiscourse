@@ -5,6 +5,12 @@ Stage 1 (`orchestration.py`, `docs/orchestration.md`) shows the 79 steps of `inv
 
 ||||||| parent of 26e8da3 (Write down the north star and the least-effort rule; accept BLS_TOKEN as the BLS key)
 
+||||||| parent of 086f527 (Add the areas of each Census release to the place list)
+
+**New Census areas are added to the place list (2026-12-25).** `load-area-tables` adds every state, county, county subdivision, tract, block group, place and ZIP area of its release to `core.geography`
+(`repositories/census_places.py`); before, 4,115 areas of 2022 had no row and joins skipped them. Voting districts still come only from the map files. Check: `area-places-linked`.
+Not yet run on the live database: after the merge, run `load-area-tables --year 2022` once (it loads no values again).
+
 **North star and turns (2026-12-25).** `docs/north-star.md` records the operator's long-term direction, the least-effort rule and the measured distance to it. Waiting loads on this server now take turns, two at a time
 (`meta/quiet.sh`), so that they do not all start when a backup ends. The BLS key may be called `BLS_API_KEY` or `BLS_TOKEN`; one request with it succeeded.
 
