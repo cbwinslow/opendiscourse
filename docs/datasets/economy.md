@@ -6,6 +6,8 @@ National time series, interest rates, and the yearly count of businesses in ever
 |---|---|---|
 | `fact.measurement`, `dataset_id = 'fred.series'` | a FRED series on a date; the list is `inventory/core_fred_series.yaml` | `bootstrap fred-core` |
 | `fact.measurement`, `bls.cpi` and `bls.laus` | consumer prices; five national employment series | `bootstrap bls-core` |
+| `fact.local_unemployment` | an area in a month: rate, unemployed, employed, labor force. States from 1976, counties, metro areas, cities and New England towns from 1990 | `load-unemployment` |
+| `fact.local_unemployment_area` | an area and its Census code (`geoid`), or an area BLS does not publish (`published` is false) | the same |
 | `fact.business_pattern` | a county, industry and year: businesses, jobs, pay, 2000-2023 | `load-business-patterns` |
 
 GDP, inflation (PCE), income, saving, profits and government budgets come straight from their publisher in `fact.national_account`: see [National statistics](national-statistics.md). Use it instead of
@@ -13,10 +15,15 @@ the FRED series `GDP` (`A191RC`), `GDPC1` (`A191RX`), `PCEPI` (`DPCERG`) and `PC
 
 County figures for jobs, pay, income, poverty, house prices and more are in [National statistics](national-statistics.md).
 
-**Not here yet:** unemployment by state and county. The `bls.laus` rows are national.
+The unemployment load needs a free BLS key and takes several days, because BLS allows 500 requests a day. Run `load-unemployment` once a day until it no longer exits with code 2; `build` does the same.
+Combined metro areas and metropolitan divisions are not loaded.
 
 ## Traps
 - **Series are revised.** The same `period_start` can occur with several `vintage_date`; the newest is the current figure.
+- **Unemployment: month 13 is the average of the year.** Leave it out of monthly charts. Choose one `seasonally_adjusted` value too: states have both, counties and cities only unadjusted figures.
+- **Unemployment: BLS puts the whole history on today's areas.** Connecticut's nine regions have figures from 1990 and its old counties have none. Other yearly county tables use the codes of their own
+  time, so join Connecticut through `core.geography_crosswalk` (see [the Census survey tables](census.acs_5_bulk.md)).
+- **Unemployment: a missing figure is NULL.** The note `N` means not available, as in New Orleans after the 2005 hurricane; `P` means preliminary.
 - **Units differ by series.** The label in the list names them (percent, billions of dollars, index).
 - **Business counts: withheld figures are empty**, not zero, and `flags` says so.
 - **Industries overlap.** `naics = '------'` is the county total and longer codes are parts of shorter ones. Never add up all rows. Codes are revised every five years.
@@ -27,6 +34,10 @@ County figures for jobs, pay, income, poverty, house prices and more are in [Nat
 
 ## Example
 ```sql
+-- Unemployment in Montgomery County, Maryland, beside its state
+SELECT u.year, a.kind, u.unemployment_rate FROM fact.local_unemployment u JOIN fact.local_unemployment_area a USING (area_code)
+WHERE a.geoid IN ('24', '24031') AND a.kind IN ('state', 'county') AND NOT u.seasonally_adjusted AND u.month = 13 ORDER BY 1, 2;
+
 SELECT DISTINCT ON (period_start) period_start, value_numeric FROM fact.measurement
 WHERE dataset_id = 'fred.series' AND field_id = 'UNRATE' ORDER BY period_start DESC, vintage_date DESC LIMIT 12;
 

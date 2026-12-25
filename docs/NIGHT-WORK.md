@@ -35,7 +35,8 @@ They wait for each other, for the nightly backup and for calm disks. They do not
 - [ ] 9. New official sources, by value: county jobs and pay (QCEW, *written*), IRS migration and county income (*written*), FEC official election results (*written*), school districts (*written: finances 1987-2024*), finances of each government 1967-2012 (*written*).
 - [ ] 9a. Presidential nominations (1981 on) and treaties (1949 on) from Congress.gov, linked to the Senate votes by number. *Written and tested; the full load needs about 12 hours of requests.*
 - [ ] 9c. Amendments of 1981-2002: none are held before the 108th Congress, although Congress.gov lists them back to the 97th. *Written and tested; loads after the older bills.*
-- [ ] 9b. Unemployment by state and county (BLS LAUS): only five national series are held, although the build list said "state". *Blocked on question 1: BLS's website refuses programs, and FRED's terms do not allow a copy in another database.*
+- [ ] 9b. Unemployment by state, county, city and metro area (BLS LAUS). *Unblocked: the operator added a BLS key on 2026-12-25. Written on `feat/local-unemployment` and tried with real answers; the live load
+      takes several days of requests and starts after the merge.*
 - [ ] 10. After the restore test passes: record the three results and drop `stage.acs_pums_record` (approved 2026-12-23).
 
 - [x] 11. A joined view of every county and year (`mart_county_year`), so a report on a place needs one query.
@@ -93,6 +94,12 @@ They wait for each other, for the nightly backup and for calm disks. They do not
 | Keep survey codes nobody explains (`-6666666`, `-8`) as printed, with the reason `unexplained` | As numbers they would spoil every sum; a guess at their meaning could be wrong | Change `answer` in `election_survey.py` |
 | Leave Wisconsin's survey offices of 2016-2024 without a county | The county stands only in the office name, and a join by name needs measuring first | Add a measured rule |
 | Do not relabel the partial areas in `core.geography` tonight | Many loaders read that table; it belongs with the full census | Task 14 |
+| Give unemployment a typed table of its own, one row per area and month, instead of `fact.measurement` | It keeps the yearly averages and the notes, joins to counties by code, and needs a quarter of the rows | Drop the three `fact.local_unemployment*` tables; the answers are kept |
+| Ask BLS about every place on the Census list | Its own list of areas refuses programs; this way every missing area is a recorded answer, for about 760 requests more | Limit `candidates` in `ingestion/local_unemployment.py` |
+| Keep Connecticut's area links in the dataset of the district files | Same publisher and kind of file; `metadata->>'family'` tells them apart | Delete the rows of that family |
+| Remove the trial database of 24-25 December | It was the largest writer on the system drive. Its trial loads can no longer be looked at, but the loaders repeat them | None; `just test-db` starts a new one |
+| Let the test database lose data in a crash | It holds nothing worth keeping, and writes far less | Remove the three settings in `justfile` |
+
 - **2020 census layout:** one row per area and table, compressed (ADR 0012). Measured on one state only. To undo: reload from the kept files.
 
 ## Results of the night
@@ -112,8 +119,7 @@ They wait for each other, for the nightly backup and for calm disks. They do not
 On 2026-12-25 the operator wrote "if you just need permissions go ahead i approve". Read as a yes to question 3, to the area releases of 2021, 2023 and 2024, and to option (b) of question 2.
 Not read as covering restarts, deletions, money, new accounts or non-government sources. Question 1 stays open: only the operator can register.
 
-1. **A free BLS key for unemployment by state and county.** BLS offers programs an interface, but without a registered key it allows too few requests for 3,200 counties. Registering needs an email
-   address, so it is the operator's step: https://data.bls.gov/registrationEngine/. Recommended.
+1. **Answered 2026-12-25: the operator added a BLS key.**
 2. **May the project keep FRED series?** The FRED Services terms (https://fred.stlouisfed.org/legal/) say its content may not be "incorporated in any other database or compilation" without prior written
    permission, and may not be used to develop or train AI. The API's own terms (https://fred.stlouisfed.org/docs/api/terms_of_use.html) allow applications but ask for a notice that the project does not show.
    Options: (a) ask the Bank for permission; (b) take the same series from the agencies that publish them (BLS, BEA, Census, Treasury, Federal Reserve Board) and drop FRED; (c) keep the national series for

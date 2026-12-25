@@ -56,6 +56,7 @@ steps:
   - {id: census-2010, title: "Every 2010 census table for every area down to the block", group: economy, profile: full, needs: [census-files-2010], run: "load-decennial --year 2010", gb: 40}
   - {id: census-2000, title: "Every 2000 census table for every area down to the block", group: economy, profile: full, needs: [census-files-2000], run: "load-decennial --year 2000", gb: 30}
   - {id: survey-test-counties, title: "Census survey test counties, 1996-1998 (seven county areas, not the nation)", group: economy, profile: full, run: load-test-counties, gb: 0.2}
+  - {id: unemployment, title: "Unemployment by month for every state, county, city and metro area, 1976-2026 (several days of requests)", group: economy, profile: standard, needs: [core-maps], key: BLS_API_KEY, run: load-unemployment, refresh_days: 1, gb: 1, gaps: true}
   - {id: prices-and-unemployment, title: Consumer prices and national employment since 2000, group: economy, profile: standard, faster_with: BLS_API_KEY, run: bootstrap bls-core, refresh_days: 30, gb: 0.1}
   - {id: economic-series, title: Federal Reserve economic series, group: economy, profile: standard, key: FRED_API_KEY, run: bootstrap fred-core, refresh_days: 7, gb: 0.3}
   - {id: treasury-rates, title: Treasury interest rates since 2000, group: economy, profile: standard, run: "bootstrap treasury-curve --year {n}", each: {from: this_year, to: 2000}, refresh_days: 7, gb: 0.1}

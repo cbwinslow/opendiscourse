@@ -389,7 +389,7 @@ datasets:
     rule: weighted_crosswalk
     gate: slice_proven
     status: partial
-    notes: Only 9 national series to 2016 are loaded.
+    notes: States, counties, cities and metro areas have a loader (load-unemployment); five national series come from bootstrap bls-core.
   - id: bls.qcew
     existing: bls.qcew
     priority: P1

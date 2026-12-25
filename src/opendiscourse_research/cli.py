@@ -1859,6 +1859,30 @@ def load_population_command(
         _census_package(f"Loading population {name}", lambda update, name=name: load_population(name, update))
 
 
+@app.command("load-unemployment")
+def load_unemployment_command(
+    kind: list[str] = typer.Option([], "--kind", help="Only state, division, county, metro or city (repeatable); default is all, in that order."),
+    requests: int = typer.Option(450, "--requests", min=1, max=500, help="Most requests to make now; BLS allows 500 a day."),
+) -> None:
+    """Load monthly unemployment by state, county, city and metro area (BLS). Needs BLS_API_KEY.
+
+    The whole history takes several days of requests. The command exits with code 2 when the day's requests are used up; run it again the next day.
+    """
+    from .ingestion.local_unemployment import LocalUnemploymentConnector
+
+    apply_migrations()
+    try:
+        with render_spinner("Loading unemployment by area") as update:
+            connector = LocalUnemploymentConnector(kinds=kind, requests=requests, report=update)
+            run_connector(connector)
+    except (OSError, RuntimeError, ValueError, KeyError) as exc:
+        typer.secho(f"load-unemployment failed: {exc} (a rerun goes on from here)", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True))
+    if not connector.result["finished"]:
+        raise typer.Exit(2)
+
+
 @app.command("load-acs")
 def load_acs_command(
     year: int = typer.Option(..., "--year", min=2009, help="Release year (last year of the five-year window)."),

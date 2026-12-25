@@ -1,0 +1,31 @@
+dataset: bls.laus
+audited_on: '2026-12-25'
+origin: https://api.bls.gov/publicAPI/v2/timeseries/data/
+capture:
+  whole_record: null
+  notes: Every answer is kept as a compressed file with its checksum, without the key; `fact.local_unemployment_window` names the file of each area and period.
+fields:
+- name: seriesID (area, seasonal adjustment, measure)
+  status: typed
+  where: fact.local_unemployment.area_code and seasonally_adjusted; the measure chooses the column
+- name: year, period (M01-M12, M13 for the yearly average)
+  status: typed
+  where: fact.local_unemployment.year, month
+- name: value
+  status: typed
+  where: fact.local_unemployment (unemployment_rate, unemployed, employed, labor_force, employment_ratio, participation_rate, population); "-" becomes NULL
+- name: footnotes (code)
+  status: typed
+  where: fact.local_unemployment.notes, once per area and month
+- name: footnotes (text), latest, periodName
+  status: not_stored
+  reason: The text explains the code and is in the dataset guide; the rest repeats the period. All three are in the kept files.
+- name: catalog.area
+  status: typed
+  where: fact.local_unemployment_area.name
+- name: other catalog fields (survey, measure and title texts)
+  status: not_stored
+  reason: They repeat the series code in words; kept in the files
+- name: national series LNS and LNU (Current Population Survey)
+  status: typed
+  where: fact.measurement, loaded by bootstrap bls-core
