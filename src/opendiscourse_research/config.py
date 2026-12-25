@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     fred_api_key: str | None = None
     congress_api_key: str | None = None
     # Optional: BLS API v2 works unregistered at a lower daily rate limit.
-    bls_api_key: str | None = None
+    bls_api_key: str | None = Field(default=None, validation_alias=AliasChoices("bls_api_key", "bls_token"))
     # Optional: the lobbying API answers without a key, at a lower request rate.
     lda_api_key: str | None = Field(default=None, validation_alias=AliasChoices("lda_api_key", "lda_gov_key"))
     # CourtListener (Free Law Project) REST API v4 requires a free account token.

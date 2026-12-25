@@ -96,6 +96,9 @@ A tool that a think tank or non-profit can clone and use to research politicians
 districts at federal, state, local and country level. The code and the database are one product and must keep working
 together: whatever is in the database can be downloaded, loaded, refreshed, checked and explained by code in this repo.
 
+- **The user's effort is the scarcest resource.** One command should download, load, link, check and refresh. A change that adds a step, setting or decision for the user
+  automates it, gives it a safe default, or says in the PR why it cannot. Direction and progress: `docs/north-star.md`.
+- **Follow every change both ways** before finishing it: upstream (file list, reader, field list) and downstream (views, dbt, checks, explorer, backup list, build list, guide), plus running jobs.
 - **Keep every published field that could be useful.** Give it a typed column, or keep it in the stored record and say so
   in `inventory/fields/<source>.yaml`. Leaving a field out needs a reason there.
 - **Real types and real joins.** Dates, numbers and codes get their own type; keep the printed text only where it says more.

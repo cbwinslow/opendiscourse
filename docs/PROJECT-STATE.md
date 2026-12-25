@@ -3,6 +3,11 @@
 **Dagster chosen, first stage built (2026-12-25).** ADR 0013: Dagster (free, self-hosted) becomes the scheduler, OpenTelemetry goes under `spans.py`, dbt stays, `dlt` only for new paged feeds.
 Stage 1 (`orchestration.py`, `docs/orchestration.md`) shows the 79 steps of `inventory/build.yaml` and copies finished commands from `ingest.command_run`. It cannot start a load. Next is stage 2: alerts that arrive.
 
+||||||| parent of 26e8da3 (Write down the north star and the least-effort rule; accept BLS_TOKEN as the BLS key)
+
+**North star and turns (2026-12-25).** `docs/north-star.md` records the operator's long-term direction, the least-effort rule and the measured distance to it. Waiting loads on this server now take turns, two at a time
+(`meta/quiet.sh`), so that they do not all start when a backup ends. The BLS key may be called `BLS_API_KEY` or `BLS_TOKEN`; one request with it succeeded.
+
 **National accounts from their publisher (2026-12-25).** `load-statistics national_accounts` loads BEA's complete text files of the national accounts and fixed assets: 17,364 series, 4.1 million values, 1901-2026
 (migration `b6d1f8a3c927`; view `fact.national_account`). First step of replacing FRED copies: GDP, real GDP, PCE and core PCE prices equal the FRED rows except in July-October 2026, which BEA revised in December.
 Proved on a trial database; not yet loaded live.

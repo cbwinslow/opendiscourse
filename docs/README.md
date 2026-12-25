@@ -2,6 +2,8 @@
 
 **New here?** [Getting started](getting-started.md), then the [dataset guides](datasets/README.md).
 
+**Where is this going?** [North star](north-star.md): how the pipelines and database should work, and how far they are.
+
 ## Use the data
 
 | Document | For |

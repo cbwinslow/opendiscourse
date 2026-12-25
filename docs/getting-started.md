@@ -62,7 +62,7 @@ All are free, and only the steps marked `NEEDS` in `build --list` require one. P
 | `CONGRESS_API_KEY` | bills before 2003 | <https://api.congress.gov/sign-up/> |
 | `FRED_API_KEY` | Federal Reserve economic series | <https://fred.stlouisfed.org/docs/api/api_key.html> |
 | `LDA_API_KEY` | optional: much faster lobbying download | <https://lda.gov/api/register/> |
-| `BLS_API_KEY` | optional: higher limits for inflation and jobs | <https://data.bls.gov/registrationEngine/> |
+| `BLS_API_KEY` (or `BLS_TOKEN`) | optional: higher limits for inflation and jobs | <https://data.bls.gov/registrationEngine/> |
 
 ## 5. Look at the data
 
