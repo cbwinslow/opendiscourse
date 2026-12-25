@@ -16,10 +16,13 @@ import { PersonDossier } from "./components/PersonDossier";
 import { OrganizationDossier } from "./components/OrganizationDossier";
 import { BillDossier } from "./components/BillDossier";
 import { StateBillDossier } from "./components/StateBillDossier";
+import { CensusPage, FigureResults, SeriesPage } from "./components/Figures";
 
 type Route =
   | { kind: "home" }
   | { kind: "person"; namespace: string; externalId: string }
+  | { kind: "series"; id: string }
+  | { kind: "census"; figure: string; geoId: string | null }
   | { kind: "organization"; namespace: string; externalId: string }
   | { kind: "bill"; congress: string; billType: string; billNumber: string }
   | { kind: "state_bill"; jurisdiction: string; session: string; billType: string; billNumber: string };
@@ -28,6 +31,10 @@ function parseRoute(pathname: string): Route {
   const parts = pathname.split("/").filter(Boolean).map(decodeURIComponent);
   if (parts[0] === "person" && parts[1] && parts[2]) {
     return { kind: "person", namespace: parts[1], externalId: parts.slice(2).join("/") };
+  }
+  if (parts[0] === "series" && parts[1]) return { kind: "series", id: parts[1] };
+  if (parts[0] === "census" && parts[1]) {
+    return { kind: "census", figure: parts[1], geoId: parts[2] || null };
   }
   if (parts[0] === "organization" && parts[1] && parts[2]) {
     return { kind: "organization", namespace: parts[1], externalId: parts.slice(2).join("/") };
@@ -52,6 +59,8 @@ const EXAMPLE_QUERIES = [
   { label: "American Red Cross", q: "Red Cross", type: "organization" },
   { label: "119th H.R. 1", q: "119 hr 1", type: "bill" },
   { label: "State bill: SD HB 1174", q: "SD HB 1174", type: "bill" },
+  { label: "National figures: federal funds rate", q: "federal funds", type: "series" },
+  { label: "Census: median household income", q: "median household income", type: "census" },
   { label: 'Bill clauses: "medicare"', q: "medicare", type: "clause" },
 ];
 
@@ -106,7 +115,8 @@ export function App() {
 
   useEffect(() => {
     const trimmed = query.trim();
-    if (!trimmed) {
+    if (!trimmed || entityType === "series" || entityType === "census") {
+      setSearching(false);
       setResults(null);
       setSearchError(null);
       return;
@@ -215,6 +225,12 @@ export function App() {
           />
         )}
 
+        {route.kind === "series" && <SeriesPage key={route.id} id={route.id} onBack={() => navigate("/")} />}
+
+        {route.kind === "census" && (
+          <CensusPage key={route.figure} figure={route.figure} geoId={route.geoId} onBack={() => navigate("/")} navigate={navigate} />
+        )}
+
         {route.kind === "home" && (
           <div className="space-y-8">
             {/* Hero Search Section */}
@@ -238,7 +254,13 @@ export function App() {
                   type="text"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search a politician, organization, bill (e.g. H.R. 1), or statutory phrase..."
+                  placeholder={
+                    entityType === "series"
+                      ? "Search national figures: federal funds, real gdp, customs..."
+                      : entityType === "census"
+                        ? "Search Census figures: median rent, speak spanish, B19013..."
+                        : "Search a politician, organization, bill (e.g. H.R. 1), or statutory phrase..."
+                  }
                   className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] py-4 pl-12 pr-16 text-base text-[var(--ink)] shadow-lg outline-none transition focus:border-[var(--accent)]"
                   autoFocus
                 />
@@ -255,6 +277,8 @@ export function App() {
                   ["organization", "Organizations"],
                   ["bill", "Bills"],
                   ["clause", "Bill Clauses"],
+                  ["series", "National Figures"],
+                  ["census", "Census Figures"],
                 ].map(([value, label]) => (
                   <button
                     key={value}
@@ -312,6 +336,10 @@ export function App() {
                   </div>
                 ))}
               </section>
+            )}
+
+            {query.trim() && (entityType === "series" || entityType === "census") && (
+              <FigureResults kind={entityType} query={query.trim()} navigate={navigate} />
             )}
 
             {/* Search Status & Results */}

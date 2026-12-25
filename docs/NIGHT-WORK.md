@@ -13,8 +13,9 @@ A step that finished or failed is not repeated, an interrupted one is, and one t
 
 | Unit | List and progress in `meta/queue/` | Doing |
 |---|---|---|
-| `od-queue@disk` | `disk.list`, `disk.log` | Byte check of the copied Census files and their removal, national accounts, Federal Reserve, one-year Census areas 2009-2024, Treasury trial, state legislature copy, survey file check, censuses 2020, 2010, 2000, five-year areas, donations. The restore test goes first once a backup newer than 2026-12-25 12:00 UTC exists and 400 GB is free |
-| `od-queue@web` | `web.list`, `web.log` | Nominations by Congress, then older bills and bill text |
+| `od-queue@disk` | `disk.list`, `disk.log` | One-year Census areas (live for 2012-2024 on 2026-12-25), 2011 back to 2007 and their checks, Treasury trial, state legislature copy, censuses 2020, 2010, 2000, five-year areas 2024, 2023, 2021, donations. The restore test goes first once a backup newer than 2026-12-25 12:00 UTC exists and 400 GB is free |
+| `od-queue@web` | `web.list`, `web.log` | Older bills and bill text |
+| `od-queue@congress` | `congress.list`, `congress.log` | Presidential nominations, newest first, back to 1981 |
 | `od-queue@bls` | `bls.list`, `bls.log` | Unemployment, a day's requests at a time |
 
 Each step writes `meta/STEP.log`. Steps wait while less space is free than their list line asks for.
@@ -51,18 +52,20 @@ Each step writes `meta/STEP.log`. Steps wait while less space is free than their
       *Step 1 of 5 built 2026-12-25: all 17,364 series of the national accounts and fixed assets (4.1 million values, 1901-2026). Four series held from FRED equal BEA's in 2,256 of 2,266 values; the other ten are months BEA has revised since. Load it on the live database when the disks are calm. Next: the Federal Reserve Board: its lasting files are found and counted (18 releases, 15.1 million values), see the plan; the loader is written and tried in full on the test server. Next: Treasury, designed and measured in [ADR 0014](adr/0014-treasury-tables-as-published.md), not built yet.*
 - [ ] 14. `core.geography` types the parts of states and counties as whole ones (8,106 rows). *Written on branch `feat/retire-old-dhc`: they get types of their own, and the older two-figure table goes once every figure of it is found in the complete tables. Merge after the 2020 load.*
 - [ ] 22. Census area tables of every year. *One-year releases 2021-2025: merged ([pull request 319](https://github.com/cbwinslow/opendiscourse/pull/319)), live for 2021-2024 since 2026-12-25 13:35 UTC, 2025 to be downloaded. One-year 2009-2019: merged ([pull request 320](https://github.com/cbwinslow/opendiscourse/pull/320))
-  after every table of the 11 years equalled its file; live load queued. One-year 2007-2008: reader written (`feat/area-tables-2007`). One-year 2005-2006: the Census website refuses 2006 and most of 2005. Five-year 2009-2020: reader written (`feat/area-tables-five-year-older`), real files being tried in the waiting list (`five-year-trial`: 50 tables of 2009, 2010, 2014, 2017, 2019 and 2020, and all of one-year 2008) (129 GB kept, roughly 300 GB in the database): approved by the operator on 2026-12-25, "once space allows", above the 100 GB per source rule. Conditions: the old tables `stage.acs_pums_record` and `fact.acs_bulk_estimate` are gone first (each after its own three proofs), one release is loaded and measured before the rest, and 300 GB stays free after every load.*
+  after every table of the 11 years equalled its file; live load queued. One-year 2007-2008: merged ([pull request 322](https://github.com/cbwinslow/opendiscourse/pull/322)), queued. One-year 2005-2006: the Census website refuses 2006 and most of 2005. Five-year 2009-2020: reader written (`feat/area-tables-five-year-older`), real files being tried in the waiting list (`five-year-trial`: 50 tables of 2009, 2010, 2014, 2017, 2019 and 2020, and all of one-year 2008) (129 GB kept, roughly 300 GB in the database): approved by the operator on 2026-12-25, "once space allows", above the 100 GB per source rule. Conditions: the old tables `stage.acs_pums_record` and `fact.acs_bulk_estimate` are gone first (each after its own three proofs), one release is loaded and measured before the rest, and 300 GB stays free after every load.*
       *Trial, 2026-12-25 18:10 UTC: 2009, 2010, 2014, 2017 and 2019 equal their files. 2010 needed a fix (state files in no order in the archive), 2020 another: its place lists fill Census's own state code, which repeats the
       ordinary one in all 11,082 rows. With the fix 2020 passed too, and so did one-year 2008 (all 1,374 tables): the trial is complete. One-year 2019 is live since 18:39 UTC.*
 - [x] 23. What is loaded has to be findable without SQL. *National series ([pull request 328](https://github.com/cbwinslow/opendiscourse/pull/328)) and Census survey figures
-      ([pull request 329](https://github.com/cbwinslow/opendiscourse/pull/329)): one command, API routes and AI tools each. Left: pages in the web explorer.*
+      ([pull request 329](https://github.com/cbwinslow/opendiscourse/pull/329)): one command, API routes and AI tools each. Pages: item 24.*
 - [ ] 17. Precincts: load the 2020 block assignment files, so that blocks add up to voting districts as they already can for 2000 and 2010. *Not started. Worth it once we hold precinct election results; the known collections are not government sources, so that needs a yes.*
+- [x] 24. Pages in the web explorer for national series and Census figures: a chart, a table, CSV, and the publisher's files. *Clicked through in a browser on the live data, wide and phone size, light and dark.*
 - [x] 15. Every New York City bill: 200 of 11,622 were held. *Written and checked against the city's count; load it after the merge.*
 
 ## Decisions made without asking
 
 | Decision | Why | Undo |
 |---|---|---|
+| Charts in the explorer are drawn by 170 lines of our own, not a chart package | One line over time is all they need; a package would add far more than that to a bundle everyone downloads | Replace `LineChart.tsx` |
 | Five indexes for lookups by place or document, not one for each of the 143 foreign keys without | Every index costs space and slows loads; only these five serve a real, slow question | Downgrade migration `a9c3e6f1d742` |
 | The free-space floor is 300 GB, or 15% of a disk under 2 TB | A fixed 300 GB kept anyone with a smaller disk from loading; this server keeps its 300 GB | Set `FREE_SPACE_FLOOR_GB` |
 | One typed table for each table the Treasury publishes, about 190 in a schema of their own | Their columns differ, and one long table or JSON would lose types and meaning ([ADR 0014](adr/0014-treasury-tables-as-published.md)) | Nothing is built yet: change the ADR |

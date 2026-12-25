@@ -1,1 +1,1 @@
-{"root":["./src/App.tsx","./src/api.ts","./src/main.tsx","./src/components/BillDossier.tsx","./src/components/BriefPanel.tsx","./src/components/OrganizationDossier.tsx","./src/components/PersonDossier.tsx"],"version":"5.9.3"}
+{"root":["./src/App.tsx","./src/api.ts","./src/main.tsx","./src/components/BillDossier.tsx","./src/components/BriefPanel.tsx","./src/components/Figures.tsx","./src/components/LineChart.tsx","./src/components/OrganizationDossier.tsx","./src/components/PersonDossier.tsx","./src/components/StateBillDossier.tsx"],"version":"5.9.3"}
