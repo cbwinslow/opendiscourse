@@ -362,7 +362,20 @@ checks:
     dataset: bls.laus
     title: Employed and unemployed make the labor force, the printed rate follows from them, and the counties of a state add up to it
     sql: |
-      SELECT 'month' AS item, 'x' AS detail WHERE false
+      WITH months AS (
+        SELECT a.kind, left(a.geoid, 2) AS state, a.name, u.* FROM fact.local_unemployment u JOIN fact.local_unemployment_area a USING (area_code)
+        WHERE NOT u.seasonally_adjusted AND a.kind IN ('state', 'county')),
+      counties AS (
+        SELECT state, year, month, sum(labor_force) AS labor_force, sum(unemployed) AS unemployed, count(*) AS n, max(count(*)) OVER (PARTITION BY state) AS most
+        FROM months WHERE kind = 'county' GROUP BY state, year, month HAVING count(*) = count(unemployed))
+      SELECT kind || ' ' || name AS item, count(*) || ' months, such as ' || min(year * 100 + month) || ': the parts do not make the labor force or the rate' AS detail
+      FROM months WHERE labor_force <> employed + unemployed OR abs(100.0 * unemployed / nullif(labor_force, 0) - unemployment_rate) > 0.0501 GROUP BY kind, name
+      UNION ALL
+      SELECT s.name, count(*) || ' months, such as ' || min(s.year * 100 + s.month) || ': the counties differ from the state by more than 0.1 percent of the labor force'
+      FROM counties c JOIN months s ON s.kind = 'state' AND s.state = c.state AND s.year = c.year AND s.month = c.month
+      WHERE c.n > 0.95 * c.most  -- the newest month is out for a few large counties first
+        AND greatest(abs(c.labor_force - s.labor_force), abs(c.unemployed - s.unemployed)) > 0.001 * s.labor_force
+      GROUP BY s.name ORDER BY 1
   - id: jobs-and-wages-add-up
     dataset: bls.qcew
     title: Jobs and wages of the 50 states and DC add up to the published national line in every year since 1990, and every loaded row is still there

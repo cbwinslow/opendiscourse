@@ -29,7 +29,7 @@ models:
 
   - name: mart_county_year
     description: >
-      One row per county and year since 1969: income, population, poverty, health insurance, homes, jobs, tax returns and moves, each from its
+      One row per county and year since 1969: income, population, poverty, health insurance, homes, jobs, unemployment, tax returns and moves, each from its
       own publisher. An empty figure means the source has none for that county and year.
     columns:
       - name: county_geoid

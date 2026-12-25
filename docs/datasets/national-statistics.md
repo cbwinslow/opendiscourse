@@ -47,10 +47,11 @@ sit next to votes, awards and survey data through the same FIPS codes. Each cove
 - **An empty figure is not a zero:** the source has none for that county and year. Dollars are not adjusted for inflation.
 - `population` is the newest Census series that covers the year (`population_series` names it), from 2000. `bea_population` goes back to 1969 and is what income per person uses.
 - Uninsured people are those under 65. `people_net` is moves in tax returns, so people who file no return are missing; its year is the second of the two filing years, and `tax_returns` is a tax year.
-- Connecticut's figures move from counties to planning regions in different years for different sources. BEA joins some Virginia counties and cities under codes from `51901`.
+- `unemployment_rate` is the average of the year from BLS, since 1990 ([more on it](economy.md)).
+- Connecticut's figures move from counties to planning regions in different years for different sources; its unemployment is only on the regions. BEA joins some Virginia counties and cities under codes from `51901`.
 
 ```sql
-SELECT year, population, personal_income_per_person, poor_pct, uninsured_under_65_pct, avg_annual_pay, homes_permitted, people_net
+SELECT year, population, personal_income_per_person, poor_pct, uninsured_under_65_pct, avg_annual_pay, homes_permitted, unemployment_rate, people_net
 FROM mart.mart_county_year WHERE county_geoid = '48453' ORDER BY year;
 ```
 
