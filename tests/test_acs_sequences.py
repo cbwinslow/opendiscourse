@@ -74,7 +74,7 @@ def _place(state: str, record: str, comma: bool) -> str:
     return ",".join(f'"{c}"' if "," in c else c for c, _ in cells) if comma else "".join(c.ljust(w) for c, w in cells).rstrip()
 
 
-def _older(folder: Path, year: int = 2009, *, numbers: dict[tuple[str, str], tuple[tuple[str, str] | None, ...]] | None = None, table_list: str = LIST) -> None:
+def _older(folder: Path, year: int = 2009, *, numbers: dict[tuple[str, str], tuple[tuple[str, str] | None, ...]] | None = None, table_list: str = LIST, drop: tuple[str, str] | None = None) -> None:
     folder.mkdir(exist_ok=True)
     numbers = numbers or NUMBERS
     names = sq.SequenceTablesConnector(year, window=1)._wanted()
@@ -87,6 +87,9 @@ def _older(folder: Path, year: int = 2009, *, numbers: dict[tuple[str, str], tup
             for at in range(3):
                 for kind in (0, 1):
                     text = "".join(f"ACSSF,{year}{'em'[kind]}1,{state},000,{at + 1:04d},{key[1]},{numbers[key][at][kind]}\n" for key in rows if numbers[key][at])  # type: ignore[index]
+                    if year > 2009:  # a line for every place, empty where nothing was published
+                        width = max(one[at][kind].count(",") for one in numbers.values() if one[at])  # type: ignore[index]
+                        text += "".join(f"ACSSF,{year}{'em'[kind]}1,{state},000,{at + 1:04d},{key[1]},{',' * width}\n" for key in rows if not numbers[key][at] and key != drop)
                     out.writestr(f"{'em'[kind]}{year}1{state}{at + 1:04d}000.txt", text)
     (folder / names["descriptions"]).write_text(table_list, encoding="cp1252")
     for name in {*names.values()}:
@@ -216,3 +219,16 @@ def test_a_place_in_both_editions_stops_the_load(database: bool, small_list: Non
     _older(tmp_path / "in", numbers={**NUMBERS, ("ak", "0000001"): (*NUMBERS["ak", "0000001"][:2], ("5", "1"))})
     with pytest.raises(DamagedFileError, match="has two rows"):
         _load()
+
+
+@pytest.mark.db
+def test_a_file_that_was_cut_short_stops_the_load(database: bool, small_list: None, tmp_path: Path) -> None:
+    """From 2010 on a line is missing only when the file is damaged; without the check the place would just look unpublished."""
+    _older(tmp_path / "in", 2013, drop=("us", "0000187"))
+    with pytest.raises(DamagedFileError, match="3 lines for 4 listed places"):
+        _load(2013)
+
+
+def test_every_place_field_has_a_column() -> None:
+    fields = {sq._RENAMED.get(name, name) for name, _ in sq.PLACE_LAYOUT} - {"blank"}
+    assert fields <= {*sq.AREA_COLUMNS, *sq.OLDER_COLUMNS}

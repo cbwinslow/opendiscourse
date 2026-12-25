@@ -13,6 +13,8 @@ The result goes into the same tables as the later releases, with the same proof 
 - In 2009 and 2010 the list names 80 tables twice, in two sequences and with the same description. In 2009 the second copy holds
   Puerto Rico's rows; in 2010 it repeats the first in full. Both become one table: a copy whose rows and checksum equal an
   earlier one is not read again, and any other place that occurs twice stops the load.
+- From 2010 on every file has a line for every listed place, empty or not, so a file that was cut short stops the load. The
+  files of 2009 leave out places without figures; there a missing line cannot be told from an unpublished table.
 """
 
 from __future__ import annotations
@@ -218,8 +220,10 @@ def published_fingerprint(files: list[tuple[Path, Path, Part]], places: Path, *,
     return int(row[0]), int(row[1])
 
 
-def _rows(files: list[tuple[Path, Path, Part]], key: int, table_id: str, areas: dict[bytes, int], counted: list[int], seen: set[int]) -> Iterator[bytes]:
-    """The rows of one edition as COPY text, reading all its files side by side."""
+def _rows(files: list[tuple[Path, Path, Part]], key: int, table_id: str, areas: dict[bytes, int], counted: list[int], seen: set[int],
+          *, places: int | None = None) -> Iterator[bytes]:
+    """The rows of one edition as COPY text, reading all its files side by side; ``places`` is how many lines they must have."""
+    number = 0
     opened = [path.open("rb") for estimates, margins, _ in files for path in (estimates, margins)]
     batch: list[bytes] = []
     try:
@@ -254,6 +258,8 @@ def _rows(files: list[tuple[Path, Path, Part]], key: int, table_id: str, areas: 
     finally:
         for one in opened:
             one.close()
+    if places is not None and number != places:
+        raise DamagedFileError(f"{table_id}: the files have {number} lines for {places} listed places")
     counted[0] += len(batch)
     yield b"".join(batch)
 
@@ -334,7 +340,7 @@ class SequenceTablesConnector(AreaTablesConnector):
                 for at, files in enumerate(editions):
                     if at and pending[at].result() in [one.result() for one in pending[:at]]:
                         continue  # the same rows again
-                    for block in _rows(files, key, table, areas, counted, seen):
+                    for block in _rows(files, key, table, areas, counted, seen, places=len(areas) if self.year > 2009 else None):
                         copy.write(block)
             proofs = [one.result() for one in pending]
         different = set(proofs)
