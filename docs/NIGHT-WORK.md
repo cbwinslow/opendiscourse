@@ -37,6 +37,7 @@ Each step writes `meta/STEP.log`. Steps wait while less space is free than their
 - [ ] 9b. Unemployment by state, county, city and metro area (BLS LAUS). *Unblocked: the operator added a BLS key on 2026-12-25. Written on `feat/local-unemployment` and tried with real answers; the live load
       takes several days of requests and starts after the merge.*
 - [ ] 10. After the restore test passes: record the three results and drop `stage.acs_pums_record` (approved 2026-12-23). *The 90 original survey files still equal their registered checksums (2026-12-25 11:50 UTC). Left: the restore test, and every raw file on Drive.*
+- [ ] 10. After the restore test passes: record the three results and drop `stage.acs_pums_record` (approved 2026-12-23). *The copied Census files: 2,173 read by 10:45 UTC on 2026-12-25; all equal their archive except 13 that are the website's refusal pages. Eleven of those have a good newer version, two tables were already marked failed.*
 
 - [x] 11. A joined view of every county and year (`mart_county_year`), so a report on a place needs one query.
 - [x] 12. The restore test fails when the restore is cut off; its exit code was ignored before.

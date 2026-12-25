@@ -27,6 +27,13 @@ Small refreshes keep their own low reserve on purpose, so that daily votes still
 contracts. Loaders that relied on the old default of 100 GB (the Census archive, the older Census downloads, the older FEC staging and
 `govplan`) now follow the floor. A database on another disk than `DATA_ROOT` is not checked.
 
+**The server froze at 09:20 UTC and waiting loads now survive a restart (2026-12-25).**
+- The server stopped without a shutdown and was back at 09:26. The live database recovered by itself in seconds and nothing was being written. The server froze and its hardware
+  watchdog reset it (`ipmitool chassis restart_cause`). Why it froze is unknown: no kernel message, no event log entry, load 7 and 80 GB of memory available ten minutes earlier. The stop of 2026-12-24 was a hardware watchdog reset after memory pressure.
+- Lost: the restore test after five and a half hours, with no result. It runs with crash protection off, so its copy cannot be continued. It repeats on the next backup.
+  Until it passes, `stage.acs_pums_record` and `fact.acs_bulk_estimate` stay. Also lost: the trial load of the 2008 one-year areas (its comparison with the files had passed).
+- The loads that were waiting had stored nothing and wait again, now in lists run by `od-queue@disk`, `@web` and `@bls` (`docs/NIGHT-WORK.md`). One disk-heavy step runs at a time.
+
 **One-year Census area tables of 2007 and 2008 (2026-12-25).** `load-area-tables --window 1` now goes back to 2007 (not loaded yet; no migration). These years come as one archive and one place list per state, 106 files, and the
 table list is a workbook. The load is tied to one small list of those files with their checksums, so a changed file loads the release again. Decisions: the printed standard errors are not stored, because they are the margin of
 error divided by 1.645; 32 undescribed columns of 2007 are skipped, because they repeat three tables that the list gives elsewhere (2,579 places compared, none different); any other undescribed column stops the load. One
@@ -1115,14 +1122,6 @@ changed. `just check-fast` passed (644 tests) before the fresh managed,
 ledger-backed staging pass was started. Do not start another copy; inspect its
 unit status, journal, and `research-db source-status census.acs_housing_archive`
 instead.
-
-## 2026-12-25: the server stopped at 09:20 UTC; waiting loads now survive a restart
-
-- The server stopped without a shutdown and was back at 09:26. The live database recovered by itself in seconds and nothing was being written. The server froze and its hardware
-  watchdog reset it (`ipmitool chassis restart_cause`). Why it froze is unknown: no kernel message, no event log entry, load 7 and 80 GB of memory available ten minutes earlier. The stop of 2026-12-24 was a hardware watchdog reset after memory pressure.
-- Lost: the restore test after five and a half hours, with no result. It runs with crash protection off, so its copy cannot be continued. It repeats on the next backup.
-  Until it passes, `stage.acs_pums_record` and `fact.acs_bulk_estimate` stay. Also lost: the trial load of the 2008 one-year areas (its comparison with the files had passed).
-- The loads that were waiting had stored nothing and wait again, now in lists run by `od-queue@disk`, `@web` and `@bls` (`docs/NIGHT-WORK.md`). One disk-heavy step runs at a time.
 
 ## Reliable ACS/AHS source recovery (2026-09-28)
 
