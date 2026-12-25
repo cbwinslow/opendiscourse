@@ -130,9 +130,9 @@ def test_the_list_of_2011_has_other_headings() -> None:
 
 
 def test_which_reader_takes_which_release() -> None:
-    assert type(aa.connector_for(2019, 1)) is sq.SequenceTablesConnector and type(aa.connector_for(2021, 1)) is aa.AreaTablesConnector
+    assert type(aa.connector_for(2019, 1)) is type(aa.connector_for(2007, 1)) is sq.SequenceTablesConnector and type(aa.connector_for(2021, 1)) is aa.AreaTablesConnector
     assert type(aa.connector_for(2022)) is aa.AreaTablesConnector and type(aa.connector_for(2020)) is sq.SequenceTablesConnector
-    for year, window in ((2020, 1), (2008, 5), (2008, 1)):
+    for year, window in ((2020, 1), (2008, 5), (2006, 1)):
         with pytest.raises(ValueError, match="this reader covers"):
             aa.connector_for(year, window)
 
@@ -373,3 +373,147 @@ def test_archives_with_different_place_lists_stop_the_load(database: bool, small
     _five_year(tmp_path / "in", 2013, "tar.gz", other_places=True)
     with pytest.raises(DamagedFileError, match="different place lists of us"):
         run_connector(aa.connector_for(2013))
+
+
+class _Sheet:
+    def __init__(self, rows: list[list[object]]) -> None:
+        self.rows, self.nrows = rows, len(rows)
+
+    def sheet_by_index(self, _: int) -> _Sheet:
+        return self
+
+    def row_values(self, number: int) -> list[object]:
+        return self.rows[number]
+
+
+def _sheet(monkeypatch: pytest.MonkeyPatch, rows: list[list[object]]) -> None:
+    xlrd = pytest.importorskip("xlrd")
+    monkeypatch.setattr(xlrd, "open_workbook", lambda _: _Sheet([["heading"] * 9, *rows]))
+
+
+def _workbook(text: str = LIST) -> list[list[object]]:
+    """The small list as the workbook of 2007 has it: numbers as numbers, nothing printed as 0."""
+    rows: list[list[object]] = []
+    for line in text.splitlines()[1:]:
+        file, table, sequence, number, start, cells, _, label, topic = line.split(",")
+        rows.append([file, table, float(sequence), 0.0 if number == "." else float(number), 0.0 if start == "." else float(start), cells, 0.0, label, topic])
+    return rows
+
+
+def test_the_workbook_list_reads_like_the_text_list(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    _sheet(monkeypatch, _workbook())
+    assert sq.table_list(sq.workbook_list(tmp_path, 2007), ABSENT) == sq.table_list(LIST.encode(), ABSENT)
+
+
+def test_a_continued_table_may_give_its_first_line_with_the_position(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    _sheet(monkeypatch, [["ACSSF", "B24010", 1.0, 0.0, 7.0, "1 CELL", 0.0, "SEX BY OCCUPATION", "Work"], ["ACSSF", "B24010", 1.0, 0.0, 0.0, "", 0.0, "Universe:  Employed", ""],
+                         ["ACSSF", "B24010", 1.0, 1.0, 0.0, "", 0.0, "Total:", ""], ["ACSSF", "B24010", 2.0, 2.0, 7.0, "2 CELLS", 2.0, "Male:", "Work"],
+                         ["ACSSF", "B24010", 2.0, 3.0, 0.0, "", 0.0, "Female:", ""]])
+    table = sq.table_list(sq.workbook_list(tmp_path, 2007))["B24010"]
+    assert [(part.sequence, part.start, part.cells) for part in table.editions[0]] == [(1, 6, 1), (2, 6, 2)]
+    assert [(line[3], line[4], line[5]) for line in table.lines if line[3]] == [(f"B24010_00{n}", label, "SEX BY OCCUPATION") for n, label in enumerate(("Total:", "Male:", "Female:"), 1)]
+
+
+@pytest.mark.parametrize("table", ["B23020", "B25010"])
+def test_the_misnumbered_tables_of_2008_get_three_columns(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, table: str) -> None:
+    _sheet(monkeypatch, [["ACSSF", table, 1.0, "", 7.0, "3 CELLS", "", "MEAN", "Work"], *(["ACSSF", table, 1.0, n, "", "", "", label, ""] for n, label in ((1.0, "Total:"), (3.0, "Male"), (4.0, "Female")))])
+    assert [line[3:5] for line in sq.table_list(sq.workbook_list(tmp_path, 2008))[table].lines if line[3]] == [[f"{table}_001", "Total:"], [f"{table}_002", "Male"], [f"{table}_003", "Female"]]
+    with pytest.raises(DamagedFileError, match="do not fit"):
+        sq.table_list(sq.workbook_list(tmp_path, 2007))
+
+
+def test_the_quality_figures_of_2007_stand_under_their_columns() -> None:
+    def line(state: str, *figures: str) -> bytes:
+        return ",".join(["ACSSF", "2007e1", state, "000", "0141", "0000001", *figures]).encode()
+
+    rest = [str(n) for n in range(21)]
+    nation = line("us", *(str(n) for n in range(37)))
+    assert sq.straighten_quality_2007(nation) == nation
+    assert sq.straighten_quality_2007(line("wy", *"abcdefgh", *[""] * 9, *rest)) == line("wy", *"abcdefgh", *[""] * 8, *rest)
+    assert sq.straighten_quality_2007(line("pr", *"abcdfgh", *[""] * 9, *rest)) == line("pr", *"abcd", "", *"fgh", *[""] * 8, *rest)
+    assert sq.straighten_quality_2007(line("pr", "a", "b", *[""] * 15, *rest[:19])) == line("pr", "a", "b", *[""] * 14, *rest[:19])
+    for odd in (line("wy", *(str(n) for n in range(38))), line("wy", *"abc"), line("pr", *(str(n) for n in range(37)))):
+        with pytest.raises(DamagedFileError, match="another shape"):
+            sq.straighten_quality_2007(odd)
+
+
+def _by_state(folder: Path, monkeypatch: pytest.MonkeyPatch, *, year: int = 2008, leave_out: str = "", extra: str = "") -> None:
+    """A release of 2007 or 2008: an archive of small ZIP files and a place list for each state."""
+    _sheet(monkeypatch, _workbook())
+    folder.mkdir(exist_ok=True)
+    files: dict[str, bytes] = {"merge_5_6.xls" if year == 2008 else "merge_5_6_final.xls": b"read through the stand-in"}
+    for state in STATES:
+        rows = [key for key in PLACES if key[0] == state]
+        parts = {}
+        for at in range(3):
+            inner = {}
+            for kind, letter in enumerate("ems"):
+                text = "".join(f"ACSSF,{year}{letter}1,{state},000,{at + 1:04d},{key[1]},{NUMBERS[key][at][min(kind, 1)]}{extra}\n" for key in rows if NUMBERS[key][at])  # type: ignore[index]
+                inner[f"tab4/data//{letter}{year}1{state}{at + 1:04d}000.txt"] = text.encode()
+            parts[f"prt03/{year}1{state}{at + 1:04d}000.zip"] = _zip(inner)
+        files[f"all_{state}.zip"] = _zip(parts)
+        text = ""
+        for key in rows:
+            level, component, code, name = PLACES[key]
+            known = {"fileid": "ACSSF", "stusab": state.upper(), "sumlevel": level, "component": component, "logrecno": key[1], "state": code if level == "040" else "", "geo_id": f"{level}{component}US{code}", "name": name}
+            text += "".join((known.get(n, "") if n != "blank" else "").ljust(w) for n, w in sq.PLACE_LAYOUT_BEFORE_2009).rstrip() + "\n"
+        files[f"g{year}1{state}.txt"] = text.encode("cp1252")
+    for name, data in files.items():
+        if name == leave_out:
+            continue
+        digest = sha256(data).hexdigest()
+        kept = retained_path(folder / name, digest)
+        kept.write_bytes(data)
+        register_artifact("census.acs_1", f"https://www2.census.gov/{year}/{name}", str(kept), f"acs1_areas:{year}:/{year}/{name}", status="downloaded", checksum_sha256=digest, bytes_downloaded=len(data))
+
+
+@pytest.mark.db
+def test_a_release_in_state_files_is_loaded_and_loaded_once(database: bool, small_list: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sq.LISTED_ONLY, (2008, 1), ABSENT)
+    _by_state(tmp_path / "2008", monkeypatch)
+    _older(tmp_path / "2009")
+    first = _load(2008)
+    _load(2009)
+    figures = "SELECT t.table_id, a.geo_id, v.estimates, v.margins FROM fact.acs_area_value v JOIN fact.acs_area_table t USING (table_key) JOIN fact.acs_area a USING (area_no) WHERE t.release_year = {} ORDER BY 1, 2"
+    assert _rows(figures.format(2008)) == _rows(figures.format(2009)) != []
+    lists = "SELECT artifact_id, artifact_version FROM ingest.artifact WHERE artifact_key = 'acs1_file_list:2008'"
+    held = _rows(lists)
+    assert len(held) == 1 and _rows("SELECT DISTINCT source_artifact_id FROM fact.acs_area_table WHERE release_year = 2008") == [held[0][:1]] and first["tables_loaded"] == 4
+    assert _load(2008)["tables_loaded"] == 0 and _rows(lists) == held  # the same files: nothing to do, no second record
+
+
+@pytest.mark.db
+@pytest.mark.parametrize("missing", ["all_ak.zip", "g20081ak.txt", "merge_5_6.xls"])
+def test_a_missing_state_file_is_named_before_anything_is_loaded(database: bool, small_list: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, missing: str) -> None:
+    _by_state(tmp_path / "2008", monkeypatch, leave_out=missing)
+    with pytest.raises(FileNotFoundError, match="download-census acs1_areas --year 2008"):
+        _load(2008)
+
+
+@pytest.mark.db
+def test_a_column_nobody_describes_stops_the_load(database: bool, small_list: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sq.LISTED_ONLY, (2008, 1), ABSENT)
+    _by_state(tmp_path / "2008", monkeypatch, extra=",5")
+    with pytest.raises(DamagedFileError, match="are described"):
+        _load(2008)
+    assert _rows("SELECT count(*) FROM fact.acs_area_value") == [(0,)]
+
+
+@pytest.mark.db
+def test_a_line_may_end_after_a_table_but_not_inside_one(database: bool, small_list: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sq.LISTED_ONLY, (2008, 1), ABSENT)
+    place = ("us", "0000187")
+    monkeypatch.setitem(NUMBERS, place, (("36.5,35.5", "0.5,."), (",", ","), None))  # the line ends after B01002
+    _by_state(tmp_path / "2008", monkeypatch)
+    _load(2008)
+    held = _rows("SELECT t.table_id, v.estimates, v.margins FROM fact.acs_area_value v JOIN fact.acs_area_table t USING (table_key) JOIN fact.acs_area a USING (area_no) WHERE a.logrecno = '0000187'")
+    assert held == [("B01002", [36.5, 35.5], [0.5, None])]
+
+
+@pytest.mark.db
+def test_a_line_that_ends_inside_a_table_stops_the_load(database: bool, small_list: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sq.LISTED_ONLY, (2008, 1), ABSENT)
+    monkeypatch.setitem(NUMBERS, ("us", "0000187"), (("36.5", "0.5"), (",", ","), None))  # B01002 has two columns
+    _by_state(tmp_path / "2008", monkeypatch)
+    with pytest.raises(DamagedFileError, match="missing value"):
+        _load(2008)

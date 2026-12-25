@@ -199,6 +199,21 @@ products:
         include: ['all_[a-z]{2}\.zip', 'g{year}1[a-z]{2}\.txt']
         expect: ['all_us\.zip']
         state_pattern: '^all_([a-z]{2})\.zip'
+      - from: 2007
+        to: 2007
+        path: "programs-surveys/acs/summary_file/{year}/documentation/1_year/"
+        include: ['merge_5_6_final\.xls', 'ACS_{year}_SF_Tech_Doc\.pdf']
+        expect: ['merge_5_6_final\.xls']
+      - from: 2008
+        to: 2008
+        path: "programs-surveys/acs/summary_file/{year}/documentation/1_year/"
+        include: ['ACS_{year}_SF_Tech_Doc\.pdf']
+        expect: ['ACS_{year}_SF_Tech_Doc\.pdf']
+      - from: 2008
+        to: 2008
+        path: "programs-surveys/acs/summary_file/{year}/documentation/1_year/user_tools/"
+        include: ['merge_5_6\.xls']
+        expect: ['merge_5_6\.xls']
       - from: 2009
         to: 2019
         path: "programs-surveys/acs/summary_file/{year}/data/1_year_entire_sf/"

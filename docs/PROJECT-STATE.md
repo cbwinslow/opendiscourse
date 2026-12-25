@@ -27,6 +27,12 @@ Small refreshes keep their own low reserve on purpose, so that daily votes still
 contracts. Loaders that relied on the old default of 100 GB (the Census archive, the older Census downloads, the older FEC staging and
 `govplan`) now follow the floor. A database on another disk than `DATA_ROOT` is not checked.
 
+**One-year Census area tables of 2007 and 2008 (2026-12-25).** `load-area-tables --window 1` now goes back to 2007 (not loaded yet; no migration). These years come as one archive and one place list per state, 106 files, and the
+table list is a workbook. The load is tied to one small list of those files with their checksums, so a changed file loads the release again. Decisions: the printed standard errors are not stored, because they are the margin of
+error divided by 1.645; 32 undescribed columns of 2007 are skipped, because they repeat three tables that the list gives elsewhere (2,579 places compared, none different); any other undescribed column stops the load. One
+correction to the published file: Puerto Rico's three population coverage rates of 2007 stand one column early and are moved. That is inferred from the values (the total has to lie between male and female) and from 2008, not stated by
+the Census Bureau. 2005 and 2006 stay out: the Census website refuses 2006 and most of 2005.
+
 **Five-year Census area tables of 2009-2020 (2026-12-25).** The reader for the older one-year releases now takes the five-year ones too (not loaded yet; the approval and its conditions are in the entry below). Each release
 has two archives, tracts and block groups apart from all other places; `fact.acs_area_table.second_artifact_id` (migration `c9d1f4a7e325`) records the second. The publisher packed them in five ways;
 `files.Package` opens all of them as one set of files, in place where possible. Only a tar.gz (2011-2016, and 2010's first archive) is packed again into the working folder, about 12 GB until the load ends. Python's tar

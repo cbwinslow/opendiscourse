@@ -88,7 +88,7 @@ def load_housing_survey(
 
 
 def load_area_tables(
-    year: int = typer.Option(..., "--year", help="Release year: 2009-2024 for five-year figures, 2009-2019 and 2021-2025 for one-year figures."),
+    year: int = typer.Option(..., "--year", help="Release year: 2009-2024 for five-year figures, 2007-2019 and 2021-2025 for one-year figures."),
     window: int = typer.Option(5, "--window", help="Years each figure describes: 5 (every area) or 1 (areas of 65,000 people or more)."),
     reload: bool = typer.Option(False, "--reload", help="Replace a release that is already loaded."),
     groups: int | None = typer.Option(None, "--groups", min=1, help="Stop after this many groups of up to 10 tables; a rerun continues."),

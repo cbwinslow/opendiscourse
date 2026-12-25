@@ -1,4 +1,4 @@
-"""Every ACS table for every published area, from the older sequence files (one-year releases 2009-2019, five-year 2009-2020).
+"""Every ACS table for every published area, from the older sequence files (one-year releases 2007-2019, five-year 2009-2020).
 
 Until 2019 the publisher cut each release into about 180 sequences. A sequence holds several tables side by side, in one
 file of estimates (``e``) and one of margins (``m``) per state; a row names its place by state and record number, which only
@@ -14,7 +14,10 @@ The result goes into the same tables as the later releases, with the same proof 
   Puerto Rico's rows; in 2010 it repeats the first in full. Both become one table: a copy whose rows and checksum equal an
   earlier one is not read again, and any other place that occurs twice stops the load.
 - From 2010 on every file has a line for every listed place, empty or not, so a file that was cut short stops the load. The
-  files of 2009 leave out places without figures; there a missing line cannot be told from an unpublished table.
+  files of 2007 to 2009 leave out places without figures; there a missing line cannot be told from an unpublished table.
+- 2007 and 2008 come as two files per state, and the table list as a workbook. The load is tied to a small list of those files with
+  their checksums, kept beside them. They also print a standard error for every figure; it is the margin of error divided by
+  1.645 and rounded, so it is not stored.
 - A five-year release comes in two archives, one for census tracts and block groups and one for all other places. Each has its
   own lines under the same file names, so together they have one line per place. From 2010 on the place lists come in a file of
   their own; where the archives repeat them, the copies must be the same.
@@ -24,6 +27,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import re
 import shutil
 import tempfile
@@ -32,23 +36,35 @@ from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import cached_property
+from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
 import duckdb
 from psycopg import Connection
 
+from ..artifact_storage import retain_downloaded_bytes, retained_path
 from ..files import DamagedFileError, Package
 from ..models.acs_area import AREA_COLUMNS, OLDER_COLUMNS
+from ..repositories.artifacts import current_artifacts
+from ..repositories.legislation import register_artifact
 from ..spans import traced
 from .acs_areas import AreaTablesConnector, Header, Loaded, pg_array, table_key
+from .bulk import data_root
+from .connector import ConnectorContext
 
-YEARS = {1: range(2009, 2020), 5: range(2009, 2021)}
+YEARS = {1: range(2007, 2020), 5: range(2009, 2021)}
 _TRACTS = {2009: "zip", 2010: "zip", **dict.fromkeys(range(2011, 2017), "tar.gz"), 2017: "tar"}
 _STATES = 53  # the nation, 50 states, DC and Puerto Rico
 #: Tables that the 2009 list places in Puerto Rico's own sequences, although the files and the publisher's templates leave them out.
+#: Lines that a list numbers wrongly: the third and fourth line of a table with three figures.
+_MISNUMBERED = {(2008, "B23020"): {3.0: 2.0, 4.0: 3.0}, (2008, "B25010"): {3.0: 2.0, 4.0: 3.0}}
+#: Columns after the described ones: sequence 10 of 2007 ends with C08601, C08602 and C08603, which the list gives in sequence 43.
+#: The figures are the same in both, and sequence 43 has more places (compared for every place, 2026-12-25).
+_REPEATED_COLUMNS = {(2007, 10): 32}
 LISTED_ONLY = {(2009, 1): frozenset({("C05001", 169), ("C07202", 175), ("C07203", 175)})}
 _NUMBERS = re.compile(r"([em])(\d{4})([15])([a-z]{2})(\d{4})000\.txt$")
+_ERRORS = re.compile(r"s\d{5}[a-z]{2}\d{7}\.txt")  # standard errors, only before 2009
 _PLACES = re.compile(r"g(\d{4})([15])([a-z]{2})\.(txt|csv)$")
 _CELL_BYTES = b"0123456789.-,"
 _BATCH = 2_000
@@ -58,9 +74,20 @@ _LAYOUT = """
     concit:5 aianhh:4 aianhhfp:5 aihhtli:1 aitsce:3 aits:5 anrc:5 cbsa:5 csa:3 metdiv:5 macc:1 memi:1 necta:5 cnecta:3 nectadiv:5 ua:5 blank:5
     cdcurr:2 sldu:3 sldl:3 blank:6 blank:3 zcta5:5 submcd:5 sdelm:5 sdsec:5 sduni:5 ur:1 pci:1 blank:6 blank:5 puma5:5 blank:5 geo_id:40 name:1000
     bttr:6 btbg:1 blank:44"""
-PLACE_LAYOUT = tuple((name, int(width)) for name, _, width in (item.partition(":") for item in _LAYOUT.split()))
+_LAYOUT_BEFORE_2009 = """
+    fileid:6 stusab:2 sumlevel:3 component:2 logrecno:7 us:1 region:1 division:1 statece:2 state:2 county:3 cousub:5 place:5 tract:6 blkgrp:1
+    concit:5 aianhh:4 aianhhfp:5 aihhtli:1 aitsce:3 aits:5 anrc:5 cbsa:5 csa:3 metdiv:5 macc:1 memi:1 necta:5 cnecta:3 nectadiv:5 ua:5 blank:5
+    cdcurr:2 sldu:3 sldl:3 blank:6 blank:3 zcta5:5 submcd:2 sdelm:5 sdsec:5 sduni:5 ur:1 pci:1 blank:6 blank:5 puma5:5 blank:5 geo_id:40 name:200
+    blank:52"""
 #: Older field names for the same thing in ``fact.acs_area``.
 _RENAMED = {"aitsce": "aits", "aits": "aitsfp"}
+
+
+def _widths(layout: str) -> tuple[tuple[str, int], ...]:
+    return tuple((name, int(width)) for name, _, width in (item.partition(":") for item in layout.split()))
+
+
+PLACE_LAYOUT, PLACE_LAYOUT_BEFORE_2009 = _widths(_LAYOUT), _widths(_LAYOUT_BEFORE_2009)
 
 
 _LIST_HEADS = (["File ID", "Table ID", "Sequence Number", "Line Number", "Start Position"],
@@ -164,7 +191,45 @@ def table_list(data: bytes, listed_only: frozenset[tuple[str, int]] = frozenset(
     return tables
 
 
-def place_rows(package: Package) -> Iterator[dict[str, str]]:
+def workbook_list(path: Path, year: int) -> bytes:
+    """The table list of 2007 or 2008, a workbook, as the text file later releases have."""
+    import xlrd
+
+    sheet = xlrd.open_workbook(str(path)).sheet_by_index(0)
+    out = io.StringIO()
+    write = csv.writer(out, lineterminator="\n").writerow
+    write([*_LIST_HEADS[0], "", "", "", ""])
+    titles: dict[str, str] = {}
+    for number in range(1, sheet.nrows):
+        file, table, sequence, line, start, cells, _, label, topic = sheet.row_values(number)
+        place = _MISNUMBERED.get((year, table), {}).get(line or 0.0, line or 0.0)
+        if start:
+            title = titles.setdefault(table, label)
+            write([file, table, int(sequence), ".", int(start), cells, ".", title, topic])  # a continued table may put its first line here
+        if place or not start:
+            write([file, table, int(sequence), f"{place:g}" if place else ".", ".", "", ".", label, ""])
+    return out.getvalue().encode()
+
+
+def straighten_quality_2007(line: bytes) -> bytes:
+    """Put the sample and coverage figures of 2007 (sequence 141) under the columns the table list gives them.
+
+    The nation's line is as described. Every state has one empty column too many in the coverage rates by race, which are published
+    for the nation only. Puerto Rico also lacks the empty column for its housing coverage rate, so its three population rates stand
+    one column early: 82.8, 81.3 and 84.2 are total, male and female, as 80.4, 78.3 and 82.3 are in 2008, where the column is there.
+    """
+    cells = line.split(b",")
+    head, figures = cells[:6], cells[6:]
+    if head[2] == b"us" and len(figures) == 37:
+        return line
+    if head[2] == b"pr" and len(figures) == 37 and all(figures[:7]) and not any(figures[7:16]):
+        return b",".join([*head, *figures[:4], b"", *figures[4:7], *figures[8:]])
+    if len(figures) in (36, 38) and not any(figures[8:17]) and figures[17]:
+        return b",".join([*head, *figures[:8], *figures[9:]])
+    raise DamagedFileError(f"sequence 141 of 2007 has a line of another shape: {line[:60]!r}")
+
+
+def place_rows(package: Package, layout: tuple[tuple[str, int], ...] = PLACE_LAYOUT) -> Iterator[dict[str, str]]:
     """Every place of the release; the comma edition where there is one, else the fixed-width one."""
     found = {match[4] + match[3]: name for name in package if (match := _PLACES.fullmatch(name))}
     states = sorted({key[3:] for key in found})
@@ -179,15 +244,15 @@ def place_rows(package: Package) -> Iterator[dict[str, str]]:
         if comma:
             rows: Iterator[list[str]] = csv.reader(io.StringIO(text))
         else:
-            rows = (_cut(line) for line in text.splitlines())
+            rows = (_cut(line, layout) for line in text.splitlines())
         for number, cells in enumerate(rows, 1):
-            if len(cells) != len(PLACE_LAYOUT):
-                raise DamagedFileError(f"place list of {state}, line {number}: {len(cells)} fields for {len(PLACE_LAYOUT)}")
-            row = {_RENAMED.get(name, name): cell.strip() for (name, _), cell in zip(PLACE_LAYOUT, cells, strict=True) if name != "blank"}
+            if len(cells) != len(layout):
+                raise DamagedFileError(f"place list of {state}, line {number}: {len(cells)} fields for {len(layout)}")
+            row = {_RENAMED.get(name, name): cell.strip() for (name, _), cell in zip(layout, cells, strict=True) if name != "blank"}
             # The Census Bureau's own state code. Only 2020 fills it, for legislative and tribal areas, and there it repeats the state.
             other_state = row.pop("statece") not in ("", row["state"])
             head = row["sumlevel"] + row["component"] + "US"
-            unnamed = [cell for (name, _), cell in zip(PLACE_LAYOUT, cells, strict=True) if name == "blank" and cell.strip()]
+            unnamed = [cell for (name, _), cell in zip(layout, cells, strict=True) if name == "blank" and cell.strip()]
             if unnamed or other_state or row["stusab"].lower() != state or not row["geo_id"].startswith(head) or not re.fullmatch(r"\d{7}", row["logrecno"]):
                 raise DamagedFileError(f"place list of {state}, line {number}: unexpected content {cells[:5]} {row['geo_id']} {unnamed}")
             row["published_geo_id"] = row["geo_id"]
@@ -195,9 +260,9 @@ def place_rows(package: Package) -> Iterator[dict[str, str]]:
             yield row
 
 
-def _cut(line: str) -> list[str]:
+def _cut(line: str, layout: tuple[tuple[str, int], ...] = PLACE_LAYOUT) -> list[str]:
     cells, at = [], 0
-    for _, width in PLACE_LAYOUT:
+    for _, width in layout:
         cells.append(line[at:at + width])
         at += width
     return cells
@@ -294,14 +359,54 @@ class SequenceTablesConnector(AreaTablesConnector):
         archive = "20091YRSF.zip" if self.year == 2009 else "All_Geographies.zip"
         return {"data": archive, "places": archive, "descriptions": "merge_5_6.txt" if self.year == 2009 else listed}
 
+    @property
+    def _by_state(self) -> bool:
+        return self.year < 2009
+
+    @property
+    def _layout(self) -> tuple[tuple[str, int], ...]:
+        return PLACE_LAYOUT_BEFORE_2009 if self._by_state else PLACE_LAYOUT
+
+    def discover(self, ctx: ConnectorContext) -> ConnectorContext:
+        """Find the kept files; before 2009 that is an archive and a place list per state, and the table list."""
+        if not self._by_state:
+            return super().discover(ctx)
+        kept = {key.rsplit("/", 1)[-1]: row for key, row in current_artifacts(self.source_id).items()
+                if key.startswith(f"acs1_areas:{self.year}:") and row["local_path"] and Path(row["local_path"]).is_file()}
+        listed = "merge_5_6_final.xls" if self.year == 2007 else "merge_5_6.xls"
+        archives = sorted(name for name in kept if re.fullmatch(r"all_[a-z]{2}\.zip", name))
+        places = sorted(name for name in kept if re.fullmatch(rf"g{self.year}1[a-z]{{2}}\.txt", name))
+        if len(archives) != _STATES or len(places) != _STATES or listed not in kept:
+            raise FileNotFoundError(f"{len(archives)} of {_STATES} states and {'the' if listed in kept else 'no'} table list of {self.year} are kept: "
+                                    f"run `research-db download-census acs1_areas --year {self.year}` first")
+        used = {name: kept[name] for name in (*archives, *places, listed)}
+        self._state_files = [Path(used[name]["local_path"]) for name in archives]
+        self._place_files = [Path(used[name]["local_path"]) for name in places]
+        together = self._keep_file_list(used)
+        self._kept = {"data": together, "places": together, "descriptions": used[listed]}
+        ctx.artifact_urls = tuple(row["remote_url"] for row in used.values())
+        return ctx
+
+    def _keep_file_list(self, used: dict[str, dict[str, Any]]) -> dict[str, Any]:
+        """One record that stands for all files of the release: what they are and their checksums. The same files give the same record."""
+        content = json.dumps({name: {"artifact_key": row["artifact_key"], "url": row["remote_url"], "sha256": row["checksum_sha256"]} for name, row in sorted(used.items())}, indent=1).encode()
+        checksum = sha256(content).hexdigest()
+        path = retain_downloaded_bytes(content, checksum, retained_path(data_root() / "census" / "acs_1" / "acs1_file_lists" / f"{self.year}.json", checksum))
+        folder = f"https://www2.census.gov/programs-surveys/acs/summary_file/{self.year}/data/1_year/"
+        row = register_artifact(self.source_id, folder, str(path), f"acs1_file_list:{self.year}", checksum_sha256=checksum, bytes_downloaded=len(content),
+                                content_type="application/json", metadata={"made_by": "opendiscourse", "files": len(used)})
+        return {"artifact_id": row["artifact_id"], "local_path": str(path), "remote_url": folder}
+
     def _archives(self) -> list[Path]:
+        if self._by_state:
+            return self._state_files
         return [self._path(part) for part in ("data", "tracts") if part in self._kept]
 
     @cached_property
     def _package(self) -> Package:
         folder = Path(tempfile.mkdtemp(prefix=f"package-{self.year}-{self.window}-", dir=self._runtime()))
         self._package_folder = folder
-        return Package([*dict.fromkeys((*self._archives(), self._path("places")))], folder)
+        return Package([*self._archives(), *self._place_files] if self._by_state else [*dict.fromkeys((*self._archives(), self._path("places")))], folder)
 
     def _second_artifact(self) -> str | None:
         return self._artifact("tracts") if "tracts" in self._kept else None
@@ -315,7 +420,8 @@ class SequenceTablesConnector(AreaTablesConnector):
 
     @cached_property
     def _list(self) -> dict[str, SequenceTable]:
-        listed = table_list(self._path("descriptions").read_bytes(), LISTED_ONLY.get((self.year, self.window), frozenset()))
+        path = self._path("descriptions")
+        listed = table_list(workbook_list(path, self.year) if self._by_state else path.read_bytes(), LISTED_ONLY.get((self.year, self.window), frozenset()))
         for table in listed.values():
             table.year_window = f"{self.year}{self.window}"
         return listed
@@ -329,12 +435,12 @@ class SequenceTablesConnector(AreaTablesConnector):
                 if (int(match[2]), int(match[3])) != (self.year, self.window):
                     raise DamagedFileError(f"unexpected file {name}")
                 found[match[1], int(match[5])].append(name)
-            elif not _PLACES.fullmatch(name) and not name.endswith(".xlsx"):  # the place lists again, as workbooks
+            elif not _PLACES.fullmatch(name) and not name.endswith(".xlsx") and not (self._by_state and _ERRORS.fullmatch(name)):  # xlsx: the place lists again
                 raise DamagedFileError(f"unexpected file {name} in the {self.year} package")
         wanted = {(kind, part.sequence) for table in self._list.values() for parts in table.editions for part in parts for kind in "em"}
         if wanted != found.keys() or any(len(names) != _STATES for names in found.values()):
             raise DamagedFileError(f"the {self.year} package and its table list name different sequences, or states are missing")
-        if uneven := [name for names in found.values() for name in names if self._package.count(name) != len(self._archives())]:
+        if uneven := [name for names in found.values() for name in names if self._package.count(name) != (1 if self._by_state else len(self._archives()))]:
             raise DamagedFileError(f"files that are repeated or missing in one of the archives: {uneven[:5]}")
         # By state: rows are paired by position, and the archives of 2010 hold estimates and margins in different orders.
         return {key: sorted(names) for key, names in found.items()}
@@ -347,7 +453,7 @@ class SequenceTablesConnector(AreaTablesConnector):
         return {table: one.lines for table, one in self._list.items()}
 
     def _places(self) -> Iterator[list[str]]:
-        for row in place_rows(self._package):
+        for row in place_rows(self._package, self._layout):
             yield [row.get(name, "") for name in (*AREA_COLUMNS, *OLDER_COLUMNS)]
 
     def _place_keys(self, conn: Connection[Any]) -> dict[bytes, int]:
@@ -359,7 +465,35 @@ class SequenceTablesConnector(AreaTablesConnector):
         path = work / f"{kind}{sequence:04d}.txt"
         if not path.exists():
             self._package.combine(self._files[kind, sequence], path)
+            if self._by_state:
+                self._even_out(path, sequence)
         return path
+
+    @cached_property
+    def _described(self) -> dict[int, int]:
+        """How many columns the table list describes in each sequence, with the six at the front."""
+        ends: dict[int, int] = {}
+        for part in (part for table in self._list.values() for parts in table.editions for part in parts):
+            ends[part.sequence] = max(ends.get(part.sequence, 0), part.start + part.cells)
+        return ends
+
+    def _even_out(self, path: Path, sequence: int) -> None:
+        """Give every line of 2007 and 2008 the same columns.
+
+        2007 ends a line after the last table published for the place; the missing end is filled with empty cells, which mean the same.
+        A line that ends inside a table then has cells missing, and the load refuses it. Columns that nobody describes would be
+        left out unnoticed: they stop the load, except where they are known.
+        """
+        lines = path.read_bytes().splitlines()
+        if (self.year, sequence) == (2007, 141):
+            lines = [straighten_quality_2007(line) for line in lines]
+        widths = [line.count(b",") + 1 for line in lines]
+        described = self._described[sequence]
+        widest = max(widths, default=0)
+        if widest > described + _REPEATED_COLUMNS.get((self.year, sequence), 0):
+            raise DamagedFileError(f"sequence {sequence} of {self.year} has {widest} columns, {described} are described")
+        full = max(widest, described)
+        path.write_bytes(b"".join(line + b"," * (full - width) + b"\n" for line, width in zip(lines, widths, strict=True)))
 
     def _start_group(self, work: Path) -> None:
         for path in work.glob("[em]*.txt"):
@@ -367,7 +501,7 @@ class SequenceTablesConnector(AreaTablesConnector):
         places = work / "places.txt"
         if not places.exists():
             with places.open("w", encoding="utf-8", newline="\n") as out:
-                out.writelines(f"{row['stusab'].lower()}|{row['logrecno']}|{row['geo_id']}\n" for row in place_rows(self._package))
+                out.writelines(f"{row['stusab'].lower()}|{row['logrecno']}|{row['geo_id']}\n" for row in place_rows(self._package, self._layout))
 
     @traced()
     def _copy(self, conn: Connection[Any], key: int, table: str, member: Any, areas: dict[bytes, int], work: Path) -> Loaded:

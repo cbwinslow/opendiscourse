@@ -1,6 +1,6 @@
 dataset: census.acs_1
 audited_on: '2026-12-25'
-origin: https://www2.census.gov/programs-surveys/acs/summary_file/ table-based summary files, one-year releases 2021 onward; sequence files 2009-2019
+origin: https://www2.census.gov/programs-surveys/acs/summary_file/ table-based summary files, one-year releases 2021 onward; sequence files 2007-2019
 capture:
   whole_record: fact.acs_area_value (every number of every table and place), fact.acs_area (every column of the place list), both with window_years 1
 fields:

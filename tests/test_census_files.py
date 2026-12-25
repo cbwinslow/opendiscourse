@@ -123,11 +123,11 @@ def test_one_folder_per_state_is_read_in_full_and_a_missing_state_is_refused() -
 
     def listing(url: str) -> list[DirectoryEntry]:
         code = url.rstrip("/").rsplit("/", 1)[-1]
-        names = ["Sequence_Number_and_Table_Number_Lookup.txt"] if len(code) > 2 else [f"all_{code}.zip", f"g20071{code}.txt", f"20071{code}0001000.zip"]
+        names = ["merge_5_6_final.xls", "readme2007.pdf"] if len(code) > 2 else [f"all_{code}.zip", f"g20071{code}.txt", f"20071{code}0001000.zip"]
         return [DirectoryEntry(n, url + n, 1) for n in names]
 
     files = cf.select_files(product, 2007, listing, lambda url: [f"{url}{s}/" for s in states])
-    assert len(files) == 2 * len(states)
+    assert len(files) == 2 * len(states) + 1  # and the list of tables
     with pytest.raises(cf.IncompleteCoverageError, match="states missing: tx"):
         cf.select_files(product, 2007, listing, lambda url: [f"{url}{s}/" for s in states if s != "tx"])
 
