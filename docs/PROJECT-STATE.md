@@ -1,5 +1,9 @@
 # Project state and handoff
 
+**National series can be found by their words (2026-12-25).** The national accounts and Federal Reserve tables were loaded, but only SQL could reach them. `web/series.py` gives one search and one reader for both:
+`research-db series`, `/api/series/search`, `/api/series/{id}`, and the AI tools `find_series` and `get_series`. A series id is `bea:CODE:FREQUENCY` or `frb:RELEASE:CODE`; values come in full units with the files they were read from.
+A new publisher is one entry in `SOURCES`. A search takes about 0.4 seconds on the live tables. Not done: a page in the web explorer; the older `fact.measurement` series (FRED, BLS, Treasury) are not searched.
+
 **Indexes for looking up one place or one document (2026-12-25, migration `a9c3e6f1d742`).** 143 foreign keys have no index that starts with them. Most should not: they lead to evidence and run records that are never deleted or
 searched from that side, or their table is small (a lookup in `fact.measurement` takes 42 ms without one). Five got an index: `fact.business_pattern` by place (every year of one county read all 20 GB), the LODES
 district tables by place (3) and `core.bill_document` by document; the smaller four took 2 to 3 seconds per lookup. `core.roll_call_bill_id_idx` is gone, because `roll_call_bill_idx` covers it. Which large indexes are never used

@@ -14,9 +14,10 @@ import json
 import sys
 from collections.abc import Callable
 from contextlib import AbstractContextManager
+from datetime import date
 from typing import Any, TextIO
 
-from . import queries
+from . import queries, series
 
 SERVER_INFO = {
     "name": "opendiscourse-warehouse",
@@ -173,6 +174,38 @@ TOOLS: list[dict[str, Any]] = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "find_series",
+        "description": (
+            "Find national economic series (GDP, prices, income, federal budget, interest rates, money, bank loans, industry) "
+            "by words or publisher code. Returns ids for get_series."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "q": {"type": "string", "description": "Words that must all occur, or a code such as A191RC."},
+                "source": {"type": "string", "enum": sorted(series.SOURCES), "description": "Optional publisher: bea or frb."},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 25},
+            },
+            "required": ["q"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "get_series",
+        "description": "Read the values of one national series by its id, newest first, in full units, with the publisher's files.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "series_id": {"type": "string", "description": "Id from find_series, such as bea:A191RC:Q."},
+                "start": {"type": "string", "format": "date"},
+                "end": {"type": "string", "format": "date"},
+                "limit": {"type": "integer", "minimum": 1, "maximum": series.MAX_VALUES, "default": 200},
+            },
+            "required": ["series_id"],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 
@@ -242,6 +275,19 @@ def call_tool(
                 congress=int(congress_val) if congress_val is not None else None,
                 limit=int(args.get("limit", 25)),
             )
+        if name == "find_series":
+            return series.find_series(conn, str(args.get("q", "")), source=args.get("source"), limit=int(args.get("limit", 25)))
+        if name == "get_series":
+            found = series.get_series(
+                conn,
+                str(args.get("series_id", "")),
+                start=date.fromisoformat(args["start"]) if args.get("start") else None,
+                end=date.fromisoformat(args["end"]) if args.get("end") else None,
+                limit=int(args.get("limit", 200)),
+            )
+            if found is None:
+                raise ValueError(f"No series {args.get('series_id')}")
+            return found
     raise KeyError(f"Unknown tool: {name}")
 
 

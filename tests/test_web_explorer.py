@@ -286,6 +286,8 @@ def test_mcp_server_protocol_and_tools() -> None:
         "get_bill_dossier",
         "get_state_bill_dossier",
         "search_bill_clauses",
+        "find_series",
+        "get_series",
     }
     assert lines[2]["result"]["isError"] is False
     payload = json.loads(lines[2]["result"]["content"][0]["text"])
