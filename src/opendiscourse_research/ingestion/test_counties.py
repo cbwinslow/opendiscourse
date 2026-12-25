@@ -15,7 +15,7 @@ from typing import Any
 
 from psycopg import Connection, sql
 
-from ..capacity import GiB, RemoteObject, storage_preview
+from ..capacity import RemoteObject, storage_preview
 from ..db import connect
 from ..files import DamagedFileError, Member, members
 from ..models.test_counties import layout
@@ -32,7 +32,6 @@ STATES = {1996: ("FL", "NY", "OR"), 1997: ("FL", "NE", "NY", "OH", "OR", "TX"), 
 DICTIONARY_URL = f"{ROOT_URL}tech_docs/pums/data_dict/PUMSDataDict96_98.pdf"
 #: Each year's dollar adjustment factor, printed on every home: it tells which survey year a file belongs to.
 YEAR_OF_FACTOR = {"1016363": 1996, "1011500": 1997, "1008466": 1998}
-FREE_SPACE_FLOOR = 300 * GiB
 _LETTER = {"housing": "H", "person": "P"}
 
 
@@ -182,7 +181,7 @@ class TestCountiesConnector(BaseConnector):
     def plan(self, ctx: ConnectorContext) -> ConnectorContext:
         """Refuse to start without room for the files and rows above the free-space floor."""
         sizes = [RemoteObject(url, Path(self._kept[url]["local_path"]).stat().st_size if url in self._kept else self._size(url)) for url in ctx.artifact_urls]
-        preview = storage_preview(sizes, stage_multiplier=5.0, database_multiplier=30.0, reserve_bytes=FREE_SPACE_FLOOR)
+        preview = storage_preview(sizes, stage_multiplier=5.0, database_multiplier=30.0)
         if not preview["approved"]:
             raise RuntimeError(f"capacity gate: {preview['reason']} for {preview['path']}")
         return ctx

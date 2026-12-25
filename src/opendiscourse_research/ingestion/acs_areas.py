@@ -27,7 +27,7 @@ from typing import Any
 import duckdb
 from psycopg import Connection
 
-from ..capacity import GiB, RemoteObject, storage_preview
+from ..capacity import RemoteObject, storage_preview
 from ..config import settings
 from ..db import connect
 from ..files import DamagedFileError, members
@@ -52,7 +52,6 @@ SOURCES = {5: SOURCE_ID, 1: "census.acs_1"}
 YEARS = {5: range(2021, 2025), 1: range(2021, 2026)}
 #: Tables the publisher describes in a release without giving them a file: Puerto Rico tables of very small groups.
 NOT_PUBLISHED = {(2021, 1): frozenset({"B06004EPR", "B07004CPR", "B07004DPR", "B07004EPR", "B07203PR", "B07404EPR"})}
-FREE_SPACE_FLOOR = 300 * GiB
 #: ``table_key`` is release, window and table number: 2022, 5, 17 gives 202250017. A range is 10 tables of one release.
 VALUES = Layout("fact", "acs_area_value", "table_key", 10, "table_key", "area_no")
 _MEMBER = re.compile(r"acsdt([15])y(\d{4})-([bc]\d+[a-z]*)\.dat$")
@@ -248,7 +247,7 @@ class AreaTablesConnector(BaseConnector):
         # Measured on 2022: 12.3 GB zipped is about 28 GB compressed and 159 GB as an ordinary table.
         preview = storage_preview(
             [RemoteObject(self._kept["data"]["remote_url"], package.stat().st_size)],
-            stage_multiplier=1.0, database_multiplier=3.0 if packed else 14.0, reserve_bytes=FREE_SPACE_FLOOR,
+            stage_multiplier=1.0, database_multiplier=3.0 if packed else 14.0,
         )
         if not preview["approved"]:
             raise RuntimeError(f"capacity gate: {preview['reason']} for {preview['path']}")

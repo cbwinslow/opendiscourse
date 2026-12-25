@@ -1793,8 +1793,8 @@ def build_command(
         for line in builder.not_included():
             typer.echo(f"  - {line}")
         return
-    if needed + builder.RESERVE_GB > free:
-        typer.secho("Not enough free space. Choose a smaller --profile, use --only, or move DATA_ROOT.", err=True, fg=typer.colors.RED)
+    if needed + builder.floor_gb() > free:
+        typer.secho(f"Not enough free space: {builder.floor_gb():.0f} GB must stay free (FREE_SPACE_FLOOR_GB in .env). Choose a smaller --profile, use --only, or move DATA_ROOT.", err=True, fg=typer.colors.RED)
         raise typer.Exit(1)
     if not yes and any(r["left"] for r in rows):
         typer.confirm("Start?", abort=True)

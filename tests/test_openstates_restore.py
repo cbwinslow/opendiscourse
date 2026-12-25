@@ -12,6 +12,7 @@ from typing import Self
 import psycopg
 import pytest
 
+from opendiscourse_research.config import settings
 from opendiscourse_research.ingestion import openstates_restore as osr
 
 FIELDS = {"opencivicdata_bill": {"id", "title"}}
@@ -81,7 +82,7 @@ def server(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Server:
     monkeypatch.setattr(osr, "_connect", lambda database, autocommit=False: nullcontext(SimpleNamespace(execute=lambda *a: None)))
     monkeypatch.setattr(osr, "_let_reader_in", lambda conn: None)
     monkeypatch.setattr(osr, "IngestionRun", lambda *a, **k: nullcontext(SimpleNamespace(record_count=0)))
-    monkeypatch.setattr(osr, "FREE_SPACE_FLOOR", 0)
+    monkeypatch.setattr(settings, "free_space_floor_gb", 0)
     monkeypatch.setattr(osr, "compare", lambda name: {"rows": {"opencivicdata_bill": {"new": 11, "old": 10}}, "problems": []})
     return made
 
@@ -138,7 +139,7 @@ def test_a_copy_with_problems_or_of_unknown_origin_is_refused(server: Server, mo
 def test_damaged_files_and_a_full_disk_stop_before_anything_is_created(server: Server, monkeypatch: pytest.MonkeyPatch) -> None:
     with pytest.raises(osr.SnapshotRejected, match="no rows for public.opencivicdata_bill"):
         _restore(tables=lambda path: set())
-    monkeypatch.setattr(osr, "FREE_SPACE_FLOOR", 1 << 60)
+    monkeypatch.setattr(settings, "free_space_floor_gb", 10**9)
     with pytest.raises(osr.SnapshotRejected, match="GB free"):
         _restore()
     server.folder = "/no/such/folder"

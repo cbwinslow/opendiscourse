@@ -22,12 +22,12 @@ import psycopg
 import yaml
 
 from . import calm
+from .capacity import free_space_floor
 from .config import PROJECT_ROOT, settings
 from .db import connect
 
 MANIFEST = PROJECT_ROOT / "inventory" / "build.yaml"
 PROFILES = ("core", "standard", "full")
-RESERVE_GB = 20
 OVERLOAD_LIMIT_SECONDS = 2 * 3600
 Report = Callable[[str], None]
 
@@ -188,6 +188,19 @@ def free_gb() -> float:
     return shutil.disk_usage(root).free / 1e9
 
 
+def floor_gb() -> float:
+    """Free space every large load leaves, in the unit of ``free_gb``."""
+    return free_space_floor() / 1e9
+
+
+def shortage(step: Step) -> str | None:
+    """Why the next command of a step does not fit above the free-space floor. Steps under 1 GB, such as daily refreshes, are left to the loaders."""
+    size = step.gb / len(step.commands)
+    if step.gb < 1 or free_gb() - size >= floor_gb():
+        return None
+    return f"needs about {size:.0f} GB and {floor_gb():.0f} GB must stay free, but {free_gb():.0f} GB is free: make room, then run this again"
+
+
 def wait_for_calm(report: Report) -> None:
     """Let a backup end, however long it takes, and an overloaded moment pass; after two hours of overload go on, or a busy machine is never built."""
     if not calm.wait(lambda text: report(f"    {text}"), overload_limit_seconds=OVERLOAD_LIMIT_SECONDS):
@@ -226,6 +239,10 @@ def build(
             continue
         for index, command in enumerate(todo, start=1):
             wait(report)
+            if short := shortage(step):
+                outcome.skipped[step.id] = short
+                report(f"{label}: stopped, {short}")
+                break
             report(f"{label} ({index}/{len(todo)}): research-db {shlex.join(command)}")
             started = time.monotonic()
             code = runner(command)
@@ -235,7 +252,7 @@ def build(
                 outcome.failed.setdefault(step.id, []).append(shlex.join(command))
             word = "done" if code == 0 else "loaded, with gaps listed above" if code == 2 and step.gaps else f"FAILED (exit {code})"
             report(f"    {word} in {(time.monotonic() - started) / 60:.1f} min")
-        if step.id not in outcome.failed:
+        if step.id not in outcome.failed and step.id not in outcome.skipped:
             outcome.done.append(step.id)
     return outcome
 

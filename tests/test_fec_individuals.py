@@ -67,7 +67,7 @@ class Publisher:
 def fec(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Publisher]:
     monkeypatch.setattr(settings, "table_compression", request.param)
     monkeypatch.setattr(settings, "data_root", str(tmp_path / "raw"))
-    monkeypatch.setattr(fi, "FREE_SPACE_FLOOR", 0)
+    monkeypatch.setattr(settings, "free_space_floor_gb", 0)
     monkeypatch.setattr(fi, "BLOCK_LINES", 2)
     server = Publisher()
     monkeypatch.setattr(bulk, "client", lambda: httpx.Client(transport=httpx.MockTransport(server.answer)))

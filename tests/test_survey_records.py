@@ -17,6 +17,7 @@ pytest.importorskip("duckdb", reason="needs the ingest extra")
 
 from opendiscourse_research.artifact_storage import retained_path
 from opendiscourse_research.catalog import sync_inventory
+from opendiscourse_research.config import settings
 from opendiscourse_research.db import connect
 from opendiscourse_research.ingestion import survey_records as sr
 from opendiscourse_research.ingestion.bulk import ArtifactSpec
@@ -107,7 +108,7 @@ def test_unknown_or_too_large_downloads_are_refused(monkeypatch: pytest.MonkeyPa
 
 @pytest.fixture
 def database(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    monkeypatch.setattr(sr, "FREE_SPACE_FLOOR", 0)
+    monkeypatch.setattr(settings, "free_space_floor_gb", 0)
     with cloned_database():
         sync_inventory()
         yield
