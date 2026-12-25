@@ -23,6 +23,11 @@ Small refreshes keep their own low reserve on purpose, so that daily votes still
 contracts. Loaders that relied on the old default of 100 GB (the Census archive, the older Census downloads, the older FEC staging and
 `govplan`) now follow the floor. A database on another disk than `DATA_ROOT` is not checked.
 
+**Five-year Census area tables of 2009-2020 (2026-12-25).** The reader for the older one-year releases now takes the five-year ones too (not loaded yet; the approval and its conditions are in the entry below). Each release
+has two archives, tracts and block groups apart from all other places; `fact.acs_area_table.second_artifact_id` (migration `c9d1f4a7e325`) records the second. The publisher packed them in five ways;
+`files.Package` opens all of them as one set of files, in place where possible. Only a tar.gz (2011-2016, and 2010's first archive) is packed again into the working folder, about 12 GB until the load ends. Python's tar
+reader takes a tar.gz that was cut short for a complete one, so the helper reads the gzip layer to its checksum itself.
+
 **One-year Census area tables of 2009-2019 (2026-12-25).** The same command reads the older format (`acs_sequences.py`, migration `b7c4e9d2a618`): about 180 files of numbers per state and year, and a separate
 list that says which columns belong to which table. Decisions: a table left empty for a place gets no row and a `.` becomes NULL (in the files read the two never meet in one row, and the loader insists); place codes
 get today's spelling so that years join, with the printed one beside it; eighty tables are listed twice in 2009 and 2010: in 2009 the second copy holds Puerto Rico's rows, in 2010 it repeats the first (503,681 rows compared, none different), so both years give one table each. The table list agrees with the
