@@ -20,14 +20,12 @@ cp .env.example .env
 With Docker:
 
 ```bash
-docker compose up -d
+docker compose up -d --wait
 ```
 
-Then set this line in `.env` (the password is `POSTGRES_PASSWORD` from the same file):
-
-```
-DATABASE_URL=postgresql://research:change-me@localhost:5433/opendiscourse
-```
+The first start builds the database image, which takes a few minutes. `.env` already points at this database. If you keep the data
+somewhere else (`OD_LAKE_ROOT`), create the folder `opendiscourse` there yourself first; Docker would make it
+unwritable for you.
 
 With your own PostgreSQL 17 + PostGIS server, set `DATABASE_URL` to an empty database there instead.
 

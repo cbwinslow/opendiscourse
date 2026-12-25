@@ -10,7 +10,11 @@ dist/
 build/
 *.egg-info/
 data/
-data-lake/
+# The folder itself is kept: Docker would otherwise create it as root, and no download could be saved in it.
+/data-lake/*
+!/data-lake/opendiscourse/
+/data-lake/opendiscourse/*
+!/data-lake/opendiscourse/.gitkeep
 logs/
 dbt/target/
 dbt/dbt_packages/
