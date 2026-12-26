@@ -99,6 +99,28 @@ products:
           - "programs-surveys/decennial/2020/data/demographic-and-housing-characteristics-file/Wisconsin/wi2020.dhc.zip"
           - "programs-surveys/decennial/2020/data/demographic-and-housing-characteristics-file/Wyoming/wy2020.dhc.zip"
           - "programs-surveys/decennial/2020/technical-documentation/complete-tech-docs/demographic-and-housing-characteristics-file-and-demographic-profile/2020-dhc-table-matrix.xlsx"
+  decennial_cd118:
+    dataset: census.decennial
+    title: 2020 census, every table for the congressional districts of the 118th Congress and the state legislative districts of 2022
+    years: [2020]                 # 52 files, one per state, DC and Puerto Rico; there is none for the nation
+    pause: 20                      # four seconds were too few: Census answered 429 after 70 files
+    folders:
+      - path: "programs-surveys/decennial/2020/data/118th-congressional-district-summary-file/"
+        each_subfolder: true
+        include: ['[a-z]{2}2020\.cd18\.zip']
+        expect: ['pr2020\.cd18\.zip']
+        state_pattern: '^([a-z]{2})2020\.cd18\.zip'
+  decennial_cd119:
+    dataset: census.decennial
+    title: 2020 census, every table for the congressional districts of the 119th Congress and the state legislative districts of 2024
+    years: [2020]                 # 52 files, one per state, DC and Puerto Rico; there is none for the nation
+    pause: 20                      # four seconds were too few: Census answered 429 after 70 files
+    folders:
+      - path: "programs-surveys/decennial/2020/data/119th-congressional-district-summary-file/"
+        each_subfolder: true
+        include: ['[a-z]{2}2020\.cd19\.zip']
+        expect: ['pr2020\.cd19\.zip']
+        state_pattern: '^([a-z]{2})2020\.cd19\.zip'
   # The Urban/Rural Update of 2012 is a complete reissue of the 2011 files, with urban areas and two more tables; the first files are not needed.
   decennial_sf1:
     dataset: census.decennial

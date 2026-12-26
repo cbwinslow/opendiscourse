@@ -18,7 +18,6 @@ not_loaded:              # other folders of https://www2.census.gov/programs-sur
     01-Redistricting_File--PL_94-171 of 2020: its tables P1 to P4 and H1 are P8 to P11 and H3 of the DHC. Compared through Census's API on 2026-12-24 for all
     tracts of California and Vermont and the blocks of one county in each: 29,826 areas, all equal. Only P5 (group quarters by kind, 10 figures) is not in the
     DHC in that form; DHC P18 counts the same people by sex, age and kind. What it adds are totals for voting districts, which blocks add up to
-  - 118th and 119th-congressional-district-summary-file (the same tables for newer district lines; next)
   - detailed-dhc-a and detailed-dhc-b (detailed race, ethnicity and tribe groups; next)
   - island-areas (American Samoa, Guam, Northern Marianas, Virgin Islands; next)
   - apportionment, blockgroup, 2020map, redistricting-supplementary-tables, operational-quality-metrics, tracking-response-rates (small; contents not examined)
@@ -56,6 +55,13 @@ census_2000:             # Summary File 1, examined 2026-12-24 on the national a
   geoid: "none printed; 48,670 GEO_IDs of 66 kinds of area from Census's API were all built the same, after giving districts the 06 of the 106th Congress"
   repeated_areas: Vermont shares 775 areas with the national file, alike except for exi and placedc, which the later national file settles
   not_loaded: Summary Files 2, 3 and 4, the supplements for later congresses, tribal and island files
+districts_2020:          # the 2020 census printed again for the districts of the 118th and 119th Congress, examined 2026-12-25 on all 52 files of the 118th
+  files: "https://www2.census.gov/programs-surveys/decennial/2020/data/<118th|119th>-congressional-district-summary-file/<State>/<st>2020.cd<18|19>.zip; one per state, DC and Puerto Rico, none for the nation"
+  layout: the 44 parts and 249 tables of the DHC and its area list; only whole states appear in both, and they must be equal in every figure
+  areas: congressional and state legislative districts and their parts by county (510, 612, 622), town, place, tract (511, 631, 636) and tribal area; no block groups or blocks
+  not_defined: Connecticut, Illinois and New Hampshire each list an area ZZ without a district and without people, so 440 areas stand for 435 districts, DC and Puerto Rico
+  size: 118th measured 2026-12-25 on a trial database; 564,822 areas, 135,065,298 rows, 4.7 GB, 82 minutes
+  numbers: product decennial_cd118 or decennial_cd119; table numbers 100,000 or 200,000 higher and area numbers five or six million further on than the census
 layout_options:          # decided in docs/adr/0012-decennial-census-in-table-rows.md: the first one
   - one row per area and table with a list of numbers, compressed (as fact.acs_area_value does). Chosen; same queries as the survey tables, but blocks mean very many rows.
   - one row per area and segment, all its figures in one list. Far fewer rows; a reader has to find the position of a table in the list.

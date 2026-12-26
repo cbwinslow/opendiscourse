@@ -59,6 +59,10 @@ steps:
   - {id: census-files, title: "2020 census files of the nation and every state", group: economy, profile: full, run: "download-census decennial_dhc --year 2020", gb: 14.3}
   - {id: census-files-2010, title: "2010 census files of the nation and every state", group: economy, profile: full, run: "download-census decennial_sf1 --year 2010", gb: 16}
   - {id: census-2020, title: "Every 2020 census table for every area down to the block", group: economy, profile: full, needs: [census-files], run: "load-decennial --year 2020", gb: 30}
+  - {id: census-files-118, title: "2020 census files for the districts of the 118th Congress", group: economy, profile: full, run: "download-census decennial_cd118 --year 2020", gb: 2.5}
+  - {id: census-118, title: "Every 2020 census table for the congressional and state districts of the 118th Congress", group: economy, profile: full, needs: [census-2020, census-files-118], run: "load-decennial --year 2020 --congress 118", gb: 5, hours: 1.5}
+  - {id: census-files-119, title: "2020 census files for the districts of the 119th Congress", group: economy, profile: full, run: "download-census decennial_cd119 --year 2020", gb: 2.5}
+  - {id: census-119, title: "Every 2020 census table for the congressional and state districts of the 119th Congress", group: economy, profile: full, needs: [census-2020, census-files-119], run: "load-decennial --year 2020 --congress 119", gb: 5, hours: 1.5}
   - {id: census-files-2000, title: "2000 census files of the nation and every state", group: economy, profile: full, run: "download-census decennial_sf1 --year 2000", gb: 8}
   - {id: census-2010, title: "Every 2010 census table for every area down to the block", group: economy, profile: full, needs: [census-files-2010], run: "load-decennial --year 2010", gb: 40}
   - {id: census-2000, title: "Every 2000 census table for every area down to the block", group: economy, profile: full, needs: [census-files-2000], run: "load-decennial --year 2000", gb: 30}

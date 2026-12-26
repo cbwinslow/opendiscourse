@@ -1,5 +1,13 @@
 # Project state and handoff
 
+**The 2020 census can be read for today's districts (2026-12-25, migration `b6e2d9c4f173`; not loaded live yet).** Census printed all 249 tables again for the districts of the 118th and 119th Congress and the state legislative
+districts of 2022 and 2024, with their parts by county, town, place and tract. `download-census decennial_cd119 --year 2020`, then `load-decennial --year 2020 --congress 119`; both wait for the census itself, because every figure
+of each state has to equal it. `fact.decennial_numbers` has a new last argument for the Congress; without it the answer is the census as before (level `500` is then the 116th Congress).
+- Level `511` counts the people of each tract inside each district: an official weight for moving tract figures to districts. Nothing uses it yet.
+- New check `census-new-districts-add-up`: 437 districts, and the people and homes of each state exactly.
+- **Trial with all 52 real files of the 118th (2026-12-25):** 249 tables, 564,822 areas, 135,065,298 rows, every value equal to its file; 82 minutes and 4.7 GB. The districts of each state add up to the state in every table except
+  `P13` and `P13A` to `P13I`, which are median ages and cannot be added. Connecticut, Illinois and New Hampshire each have an extra area `ZZ`, "Congressional Districts not defined", with nobody in it, so the files list 440 areas.
+
 **Consumer prices and national employment can be found by their words (2026-12-25).** The nine BLS series in `fact.measurement` are now in `research-db series`, the API and the AI tools, as `bls:CODE:M`.
 - BLS sends no titles or units, so `inventory/core_bls_series.yaml` now has them; numbers of people come out in full instead of thousands, and a month BLS did not publish says so (October 2025).
 - `bootstrap bls-core` left out three of the nine unless asked for priority 2. They cost no extra request, so all nine now load by default.
