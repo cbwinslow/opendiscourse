@@ -1,0 +1,42 @@
+dataset: cdc.places
+audited_on: '2026-12-26'
+origin: >-
+  https://data.cdc.gov/api/v3/views/{socrata_id}/export.csv
+  (official CDC PLACES Local Data for Better Health bulk CSV exports, public
+  domain, zero authentication). 2025 release covers county (swc5-untb), census
+  tract (cwsq-ngmh), ZCTA (qnzd-25i4), and place (eav7-hnsx).
+capture:
+  whole_record: null
+  notes: >-
+    Every bulk CSV file is retained verbatim in DATA_ROOT with SHA-256 checksum
+    in ingest.artifact. All 24 published columns are stored in typed columns
+    split cleanly between fact.cdc_places_measure (deduplicated dictionary) and
+    fact.cdc_places_estimate. Row counts are verified against SODA $select=count(*).
+fields:
+  - name: year
+    status: typed
+    where: fact.cdc_places_estimate.data_year
+  - name: stateabbr, statedesc
+    status: typed
+    where: fact.cdc_places_estimate (state_abbr, state_desc)
+  - name: countyname, countyfips
+    status: typed
+    where: fact.cdc_places_estimate (county_name, county_fips)
+  - name: locationid, locationname
+    status: typed
+    where: fact.cdc_places_estimate (location_id, location_name)
+  - name: datasource, categoryid, category, measureid, measure, data_value_unit, datavaluetypeid, data_value_type, short_question_text
+    status: typed
+    where: fact.cdc_places_measure
+  - name: data_value, low_confidence_limit, high_confidence_limit
+    status: typed
+    where: fact.cdc_places_estimate
+  - name: totalpopulation, totalpop18plus
+    status: typed
+    where: fact.cdc_places_estimate (total_population, total_pop_18_plus)
+  - name: data_value_footnote_symbol, data_value_footnote
+    status: typed
+    where: fact.cdc_places_estimate (footnote_symbol, footnote)
+  - name: geolocation
+    status: typed
+    where: fact.cdc_places_estimate.geolocation
