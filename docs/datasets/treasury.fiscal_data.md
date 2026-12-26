@@ -40,5 +40,7 @@ SELECT revenue_fiscal_year, state_nm, total_rev_collect_thous_amt FROM treasury.
 - **Many tables hold totals beside their parts.** Look at the description columns before adding rows up.
 - **Ten long names are shortened,** for example `leaking_storage_tank_trust_fund_results`. `api_path` in `treasury.published_table` holds the published name.
 - Each table, or year of a long table, comes from one kept file, listed in `treasury.table_file`.
+- **Four small tables lack a few rows.** The Treasury states 14 more rows than it serves in `tcir_annual_table_6`, `tcir_monthly_table_4`, `tcir_quarterly_table_1` and
+  `tcir_quarterly_table_2b`. Compare `stated_count` with `row_count` in `treasury.table_file`.
 
 How it is built and why: [ADR 0014](../adr/0014-treasury-tables-as-published.md). Related: [national statistics](national-statistics.md), [economy](economy.md).

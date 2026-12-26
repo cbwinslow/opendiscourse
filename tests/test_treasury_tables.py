@@ -12,6 +12,7 @@ from typing import Any
 
 import httpx
 import pytest
+import yaml
 from db_cluster import cloned_database
 
 from opendiscourse_research.catalog import sync_inventory
@@ -39,6 +40,7 @@ class Treasury:
         self.saved = tt.tables()
         self.rows = {name: [_row(self.saved[name], f"{year}-0{n}-15", n) for year in (2024, 2025, 2026) for n in (1, 2, 3)] for name in (SHORT, LONG)}
         self.updated, self.asked, self.fail, self.repeat = "2026-01-01", 0, 0, False
+        self.unserved = 0  # rows the service counts but never sends
         self.extra: dict[str, Any] = {}
 
     def catalogue(self) -> list[dict[str, Any]]:
@@ -63,9 +65,13 @@ class Treasury:
             rows = [r for r in rows if low <= r[str(table.by_year)] <= high]
         size, page = int(asked["page[size]"]), int(asked.get("page[number]", 1))
         self.asked += size > 1
+        stated = len(rows) + self.unserved
+        pages = -(-stated // size)
+        if page > max(pages, 1):
+            return httpx.Response(404)
         found = rows[(page - 1) * size:page * size]
         found = rows[:len(found)] if self.repeat else found
-        return httpx.Response(200, json={"data": found, "meta": {"total-count": len(rows)}})
+        return httpx.Response(200, json={"data": found, "meta": {"total-count": stated, "total-pages": pages}})
 
 
 @pytest.fixture(scope="module")
@@ -159,6 +165,21 @@ def test_a_row_outside_the_stated_years_is_noticed(database: None, service: Trea
 
 
 @pytest.mark.db
+def test_fewer_rows_than_stated_are_loaded_and_reported(database: None, service: Treasury) -> None:
+    check = next(c for c in yaml.safe_load((Path(__file__).parents[1] / "inventory" / "checks.yaml").read_text())["checks"] if c["id"] == "treasury-complete")
+    service.unserved = 1  # nine rows in pages of two: the fifth page is the last, and ends early
+    found = _load(service, SHORT, everything=True)
+    assert found["finished"] and len(_held(SHORT)) == 9
+    with connect() as conn:
+        assert conn.execute("SELECT row_count, stated_count FROM treasury.table_file WHERE table_name = %s", (SHORT,)).fetchone() == {"row_count": 9, "stated_count": 10}
+        assert {"item": SHORT, "detail": "the Treasury states 10 rows and served 9"} in conn.execute(check["sql"]).fetchall()
+    service.unserved = 0
+    _load(service, SHORT, everything=True)
+    with connect() as conn:
+        assert not [r for r in conn.execute(check["sql"]) if "states" in r["detail"]]
+
+
+@pytest.mark.db
 def test_a_short_outage_is_waited_out_and_a_long_one_reported(database: None, service: Treasury) -> None:
     service.fail = 3
     assert _load(service, SHORT, everything=True)["finished"]
@@ -168,8 +189,8 @@ def test_a_short_outage_is_waited_out_and_a_long_one_reported(database: None, se
 
 def test_the_same_data_makes_the_same_file(service: Treasury) -> None:
     connector = tt.TreasuryTablesConnector(only=[SHORT], http=httpx.Client(transport=httpx.MockTransport(service)))
-    content, rows = connector.fetch(service.saved[SHORT], 0)
-    assert (content, rows) == connector.fetch(service.saved[SHORT], 0) and rows == 9
+    content, rows, stated = connector.fetch(service.saved[SHORT], 0)
+    assert (content, rows, stated) == connector.fetch(service.saved[SHORT], 0) and rows == stated == 9
     assert json.loads(gzip.decompress(content).splitlines()[0])["rows"] == 9
 
 

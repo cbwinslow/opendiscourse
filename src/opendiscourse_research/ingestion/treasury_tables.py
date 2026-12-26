@@ -255,8 +255,12 @@ class TreasuryTablesConnector(BaseConnector):
         answer = self._get(API + table.path, {"format": "json", "page[size]": 1, **self._filter(table, year)})
         return int(answer["meta"]["total-count"])
 
-    def fetch(self, table: PublishedTable, year: int) -> tuple[bytes, int]:
-        """One piece as a packed file, the same bytes for the same data: a line about it, then one line for each row."""
+    def fetch(self, table: PublishedTable, year: int) -> tuple[bytes, int, int]:
+        """One piece as a packed file, the same bytes for the same data: a line about it, then one line for each row. Also the rows in it and the rows the Treasury states.
+
+        The Treasury states a few more rows than it serves for some tables: its last page ends early, whatever the order or page size.
+        What it serves is kept, and both counts are recorded, so that the check ``treasury-complete`` can report the difference.
+        """
         order = ""  # a fixed order keeps pages from overlapping; the address may not grow too long
         for column in table.columns:
             if len(order) + len(column.name) < 1500:
@@ -282,34 +286,36 @@ class TreasuryTablesConnector(BaseConnector):
                     seen.add(hash(line))
                     out.write(line + b"\n")
                 rows += len(answer["data"])
-                if rows >= total or not answer["data"]:
+                if rows >= total or not answer["data"] or page >= int(answer["meta"]["total-pages"]):
                     break
                 page += 1
                 self._report(f"{table.name}{f' {year}' if year else ''}: {rows:,} of {total:,} rows")
-        if rows != expected:
+        if rows > expected or not rows and expected or page < -(-expected // PAGE):
             raise RuntimeError(f"{rows:,} rows arrived of {expected:,}")
+        if rows < expected:
+            self._report(f"{table.name}{f' {year}' if year else ''}: the Treasury states {expected:,} rows and serves {rows:,}")
         if page > 1 and len(seen) != rows:
             raise RuntimeError(f"{rows - len(seen):,} rows arrived twice, so the pages may overlap")
-        return packed.getvalue(), rows
+        return packed.getvalue(), rows, expected
 
     def _load_piece(self, table: PublishedTable, year: int) -> int:
         """Fetch, keep and store one piece. Returns the rows written; 0 when the file is the one already loaded."""
-        content, rows = self.fetch(table, year)
+        content, rows, stated = self.fetch(table, year)
         checksum = sha256(content).hexdigest()
         with connect() as conn:
             held = conn.execute("SELECT a.checksum_sha256 AS sum FROM treasury.table_file f JOIN ingest.artifact a ON a.artifact_id = f.source_artifact_id WHERE f.table_name = %s AND f.year = %s",
                                 (table.name, year)).fetchone()
             if held and held["sum"] == checksum:
-                conn.execute("UPDATE treasury.table_file SET loaded_at = now() WHERE table_name = %s AND year = %s", (table.name, year))
+                conn.execute("UPDATE treasury.table_file SET loaded_at = now(), stated_count = %s WHERE table_name = %s AND year = %s", (stated, table.name, year))
                 return 0
             what = str(year) if year else "all"
             path = retain_downloaded_bytes(content, checksum, retained_path(data_root() / "treasury" / "fiscal_data" / table.name / f"{what}.jsonl.gz", checksum))
             artifact = register_artifact(SOURCE_ID, API + table.path, str(path), f"{table.name}:{what}", checksum_sha256=checksum, bytes_downloaded=len(content),
                                          content_type="application/gzip", metadata={"table": table.name, "year": year or None, "rows": rows}, conn=conn)["artifact_id"]
             self._store(conn, table, year, content, rows)
-            conn.execute("""INSERT INTO treasury.table_file (table_name, year, row_count, source_artifact_id) VALUES (%s, %s, %s, %s)
-                            ON CONFLICT (table_name, year) DO UPDATE SET row_count = excluded.row_count, loaded_at = now(), source_artifact_id = excluded.source_artifact_id""",
-                         (table.name, year, rows, artifact))
+            conn.execute("""INSERT INTO treasury.table_file (table_name, year, row_count, stated_count, source_artifact_id) VALUES (%s, %s, %s, %s, %s)
+                            ON CONFLICT (table_name, year) DO UPDATE SET row_count = excluded.row_count, stated_count = excluded.stated_count, loaded_at = now(), source_artifact_id = excluded.source_artifact_id""",
+                         (table.name, year, rows, stated, artifact))
         return rows
 
     @staticmethod
@@ -351,13 +357,13 @@ class TreasuryTablesConnector(BaseConnector):
         """All years together must hold the whole table; when they do not, an older year was revised or a row has no date."""
         def missing() -> int:
             with connect() as conn:
-                row = conn.execute("SELECT coalesce(sum(row_count), 0) AS n FROM treasury.table_file WHERE table_name = %s", (table.name,)).fetchone()
+                row = conn.execute("SELECT coalesce(sum(stated_count), 0) AS n FROM treasury.table_file WHERE table_name = %s", (table.name,)).fetchone()
             return self._count(table) - int(row["n"])  # type: ignore[index]
 
         written = 0
         if missing():
             with connect() as conn:
-                counts = {r["year"]: r["row_count"] for r in conn.execute("SELECT year, row_count FROM treasury.table_file WHERE table_name = %s", (table.name,))}
+                counts = {r["year"]: r["stated_count"] for r in conn.execute("SELECT year, stated_count FROM treasury.table_file WHERE table_name = %s", (table.name,))}
             for year in sorted(older & set(years)):
                 if self._count(table, year) != counts[year]:
                     written += self._load_piece(table, year)

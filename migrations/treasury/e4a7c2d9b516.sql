@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS treasury.table_file (
 	table_name TEXT NOT NULL,
 	year SMALLINT NOT NULL,
 	row_count INTEGER NOT NULL,
+	stated_count INTEGER NOT NULL,
 	loaded_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL,
 	source_artifact_id UUID NOT NULL,
 	PRIMARY KEY (table_name, year),
@@ -44,6 +45,8 @@ CREATE TABLE IF NOT EXISTS treasury.table_file (
 COMMENT ON TABLE treasury.table_file IS 'The kept file each table, or year of a table, was loaded from.';
 
 COMMENT ON COLUMN treasury.table_file.year IS 'The year the file holds; 0 when it holds the whole table.';
+
+COMMENT ON COLUMN treasury.table_file.stated_count IS 'Rows the Treasury says there are. Larger than row_count where it serves fewer than it states.';
 
 CREATE TABLE IF NOT EXISTS treasury.adjustment_public_debt_transactions_cash_basis (
 	record_date DATE,

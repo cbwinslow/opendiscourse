@@ -259,6 +259,10 @@ checks:
     sql: |
       SELECT t.table_name AS item, 'not loaded' AS detail FROM treasury.published_table t
       WHERE NOT EXISTS (SELECT 1 FROM treasury.table_file f WHERE f.table_name = t.table_name)
+      -- Four tables are served with fewer rows than the Treasury states, whatever the order or page size (seen 2026-12-26).
+      UNION ALL SELECT f.table_name, 'the Treasury states ' || sum(f.stated_count) || ' rows and served ' || sum(f.row_count) FROM treasury.table_file f
+      LEFT JOIN (VALUES ('tcir_annual_table_6', 1), ('tcir_monthly_table_4', 2), ('tcir_quarterly_table_1', 3), ('tcir_quarterly_table_2b', 8)) AS known (table_name, short) USING (table_name)
+      GROUP BY f.table_name, known.short HAVING sum(f.stated_count - f.row_count) > coalesce(known.short, 0)
       UNION ALL SELECT 'debt_to_penny', 'the newest day is ' || max(record_date) FROM treasury.debt_to_penny HAVING max(record_date) < current_date - 10 ORDER BY 1
   - id: treasury-debt-adds-up
     dataset: treasury.fiscal_data

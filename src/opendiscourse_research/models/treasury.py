@@ -57,6 +57,7 @@ treasury_table_file = Table(
     Column("table_name", Text, ForeignKey("treasury.published_table.table_name"), nullable=False),
     Column("year", SmallInteger, nullable=False, comment="The year the file holds; 0 when it holds the whole table."),
     Column("row_count", Integer, nullable=False),
+    Column("stated_count", Integer, nullable=False, comment="Rows the Treasury says there are. Larger than row_count where it serves fewer than it states."),
     Column("loaded_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
     Column("source_artifact_id", PostgreSQLUUID(as_uuid=True), ForeignKey("ingest.artifact.artifact_id"), nullable=False),
     PrimaryKeyConstraint("table_name", "year"),
