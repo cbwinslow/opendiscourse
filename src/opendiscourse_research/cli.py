@@ -1716,6 +1716,23 @@ def load_senate_trades_command(
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True))
 
 
+@app.command("load-misconduct")
+def load_misconduct_command(
+    refresh: bool = typer.Option(False, "--refresh", help="Download a fresh copy of misconduct.yaml even if one is kept."),
+) -> None:
+    """Load Congressional misconduct and disciplinary actions from GovTrack (CC0-1.0)."""
+    from .ingestion.misconduct import GovTrackMisconductConnector
+
+    try:
+        with render_spinner("Loading Congressional misconduct (govtrack/misconduct)") as update:
+            connector = GovTrackMisconductConnector(refresh=refresh, report=update)
+            run_connector(connector)
+    except (ImportError, OSError, RuntimeError, ValueError, KeyError) as exc:
+        typer.secho(f"load-misconduct failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True))
+
+
 @app.command("load-court-cases")
 def load_court_cases_command(
     year: int = typer.Option(..., "--year", min=1970, help="Year GovInfo gives the case; dense from about 2005."),

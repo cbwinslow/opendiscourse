@@ -2478,6 +2478,55 @@ fact_senate_trade = Table(
 )
 
 
+fact_member_misconduct = Table(
+    "member_misconduct",
+    SQLModel.metadata,
+    Column("misconduct_key", Text, primary_key=True),
+    Column("govtrack_id", Integer, nullable=False),
+    Column("person_id", PostgreSQLUUID(as_uuid=True), ForeignKey("core.person.person_id")),
+    Column("link_status", Text, nullable=False),
+    Column("published_name", Text, nullable=False),
+    Column("allegation", Text, nullable=False),
+    Column("summary_text", Text),
+    Column("tags_text", Text),
+    Column("tags", ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")),
+    Column("is_resolved", Boolean),
+    Column("first_action_year", SmallInteger),
+    Column("last_action_year", SmallInteger),
+    Column("consequence_count", SmallInteger, nullable=False, server_default=text("0")),
+    Column("source_artifact_id", PostgreSQLUUID(as_uuid=True), ForeignKey("ingest.artifact.artifact_id"), nullable=False),
+    Column("source_run_id", PostgreSQLUUID(as_uuid=True), ForeignKey("ingest.run.run_id"), nullable=False),
+    Column("raw_record", JSONB, nullable=False),
+    CheckConstraint("link_status IN ('linked', 'unmatched_govtrack_id')", name="member_misconduct_link_status_check"),
+    CheckConstraint("(person_id IS NOT NULL) = (link_status = 'linked')", name="member_misconduct_check"),
+    Index("member_misconduct_person_idx", "person_id", "last_action_year", postgresql_where=text("person_id IS NOT NULL")),
+    Index("member_misconduct_govtrack_idx", "govtrack_id"),
+    Index("member_misconduct_tags_gin_idx", "tags", postgresql_using="gin"),
+    schema="fact",
+    comment="Congressional ethics investigations, censures, expulsions, and other misconduct cases from govtrack/misconduct (CC0-1.0), linked strictly by GovTrack ID.",
+)
+
+fact_member_misconduct_consequence = Table(
+    "member_misconduct_consequence",
+    SQLModel.metadata,
+    Column("misconduct_key", Text, ForeignKey("fact.member_misconduct.misconduct_key", ondelete="CASCADE"), primary_key=True),
+    Column("ordinal", SmallInteger, primary_key=True),
+    Column("action_date", Date, comment="Populated only when the source gives a full YYYY-MM-DD date; partial dates (YYYY or YYYY-MM) stay in action_date_text and action_year."),
+    Column("action_year", SmallInteger),
+    Column("action_date_text", Text),
+    Column("body", Text),
+    Column("action", Text),
+    Column("detail_text", Text),
+    Column("link", Text),
+    Column("tags_text", Text),
+    Column("tags", ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")),
+    Column("raw_record", JSONB, nullable=False),
+    Index("member_misconduct_consequence_year_idx", "action_year", postgresql_where=text("action_year IS NOT NULL")),
+    schema="fact",
+    comment="Dated institutional actions and outcomes for each misconduct case, retaining official committee/ethics links.",
+)
+
+
 def federal_award_tables() -> tuple[Table, Table, Table, Table]:
     """Return the federal award fact table, its agency names, its recipients by year and its code names."""
     return fact_federal_award_year, fact_federal_award_agency, fact_federal_award_recipient_year, fact_federal_award_code
