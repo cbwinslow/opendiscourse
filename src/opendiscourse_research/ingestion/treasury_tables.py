@@ -239,7 +239,8 @@ class TreasuryTablesConnector(BaseConnector):
                 if response.status_code == 200:
                     return response.json()
                 problem = f"HTTP {response.status_code}"
-                if response.status_code < 500 and response.status_code != 429:
+                # The Treasury now and then answers 404 for a table of its own list and has it again minutes later.
+                if response.status_code < 500 and response.status_code not in (404, 429):
                     break
             except (httpx.TransportError, json.JSONDecodeError) as error:
                 problem = type(error).__name__

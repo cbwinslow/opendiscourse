@@ -39,6 +39,7 @@ class Treasury:
         self.saved = tt.tables()
         self.rows = {name: [_row(self.saved[name], f"{year}-0{n}-15", n) for year in (2024, 2025, 2026) for n in (1, 2, 3)] for name in (SHORT, LONG)}
         self.updated, self.asked, self.fail, self.repeat = "2026-01-01", 0, 0, False
+        self.answer = 503
         self.extra: dict[str, Any] = {}
 
     def catalogue(self) -> list[dict[str, Any]]:
@@ -54,7 +55,7 @@ class Treasury:
             return httpx.Response(200, json=self.catalogue())
         if self.fail:
             self.fail -= 1
-            return httpx.Response(503)
+            return httpx.Response(self.answer)
         table = next(t for t in self.saved.values() if t.path == request.url.path)
         rows = self.rows[table.name]
         asked = request.url.params
@@ -159,8 +160,9 @@ def test_a_row_outside_the_stated_years_is_noticed(database: None, service: Trea
 
 
 @pytest.mark.db
-def test_a_short_outage_is_waited_out_and_a_long_one_reported(database: None, service: Treasury) -> None:
-    service.fail = 3
+@pytest.mark.parametrize("answer", [503, 404])  # 2026-12-26: four listed tables were "not found" and there again later
+def test_a_short_outage_is_waited_out_and_a_long_one_reported(database: None, service: Treasury, answer: int) -> None:
+    service.fail, service.answer = 3, answer
     assert _load(service, SHORT, everything=True)["finished"]
     service.fail = 99
     assert "did not answer" in _load(service, SHORT, everything=True)["problems"][SHORT]
