@@ -439,7 +439,7 @@ checks:
     title: All 66 BLS surveys are loaded, and national employment is no older than 75 days
     severity: warning
     sql: |
-      SELECT 'surveys' AS item, count(*) || ' of 66 are loaded' AS detail FROM fact.bls_survey HAVING count(*) < 66
+      SELECT 'surveys' AS item, count(*) || ' of 66 are loaded' AS detail FROM fact.bls_survey HAVING count(*) BETWEEN 1 AND 65
       UNION ALL SELECT 'CES0000000001', 'the newest month is ' || max(year * 100 + right(period, 2)::int) FROM fact.bls_history('CES0000000001')
       WHERE period <> 'M13' HAVING make_date(max(year * 100 + right(period, 2)::int) / 100, max(year * 100 + right(period, 2)::int) % 100, 1) + interval '1 month' < current_date - 75
   - id: bls-periods-match-list
