@@ -69,6 +69,7 @@ redistricting_2020:      # P.L. 94-171, examined 2026-12-25 on the national, Del
   new_areas: voting districts (700), their parts, and further parts of the districts of the 116th Congress and the state legislatures of 2018
   not_every_state: Hawaii names no voting district in its blocks, Maine only in part of them
   later_corrections: some names and points inside an area were corrected in the DHC two years later; the DHC's are kept
+  trial: Delaware and the national file, 2026-12-26; 25,968 lines equal to the census in every figure, 8,878 new areas (412 voting districts), 53,268 rows, 30 seconds after the census itself
   numbers: product decennial_pl, table numbers 300,000 higher, area numbers from seven million on
   not_loaded: the noisy measurement files, which are Census's input for its privacy method and no counts
 layout_options:          # decided in docs/adr/0012-decennial-census-in-table-rows.md: the first one
