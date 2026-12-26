@@ -33,6 +33,7 @@ steps:
   - {id: survey-records, title: "Every person and home in the yearly Census survey, 2000-2024", group: economy, profile: full, run: "load-survey-records --year {n}", each: {from: 2024, to: 2000}, gb: 110, gaps: true}
   - {id: poverty, title: "Poverty and income by state, county and school district, 1993-2025", group: economy, profile: standard, run: "load-statistics poverty_and_income --year {n}", each: {from: 2025, to: 1993, except: [1994]}, gb: 0.3}
   - {id: health-insurance, title: "Health insurance coverage by state and county, 2005-2024", group: economy, profile: standard, run: "load-statistics health_insurance --year {n}", each: {from: 2024, to: 2005}, gb: 1.5}
+  - {id: fbi-crime, title: "FBI law-enforcement agencies and monthly state crime series, 1985-2025", group: economy, profile: standard, key: CONGRESS_API_KEY, run: load-fbi-crime, refresh_days: 30, gb: 0.2}
   - {id: building-permits, title: "New homes permitted by state, county and place, 1980-2025", group: economy, profile: standard, run: "load-statistics building_permits --year {n}", each: {from: 2025, to: 1980}, gb: 0.5}
   - {id: house-prices, title: "House price index from census tracts to the nation, 1975-2025", group: economy, profile: standard, run: "load-statistics house_prices --year 2026", gb: 0.5}
   - {id: regional-economy, title: "GDP, income, jobs and prices by state, county and metro area, 1929-2025", group: economy, profile: standard, run: "load-statistics regional_economy --year 2026", gb: 1.5}

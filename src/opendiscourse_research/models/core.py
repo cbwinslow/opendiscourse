@@ -2526,6 +2526,66 @@ fact_member_misconduct_consequence = Table(
     comment="Dated institutional actions and outcomes for each misconduct case, retaining official committee/ethics links.",
 )
 
+fact_fbi_crime_agency = Table(
+    "fbi_crime_agency",
+    SQLModel.metadata,
+    Column("ori", Text, primary_key=True),
+    Column("state_abbr", Text, nullable=False),
+    Column("state_name", Text),
+    Column("agency_name", Text),
+    Column("agency_type_name", Text),
+    Column("counties", Text),
+    Column("is_nibrs", Boolean),
+    Column("nibrs_start_date", Text),
+    Column("latitude", Float),
+    Column("longitude", Float),
+    Column("source_artifact_id", PostgreSQLUUID(as_uuid=True), ForeignKey("ingest.artifact.artifact_id"), nullable=False),
+    Column("source_run_id", PostgreSQLUUID(as_uuid=True), ForeignKey("ingest.run.run_id"), nullable=False),
+    Column("raw_record", JSONB, nullable=False),
+    Index("fbi_crime_agency_state_idx", "state_abbr"),
+    schema="fact",
+    comment="U.S. law-enforcement agencies from FBI Crime Data Explorer (agency/byStateAbbr), preserving full source JSON in raw_record.",
+)
+
+fact_fbi_crime_series_file = Table(
+    "fbi_crime_series_file",
+    SQLModel.metadata,
+    Column("state_abbr", Text, primary_key=True),
+    Column("offense", Text, primary_key=True),
+    Column("from_month", Text, nullable=False),
+    Column("to_month", Text, nullable=False),
+    Column("max_data_date", Text),
+    Column("last_refresh_date", Text),
+    Column("row_count", Integer, nullable=False, server_default=text("0")),
+    Column("source_artifact_id", PostgreSQLUUID(as_uuid=True), ForeignKey("ingest.artifact.artifact_id"), nullable=False),
+    Column("source_run_id", PostgreSQLUUID(as_uuid=True), ForeignKey("ingest.run.run_id"), nullable=False),
+    schema="fact",
+    comment="Provenance metadata for each downloaded state x offense summarized crime JSON response.",
+)
+
+fact_fbi_crime_monthly = Table(
+    "fbi_crime_monthly",
+    SQLModel.metadata,
+    Column("state_abbr", Text, primary_key=True),
+    Column("offense", Text, primary_key=True),
+    Column("period_month", Date, primary_key=True),
+    Column("offense_rate", Numeric(12, 4)),
+    Column("clearance_rate", Numeric(12, 4)),
+    Column("offense_count", Integer),
+    Column("clearance_count", Integer),
+    Column("population", BigInteger),
+    Column("participated_population", BigInteger),
+    Column("coverage_pct", Numeric(7, 4)),
+    ForeignKeyConstraint(
+        ["state_abbr", "offense"],
+        ["fact.fbi_crime_series_file.state_abbr", "fact.fbi_crime_series_file.offense"],
+        ondelete="CASCADE",
+    ),
+    Index("fbi_crime_monthly_period_idx", "period_month", "offense"),
+    schema="fact",
+    comment="Monthly state-level crime rates, clearances, counts, population, and reporting coverage from FBI CDE (UCR/NIBRS).",
+)
+
 
 def federal_award_tables() -> tuple[Table, Table, Table, Table]:
     """Return the federal award fact table, its agency names, its recipients by year and its code names."""

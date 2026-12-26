@@ -793,3 +793,15 @@ checks:
       JOIN core.person_identifier i ON i.namespace = 'govtrack' AND i.external_id = m.govtrack_id::text
       WHERE m.person_id IS NULL OR m.link_status <> 'linked'
       ORDER BY 1
+  - id: fbi-crime-complete
+    dataset: fbi.crime
+    needs: "fact.fbi_crime_series_file"
+    title: Every loaded FBI CDE state x offense series holds exactly as many monthly rows as it declared
+    sql: |
+      SELECT s.state_abbr || ' ' || s.offense AS item,
+             'declared ' || s.row_count || ' rows, held ' || count(m.period_month) AS detail
+      FROM fact.fbi_crime_series_file s
+      LEFT JOIN fact.fbi_crime_monthly m USING (state_abbr, offense)
+      GROUP BY s.state_abbr, s.offense, s.row_count
+      HAVING count(m.period_month) <> s.row_count
+      ORDER BY 1

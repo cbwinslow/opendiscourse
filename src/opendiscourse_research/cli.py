@@ -1733,6 +1733,32 @@ def load_misconduct_command(
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True))
 
 
+@app.command("load-fbi-crime")
+def load_fbi_crime_command(
+    states: list[str] | None = typer.Option(None, "--state", help="State abbreviations to load (defaults to all 50 states + DC)."),
+    from_month: str = typer.Option("01-1985", "--from-month", help="Start month (MM-YYYY)."),
+    to_month: str = typer.Option("12-2025", "--to-month", help="End month (MM-YYYY)."),
+    refresh: bool = typer.Option(False, "--refresh", help="Download fresh JSON responses even if copies are kept."),
+) -> None:
+    """Load FBI Crime Data Explorer agencies and monthly state crime series."""
+    from .ingestion.fbi_crime import FbiCrimeConnector
+
+    try:
+        with render_spinner("Loading FBI Crime Data Explorer") as update:
+            connector = FbiCrimeConnector(
+                states=tuple(states) if states else None,
+                from_month=from_month,
+                to_month=to_month,
+                refresh=refresh,
+                report=update,
+            )
+            run_connector(connector)
+    except (ImportError, OSError, RuntimeError, ValueError, KeyError) as exc:
+        typer.secho(f"load-fbi-crime failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True))
+
+
 @app.command("load-court-cases")
 def load_court_cases_command(
     year: int = typer.Option(..., "--year", min=1970, help="Year GovInfo gives the case; dense from about 2005."),
