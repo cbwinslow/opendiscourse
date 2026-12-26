@@ -58,6 +58,7 @@ PERSON_REFERENCES = (
     "core.person_social_account_history",
     "core.district_office",
     "fact.house_trade_report",
+    "fact.senate_trade_report",
 )
 
 # Repointed by their own statement: a plain UPDATE would collide with the survivor's assertions.

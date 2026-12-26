@@ -611,6 +611,14 @@ providers:
           state: ready
           key: bioguide
           via: house_seat_term
+          contract: housetrades
+          notes: >-
+            Approved by the operator on 2026-12-22 for House periodic transaction
+            reports only. The bridge is the House seat plus the member's term dates:
+            linked only when the form says the filer is a member and exactly one
+            person held the seat in the 45 days before filing. A last name can
+            block a link, never create or choose one. Annual reports and the
+            Senate stay unlinked.
       - id: disclosures.senate_trades
         title: Senate periodic transaction reports (STOCK Act stock trades)
         access: Official U.S. Senate eFD portal (https://efdsearch.senate.gov/search/), zero authentication
@@ -624,14 +632,6 @@ providers:
           table column including '#' and 'Comment' plus raw_record JSONB. eFD publishes no
           BioGuide or LIS ID, so person_id remains NULL until a reviewed linking rule is approved.
           Loaded by `research-db load-senate-trades --year N`.
-          contract: housetrades
-          notes: >-
-            Approved by the operator on 2026-12-22 for House periodic transaction
-            reports only. The bridge is the House seat plus the member's term dates:
-            linked only when the form says the filer is a member and exactly one
-            person held the seat in the 45 days before filing. A last name can
-            block a link, never create or choose one. Annual reports and the
-            Senate stay unlinked.
       - id: eac.eavs
         title: Election Administration and Voting Survey
         access: Public files of the U.S. Election Assistance Commission (https://www.eac.gov/research-and-data/studies-and-reports)
