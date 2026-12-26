@@ -753,3 +753,16 @@ checks:
       WITH compared AS MATERIALIZED (SELECT * FROM fact.acs_pums_control_comparison WHERE survey_year = %(each)s)
       SELECT survey_year || ' ' || state_fips || ' ' || characteristic AS item, held || ' held, ' || published || ' published' AS detail FROM compared WHERE held <> published
       UNION ALL SELECT %(each)s::text, 'only ' || count(DISTINCT characteristic) || ' of 21 kinds of total could be compared' FROM compared HAVING count(DISTINCT characteristic) < 21 ORDER BY 1
+  - id: senate-trades-match-count
+    dataset: disclosures.senate_trades
+    needs: "fact.senate_trade_report"
+    title: Every loaded Senate trade report holds exactly as many trade rows as it declared
+    sql: |
+      SELECT r.report_id AS item,
+             'declared ' || r.trades_expected || ' trades, held ' || count(t.line_number) AS detail
+      FROM fact.senate_trade_report r
+      LEFT JOIN fact.senate_trade t USING (report_id)
+      WHERE r.read_status IN ('read', 'empty', 'paper')
+      GROUP BY r.report_id, r.trades_expected
+      HAVING count(t.line_number) <> r.trades_expected
+      ORDER BY 1

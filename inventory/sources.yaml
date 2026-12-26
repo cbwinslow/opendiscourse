@@ -611,6 +611,19 @@ providers:
           state: ready
           key: bioguide
           via: house_seat_term
+      - id: disclosures.senate_trades
+        title: Senate periodic transaction reports (STOCK Act stock trades)
+        access: Official U.S. Senate eFD portal (https://efdsearch.senate.gov/search/), zero authentication
+        client: httpx; pure stdlib HTML parser (session/pagination adapted from MIT DMulajkar/Quantgress)
+        grain: report (fact.senate_trade_report) x trade row (fact.senate_trade)
+        identifiers: [report_id]
+        cadence: weekly
+        priority: 2
+        notes: >-
+          Retains every electronic PTR HTML page with SHA-256 checksum and preserves every
+          table column including '#' and 'Comment' plus raw_record JSONB. eFD publishes no
+          BioGuide or LIS ID, so person_id remains NULL until a reviewed linking rule is approved.
+          Loaded by `research-db load-senate-trades --year N`.
           contract: housetrades
           notes: >-
             Approved by the operator on 2026-12-22 for House periodic transaction

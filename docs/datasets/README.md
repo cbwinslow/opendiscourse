@@ -21,6 +21,7 @@ One guide per subject: what a row is, how to load and join it, its traps and gap
 | [Individual contributions](fec.individual_contributions.md) | Itemized donations to federal committees since 1980 |
 | [Lobbying](senate.lda_lobbying.md) | Who lobbied, for whom, on what, since 1999 |
 | [House disclosures and trades](disclosures.financial.md) | Stock trades reported by House members |
+| [Senate stock trades](disclosures.senate_trades.md) | Periodic transaction reports from efdsearch.senate.gov (2012-present) |
 | [Federal awards](usaspending.awards.md) | Contracts, grants, loans and payments since 2007 |
 | [Organizations](organizations.md) | Companies, nonprofits and lobbying clients, and how they connect |
 

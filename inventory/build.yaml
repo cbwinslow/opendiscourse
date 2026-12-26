@@ -87,6 +87,7 @@ steps:
   - {id: individual-contributions, title: "Itemized contributions by individuals since 1980", group: money, profile: full, needs: [campaign-summaries], run: "load-fec-indiv --cycle {n}", each: {from: this_cycle, to: 1980, step: 2}, refresh_days: 7, gb: 40, hours: 5}
   - {id: financial-disclosures, title: House financial disclosure index since 2008, group: money, profile: standard, run: "load-house-fd --year {n}", each: {from: this_year, to: 2008}, refresh_days: 7, gb: 0.1}
   - {id: house-trades, title: "House members' stock trades since 2013", group: money, profile: standard, needs: [members, financial-disclosures], run: "load-house-trades --year {n}", each: {from: this_year, to: 2013}, refresh_days: 7, gb: 0.7, hours: 1.5}
+  - {id: senate-trades, title: "Senate members' stock trades since 2012", group: money, profile: standard, needs: [members], run: "load-senate-trades --year {n}", each: {from: this_year, to: 2012}, refresh_days: 7, gb: 0.2, hours: 1}
   - {id: nonprofits, title: "Nonprofit tax returns, index since 2017", group: organizations, profile: standard, run: "load-irs-990 --year {n} --all-rows", each: {from: this_year, to: 2017}, refresh_days: 30, gb: 5}
 
   - {id: lobbying, title: Federal lobbying filings since 1999, group: money, profile: full, faster_with: LDA_API_KEY, run: "load-senate-lda --year {n} --full-year", each: {from: this_year, to: 1999}, refresh_days: 7, gb: 25, gaps: true}
