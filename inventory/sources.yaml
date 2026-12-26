@@ -871,3 +871,19 @@ providers:
           Approved by the operator on 2026-12-26 (non-government civic dataset, CC0-1.0 public domain).
           Joins strictly to core.person_identifier (namespace='govtrack'); never name-matches.
           Loaded by `research-db load-misconduct`.
+  - id: cdc
+    name: Centers for Disease Control and Prevention (data.cdc.gov)
+    auth: none
+    datasets:
+      - id: cdc.places
+        title: CDC PLACES local health outcomes (county, place, census tract, ZCTA)
+        access: Public Socrata v3 bulk CSV exports (https://data.cdc.gov/api/v3/views/{id}/export.csv), zero authentication
+        client: httpx (streaming CSV download + PostgreSQL COPY)
+        grain: release_year x geography_level x location_id x measure_id x data_value_type_id
+        identifiers: [location_id, county_fips, measure_id]
+        cadence: annual
+        priority: 1
+        notes: >-
+          Public-domain health outcomes (chronic disease, mental health, disability,
+          prevention) across every U.S. county, place, census tract, and ZCTA. Row counts
+          verified against SODA $select=count(*). Loaded by `research-db load-cdc-places`.

@@ -2526,6 +2526,75 @@ fact_member_misconduct_consequence = Table(
     comment="Dated institutional actions and outcomes for each misconduct case, retaining official committee/ethics links.",
 )
 
+fact_cdc_places_release = Table(
+    "cdc_places_release",
+    SQLModel.metadata,
+    Column("release_year", SmallInteger, primary_key=True),
+    Column("geography_level", Text, primary_key=True),
+    Column("socrata_id", Text, nullable=False),
+    Column("source_url", Text, nullable=False),
+    Column("row_count", Integer, nullable=False, server_default=text("0")),
+    Column("source_artifact_id", PostgreSQLUUID(as_uuid=True), ForeignKey("ingest.artifact.artifact_id"), nullable=False),
+    Column("source_run_id", PostgreSQLUUID(as_uuid=True), ForeignKey("ingest.run.run_id"), nullable=False),
+    CheckConstraint("geography_level IN ('county', 'place', 'tract', 'zcta')", name="cdc_places_release_geography_level_check"),
+    schema="fact",
+    comment="One downloaded CDC PLACES bulk CSV release per year and geography level (county, place, tract, zcta).",
+)
+
+fact_cdc_places_measure = Table(
+    "cdc_places_measure",
+    SQLModel.metadata,
+    Column("measure_id", Text, primary_key=True),
+    Column("data_value_type_id", Text, primary_key=True),
+    Column("category_id", Text, nullable=False),
+    Column("category", Text, nullable=False),
+    Column("measure", Text, nullable=False),
+    Column("data_value_unit", Text),
+    Column("data_value_type", Text, nullable=False),
+    Column("short_question_text", Text),
+    Column("datasource", Text),
+    schema="fact",
+    comment="Deduplicated CDC PLACES measure dictionary keyed by (measure_id, data_value_type_id).",
+)
+
+fact_cdc_places_estimate = Table(
+    "cdc_places_estimate",
+    SQLModel.metadata,
+    Column("release_year", SmallInteger, primary_key=True),
+    Column("geography_level", Text, primary_key=True),
+    Column("location_id", Text, primary_key=True),
+    Column("measure_id", Text, primary_key=True),
+    Column("data_value_type_id", Text, primary_key=True),
+    Column("data_year", SmallInteger),
+    Column("state_abbr", Text),
+    Column("state_desc", Text),
+    Column("county_name", Text),
+    Column("county_fips", Text),
+    Column("location_name", Text),
+    Column("data_value", Numeric(7, 2)),
+    Column("low_confidence_limit", Numeric(7, 2)),
+    Column("high_confidence_limit", Numeric(7, 2)),
+    Column("total_population", Integer),
+    Column("total_pop_18_plus", Integer),
+    Column("footnote_symbol", Text),
+    Column("footnote", Text),
+    Column("geolocation", Text),
+    CheckConstraint("geography_level IN ('county', 'place', 'tract', 'zcta')", name="cdc_places_estimate_geography_level_check"),
+    ForeignKeyConstraint(
+        ["release_year", "geography_level"],
+        ["fact.cdc_places_release.release_year", "fact.cdc_places_release.geography_level"],
+        ondelete="CASCADE",
+    ),
+    ForeignKeyConstraint(
+        ["measure_id", "data_value_type_id"],
+        ["fact.cdc_places_measure.measure_id", "fact.cdc_places_measure.data_value_type_id"],
+    ),
+    Index("cdc_places_estimate_loc_idx", "geography_level", "location_id", "release_year"),
+    Index("cdc_places_estimate_county_idx", "county_fips", "release_year", postgresql_where=text("county_fips IS NOT NULL")),
+    schema="fact",
+    comment="CDC PLACES local health outcome estimates across every U.S. county, place, census tract, and ZCTA; location_id holds official FIPS/GEOID/ZCTA codes.",
+)
+
 
 def federal_award_tables() -> tuple[Table, Table, Table, Table]:
     """Return the federal award fact table, its agency names, its recipients by year and its code names."""

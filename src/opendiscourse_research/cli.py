@@ -1733,6 +1733,30 @@ def load_misconduct_command(
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True))
 
 
+@app.command("load-cdc-places")
+def load_cdc_places_command(
+    year: int = typer.Option(2025, "--year", min=2021, help="CDC PLACES release year on data.cdc.gov."),
+    levels: list[str] | None = typer.Option(None, "--level", help="Geography levels to load (county, tract, zcta, place). Defaults to all."),
+    refresh: bool = typer.Option(False, "--refresh", help="Download fresh CSV exports even if copies are kept."),
+) -> None:
+    """Load CDC PLACES local health outcomes for counties, places, tracts, and ZCTAs."""
+    from .ingestion.cdc_places import CdcPlacesConnector
+
+    try:
+        with render_spinner(f"Loading CDC PLACES {year}") as update:
+            connector = CdcPlacesConnector(
+                year=year,
+                levels=tuple(levels) if levels else None,
+                refresh=refresh,
+                report=update,
+            )
+            run_connector(connector)
+    except (ImportError, OSError, RuntimeError, ValueError, KeyError) as exc:
+        typer.secho(f"load-cdc-places failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True))
+
+
 @app.command("load-court-cases")
 def load_court_cases_command(
     year: int = typer.Option(..., "--year", min=1970, help="Year GovInfo gives the case; dense from about 2005."),

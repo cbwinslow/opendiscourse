@@ -793,3 +793,15 @@ checks:
       JOIN core.person_identifier i ON i.namespace = 'govtrack' AND i.external_id = m.govtrack_id::text
       WHERE m.person_id IS NULL OR m.link_status <> 'linked'
       ORDER BY 1
+  - id: cdc-places-complete
+    dataset: cdc.places
+    needs: "fact.cdc_places_release"
+    title: Every loaded CDC PLACES release holds exactly as many estimate rows as the publisher reported
+    sql: |
+      SELECT r.release_year || ' ' || r.geography_level AS item,
+             'declared ' || r.row_count || ' rows, held ' || count(e.location_id) AS detail
+      FROM fact.cdc_places_release r
+      LEFT JOIN fact.cdc_places_estimate e USING (release_year, geography_level)
+      GROUP BY r.release_year, r.geography_level, r.row_count
+      HAVING count(e.location_id) <> r.row_count
+      ORDER BY 1
