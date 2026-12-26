@@ -14,7 +14,7 @@ Status: accepted 2026-12-26 under the operator's standing instruction to decide 
 Estimated from the first lines of each file: 190 million series and 530 million values. Two thirds of the bytes are workplace injuries. The code columns have about 180 different names; most occur in one survey.
 Twelve folders also have `xx.aspect` (such as standard errors). Two old bargaining surveys have other value columns.
 
-In job openings (`jt`) and consumer prices (`cu`) the values were compared in full: 3.9 million lines are 2.1 million different values, and no repeated value differs. In `jt` one file holds everything; in `cu` none does.
+In job openings (`jt`) and consumer prices (`cu`) the values were compared in full: 5.0 million lines are 2.4 million different values, and no repeated value differs. In `jt` one file holds everything; in `cu` none does.
 
 ## Options
 | Option | For | Against |

@@ -433,6 +433,35 @@ checks:
       SELECT d.name, 'years from ' || d.first_year || ' are not loaded' FROM due d
       WHERE NOT EXISTS (SELECT 1 FROM fact.local_unemployment_window w WHERE w.area_code = d.area_code AND w.first_year = d.first_year AND NOT w.seasonally_adjusted)
       ORDER BY 1
+  - id: bls-surveys-complete
+    dataset: bls.time_series
+    needs: "fact.bls_survey"
+    title: All 66 BLS surveys are loaded, and national employment is no older than 75 days
+    severity: warning
+    sql: |
+      SELECT 'surveys' AS item, count(*) || ' of 66 are loaded' AS detail FROM fact.bls_survey HAVING count(*) < 66
+      UNION ALL SELECT 'CES0000000001', 'the newest month is ' || max(year * 100 + right(period, 2)::int) FROM fact.bls_history('CES0000000001')
+      WHERE period <> 'M13' HAVING make_date(max(year * 100 + right(period, 2)::int) / 100, max(year * 100 + right(period, 2)::int) % 100, 1) + interval '1 month' < current_date - 75
+  - id: bls-periods-match-list
+    dataset: bls.time_series
+    needs: "fact.bls_survey"
+    title: The values of every BLS series start and end where BLS's own list says
+    severity: warning
+    slow: true
+    sql: |
+      WITH held AS (SELECT series_no, min(year * 1000 + right(period, 2)::int) AS first, max(year * 1000 + right(period, 2)::int) AS last FROM fact.bls_value GROUP BY 1),
+      wrong AS (SELECT s.series_no / 1000000000 AS survey_no, s.series_id, h.series_no IS NULL AS empty FROM fact.bls_series s LEFT JOIN held h USING (series_no)
+        WHERE s.begin_year IS NOT NULL AND (h.first, h.last) IS DISTINCT FROM (s.begin_year * 1000 + right(s.begin_period, 2)::int, s.end_year * 1000 + right(s.end_period, 2)::int))
+      SELECT b.survey AS item, count(*) || ' series differ, ' || count(*) FILTER (WHERE w.empty) || ' of them without any value, such as ' || min(w.series_id) AS detail
+      FROM wrong w JOIN fact.bls_survey b USING (survey_no) GROUP BY 1 ORDER BY 1
+  - id: bls-employment-adds-up
+    dataset: bls.time_series
+    needs: "fact.bls_survey WHERE survey = 'ce'"
+    title: Private and government employment add up to all jobs in every month since 1939, not seasonally adjusted
+    sql: |
+      SELECT t.year || ' ' || t.period AS item, t.value || ' jobs in thousands, the parts have ' || (p.value + g.value) AS detail
+      FROM fact.bls_history('CEU0000000001') t LEFT JOIN fact.bls_history('CEU0500000001') p USING (year, period) LEFT JOIN fact.bls_history('CEU9000000001') g USING (year, period)
+      WHERE t.value IS DISTINCT FROM p.value + g.value AND t.period <> 'M13' ORDER BY 1
   - id: unemployment-adds-up
     dataset: bls.laus
     needs: "fact.local_unemployment"
