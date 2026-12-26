@@ -86,6 +86,15 @@ retained file of 2021-2024 was read first. The publisher describes six Puerto Ri
 `area-tables-complete` and `area-tables-add-up` now know both lengths and every release: before, the first one would have failed after the queued loads of 2021, 2023 and 2024. Not on the live database
 yet. Next: a reader for 2005-2019 and the five-year releases 2009-2020, which use other files.
 
+**The Census Bureau's economic indicators have a loader (2026-12-25).** `load-statistics economic_indicators --year 2026` (migration `a3d8e5b2c917`): 21 programs, 2,614,901 values since 1956 (retail sales, trade,
+housing starts, construction, factory orders, state taxes, new businesses), some by state. Fourth step of taking national series from their publishers. All 21 files were read in full and the published totals
+agree with their regions; the trial load on the test server waits for disk space, and nothing is live yet. The publisher left test numbers for 2014 in the old mobile-home file: kept in the table, out of the view.
+Checks: `economic-indicators-complete`, `economic-indicators-add-up`. Also fixed: `statistics-match-files` did not count the Federal Reserve tables and the jobs-and-wages tables, so its first run (it has never run live) would have reported good files as failures; a test now
+compares its list with the loader's tables.
+- `research-db series "retail sales"` finds them too: 13,960 series, ids like `census:MARTS:SM.44X72.US.SA`, millions and thousands written out in full. Timed on all 21 real files on the test server: 0.3 to 0.5 seconds.
+  The publisher's error measures (`E_...`) are in `fact.economic_indicator` and not in the search.
+Corrected 2026-12-26: Census sends these ZIP files labelled `application/octet-stream`, which the downloader refused. A ZIP with that general label is now accepted when its content is a ZIP archive, and refused otherwise. Trial with the real files the same day: 21 files in 4 minutes, all 2,614,901 values equal to the files, 355 MB, both checks passed.
+
 **A data check now says when it had nothing to check (2026-12-25).** On an almost empty test database `check-data` reported "36 of 36 checks passed" (found by the fresh-setup test). Every check in
 `inventory/checks.yaml` now names the data it `needs`; without rows there the result is `not_loaded` (migration `f1b9d3e7a268`), counted apart and raising no alarm. A check asked for with `--only` then exits 2, so a
 queued job cannot take an empty table for proof. On the live database nine checks had nothing to check: amendment votes, the national accounts (2), the Federal Reserve (2) and the new census tables (4). A loader run before `init-db` now says so in one line. Two registry rows of `census.acs_5_bulk` (2022 B06008, 2024 B18121) were firewall pages marked as

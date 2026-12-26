@@ -197,7 +197,7 @@ TOOLS: list[dict[str, Any]] = [
         "inputSchema": {
             "type": "object",
             "properties": {
-                "series_id": {"type": "string", "description": "Id from find_series, such as bea:A191RC:Q."},
+                "series_id": {"type": "string", "description": "Id from find_series, such as bea:A191RC:Q or census:MARTS:SM.44X72.US.SA."},
                 "start": {"type": "string", "format": "date"},
                 "end": {"type": "string", "format": "date"},
                 "limit": {"type": "integer", "minimum": 1, "maximum": series.MAX_VALUES, "default": 200},

@@ -1,6 +1,8 @@
 """Archive-manifest rules for ACS PUMS and AHS (no network or database)."""
 
+import io
 import json
+import zipfile
 from contextlib import contextmanager
 from uuid import uuid4
 
@@ -421,6 +423,29 @@ def test_zip_download_refuses_equal_sized_non_zip_response(monkeypatch, tmp_path
 
     assert not target.exists()
     assert not target.with_suffix(".zip.part").exists()
+
+
+@pytest.mark.parametrize("is_archive", [True, False])
+def test_a_zip_sent_as_just_some_file_is_judged_by_its_content(monkeypatch, tmp_path, is_archive):
+    """Census's indicator files come as application/octet-stream (2026-12-26)."""
+    packed = io.BytesIO()
+    with zipfile.ZipFile(packed, "w") as archive:
+        archive.writestr("BFS.csv", "a")
+    content = packed.getvalue() if is_archive else b"Request Rejected"
+    spec = bulk.ArtifactSpec("census.economic_indicators", "BFS", "https://www.census.gov/econ_getzippedfile/", "BFS.zip")
+    partial = tmp_path / "BFS.zip.part"
+    monkeypatch.setattr(bulk, "artifact_path", lambda _spec: tmp_path / "BFS.zip")
+    monkeypatch.setattr(bulk, "get_artifact", lambda *_args: None)
+    monkeypatch.setattr(bulk, "_upsert", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(bulk, "_retain", lambda _spec, path, _digest, move: path)
+    answer = httpx.MockTransport(lambda _request: httpx.Response(200, content=content, headers={"content-type": "application/octet-stream"}))
+    monkeypatch.setattr(bulk, "client", lambda: httpx.Client(transport=answer))
+    if is_archive:
+        assert bulk._download_locked(spec, overwrite=False, chunk_size=3).read_bytes() == content
+    else:
+        with pytest.raises(ValueError, match="not a ZIP archive"):
+            bulk._download_locked(spec, overwrite=False, chunk_size=3)
+        assert not partial.exists()
 
 
 @respx.mock

@@ -420,6 +420,17 @@ datasets:
     verified: true
     connector: ingestion/national_accounts.py
     notes: Opened 2026-12-25 to take national series from their publisher and not from FRED.
+  - id: census.economic_indicators
+    existing: census.economic_indicators
+    priority: P1
+    stage: 8
+    native: [nation, region, state]
+    rule: direct
+    gate: slice_proven
+    status: loading
+    verified: true
+    connector: ingestion/economic_indicators.py
+    notes: Opened 2026-12-25 to take national series from their publisher and not from FRED.
   - id: frb.releases
     existing: frb.releases
     priority: P1

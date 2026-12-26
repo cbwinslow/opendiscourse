@@ -16,6 +16,8 @@ sit next to votes, awards and survey data through the same FIPS codes. Each cove
 | | | `fact.national_account_line`, `fact.national_account_table` | the lines of the printed tables a series is on; the title of a table |
 | Federal Reserve Board releases (`federal_reserve`) | 1919-2026 | `fact.federal_reserve` | a series on a day or in a week, month, quarter or year, with its description (a view) |
 | | | `fact.federal_reserve_attribute`, `fact.federal_reserve_group` | what sets a series apart (maturity, holder, sector), in words; the groups of a release |
+| Economic indicators, Census (`economic_indicators`) | 1956-2026 | `fact.economic_indicator` | a figure of one of 21 programs (retail sales, trade, housing, factory orders, state taxes, new businesses) in a month or quarter, with its words (a view) |
+| | | `fact.economic_indicator_program`, `fact.economic_indicator_code` | a program with its notes; what its codes mean |
 | Government finances (`government_finances`) | 1992-2024, except 2004 (in the 2005 folder) | `fact.government_finance_item` | an amount for one government, item and year (none for 1993, 1994 and 2007-2011) |
 | | | `fact.government_finance_total` | the published total of a state, level of government and item |
 | | | `fact.government_finance_unit` | a government in the directory of a year |
@@ -146,6 +148,9 @@ The election survey uses `county_fips`. In New England, and in Wisconsin since 2
   Through 1995 `00 001` is all movers, `63 050` people who stayed, and `63 010`-`63 030` the small flows.
 - **Migration: small flows are withheld** (`withheld = true`, figures empty). The limit rose after 2013, so later years list fewer pairs. Do not read a missing pair as no moves.
 - **Migration income** is in thousands of dollars and is missing for 1991 and 1992. `part = 2` marks a second, different line for the same group in 2012 and 2013; add both.
+- **Economic indicators:** the older mobile-home program (`MHS`, 1980-2013) carries test numbers of the publisher for 2014 (343434, 232323, 555555). The table keeps them as published; the view
+  `fact.economic_indicator` leaves 2014 out, and `MHS2` has the real figures. An advance program (`MARTS`, `M3ADV`, ...) is an early estimate of the full one: do not add the two.
+  The Census Bureau asks that products name it and the program, and do not change the precision of the values.
 
 ## Known gaps
 - **National accounts:** BEA's industry, international and satellite accounts are not loaded, nor are earlier estimates of a period.
@@ -207,11 +212,17 @@ WHERE r.item = 'C9a' AND b.item = 'C1b' AND b.value >= 5000 ORDER BY 5 DESC NULL
 SELECT period_start, round(100 * (value / lag(value, 12) OVER (ORDER BY period_start) - 1), 1) AS pct
 FROM fact.national_account WHERE series_code = 'DPCCRG' AND frequency = 'M' ORDER BY 1 DESC LIMIT 12;
 
--- Without SQL: `research-db series "10-year treasury"` finds a series of BEA, the Federal Reserve or the Bureau of Labor Statistics, and `research-db series ID --csv` prints its values.
+-- Without SQL: `research-db series "10-year treasury"` finds a series of BEA, the Federal Reserve, the Bureau of Labor Statistics or the Census indicators, and `research-db series ID --csv` prints its values.
 -- Find a Federal Reserve series by its words, then read it. H15 is interest rates, H6 money, H8 bank loans, G17 industry, G19 consumer
 -- credit, H41 the Federal Reserve's balance sheet, Z1 the financial accounts of every sector. Always name the release: it makes the query fast.
 SELECT series_code, title, frequency FROM fact.federal_reserve_series WHERE release = 'H15' AND title ILIKE '%10-year%' AND frequency = 'Annual';
 SELECT period_end, value FROM fact.federal_reserve WHERE release = 'H15' AND series_code = 'RIFLGFCY10_N.A' ORDER BY 1 DESC LIMIT 12;
+
+-- Economic indicators: which programs there are, then sales tax by state in the newest quarter. Always name the program: it makes the query fast.
+-- `is_error` marks a sampling error, `status` holds the letter printed in place of a number; the notes of the program explain it.
+SELECT program, title, frequency, published_at::date FROM fact.economic_indicator_program ORDER BY 1;
+SELECT area, value FROM fact.economic_indicator WHERE program = 'QTAX' AND category_code = 'QTAXCAT3' AND measure_code = 'T09' AND state_fips IS NOT NULL
+AND period_start = (SELECT max(period_start) FROM fact.economic_indicator_value WHERE program = 'QTAX' AND category_code = 'QTAXCAT3' AND measure_code = 'T09') ORDER BY 2 DESC NULLS LAST;
 
 -- Find a national series by its words, then read the table it is printed on (3.2 is the federal budget)
 SELECT DISTINCT series_code, label, metric FROM fact.national_account_series WHERE label ILIKE '%customs%';
@@ -224,4 +235,4 @@ SELECT year, value FROM fact.regional_economy_value WHERE table_name = 'CAINC1' 
 ```
 
 Publishers: [SAIPE](https://www.census.gov/programs-surveys/saipe.html), [SAHIE](https://www.census.gov/programs-surveys/sahie.html),
-[Building Permits](https://www.census.gov/construction/bps/), [FHFA](https://www.fhfa.gov/data/hpi), [BEA](https://www.bea.gov/data/economic-accounts/regional) ([national](https://www.bea.gov/data/economic-accounts/national)), [Board of Governors of the Federal Reserve System](https://www.federalreserve.gov/data.htm), [BLS QCEW](https://www.bls.gov/cew/).
+[Building Permits](https://www.census.gov/construction/bps/), [FHFA](https://www.fhfa.gov/data/hpi), [BEA](https://www.bea.gov/data/economic-accounts/regional) ([national](https://www.bea.gov/data/economic-accounts/national)), [Board of Governors of the Federal Reserve System](https://www.federalreserve.gov/data.htm), [Census economic indicators](https://www.census.gov/econ_datasets/), [BLS QCEW](https://www.bls.gov/cew/).

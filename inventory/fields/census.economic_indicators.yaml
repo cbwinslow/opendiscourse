@@ -1,0 +1,25 @@
+dataset: census.economic_indicators
+audited_on: '2026-12-25'
+origin: https://www.census.gov/econ_datasets/
+capture:
+  whole_record: null
+  notes: Whole archives are kept unchanged with checksums; every row names its file and line.
+fields:
+- name: cat_code, cat_desc, dt_code, dt_desc, dt_unit, et_code, et_desc, et_unit, geo_code, geo_desc and their order
+  status: typed
+  where: fact.economic_indicator_code (kind category, measure, error or area; state_fips is added where the area is a state)
+- name: cat_indent
+  status: typed
+  where: fact.economic_indicator_code.parent_code (the category above it; the depth follows from it)
+- name: per_name
+  status: typed
+  where: fact.economic_indicator_value.period_start and fact.economic_indicator_program.frequency
+- name: is_adj, val
+  status: typed
+  where: fact.economic_indicator_value (seasonally_adjusted; value, or the printed letter in status)
+- name: NOTES, DATA UPDATED ON
+  status: typed
+  where: fact.economic_indicator_program (notes with their HTML; published_at)
+- name: cat_idx, dt_idx, et_idx, geo_idx, per_idx
+  status: not_stored
+  reason: Positions inside one edition of a file; the code or date each one points at is stored in its place.

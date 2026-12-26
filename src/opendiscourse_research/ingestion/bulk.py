@@ -11,6 +11,7 @@ from mimetypes import guess_type
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
+from zipfile import is_zipfile
 
 import httpx
 import yaml
@@ -228,7 +229,8 @@ def _download_locked(spec: ArtifactSpec, *, overwrite: bool, chunk_size: int) ->
                     f"{spec.url} returned HTML content-type for a non-HTML artifact "
                     f"({spec.filename}) -- likely a WAF rejection page, not real data"
                 )
-            if is_zip and media_type not in ZIP_MEDIA_TYPES:
+            unnamed = media_type in ("application/octet-stream", "binary/octet-stream", "")  # "some file": its content decides below
+            if is_zip and media_type not in ZIP_MEDIA_TYPES and not unnamed:
                 raise ValueError(
                     f"{spec.url} returned non-ZIP content-type {content_type!r} "
                     f"for ZIP artifact ({spec.filename})"
@@ -249,6 +251,9 @@ def _download_locked(spec: ArtifactSpec, *, overwrite: bool, chunk_size: int) ->
                     f"{spec.url} downloaded {partial.stat().st_size} bytes; "
                     f"expected {spec.expected_bytes}"
                 )
+            if is_zip and unnamed and not is_zipfile(partial):
+                partial.unlink()  # going on from its end would keep the wrong bytes
+                raise ValueError(f"{spec.url} returned content-type {content_type!r} and content that is not a ZIP archive ({spec.filename})")
             digest = file_checksum(partial)
             target = _retain(spec, partial, digest, move=True)
             _upsert(

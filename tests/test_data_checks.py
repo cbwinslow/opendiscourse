@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -117,3 +118,12 @@ def test_a_report_view_nobody_built_is_named(database: None) -> None:
         conn.rollback()
     assert any(text.startswith("mart_amendment_votes: not built") for text in missing)
     assert not any(text.startswith("mart_county_year:") for text in missing)
+
+
+def test_the_file_comparison_counts_every_statistics_table() -> None:
+    """The Federal Reserve tables were left out (2026-12-25), so the check would have failed after a good load."""
+    pytest.importorskip("duckdb", reason="needs the ingest extra")
+    from opendiscourse_research.ingestion.national_statistics import STATISTICS
+
+    [check] = [c for c in dc.load_checks() if c.id == "statistics-match-files"]
+    assert {table for product in STATISTICS.values() for table in product.tables} - set(re.findall(r"FROM fact\.(\w+)", check.sql)) == set()

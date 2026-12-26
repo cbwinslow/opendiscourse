@@ -216,6 +216,14 @@ checks:
         UNION ALL SELECT file_no, count(*) FROM fact.regional_economy_line GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.regional_economy GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.national_account_table GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.national_account_series GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.national_account_line GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.national_account_value GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.federal_reserve_series GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.federal_reserve_group GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.federal_reserve_attribute GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.federal_reserve_value GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.economic_indicator_program GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.economic_indicator_code GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.economic_indicator_value GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.jobs_and_wages_year GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.jobs_and_wages_code GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.government_finance_unit GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.government_finance_item GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.government_finance_total GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.government_finance_county GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.government_finance_county_area GROUP BY 1
@@ -292,6 +300,26 @@ checks:
       FROM fact.federal_reserve_value t LEFT JOIN fact.federal_reserve_value r ON (r.release, r.series_code, r.period_end) = ('G19', 'DTCTLR_N.M', t.period_end)
       LEFT JOIN fact.federal_reserve_value n ON (n.release, n.series_code, n.period_end) = ('G19', 'DTCTLN_N.M', t.period_end)
       WHERE t.release = 'G19' AND t.series_code = 'DTCTL_N.M' AND abs(t.value - coalesce(r.value, 0) - coalesce(n.value, 0)) > 0.02 ORDER BY 1
+  - id: economic-indicators-complete
+    dataset: census.economic_indicators
+    needs: "fact.economic_indicator_program"
+    title: All 21 economic indicator programs of the Census Bureau are loaded, and the ones that go on have recent figures
+    sql: |
+      WITH wanted (program) AS (SELECT unnest('{M3ADV,MARTS,MRTSADV,FTDADV,MWTSADV,BFS,VIP,HV,MHS,MHS2,M3,MTIS,MRTS,MWTS,RESSALES,RESCONST,QFR,QSS,QTAX,QPR,FTD}'::text[])),
+      held AS (SELECT w.program, p.frequency, l.newest FROM wanted w LEFT JOIN fact.economic_indicator_program p USING (program) LEFT JOIN LATERAL (
+        SELECT max(period_start) AS newest FROM fact.economic_indicator_value v WHERE v.program = w.program AND v.value IS NOT NULL) l ON true)
+      SELECT program AS item, coalesce('the newest figure is of ' || newest, 'not loaded') AS detail FROM held
+      WHERE (newest IS NULL OR (program <> 'MHS' AND newest < current_date - CASE frequency WHEN 'month' THEN 130 ELSE 300 END))
+        AND EXISTS (SELECT 1 FROM fact.economic_indicator_program)
+  - id: economic-indicators-add-up
+    dataset: census.economic_indicators
+    needs: "fact.economic_indicator_program"
+    title: New business applications and housing units of the four regions add up to the Census Bureau's own national figure in every month
+    sql: |
+      SELECT program || ' ' || category_code || ' ' || period_start AS item, 'nation ' || max(value) FILTER (WHERE area_code = 'US') || ', regions ' || sum(value) FILTER (WHERE area_code <> 'US') AS detail
+      FROM fact.economic_indicator_value WHERE (program, measure_code) IN (('BFS', 'BA_BA'), ('RESCONST', 'TOTAL')) AND NOT seasonally_adjusted AND area_code IN ('US', 'NO', 'MW', 'SO', 'WE') AND value IS NOT NULL
+      GROUP BY program, category_code, period_start
+      HAVING count(*) = 5 AND abs(max(value) FILTER (WHERE area_code = 'US') - sum(value) FILTER (WHERE area_code <> 'US')) > CASE program WHEN 'BFS' THEN 0 ELSE 1 END ORDER BY 1
   - id: permits-add-up
     dataset: census.building_permits
     needs: "fact.building_permit"
