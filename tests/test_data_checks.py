@@ -15,7 +15,6 @@ from opendiscourse_research import data_checks as dc
 from opendiscourse_research.catalog import load_inventory, sync_inventory
 from opendiscourse_research.cli import app
 from opendiscourse_research.db import connect
-from opendiscourse_research.ingestion.national_statistics import STATISTICS
 from opendiscourse_research.monitor import failed_checks
 
 
@@ -123,5 +122,8 @@ def test_a_report_view_nobody_built_is_named(database: None) -> None:
 
 def test_the_file_comparison_counts_every_statistics_table() -> None:
     """The Federal Reserve tables were left out (2026-12-25), so the check would have failed after a good load."""
+    pytest.importorskip("duckdb", reason="needs the ingest extra")
+    from opendiscourse_research.ingestion.national_statistics import STATISTICS
+
     [check] = [c for c in dc.load_checks() if c.id == "statistics-match-files"]
     assert {table for product in STATISTICS.values() for table in product.tables} - set(re.findall(r"FROM fact\.(\w+)", check.sql)) == set()

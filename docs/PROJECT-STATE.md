@@ -93,7 +93,7 @@ Checks: `economic-indicators-complete`, `economic-indicators-add-up`. Also fixed
 compares its list with the loader's tables.
 - `research-db series "retail sales"` finds them too: 13,960 series, ids like `census:MARTS:SM.44X72.US.SA`, millions and thousands written out in full. Timed on all 21 real files on the test server: 0.3 to 0.5 seconds.
   The publisher's error measures (`E_...`) are in `fact.economic_indicator` and not in the search.
-Corrected 2026-12-26: Census sends these ZIP files labelled `application/octet-stream`, which the downloader refused. A ZIP with that general label is now accepted when its content is a ZIP archive, and refused otherwise.
+Corrected 2026-12-26: Census sends these ZIP files labelled `application/octet-stream`, which the downloader refused. A ZIP with that general label is now accepted when its content is a ZIP archive, and refused otherwise. Trial with the real files the same day: 21 files in 4 minutes, all 2,614,901 values equal to the files, 355 MB, both checks passed.
 
 **A data check now says when it had nothing to check (2026-12-25).** On an almost empty test database `check-data` reported "36 of 36 checks passed" (found by the fresh-setup test). Every check in
 `inventory/checks.yaml` now names the data it `needs`; without rows there the result is `not_loaded` (migration `f1b9d3e7a268`), counted apart and raising no alarm. A check asked for with `--only` then exits 2, so a
