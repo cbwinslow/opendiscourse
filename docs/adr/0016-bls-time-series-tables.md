@@ -35,7 +35,7 @@ In job openings (`jt`) and consumer prices (`cu`) the values were compared in fu
 6. `fact.bls_file` names the kept file behind each survey. Files are kept packed. Aspect entries that are no numbers, such as `S-Jan. 2012`, are in `value_text`.
 7. Readers use `fact.bls_find`, `bls_history` and `bls_match`: they turn an ID, or codes by name, into the range of numbers to open.
 8. A series that has values but no line in the list is stored without title and codes, and counted in `bls_survey.undescribed_count`.
-9. Where a header does not name every column, `inventory/bls_surveys.yaml` lists the columns of that one file (nine surveys). Anything else unexpected stops the survey, never the others.
+9. Where a header does not name every column, `inventory/bls_surveys.yaml` lists the columns of that one file (ten surveys). Anything else unexpected stops the survey, never the others.
 10. `fact.local_unemployment` stays until `la` is loaded and proved equal; then one of the two is retired, with the views that use it.
 
 ## Open
