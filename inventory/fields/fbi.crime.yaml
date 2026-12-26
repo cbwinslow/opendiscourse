@@ -1,0 +1,21 @@
+dataset: fbi.crime
+audited_on: '2026-12-26'
+origin: >-
+  https://api.usa.gov/crime/fbi/cde/ (official FBI Crime Data Explorer API,
+  public domain; authenticates with FBI_API_KEY or fallback CONGRESS_API_KEY
+  from api.data.gov).
+capture:
+  whole_record: fact.fbi_crime_agency.raw_record (agencies) and retained JSON artifacts (series)
+  notes: >-
+    Every agency roster JSON and state x offense summarized JSON response is retained
+    verbatim in DATA_ROOT with SHA-256 checksum in ingest.artifact.
+fields:
+  - name: "agency: ori, state_abbr, state_name, agency_name, agency_type_name, counties, is_nibrs, nibrs_start_date, latitude, longitude"
+    status: typed
+    where: fact.fbi_crime_agency
+  - name: "series metadata: state_abbr, offense, from_month, to_month, max_data_date, last_refresh_date, row_count"
+    status: typed
+    where: fact.fbi_crime_series_file
+  - name: "monthly offenses.rates, offenses.actuals, populations, coverage_pct"
+    status: typed
+    where: fact.fbi_crime_monthly (offense_rate, clearance_rate, offense_count, clearance_count, population, participated_population, coverage_pct)

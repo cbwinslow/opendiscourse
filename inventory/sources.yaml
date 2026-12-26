@@ -871,3 +871,20 @@ providers:
           Approved by the operator on 2026-12-26 (non-government civic dataset, CC0-1.0 public domain).
           Joins strictly to core.person_identifier (namespace='govtrack'); never name-matches.
           Loaded by `research-db load-misconduct`.
+  - id: fbi
+    name: Federal Bureau of Investigation (Crime Data Explorer)
+    auth: api_key
+    datasets:
+      - id: fbi.crime
+        title: FBI CDE law-enforcement agencies and monthly state crime rates, clearances, and counts (UCR/NIBRS)
+        access: Official API (https://api.usa.gov/crime/fbi/cde/), uses FBI_API_KEY or fallback CONGRESS_API_KEY (api.data.gov)
+        client: httpx (JSON download + PostgreSQL COPY)
+        grain: agency (ori) and state x offense x month (1985-2025)
+        identifiers: [ori, state_abbr, offense]
+        cadence: monthly
+        priority: 1
+        notes: >-
+          Covers all 50 states + DC across 10 offense categories (violent-crime,
+          property-crime, HOM, RPE, ROB, ASS, BUR, LAR, MVT, ARS) plus every
+          law-enforcement agency with lat/lon and NIBRS status. Raw JSON responses
+          retained with SHA-256 checksums. Loaded by `research-db load-fbi-crime`.
