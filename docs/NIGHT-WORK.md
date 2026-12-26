@@ -66,6 +66,12 @@ The void restore test of 2026-12-25 (container `od-restore-drill-2471163` and it
 
 ## Decisions made without asking
 
+**Google Drive (solved):** its sign-in was refused on 26 December, so that night's backup is not on Drive. The backups of 27 and 28 December are. Raw files downloaded since 25 December 21:12 UTC still have to be uploaded.
+**State on 29 December:** all donation cycles, the Treasury tables, the Census indicators, nominations and five-year 2021 are loaded. The restore test passed on 26 December.
+Failed: `census-2010` (121 area lines without an area ID) and `census-2000` (43 areas whose figures differ between the nation's file and a state's), both under diagnosis in `~/workspace/od-trial-files/census-diag`.
+`census-voting` was refused by the Census site for asking too fast; it runs again with the pause of pull request 376. `bls-load` is queued in the `disk` lane.
+**ADR 0015:** files may go only after a finished, verified backup or an archive copy holds their rows. `docs/adr-0015-corrections` must be rewritten to that after pull request 333 merges.
+
 | Decision | Why | Undo |
 |---|---|---|
 | From the 2020 redistricting file only areas that the census lacks are stored; the rest is proved equal and left out | It repeats five census tables for every block; a second copy would cost space and give two answers to look after. The function names the census table to use instead | Remove the comparison of areas in `decennial_areas.py` and load again; the files are kept |
