@@ -37,7 +37,7 @@ SELECT code, title FROM fact.bls_code WHERE survey = 'cu' AND name = 'item';
 - **An empty value is not zero.** BLS prints a dash when it does not publish a figure; `notes` says why.
 - **Two figures for one month:** the old national employment survey (`ee`) prints 2,152 of them. We store no value and put both in `notes`.
 - **Periods:** `M01`-`M12` months, `M13` the year's average, `Q01`-`Q04` quarters, `S01`-`S02` half years, `A01` the year. Do not add `M13` to the months.
-- **A listed series can be empty.** In six surveys BLS's list names years its value files lack; most are in `in`, where 874 of 3,930 series have no value at all.
+- **A listed series can be empty.** In eight surveys BLS's list names years its value files lack. Without any value are 1,103 series of `sa`, 874 of `in` and 111 of `cf`.
 - **Injury surveys** use new codes from 2011 on; a code of an older survey can mean something else.
 - Unemployment of states, counties and cities is also in [`fact.local_unemployment`](economy.md), with places linked to Census codes.
 

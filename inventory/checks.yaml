@@ -454,7 +454,7 @@ checks:
         WHERE s.begin_year IS NOT NULL AND (h.first, h.last) IS DISTINCT FROM (s.begin_year, coalesce(s.end_year, h.last)))
       SELECT b.survey AS item, count(*) || ' series differ, ' || count(*) FILTER (WHERE w.empty) || ' of them without any value, such as ' || min(w.series_id) AS detail
       FROM wrong w JOIN fact.bls_survey b USING (survey_no)
-      LEFT JOIN (VALUES ('cf', 207), ('eb', 1), ('in', 1305), ('mu', 9), ('mw', 9), ('nd', 2)) known(survey, series) USING (survey)  -- counted in BLS's files, 2026-12-26
+      LEFT JOIN (VALUES ('cf', 207), ('eb', 1), ('ee', 1), ('in', 1305), ('mu', 9), ('mw', 9), ('nd', 2), ('sa', 2339)) known(survey, series) USING (survey)  -- counted in BLS's files, 2026-12-26
       GROUP BY 1, known.series HAVING count(*) IS DISTINCT FROM known.series ORDER BY 1
   - id: bls-employment-adds-up
     dataset: bls.time_series

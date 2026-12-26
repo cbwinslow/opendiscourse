@@ -4,7 +4,7 @@ coverage:
   vintages: ["all 66 surveys in download.bls.gov/pub/time.series (listed 2026-12-26: 71 folders, 60.6 GB of text), every series, every period BLS prints; the first and last year of each survey are in fact.bls_survey"]
   publisher_limits: >-
     Many old surveys are closed (for example mass layoffs, bargaining, department store prices). Five folders hold no survey: compressed, esbr, kx, sdmx, xx (reasons in inventory/bls_surveys.yaml).
-    The series list promises more than the value files hold in six surveys: cf (207 series, 111 of them empty), eb (1), in (874 of 3,930 series have no value, 431 more start later or end earlier), mu and mw (9 each lack years before 1995) and nd (2).
+    The series list promises more than the value files hold in eight surveys: sa (2,339 series, 1,103 of them empty), ee (1), cf (207 series, 111 of them empty), eb (1), in (874 of 3,930 series have no value, 431 more start later or end earlier), mu and mw (9 each lack years before 1995) and nd (2).
     Folders inside a survey (area maps of la, one of sm) are not fetched yet. A dash means BLS did not publish the figure.
 grain: series and period (year and BLS's period code)
 keys: {person: none, organisation: "industry codes as printed (NAICS or older)", geography: "BLS area codes as printed, in bls_series.codes; states use FIPS numbers in most surveys", time: year and period, legislation: none}
