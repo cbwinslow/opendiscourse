@@ -1,6 +1,6 @@
 # ADR 0016: One set of tables for every BLS time series
 
-Status: accepted 2026-12-26 under the operator's standing instruction to decide and record. Not built yet.
+Status: accepted 2026-12-26 under the operator's standing instruction to decide and record. Built as `research-db load-bls`; trials in progress.
 
 ## What BLS publishes
 `download.bls.gov/pub/time.series/` holds 71 folders, 60.6 GB, listed on 2026-12-26. 66 are surveys with the same three kinds of file:
@@ -31,12 +31,23 @@ In job openings (`jt`) and consumer prices (`cu`) the values were compared in fu
 3. Every value file is read. A value printed several times is stored once; if two copies differ, the load of that survey stops.
 4. A published `-` is a missing value: NULL, with its note. It is never zero.
 5. A survey is loaded or replaced as a whole in one transaction, and compared with the files before it counts as loaded.
-6. `fact.local_unemployment` stays until `la` is loaded and proved equal; then one of the two is retired, with the views that use it.
+   Series numbers can change then, so nothing outside these tables may keep one; the series ID is the lasting key.
+6. `fact.bls_file` names the kept file behind each survey. Files are kept packed. Aspect entries that are no numbers, such as `S-Jan. 2012`, are in `value_text`.
+7. Readers use `fact.bls_find`, `bls_history` and `bls_match`: they turn an ID, or codes by name, into the range of numbers to open.
+8. A series that has values but no line in the list is stored without title and codes, and counted in `bls_survey.undescribed_count`.
+9. Where a header does not name every column, `inventory/bls_surveys.yaml` lists the columns of that one file (nine surveys). Anything else unexpected stops the survey, never the others.
+10. `fact.local_unemployment` stays until `la` is loaded and proved equal; then one of the two is retired, with the views that use it.
 
 ## Open
-- Sizes in the database are not measured. Try `jt`, `cu` and `ce` first, then one injury survey, before the rest.
-- The first line of `cc.series` runs into the second; the reader has to handle it by name, not by guessing.
-- The bargaining surveys (`bg`, `bp`) need their extra columns kept.
+- Injury surveys are not measured yet; they are most of the series.
+
+## Measured on the test server, 2026-12-26
+| Surveys | Series | Values | Space |
+|---|---|---|---|
+| `jt`, `cu`, `ce` | 32,213 | 10.8 million | 54 MB |
+| 39 smaller surveys with `cu` and `ce` | 3.7 million | 37.7 million | 235 MB |
+
+One series is read in 5 to 10 ms.
 
 ## To undo
 Drop the tables. The files stay.
