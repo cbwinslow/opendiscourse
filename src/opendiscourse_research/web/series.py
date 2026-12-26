@@ -206,7 +206,7 @@ def find_series(conn: ReadOnlyConnection, q: str, *, source: str | None = None, 
 def get_series(conn: ReadOnlyConnection, series_id: str, *, start: date | None = None, end: date | None = None, limit: int = 1_000) -> dict[str, Any] | None:
     """The values of one series, newest first, in full units, with the files they come from; None when there is no such series."""
     if not is_series_id(series_id):
-        raise ValueError(f"A series id looks like bea:A191RC:Q, bls:CUUR0000SA0:M or frb:H15:RIFLGFCY10_N.A, not {series_id!r}")
+        raise ValueError(f"A series id looks like bea:A191RC:Q, bls:CUUR0000SA0:M, frb:H15:RIFLGFCY10_N.A or census:MARTS:SM.44X72.US.SA, not {series_id!r}")
     wanted = series_id.strip().lower()
     name, first, second = wanted.split(":")
     source = SOURCES[name]
