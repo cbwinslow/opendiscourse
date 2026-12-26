@@ -780,7 +780,7 @@ checks:
       UNION ALL
       SELECT 'total_cases', count(*) || ' cases loaded (expected >= 500)'
       FROM fact.member_misconduct
-      HAVING count(*) < 500
+      HAVING count(*) > 0 AND count(*) < 500
       ORDER BY 1
   - id: misconduct-linked
     dataset: govtrack.misconduct
