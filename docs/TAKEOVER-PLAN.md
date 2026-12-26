@@ -62,16 +62,21 @@ new accounts or keys; non-government or licensed sources; moving Docker (about 8
 The steps are in `meta/queue/LANE.list` (`name|GB that must be free|command`), what happened is in `meta/queue/LANE.log`, and each step writes `meta/NAME.log`. To repeat a failed step, delete its
 `.failed` and `.tries` files in `meta/queue` and start the unit. Add a load to a list; do not start it beside them.
 
-**Next steps, in order**
-1. **`stage.acs_pums_record` (286 GB, removal approved).** Done: the replacement is loaded; all 1,706 files and 153,558,515 rows it holds are covered by the proof (compared 2026-12-25); the 90
-   original files equal their registered checksums. Left: a restore test that passes (the `disk` lane starts it when tonight's backup exists and 400 GB is free) and `meta/raw-to-drive.log` ending in COMPLETE. Then
-   record the results in `docs/PROJECT-STATE.md` and drop it with a `lock_timeout`.
-2. **Older area tables.** When `meta/five-year-trial.log` says TRIAL PASSED: merge pull request 321, then 322 (rebase it first), then queue one-year 2007 and 2008. Load one five-year release of 2009-2020,
-   measure it, and only then the rest; both old tables must be gone first (operator's approval of 2026-12-25).
-3. **Treasury and economic indicators.** When `meta/treasury-trial.log` passes: merge 323 and then `feat/census-indicators`. 321 and 323 each add a migration after `b7c4e9d2a618`: point the later one at the earlier.
-4. **State legislature data:** after `openstates-restore`, compare, `activate-openstates`, `promote-openstates --all-states`, rebuild the marts.
-5. **Area releases 2021, 2023 and 2024**, then prove `fact.acs_bulk_estimate` (105 GB, removal approved) against `fact.acs_area_value` and drop it with the code that names it.
-6. **Donations of the remaining cycles** (held: 1980 and 2016-2026), then `feat/donors-postgres`.
+**Next steps, in order (updated 2026-12-26)**
+1. **DONE 2026-12-26 — `stage.acs_pums_record` (286 GB) dropped.** All three proofs passed (`meta/pums-files-proof.log`: 90/90 files OK; `meta/restore-drill.log`: `2026-12-26T10:34:37Z DRILL PASSED`; `meta/raw-to-drive.log`: `2026-12-25T21:12:01Z COMPLETE`). Database size fell from ~901 GB to 626 GB; `stage` shrank from 414 GB to 128 GB. Note: `df -h /mnt/storage` will show the reclaimed blocks once no background Postgres process/checkpoint holds them open.
+2. **DONE 2026-12-26 — Political core additions merged & live.**
+   - `govtrack/misconduct` (#337, migration `c7e4b2d9a513`): 515 cases, 1,266 consequences, 515/515 linked to `core.person` by GovTrack ID; both data checks passed.
+   - `disclosures.senate_trades` (#338, migration `d4b8e2f6a913`): pure-HTTP connector adapted from MIT `DMulajkar/Quantgress`. Backfill `2026-2012` running as `od-senate-trades-backfill.service` (resumable, ~2,447 reports total).
+3. **State legislature data:** `data-2026-12` restored cleanly on 2026-12-26 (`RESTORED`: 54.09M votes, 1.21M vote events). Next: compare, `activate-openstates`, `promote-openstates --all-states`, rebuild marts.
+4. **Running in `od-queue@disk`:** `census-2020` started 2026-12-26 11:13 UTC; older area releases and remaining FEC donation cycles (1982-2014) follow, then prove and drop `fact.acs_bulk_estimate` (105 GB).
+5. **Operator-approved outcome dataset wave (2026-12-26, from `inventory/dataset-roadmap.yaml`).** Build one thin Connector at a time, verifying official publisher URL, license, size, and reuse candidates before writing code:
+   - **Health outcomes:** `cdc.places` (county/place/tract/ZCTA via `data.cdc.gov`), then `cdc.wonder_mortality`
+   - **Crime & policing:** `fbi.ucr_nibrs` and `fbi.leec`
+   - **Housing affordability & lending:** `hud.chas` and `cfpb.hmda`
+   - **Education outcomes:** `nces.ccd` and `ed.crdc`
+   - **Broadband access:** `fcc.bdc`
+   - **Environment & pollution:** `epa.echo` and `epa.tri`
+6. **Then:** Congressional Record floor debates (`backfill-govinfo-record`), committee hearings (`load-govinfo-hearings`), federal courts (`load-court-cases` / CourtListener bulk), and RAG/citation search over `core.document_chunk`.
 
 **The server has stopped by itself twice** (2026-12-24 06:22, 2026-12-25 09:20 UTC); its watchdog restarted it. The cause is not known; the first time memory was short. Start big reads one at a time, and in a
 script source `meta/quiet.sh` and call `wait_calm` first.
