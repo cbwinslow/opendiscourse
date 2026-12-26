@@ -1757,6 +1757,24 @@ def load_cdc_places_command(
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True))
 
 
+@app.command("load-epa-echo")
+def load_epa_echo_command(
+    refresh: bool = typer.Option(False, "--refresh", help="Download a fresh echo_exporter.zip even if a copy is kept."),
+    limit: int | None = typer.Option(None, "--limit", min=1, help="Optional cap on facilities for a trial run."),
+) -> None:
+    """Load EPA ECHO regulated environmental facilities from echo_exporter.zip."""
+    from .ingestion.epa_echo import EpaEchoConnector
+
+    try:
+        with render_spinner("Loading EPA ECHO regulated facilities") as update:
+            connector = EpaEchoConnector(refresh=refresh, limit=limit, report=update)
+            run_connector(connector)
+    except (ImportError, OSError, RuntimeError, ValueError, KeyError) as exc:
+        typer.secho(f"load-epa-echo failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True))
+
+
 @app.command("load-court-cases")
 def load_court_cases_command(
     year: int = typer.Option(..., "--year", min=1970, help="Year GovInfo gives the case; dense from about 2005."),

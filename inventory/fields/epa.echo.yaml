@@ -1,0 +1,39 @@
+dataset: epa.echo
+audited_on: '2026-12-26'
+origin: >-
+  https://echo.epa.gov/files/echodownloads/echo_exporter.zip
+  (official U.S. EPA Enforcement and Compliance History Online national bulk export,
+  public domain, zero authentication; ~429 MB ZIP containing 2.17 GB ECHO_EXPORTER.csv
+  with 133 columns).
+capture:
+  whole_record: fact.epa_echo_facility.raw_record
+  notes: >-
+    echo_exporter.zip is retained verbatim in DATA_ROOT with SHA-256 checksum in
+    ingest.artifact. Key identity, geography, demographic, compliance, inspection,
+    penalty, TRI, and GHG columns are stored as typed columns; all non-empty values
+    across all 133 published CSV columns are preserved in raw_record (jsonb).
+fields:
+  - name: REGISTRY_ID
+    status: typed
+    where: fact.epa_echo_facility.registry_id
+  - name: "FAC_NAME, FAC_STREET, FAC_CITY, FAC_STATE, FAC_ZIP, FAC_COUNTY, FAC_FIPS_CODE, FAC_EPA_REGION, FAC_INDIAN_CNTRY_FLG, FAC_FEDERAL_FLG, FAC_FEDERAL_AGENCY"
+    status: typed
+    where: fact.epa_echo_facility
+  - name: "FAC_LAT, FAC_LONG, FAC_DERIVED_STCTY_FIPS, FAC_DERIVED_ZIP, FAC_DERIVED_CD113, FAC_DERIVED_CB2010, FAC_DERIVED_HUC, FAC_DERIVED_WBD"
+    status: typed
+    where: fact.epa_echo_facility
+  - name: "FAC_PERCENT_MINORITY, FAC_POP_DEN"
+    status: typed
+    where: fact.epa_echo_facility
+  - name: "FAC_MAJOR_FLAG, FAC_ACTIVE_FLAG, FAC_COMPLIANCE_STATUS, FAC_SNC_FLG, FAC_INSPECTION_COUNT, FAC_DATE_LAST_INSPECTION, FAC_INFORMAL_COUNT, FAC_FORMAL_ACTION_COUNT, FAC_PENALTY_COUNT, FAC_TOTAL_PENALTIES, FAC_DATE_LAST_PENALTY, FAC_LAST_PENALTY_AMT, FAC_QTRS_WITH_NC, FAC_PROGRAMS_WITH_SNC"
+    status: typed
+    where: fact.epa_echo_facility
+  - name: "AIR_FLAG, NPDES_FLAG, SDWIS_FLAG, RCRA_FLAG, TRI_FLAG, TRI_REPORTER, GHG_FLAG"
+    status: typed
+    where: fact.epa_echo_facility
+  - name: "CAA_PENALTIES, CWA_PENALTIES, RCRA_PENALTIES, FEC_NUMBER_OF_CASES, FEC_TOTAL_PENALTIES, TRI_RELEASES_TRANSFERS, TRI_ON_SITE_RELEASES, TRI_OFF_SITE_TRANSFERS, GHG_CO2_RELEASES, FAC_SIC_CODES, FAC_NAICS_CODES, DFR_URL"
+    status: typed
+    where: fact.epa_echo_facility
+  - name: "remaining program-specific detail columns (CAA_*, CWA_*, RCRA_*, SDWA_*, FEC_CASE_IDS, accuracy/history fields)"
+    status: whole_record_only
+    reason: all non-empty values across all 133 columns are preserved verbatim in fact.epa_echo_facility.raw_record
