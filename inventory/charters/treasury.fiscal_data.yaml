@@ -10,7 +10,7 @@ coverage:
 grain: one row as the Treasury describes it for each table
 keys: {person: none, organisation: "agency and account codes as printed", geography: "nation; a few tables name states", time: record_date, legislation: none}
 entities: [federal debt, federal receipts and spending, Treasury securities, trust funds, exchange rates]
-size_estimate_gb: 8
+size_estimate_gb: 4  # 3.7 GB in the database, measured 2026-12-26
 licence_terms: >-
   https://fiscaldata.treasury.gov/api-documentation/ (read 2026-12-25): the data is offered free, without restriction, and may be used for commercial and non-commercial purposes.
 storage_tier: hot

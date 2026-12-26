@@ -96,7 +96,8 @@ downloaded; they are now `failed`. Nothing was lost: the first is in the kept ar
 
 **The Treasury's Fiscal Data has a loader (2026-12-25).** `load-treasury` (migration `e4a7c2d9b516`, schema `treasury`, [ADR 0014](adr/0014-treasury-tables-as-published.md)): one typed table for each of the
 186 published tables, with the Treasury's meanings as comments and in two lists. Third step of taking national series from their publishers. Tried on the test server with 17 tables, the awkward ones included: every
-stored row equals its file. The full load (19.2 million rows, an estimated 8 GB) has not run, on the test server or live. Checks: `treasury-complete`, `treasury-debt-adds-up`. Guide:
+stored row equals its file. Full trial on the test server, 2026-12-26: all 186 tables, 19,248,638 rows, 3.7 GB, about two hours, both checks passed. For four small tables of certified
+interest rates the Treasury states 14 more rows than it serves; `treasury.table_file` keeps both counts and the check fails on any other shortfall. The live load is still to run. Checks: `treasury-complete`, `treasury-debt-adds-up`. Guide:
 [treasury.fiscal_data](datasets/treasury.fiscal_data.md).
 
 **Federal Reserve Board releases have a loader (2026-12-25).** `load-statistics federal_reserve --year 2026` (migration `d2f6b8c1e945`): 18 releases, 15.0 million values since 1919 (2 GB), each series with the

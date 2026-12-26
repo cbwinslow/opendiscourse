@@ -1,7 +1,7 @@
 """A schema for the Treasury's Fiscal Data: one typed table for each of its 186 published tables, and two lists that explain them.
 
 Revision ID: e4a7c2d9b516
-Revises: c9d1f4a7e325
+Revises: d8a5c3e1b946
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from pathlib import Path
 from alembic import op
 
 revision = "e4a7c2d9b516"
-down_revision = "c9d1f4a7e325"
+down_revision = "d8a5c3e1b946"
 branch_labels = None
 depends_on = None
 
