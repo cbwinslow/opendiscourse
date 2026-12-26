@@ -1,0 +1,79 @@
+# The surveys in https://download.bls.gov/pub/time.series/ (listed 2026-12-26). The number is part of every series_no in the database: never change or reuse one; give a new survey the next.
+# Titles are BLS's own, from the guide xx.txt in each folder; the letters are added where two surveys share a title. A null title: that folder has no guide.
+# series_columns: the columns of xx.series where its header names too few or too many (seen in every line, 2026-12-26). The missing name is the footnote column of the other
+# surveys, blank except for 38 lines of eb; unnamed_5 of ee and unnamed_9 of sa are n in every line and no guide explains them; empty must be blank.
+# printed_twice: periods for which BLS printed two different figures in one file (21 series of ee, 1972-1987). Neither is chosen: the value stays empty and the note has both.
+surveys:
+  "ap": {number: 1, title: "Average Price Data"}
+  "bd": {number: 2, title: "Business Employment Dynamics"}
+  "bg": {number: 3, title: "Collective Bargaining Series - State and Local Government"}
+  "bp": {number: 4, title: "Collective Bargaining Series - Private Sector"}
+  "ca": {number: 5, title: "Biennial Nonfatal Occupational Injuries and Illnesses - Characteristics Data (ca)"}
+  "cb": {number: 6, title: "Biennial Nonfatal Occupational Injuries and Illnesses - Characteristics Data (cb)"}
+  "cc": {number: 7, title: "Employer Costs for Employee Compensation (cc)"}
+  "cd": {number: 8, title: "Occupational Injuries and Illnesses - Characteristics Data (cd)"}
+  "ce": {number: 9, title: "Current Employment Statistics: Employment, Hours, and Earnings - National"}
+  "cf": {number: 10, title: "Census of Fatal Occupational Injuries (1992-2002)", series_columns: [series_id, category_code, datatype_code, case_code, industry_code, event_code, source_code, occupation_code, footnote_codes, begin_year, begin_period, end_year, end_period]}
+  "ch": {number: 11, title: "Occupational Injuries and Illnesses - Characteristics Data (ch)"}
+  "ci": {number: 12, title: "Employment Cost Index (ci)"}
+  "cm": {number: 13, title: "Employer Costs for Employee Compensation (cm)"}
+  "cs": {number: 14, title: "Occupational Injuries and Illnesses - Characteristics Data (cs)"}
+  "cu": {number: 15, title: "Consumer Price Index - All Urban Consumers"}
+  "cw": {number: 16, title: "Consumer Price Index - Urban Wage Earners and Clerical Workers"}
+  "cx": {number: 17, title: null}
+  "eb": {number: 18, title: "Employee Benefits Survey", series_columns: [series_id, title_code, type_code, footnote_codes, begin_year, begin_period, end_year, end_period]}
+  "ec": {number: 19, title: "Employment Cost Index (ec)", series_columns: [series_id, comp_code, group_code, ownership_code, periodicity_code, seasonal, footnote_codes, begin_year, begin_period, end_year, end_period]}
+  "ee": {number: 20, title: "Employment, Hours, and Earnings - National (ee)", series_columns: [series_id, industry_code, data_type_code, seasonal, unnamed_5, begin_year, begin_period, end_year, end_period], printed_twice: 2152}
+  "ei": {number: 21, title: "International Price Index"}
+  "ep": {number: 22, title: "Employment Projections"}
+  "fa": {number: 23, title: "Census of Fatal Occupational Injuries (fa)"}
+  "fi": {number: 24, title: "Census of Fatal Occupational Injuries (fi)"}
+  "fm": {number: 25, title: "Marital and family labor force statistics from the Current Population Survey"}
+  "fw": {number: 26, title: "Census of Fatal Occupational Injuries (fw)"}
+  "gg": {number: 27, title: "Green Goods and Services"}
+  "gp": {number: 28, title: "Geographic Profile", series_columns: [series_id, area_type_code, state_code, area_code, size_code, labor_force_code, charact_code, footnote_codes, begin_year, begin_period, end_year, end_period]}
+  "hc": {number: 29, title: "Occupational Injuries and Illnesses - Characteristics Data (hc)"}
+  "hs": {number: 30, title: "Occupational Injuries and Illnesses Incidence Rate Data (hs)", series_columns: [series_id, division_code, industry_code, data_type_code, case_type_code, footnote_codes, begin_year, begin_period, end_year, end_period, empty]}
+  "ii": {number: 31, title: "Occupational Injuries and Illnesses Industry Data (ii)"}
+  "in": {number: 32, title: "International Labor Statistics"}
+  "ip": {number: 33, title: "Industry Productivity"}
+  "is": {number: 34, title: "Occupational Injuries and Illnesses Industry Data (is)"}
+  "jl": {number: 35, title: "Job Openings and Labor Turnover Survey (jl)"}
+  "jt": {number: 36, title: "Job Openings and Labor Turnover Survey (jt)"}
+  "kv": {number: 37, title: "CPS Veterans Supplement"}
+  "la": {number: 38, title: "Local Area Unemployment Statistics"}
+  "le": {number: 39, title: "CPS Earnings"}
+  "li": {number: 40, title: "Department Store Inventory Price Index"}
+  "ln": {number: 41, title: "Labor Force Statistics from the Current Population Survey"}
+  "lu": {number: 42, title: "CPS Union"}
+  "ml": {number: 43, title: "Mass Layoff Statistics"}
+  "mp": {number: 44, title: "Major Sector Total Factor Productivity"}
+  "mu": {number: 45, title: null}
+  "mw": {number: 46, title: null}
+  "nb": {number: 47, title: "National Compensation Survey - Benefits"}
+  "nc": {number: 48, title: "National Compensation Survey (nc)"}
+  "nd": {number: 49, title: "Producer Price Index Revision - Discontinued Series"}
+  "nw": {number: 50, title: "National Compensation Survey (nw)"}
+  "oa": {number: 51, title: "Occupational Requirements Survey - Second Wave"}
+  "oe": {number: 52, title: "Occupational Employment and Wage Statistics"}
+  "or": {number: 53, title: "Occupational Requirements Survey"}
+  "pc": {number: 54, title: "Producer Price Index Revision - Current Series"}
+  "pd": {number: 55, title: "Producer Price Index Revision (pd)", series_columns: [series_id, industry_code, product_code, seasonal, bench_date, footnote_codes, begin_year, begin_period, end_year, end_period]}
+  "pr": {number: 56, title: "Major Sector Productivity and Costs"}
+  "sa": {number: 57, title: "State and Area Employment, Hours and Earnings (sa)", series_columns: [series_id, state_code, area_code, industry_code, detail_code, data_type_code, seasonal, benchmark_year, unnamed_9, begin_year, begin_period, end_year, end_period]}
+  "sh": {number: 58, title: "Occupational Injuries and Illnesses Incidence Rate Data (sh)", series_columns: [series_id, division_code, industry_code, data_type_code, case_type_code, footnote_codes, begin_year, begin_period, end_year, end_period]}
+  "si": {number: 59, title: "Occupational Injuries and Illnesses Incidence Rate Data (si)", series_columns: [series_id, division_code, industry_code, data_type_code, case_type_code, footnote_codes, begin_year, begin_period, end_year, end_period]}
+  "sm": {number: 60, title: "State and Area Employment, Hours and Earnings (sm)"}
+  "su": {number: 61, title: "Chained Consumer Price Index - All Urban Consumers"}
+  "tu": {number: 62, title: "American Time Use Survey"}
+  "wd": {number: 63, title: "Producer Price Index - Discontinued Commodity Series"}
+  "wm": {number: 64, title: "Modeled Wage Estimates"}
+  "wp": {number: 65, title: "Producer Price Index (wp)"}
+  "ws": {number: 66, title: "Work Stoppage Data"}
+# Folders that hold no survey, and why they are left out.
+other_folders:
+  compressed: not opened yet
+  esbr: pictures and sheets of a summary page
+  kx: empty
+  sdmx: descriptions of a file format
+  xx: empty

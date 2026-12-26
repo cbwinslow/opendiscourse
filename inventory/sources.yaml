@@ -275,6 +275,15 @@ providers:
         cadence: quarterly
         priority: 2
         notes: Yearly averages since 1990 in `fact.jobs_and_wages` (`research-db load-statistics jobs_and_wages`); the quarterly files are not loaded yet.
+      - id: bls.time_series
+        title: Every time series of the Bureau of Labor Statistics (prices, jobs, wages, productivity, injuries, time use)
+        access: bulk files; BLS wants a contact address (BLS_CONTACT)
+        client: httpx
+        grain: series x period
+        identifiers: [series_id, year, period]
+        cadence: monthly
+        priority: 1
+        notes: Loaded by `research-db load-bls` into fact.bls_series and fact.bls_value, one set of tables for all 66 surveys (inventory/bls_surveys.yaml).
       - id: bls.cpi
         title: Consumer Price Index
         access: API plus series metadata downloads

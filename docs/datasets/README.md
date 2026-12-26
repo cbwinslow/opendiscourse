@@ -30,6 +30,7 @@ One guide per subject: what a row is, how to load and join it, its traps and gap
 |---|---|
 | [Districts](districts.md) | Maps since 1789, and people, jobs and taxes by district |
 | [National statistics for places](national-statistics.md) | Poverty, health insurance, building permits, house prices, regional economy, government finances, population by age, voting survey, jobs and wages, income on tax returns, moves between counties, election offices |
+| [Prices, jobs, wages and injuries](bls.time_series.md) | Every BLS series: consumer and producer prices, employment, pay, benefits, productivity, workplace injuries, time use |
 | [The Treasury's own figures](treasury.fiscal_data.md) | Federal debt by the day, receipts and spending, auctions, interest cost, trust funds, exchange rates |
 | [Economic series and businesses](economy.md) | FRED and BLS series, businesses by county |
 | [2000, 2010 and 2020 census counts](census.decennial.md) | Every table of the 2000, 2010 and 2020 censuses for every area down to the block |

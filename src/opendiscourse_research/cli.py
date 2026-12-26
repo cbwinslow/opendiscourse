@@ -1895,6 +1895,31 @@ def load_unemployment_command(
         raise typer.Exit(2)
 
 
+@app.command("load-bls")
+def load_bls_command(
+    survey: list[str] = typer.Option([], "--survey", help="Only this survey (repeatable), such as cu for consumer prices; the names are in inventory/bls_surveys.yaml. Default is all 66."),
+    again: bool = typer.Option(False, "--again", help="Load again from the kept files, also when BLS has not changed them."),
+) -> None:
+    """Load the Bureau of Labor Statistics' surveys: prices, jobs, wages, productivity, injuries and time use. Needs BLS_CONTACT in .env.
+
+    A rerun fetches only files that BLS has changed. Exits with code 1 when a survey could not be loaded; the others are kept.
+    """
+    from .ingestion.bls_series import BlsSeriesConnector
+
+    apply_migrations()
+    try:
+        with render_spinner("Loading BLS surveys") as update:
+            connector = BlsSeriesConnector(only=survey, again=again, report=update)
+            run_connector(connector)
+    except (OSError, RuntimeError, ValueError, KeyError) as exc:
+        typer.secho(f"load-bls failed: {exc} (a rerun goes on from here)", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True))
+    if not connector.result["finished"]:
+        typer.secho(f"{len(connector.problems)} BLS surveys were not loaded; the reasons are above. Run the command again to retry them.", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1)
+
+
 @app.command("load-treasury")
 def load_treasury_command(
     table: list[str] = typer.Option([], "--table", help="Only this table (repeatable); the names are in treasury.published_table. Default is all 186."),

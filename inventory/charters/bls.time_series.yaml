@@ -1,0 +1,19 @@
+source_id: bls.time_series
+status: loader written, trials running
+coverage:
+  vintages: ["all 66 surveys in download.bls.gov/pub/time.series (listed 2026-12-26: 71 folders, 60.6 GB of text), every series, every period BLS prints; the first and last year of each survey are in fact.bls_survey"]
+  publisher_limits: >-
+    Many old surveys are closed (for example mass layoffs, bargaining, department store prices). Five folders hold no survey: compressed, esbr, kx, sdmx, xx (reasons in inventory/bls_surveys.yaml).
+    The series list promises more than the value files hold in six surveys: cf (207 series, 111 of them empty), eb (1), in (874 of 3,930 series have no value, 431 more start later or end earlier), mu and mw (9 each lack years before 1995) and nd (2).
+    Folders inside a survey (area maps of la, one of sm) are not fetched yet. A dash means BLS did not publish the figure.
+grain: series and period (year and BLS's period code)
+keys: {person: none, organisation: "industry codes as printed (NAICS or older)", geography: "BLS area codes as printed, in bls_series.codes; states use FIPS numbers in most surveys", time: year and period, legislation: none}
+entities: [prices, employment, hours, wages, benefits, productivity, workplace injuries, time use, unemployment]
+size_estimate_gb: 20  # files kept packed plus the database; to be replaced by measurements from the trials
+licence_terms: "U.S. government work. BLS asks programs to state a contact address and may block those that do not; BLS_CONTACT in .env"
+storage_tier: hot
+ingest: {connector: "bls_series.BlsSeriesConnector (research-db load-bls)", endpoint: "https://download.bls.gov/pub/time.series/", resume: "each file is kept when it has arrived and each survey is one transaction; a rerun goes on with what is missing", retry: "none in a loop; a refusal ends the run"}
+refresh: {cadence: "daily look at the folder pages; BLS updates the main surveys monthly", freshness_check: "a file is fetched again when its date or size on the folder page has changed, and its survey is replaced as a whole"}
+verification: ["a line with more or fewer entries than its header, or a value that is not a number, stops the survey", "a value printed in several files must be the same everywhere", "every stored row is read back and compared with the files before the survey is saved", "inventory/checks.yaml: bls-surveys-complete, bls-periods-match-list and bls-employment-adds-up"]
+reporting_uses: [prices and wages under a law or an administration, jobs by industry and state, injuries by industry]
+risks: ["series numbers change when a survey is loaded again: keep the series ID, not the number", "seasonally adjusted figures and the newest months are revised", "injury surveys before and after 2011 use other codes and must not be joined blindly"]
