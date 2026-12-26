@@ -31,6 +31,7 @@ class Layout:
     segment_by: str
     order_by: str
     direct: bool = False
+    key_type: str = "integer"  # or bigint, as the key column is
 
     @property
     def name(self) -> str:
@@ -101,7 +102,7 @@ def compress_range(conn: Connection[Any], layout: Layout, value: int) -> None:
         # The key's index already has the order wanted, so no sort of the wide rows and no temporary files for one.
         conn.execute("SET LOCAL timescaledb.enable_compression_indexscan = on")
         conn.execute(
-            "SELECT compress_chunk(c) FROM show_chunks(%s::regclass, newer_than => %s::integer, older_than => %s::integer) c", (layout.name, low, high)
+            f"SELECT compress_chunk(c) FROM show_chunks(%s::regclass, newer_than => %s::{layout.key_type}, older_than => %s::{layout.key_type}) c", (layout.name, low, high)
         )
 
 
@@ -115,7 +116,7 @@ def clear_keys(conn: Connection[Any], layout: Layout, low: int, high: int) -> No
     if low % layout.interval or high % layout.interval:
         raise ValueError(f"{low}-{high} cuts through a range of {layout.name}")
     if is_compressed(conn, layout):
-        conn.execute("SELECT drop_chunks(%s::regclass, newer_than => %s::integer, older_than => %s::integer)", (layout.name, low, high))
+        conn.execute(f"SELECT drop_chunks(%s::regclass, newer_than => %s::{layout.key_type}, older_than => %s::{layout.key_type})", (layout.name, low, high))
         return
     table, key = sql.Identifier(layout.schema, layout.table), sql.Identifier(layout.key)
     conn.execute(sql.SQL("DELETE FROM {} WHERE {} >= %s AND {} < %s").format(table, key, key), (low, high))
