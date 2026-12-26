@@ -1,5 +1,10 @@
 # Project state and handoff
 
+**Voting districts of the 2020 census (2026-12-25, migration `d8a5c3e1b946`; not loaded live yet).** The redistricting file (P.L. 94-171) has race, Hispanic origin, voting age, group quarters and vacancy for voting districts and
+their parts. `download-census decennial_pl --year 2020`, then `load-decennial --year 2020 --redistricting`, after the census itself. Everything it shares with the census, down to the block, has to be equal there and is not stored twice.
+- Corrected in the guide: the blocks of 2020 do name their voting district (`vtd`), so every table for blocks can be added up to them. Hawaii names none, and Maine only part.
+- New check `census-voting-districts-add-up`: every district equals the sum of its blocks.
+
 **The 2020 census can be read for today's districts (2026-12-25, migration `b6e2d9c4f173`; not loaded live yet).** Census printed all 249 tables again for the districts of the 118th and 119th Congress and the state legislative
 districts of 2022 and 2024, with their parts by county, town, place and tract. `download-census decennial_cd119 --year 2020`, then `load-decennial --year 2020 --congress 119`; both wait for the census itself, because every figure
 of each state has to equal it. `fact.decennial_numbers` has a new last argument for the Congress; without it the answer is the census as before (level `500` is then the 116th Congress).

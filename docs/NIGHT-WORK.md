@@ -59,8 +59,8 @@ Each step writes `meta/STEP.log`. Steps wait while less space is free than their
       ([pull request 329](https://github.com/cbwinslow/opendiscourse/pull/329)): one command, API routes and AI tools each. Pages: item 24.*
 - [ ] 25. The 2020 census for the districts of the 118th and 119th Congress. *Written on `feat/census-new-districts`: the census reader takes the 104 extra files (about 2.5 GB for each Congress), and every figure of a state must equal the census itself.
       The trial with all 52 files of the 118th passed: 135,065,298 rows, every value equal, 82 minutes, 4.7 GB. The same trial for the 119th is running (`~/workspace/od-trial-files/cd/trial-119.log`).
-      Live: `census-118` and `census-119` in the disk list, after `census-2020`. After that the detailed race and tribe files (DHC-A, DHC-B) and the 2020 redistricting file are next in line.*
-- [ ] 17. Precincts: load the 2020 block assignment files, so that blocks add up to voting districts as they already can for 2000 and 2010. *Not started. Worth it once we hold precinct election results; the known collections are not government sources, so that needs a yes.*
+      Live: `census-118` and `census-119` in the disk list, after `census-2020`. The 2020 redistricting file follows on branch `feat/census-redistricting` (voting districts; `load-decennial --year 2020 --redistricting`). After that the detailed race and tribe files (DHC-A, DHC-B).*
+- [ ] 17. Precincts: *the block assignment files are not needed: the 2020 census blocks name their voting district themselves (checked in nine states; Hawaii names none, Maine part). The redistricting file (item 25) adds the districts as areas. What is missing is precinct election results; the known collections are not government sources, so that needs a yes.*
 - [x] 24. Pages in the web explorer for national series and Census figures: a chart, a table, CSV, and the publisher's files. *Clicked through in a browser on the live data, wide and phone size, light and dark.*
 - [x] 15. Every New York City bill: 200 of 11,622 were held. *Written and checked against the city's count; load it after the merge.*
 
@@ -68,6 +68,7 @@ Each step writes `meta/STEP.log`. Steps wait while less space is free than their
 
 | Decision | Why | Undo |
 |---|---|---|
+| From the 2020 redistricting file only areas that the census lacks are stored; the rest is proved equal and left out | It repeats five census tables for every block; a second copy would cost space and give two answers to look after. The function names the census table to use instead | Remove the comparison of areas in `decennial_areas.py` and load again; the files are kept |
 | Repeat the restore test on the night of 2026-12-26, with limits, although the server froze during the last one | Without a passed test no backup is proven and the old tables stay; the cause of the freeze is unknown. The test database gets 16 GB of memory and 6 processors, the server's state is written to `meta/drill-state.log` every 10 seconds, and each backup is tried once | `touch meta/queue/drill.hold` |
 | The 2020 census for newer districts stands in the census tables, under its own product name and its own range of numbers | The tables are the same 249, so one function and one guide serve both; without a Congress every existing question keeps its answer | `load-decennial` again without them; downgrade migration `b6e2d9c4f173` removes them |
 | Charts in the explorer are drawn by 170 lines of our own, not a chart package | One line over time is all they need; a package would add far more than that to a bundle everyone downloads | Replace `LineChart.tsx` |

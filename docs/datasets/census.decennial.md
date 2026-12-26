@@ -19,6 +19,8 @@ block groups and single blocks. Use it for exact counts of people by age, sex, r
   districts are those of 2022 beside the 118th and those of 2024 beside the 119th. A district code `ZZ` means no district is defined there (water in Connecticut, Illinois and New Hampshire); no one lives in those.
 - **Which tracts and counties lie in a district, and how many of their people:** levels `511` (tract by congressional district), `510` (county), `631` and `636` (tract by state senate and house district) of the same
   call. These are counts of the census, not estimates by area, so they are the best weights for moving tract figures to a district.
+- **Voting districts of 2020:** `fact.decennial_numbers('P1_001N', 2020, '700', '10')` counts the people of each in Delaware. Fields are named as in Census's API: `P1_` race, `P2_` Hispanic origin and race, `P3_` and `P4_` the same
+  for people of 18 and over, `P5_` group quarters (prisons, dormitories), `H1_` occupied and vacant homes. Load with `research-db download-census decennial_pl --year 2020` and `research-db load-decennial --year 2020 --redistricting`.
 - **Read every table of one area:** `fact.decennial_profile('0500000US51059', 2020)`.
 - **Find a field:** search `fact.decennial_field.label` and `fact.decennial_table.title`. Labels are indented by meaning only: read them in order of `position`.
 - **Join** on the code after `US` in `geoid`: `0500000US51059` is county `51059`. Blocks have 15 digits.
@@ -36,8 +38,10 @@ block groups and single blocks. Use it for exact counts of people by age, sex, r
 - **Small counts of 2020 are deliberately blurred.** Census adds random noise to protect privacy, so a single block can be wrong or impossible. State totals of people are exact. Add blocks up before using them.
 - **Blocks, block groups and tracts have fewer tables.** Tables whose name starts with `PCT` or `HCT` stop at the tract, and `PCO` at the county.
 - **`geocomp` other than `00` marks part of an area**, such as its rural part. Adding those to whole areas counts people twice. `decennial_numbers` gives whole areas only.
-- **Voting districts (precincts):** each block of 2000 and 2010 names its own in `vtd`, so blocks add up to them. The 2020 list leaves the column blank; the link is in files we do not hold yet.
-- **The 2020 redistricting file is not needed for race and voting age:** `P8` to `P11` and `H3` carried the same figures in every area compared (29,826).
+- **Voting districts (precincts):** each block names its own in `vtd`, in all three censuses, so any table of blocks can be added up to them by state, county and `vtd`. States choose whether to take part: Hawaii names none for 2020
+  and Maine only part of its blocks (the rest of a county is then one line of level `700` with an empty `vtd`). The districts are those of the time of the census, not of a later election.
+- **The 2020 redistricting file repeats the census.** Its tables `P1`, `P2`, `P3`, `P4` and `H1` have the figures of `P8`, `P9`, `P10`, `P11` and `H3`, and `P5` adds up `P18`. The loader proves that for every area and stores only what is new:
+  voting districts and their parts. Asking it for a county gives an error that names the table to use.
 - **Puerto Rico is included**, and the national totals (281,421,906 in 2000, 308,745,538 in 2010, 331,449,281 in 2020) are without it.
 - **Medians do not add up** (table `P13`). A median of an area without people is NULL.
 - Look the keys up first when writing your own query, as the two functions do; joining the value table by name reads all of it.
