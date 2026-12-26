@@ -766,3 +766,30 @@ checks:
       GROUP BY r.report_id, r.trades_expected
       HAVING count(t.line_number) <> r.trades_expected
       ORDER BY 1
+  - id: misconduct-complete
+    dataset: govtrack.misconduct
+    needs: "fact.member_misconduct"
+    title: Every loaded misconduct case matches its consequence row count and has at least 500 historical cases
+    sql: |
+      SELECT m.misconduct_key AS item,
+             'declared ' || m.consequence_count || ' consequences, held ' || count(c.ordinal) AS detail
+      FROM fact.member_misconduct m
+      LEFT JOIN fact.member_misconduct_consequence c USING (misconduct_key)
+      GROUP BY m.misconduct_key, m.consequence_count
+      HAVING count(c.ordinal) <> m.consequence_count
+      UNION ALL
+      SELECT 'total_cases', count(*) || ' cases loaded (expected >= 500)'
+      FROM fact.member_misconduct
+      HAVING count(*) < 500
+      ORDER BY 1
+  - id: misconduct-linked
+    dataset: govtrack.misconduct
+    needs: "fact.member_misconduct"
+    title: Every GovTrack misconduct case whose govtrack_id is in core.person_identifier is linked to core.person
+    sql: |
+      SELECT m.misconduct_key AS item,
+             'govtrack_id ' || m.govtrack_id || ' exists in core.person_identifier but link_status=' || m.link_status AS detail
+      FROM fact.member_misconduct m
+      JOIN core.person_identifier i ON i.namespace = 'govtrack' AND i.external_id = m.govtrack_id::text
+      WHERE m.person_id IS NULL OR m.link_status <> 'linked'
+      ORDER BY 1

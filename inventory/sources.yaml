@@ -855,3 +855,19 @@ providers:
         notes: >-
           Districts are tabulated on the Congress named in the year's guide (118th for
           tax year 2023), so rows are not linked to 119th-Congress districts.
+  - id: govtrack
+    name: GovTrack.us (Civic Public-Domain Datasets)
+    auth: none
+    datasets:
+      - id: govtrack.misconduct
+        title: Congressional misconduct, ethics investigations, censures, and expulsions (1789-present)
+        access: Public CC0-1.0 YAML (https://raw.githubusercontent.com/govtrack/misconduct/master/misconduct.yaml)
+        client: httpx
+        grain: misconduct case (fact.member_misconduct) x dated consequence (fact.member_misconduct_consequence)
+        identifiers: [govtrack_id]
+        cadence: weekly
+        priority: 1
+        notes: >-
+          Approved by the operator on 2026-12-26 (non-government civic dataset, CC0-1.0 public domain).
+          Joins strictly to core.person_identifier (namespace='govtrack'); never name-matches.
+          Loaded by `research-db load-misconduct`.

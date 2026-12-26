@@ -9,6 +9,7 @@
 #   gb       rough download plus database size for the whole step; hours only where a full run was measured
 steps:
   - {id: members, title: Members of Congress and their terms, group: people, profile: core, run: load-legislators, refresh_days: 7, gb: 0.2}
+  - {id: misconduct, title: "Congressional ethics investigations, censures and expulsions since 1789", group: people, profile: core, needs: [members], run: load-misconduct, refresh_days: 7, gb: 0.01}
   - {id: executives, title: Presidents and vice presidents, group: people, profile: core, run: load-executives, refresh_days: 30, gb: 0.1, gaps: true}
   - {id: committees, title: Current committee seats, group: people, profile: core, needs: [members], run: sync-committee-membership, refresh_days: 7, gb: 0.1, gaps: true}
   - {id: bills, title: Bills since 2003, group: congress, profile: core, needs: [members], run: "sync-billstatus --congress {n}", each: {from: this_congress, to: 108}, refresh_days: 1, gb: 12, gaps: true}

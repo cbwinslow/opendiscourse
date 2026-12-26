@@ -1,0 +1,48 @@
+dataset: govtrack.misconduct
+audited_on: '2026-12-26'
+origin: >-
+  https://raw.githubusercontent.com/govtrack/misconduct/master/misconduct.yaml
+  (GovTrack.us public-domain CC0-1.0 dataset of Congressional ethics investigations,
+  censures, expulsions, and convictions from 1789 to present; approved by the
+  operator on 2026-12-26).
+capture:
+  whole_record: fact.member_misconduct.raw_record and fact.member_misconduct_consequence.raw_record
+  notes: >-
+    The complete misconduct.yaml file is retained verbatim in DATA_ROOT with SHA-256
+    checksum in ingest.artifact. Every published field is stored in typed columns and
+    the full unmodified YAML mapping is kept in raw_record (jsonb). Members are linked
+    strictly through core.person_identifier (namespace='govtrack'), never by name.
+fields:
+  - name: person
+    status: typed
+    where: fact.member_misconduct.govtrack_id (joined to core.person_identifier namespace='govtrack')
+  - name: name
+    status: typed
+    where: fact.member_misconduct.published_name (display only; never used for person matching)
+  - name: allegation
+    status: typed
+    where: fact.member_misconduct.allegation
+  - name: text
+    status: typed
+    where: fact.member_misconduct.summary_text
+  - name: tags
+    status: typed
+    where: fact.member_misconduct (tags_text, tags, is_resolved)
+  - name: consequences[].date
+    status: typed
+    where: fact.member_misconduct_consequence (action_date, action_year, action_date_text)
+  - name: consequences[].body
+    status: typed
+    where: fact.member_misconduct_consequence.body
+  - name: consequences[].action
+    status: typed
+    where: fact.member_misconduct_consequence.action
+  - name: consequences[].text
+    status: typed
+    where: fact.member_misconduct_consequence.detail_text
+  - name: consequences[].link
+    status: typed
+    where: fact.member_misconduct_consequence.link
+  - name: consequences[].tags
+    status: typed
+    where: fact.member_misconduct_consequence (tags_text, tags)
