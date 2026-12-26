@@ -38,8 +38,9 @@ A checksum proves what we had. It cannot bring a file back, and publishers repla
    - Every file has a URL, size and SHA-256, and the bytes on disk still match.
    - Every published field is loaded or left out with a reason in `inventory/fields/`.
    - No other load or later rebuild reads the files.
+   - A finished, verified backup already contains the dataset's rows, or the archive holds every file. Without this, a disk failure between the release and the next backup could lose both.
    - The publisher still offers each file at the recorded size, or the archive holds a copy with the same SHA-256.
-5. **The backup follows the files.** The tables of a released dataset join the backup without the user doing anything: the list of left-out tables is worked out from which datasets still have their files.
+5. **The backup goes first.** The tables of a dataset chosen for release join the next backup without the user doing anything, and its files go only after that backup is finished and verified: the list of left-out tables is worked out from which datasets are released or waiting for release.
    This needs a map from table to dataset. It makes the backup larger, and that cancels part of the saving; the preview shows both numbers.
 6. **The archive is optional and is a folder:** `RAW_ARCHIVE_DIR`, on a second disk, a network share or anything the user mounts or syncs. No cloud provider is named or needed in the code.
 7. **The ledger is in PostgreSQL.** `ingest.artifact` keeps its row and gains `released_at` and `archive_path`; its `status` values do not change, because many queries filter on them.
@@ -69,11 +70,11 @@ On the operator's server the setting stays `keep`; releasing anything there need
 |---|---|---|
 | 1 | Ledger table, and one record of "load complete" | Every loaded dataset says so, and it agrees with the tables |
 | 2 | One function to open or explain a file | A test removes a file marked released: reruns, checks and refresh stay correct and download nothing |
-| 3 | Backup follows the files | A backup of a database with a released dataset restores with its rows |
+| 3 | Backup before release | A backup of a database with a released dataset restores with its rows; a release without such a backup is refused |
 | 4 | Release and restore, first for one small closed source | Stopping it by force at each step loses nothing; restore returns the same SHA-256 |
 | 5 | The large sources, one at a time | Each has its proof and its contract entry |
 
 Steps 1 and 2 are useful even if nothing is ever released.
 
 ## To undo
-Set `RAW_FILES=keep` and run `files restore`. Files that the publisher has changed since cannot be brought back without an archive.
+Set `RAW_FILES=keep` and run `files restore <dataset>` for each released dataset. Files that the publisher has changed since cannot be brought back without an archive.
