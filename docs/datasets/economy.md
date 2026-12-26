@@ -10,7 +10,7 @@ National time series, interest rates, and the yearly count of businesses in ever
 | `fact.local_unemployment_area` | an area and its Census code (`geoid`), or an area BLS does not publish (`published` is false) | the same |
 | `fact.business_pattern` | a county, industry and year: businesses, jobs, pay, 2000-2023 | `load-business-patterns` |
 
-Consumer prices and national employment can be found without SQL: `research-db series "consumer prices"`, then `research-db series bls:CUSR0000SA0:M --csv`. The search gives numbers of people in full; the table has
+Consumer prices and national employment can be found without SQL (all series once [`load-bls`](bls.time_series.md) has run, nine before): `research-db series "consumer prices"`, then `research-db series bls:CUSR0000SA0:M --csv`. The search gives numbers of people in full; the table has
 thousands, as BLS prints them.
 
 GDP, inflation (PCE), income, saving, profits and government budgets come straight from their publisher in `fact.national_account`: see [National statistics](national-statistics.md). Use it instead of

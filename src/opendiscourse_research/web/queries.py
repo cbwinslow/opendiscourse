@@ -79,7 +79,8 @@ def connect_readonly(database_url: str | None = None) -> Iterator[psycopg.Connec
     conn = psycopg.connect(
         database_url or settings.database_url,
         row_factory=dict_row,
-        options="-c default_transaction_read_only=on -c statement_timeout=15000",
+        # jit off: compiling took longer than running in the short questions of the explorer (a series search 1.0 s, without it 0.35 s; 2026-12-26)
+        options="-c default_transaction_read_only=on -c statement_timeout=15000 -c jit=off",
     )
     try:
         yield conn

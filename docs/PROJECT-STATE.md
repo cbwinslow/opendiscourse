@@ -1,5 +1,8 @@
 # Project state and handoff
 
+**Any BLS series can be searched and charted (2026-12-26, migration `d5b9e7c1a264`; branch `feat/bls-explorer`, follows the BLS tables).** `research-db series`, the web explorer and the AI tools search the titles of all surveys up to 70,000 series and
+read any series by ID. Where a survey prints no titles (job openings), the meaning of its codes stands in. Before `load-bls` has run they show the nine series of `bootstrap bls-core` as before.
+
 **Every BLS survey in one set of tables (2026-12-26, migration `c2f8a6d4b139`, [ADR 0016](adr/0016-bls-time-series-tables.md); not loaded live yet).** `research-db load-bls` fetches the 66 surveys of BLS's bulk files (prices, jobs, wages,
 injuries, productivity, time use), keeps them packed, and replaces a survey as a whole after comparing every stored row with the files. [Guide](datasets/bls.time_series.md).
 - Trials on the test server: national employment 8,426,063 values since 1939, consumer prices 1,780,788 since 1913, job openings 629,650. 57 of the 66 surveys load and equal their files. Eleven of the old ones

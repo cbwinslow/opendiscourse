@@ -26,9 +26,12 @@ _STATISTICS_FILES = """
     SELECT a.remote_url, a.checksum_sha256, a.downloaded_at, f.member FROM fact.statistics_file f JOIN ingest.artifact a ON a.artifact_id = f.source_artifact_id
     WHERE f.file_no = ANY(%s) ORDER BY 1, 4
 """
-_API_ANSWERS = """
-    SELECT source_url AS remote_url, checksum_sha256, fetched_at AS downloaded_at, NULL::text AS member FROM ingest.raw_payload
-    WHERE payload_id = ANY(%s) ORDER BY 3, 2
+_BLS_FILES = """
+    WITH asked AS (SELECT unnest(%s::text[]) AS file_no)
+    SELECT a.remote_url, a.checksum_sha256, a.downloaded_at, NULL::text AS member FROM asked JOIN fact.bls_file f ON asked.file_no = 'survey ' || f.survey AND f.use IN ('series', 'value')
+    JOIN ingest.artifact a ON a.artifact_id = f.source_artifact_id
+    UNION ALL SELECT p.source_url, p.checksum_sha256, p.fetched_at, NULL FROM asked JOIN ingest.raw_payload p ON p.payload_id = CASE WHEN asked.file_no ~ '^[0-9a-f-]{36}$' THEN asked.file_no::uuid END
+    ORDER BY 3, 1, 2
 """
 
 
@@ -40,7 +43,7 @@ class SeriesSource:
     are in the title itself) and printed (which of equally
     long titles comes first: plain levels, then what the publisher prints most), given ``words`` (LIKE patterns that must all match), ``code`` and ``cap``. ``values`` returns period, amount,
     status and file_no, newest first, given ``first``, ``second`` (the parts of the id), ``start``, ``end`` and ``limit``.
-    Both may use ``listed``, our list of BLS series. ``files`` names the evidence behind the given file_no values.
+    ``plain`` is the words without pattern signs. Both may use ``listed``, our own titles and units for nine BLS series. ``files`` names the evidence behind the given file_no values.
     """
 
     publisher: str
@@ -82,24 +85,45 @@ SOURCES: dict[str, SeriesSource] = {
     "bls": SeriesSource(
         "Bureau of Labor Statistics",
         """
-        SELECT 'bls:' || s.series_id || ':M' AS id, s.title, s.survey AS detail, s.unit, 'Monthly' AS frequency, p.first_period, p.last_period,
-               s.title ILIKE ALL (%(words)s) AS in_title, s.adjusted::int AS printed
-        FROM jsonb_to_recordset(%(listed)s) AS s(series_id text, dataset text, title text, survey text, unit text, label text, category text, adjusted boolean)
+        WITH listed AS (
+            SELECT l.*, EXISTS (SELECT 1 FROM fact.bls_survey b WHERE b.survey = lower(left(l.series_id, 2))) AS whole
+            FROM jsonb_to_recordset(%(listed)s) AS l(series_id text, dataset text, title text, survey text, unit text, label text, category text, adjusted boolean)
+            WHERE lower(l.series_id) = lower(%(code)s) OR concat_ws(' ', l.title, l.survey, l.label, l.category) ILIKE ALL (%(words)s)
+        ), found AS (
+            SELECT series_id FROM fact.bls_search(%(plain)s, %(cap)s) UNION SELECT series_id FROM listed WHERE whole UNION SELECT unnest(ARRAY[%(code)s, upper(%(code)s)])
+        ), described AS (
+            SELECT d.*, l.title AS our_title, l.unit, l.adjusted, b.title AS survey_title, b.last_year,
+                   CASE WHEN d.begin_period ~ '^M(0[1-9]|1[0-2])' THEN 'M' WHEN d.begin_period ~ '^Q0[1-4]' THEN 'Q' WHEN d.begin_period ~ '^S0[12]' THEN 'S' ELSE 'A' END AS frequency
+            FROM found f CROSS JOIN LATERAL fact.bls_describe(f.series_id) d JOIN fact.bls_survey b USING (survey) LEFT JOIN listed l ON l.series_id = d.series_id
+        )
+        SELECT 'bls:' || d.series_id || ':' || d.frequency AS id, coalesce(d.our_title, d.title) AS title, coalesce(d.survey_title, 'BLS survey ' || d.survey) AS detail, d.unit,
+               CASE d.frequency WHEN 'M' THEN 'Monthly' WHEN 'Q' THEN 'Quarterly' WHEN 'S' THEN 'Half-yearly' ELSE 'Annual' END AS frequency,
+               make_date(d.begin_year, CASE WHEN d.begin_period ~ '^M(0[1-9]|1[0-2])' THEN right(d.begin_period, 2)::int WHEN d.begin_period ~ '^Q0[1-4]' THEN right(d.begin_period, 2)::int * 3 - 2 WHEN d.begin_period ~ '^S0[12]' THEN right(d.begin_period, 2)::int * 6 - 5 ELSE 1 END, 1) AS first_period, make_date(coalesce(d.end_year, d.last_year), CASE WHEN d.end_period ~ '^M(0[1-9]|1[0-2])' THEN right(d.end_period, 2)::int WHEN d.end_period ~ '^Q0[1-4]' THEN right(d.end_period, 2)::int * 3 - 2 WHEN d.end_period ~ '^S0[12]' THEN right(d.end_period, 2)::int * 6 - 5 ELSE 1 END, 1) AS last_period,
+               coalesce(d.our_title, d.title) ILIKE ALL (%(words)s) AS in_title, CASE WHEN d.adjusted IS NULL THEN 0 ELSE 1 + d.adjusted::int END + coalesce(d.end_year, d.last_year) * 10 AS printed
+        FROM described d WHERE d.begin_year IS NOT NULL
+        UNION ALL
+        SELECT 'bls:' || s.series_id || ':M', s.title, s.survey, s.unit, 'Monthly', p.first_period, p.last_period, s.title ILIKE ALL (%(words)s), s.adjusted::int
+        FROM listed s
         CROSS JOIN LATERAL (SELECT min(m.period_start) AS first_period, max(m.period_start) AS last_period FROM fact.measurement m
                             WHERE m.dataset_id = s.dataset AND m.field_id = s.series_id) p
-        WHERE p.first_period IS NOT NULL
-          AND (lower(s.series_id) = lower(%(code)s) OR concat_ws(' ', s.title, s.survey, s.label, s.category) ILIKE ALL (%(words)s))
-        ORDER BY lower(s.series_id) = lower(%(code)s) DESC, length(s.title), s.series_id
-        LIMIT %(cap)s
+        WHERE NOT s.whole AND p.first_period IS NOT NULL
         """,
         """
-        SELECT m.period_start AS period, m.value_numeric * s.multiplier AS amount, CASE WHEN m.value_numeric IS NULL THEN 'not published' END AS status, m.source_payload_id AS file_no
-        FROM jsonb_to_recordset(%(listed)s) AS s(series_id text, dataset text, multiplier integer)
-        JOIN fact.measurement m ON m.dataset_id = s.dataset AND m.field_id = s.series_id
-        WHERE s.series_id = %(first)s AND m.period_start BETWEEN %(start)s AND %(end)s
-        ORDER BY m.period_start DESC LIMIT %(limit)s
+        WITH listed AS (SELECT * FROM jsonb_to_recordset(%(listed)s) AS s(series_id text, dataset text, multiplier integer) WHERE s.series_id = %(first)s)
+        SELECT * FROM (
+            SELECT DISTINCT ON (period) make_date(h.year, CASE WHEN h.period ~ '^M(0[1-9]|1[0-2])' THEN right(h.period, 2)::int WHEN h.period ~ '^Q0[1-4]' THEN right(h.period, 2)::int * 3 - 2 WHEN h.period ~ '^S0[12]' THEN right(h.period, 2)::int * 6 - 5 ELSE 1 END, 1) AS period, h.value * coalesce((SELECT multiplier FROM listed), 1) AS amount,
+                   CASE WHEN h.value IS NULL THEN 'not published' ELSE coalesce(c.title, h.notes) END AS status, 'survey ' || lower(left(%(first)s, 2)) AS file_no
+            FROM fact.bls_history(%(first)s) h LEFT JOIN fact.bls_code c ON c.survey = lower(left(%(first)s, 2)) AND c.name = 'footnote' AND c.code = h.notes
+            WHERE CASE WHEN h.period ~ '^M(0[1-9]|1[0-2])' THEN 'M' WHEN h.period ~ '^Q0[1-4]' THEN 'Q' WHEN h.period ~ '^S0[12]' THEN 'S' ELSE 'A' END = %(second)s
+            ORDER BY period, h.period
+        ) whole WHERE period BETWEEN %(start)s AND %(end)s
+        UNION ALL
+        SELECT m.period_start, m.value_numeric * s.multiplier, CASE WHEN m.value_numeric IS NULL THEN 'not published' END, m.source_payload_id::text
+        FROM listed s JOIN fact.measurement m ON m.dataset_id = s.dataset AND m.field_id = s.series_id
+        WHERE %(second)s = 'M' AND m.period_start BETWEEN %(start)s AND %(end)s AND NOT EXISTS (SELECT 1 FROM fact.bls_survey b WHERE b.survey = lower(left(%(first)s, 2)))
+        ORDER BY 1 DESC LIMIT %(limit)s
         """,
-        _API_ANSWERS,
+        _BLS_FILES,
     ),
     "frb": SeriesSource(
         "Board of Governors of the Federal Reserve System",
@@ -153,7 +177,7 @@ def find_series(conn: ReadOnlyConnection, q: str, *, source: str | None = None, 
     cap = max(1, min(limit, 100))
     escaped = cleaned.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     words = [part for word in escaped.split(" ") for part in _SPELLED_OUT.get(word.lower(), word).split(" ")]
-    given = {"code": cleaned, "words": [f"%{word}%" for word in words], "cap": cap, "listed": _listed()}
+    given = {"code": cleaned, "words": [f"%{word}%" for word in words], "plain": [word.replace("\\", "") for word in words], "cap": cap, "listed": _listed()}
     rows: list[dict[str, Any]] = []
     for name in [source] if source else SOURCES:
         rows += [{**row, "publisher": SOURCES[name].publisher} for row in conn.execute(SOURCES[name].search, given).fetchall()]
@@ -169,7 +193,7 @@ def get_series(conn: ReadOnlyConnection, series_id: str, *, start: date | None =
     name, first, second = wanted.split(":")
     source = SOURCES[name]
     # Its own search describes it; one code can stand for several frequencies or releases.
-    described = conn.execute(source.search, {"code": second if name == "frb" else first, "words": _NO_WORDS, "cap": 100, "listed": _listed()}).fetchall()
+    described = conn.execute(source.search, {"code": second if name == "frb" else first, "words": _NO_WORDS, "plain": [], "cap": 100, "listed": _listed()}).fetchall()
     about = next((row for row in described if row["id"].lower() == wanted), None)
     if about is None:
         return None
