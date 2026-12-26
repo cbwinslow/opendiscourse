@@ -345,7 +345,7 @@ CENSUS_PL_PARTS = {
 VOTING = [("0000001", "0400000US50", "040", "Vermont", 20, 7), ("0000002", "7500000US500010001001000", "750", "Block 1000", 5, 0), ("0000003", "7000000US500010001-1", "700", "District 1", 20, 7)]
 P5 = "9|3|3|0|0|0|6|3|3|0"
 VOTING_PARTS = {1: ["20|9|20|3", "5|2|5|1", "20|9|20|3"], 2: ["15|15|7|6|1", "4|4|0|0|0", "15|15|7|6|1"], 3: [P5, "|".join(["0"] * 10), P5]}
-NATION_PARTS = {1: ["30|11|30|4"], 2: ["21|21|12|10|2"], 3: [P5]}
+NATION_PARTS = {1: ["30|11|30|4", "20|9|20|3"], 2: ["21|21|12|10|2", "15|15|7|6|1"], 3: [P5, P5]}
 
 
 def _package_redistricting(folder: Path, parts: dict[int, list[str]] = VOTING_PARTS, areas: list[tuple[object, ...]] = VOTING) -> None:  # type: ignore[assignment]
@@ -354,7 +354,7 @@ def _package_redistricting(folder: Path, parts: dict[int, list[str]] = VOTING_PA
     (folder / "groups.json").write_text(json.dumps({"groups": [{"name": name, "description": f"TITLE {name}"} for name in sizes]}))
     (folder / "variables.json").write_text(json.dumps({"variables": {"NAME": {"label": "Name", "group": "N/A"}} | {
         f"{name}_{n:03d}N": {"label": f" !!Total:!!{n}" if n > 1 else " !!Total:", "group": name} for name, size in sizes.items() for n in range(1, size + 1)}}))
-    for code, end, places, figures in (("us", "npl", US[:1], NATION_PARTS), ("vt", "pl", areas, parts)):
+    for code, end, places, figures in (("us", "npl", US[:2], NATION_PARTS), ("vt", "pl", areas, parts)):
         with zipfile.ZipFile(folder / f"{code}2020.{end}.zip", "w") as out:
             lines = []
             for line, geoid, level, name, people, homes in places:  # type: ignore[attr-defined]
@@ -392,7 +392,7 @@ def test_voting_districts_are_added_to_the_census(database: bool, tmp_path: Path
     _load()
     before = _rows(STORED)
     result = _load(redistricting=True)
-    assert (result["product"], result["tables_held"], result["tables_published"], result["areas"], result["areas_printed_twice_and_equal"], result["rows_loaded"]) == ("decennial_pl", 6, 6, 1, 3, 6)
+    assert (result["product"], result["tables_held"], result["tables_published"], result["areas"], result["areas_printed_twice_and_equal"], result["rows_loaded"]) == ("decennial_pl", 6, 6, 1, 4, 6)
     assert _rows("SELECT area_no, geoid FROM fact.decennial_area WHERE area_no % 10000000 >= 7000000") == [(507000003, "7000000US500010001-1")]
     assert _rows("SELECT * FROM fact.decennial_numbers('P1_002N', 2020, '700')") == [("7000000US500010001-1", "District 1", 9)]
     assert _rows("SELECT * FROM fact.decennial_numbers('P5_003N', 2020, '700', '50')") == [("7000000US500010001-1", "District 1", 3)]
@@ -408,8 +408,8 @@ def test_voting_districts_are_added_to_the_census(database: bool, tmp_path: Path
 
 @pytest.mark.db
 @pytest.mark.parametrize(("parts", "areas", "message", "left"), [
-    ({**VOTING_PARTS, 1: ["20|9|20|3", "5|2|5|2", "20|9|20|3"]}, VOTING, "P2: 1 of 3 areas whose figures differ from table P9 of the census", 1),
-    ({**VOTING_PARTS, 3: ["9|3|2|1|0|0|6|3|3|0", *VOTING_PARTS[3][1:]]}, VOTING, "P5: 1 of 3 areas whose figures differ from table P18", 5),
+    ({**VOTING_PARTS, 1: ["20|9|20|3", "5|2|5|2", "20|9|20|3"]}, VOTING, "P2: 1 of 4 areas whose figures differ from table P9 of the census", 1),
+    ({**VOTING_PARTS, 3: ["9|3|2|1|0|0|6|3|3|0", *VOTING_PARTS[3][1:]]}, VOTING, "P5: 1 of 4 areas whose figures differ from table P18", 5),
     (VOTING_PARTS, [VOTING[0], (*VOTING[1][:4], 6, 0), VOTING[2]], "1 areas described differently than in the census", 0),
     (VOTING_PARTS, [VOTING[0], (VOTING[1][0], "7500000US500010001001009", *VOTING[1][2:]), VOTING[2]], "1 blocks or other areas not found", 0),
 ])

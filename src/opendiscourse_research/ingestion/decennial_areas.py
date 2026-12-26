@@ -597,8 +597,8 @@ class DecennialAreasConnector(BaseConnector):
                              "TO STDOUT (DELIMITER '|', NULL '')", path)
         kinds = {name: "BIGINT" if name in AREA_NUMBERS or name == "area_no" else "VARCHAR" for name in columns}
         same = " AND ".join(f"a.{name}{'::BIGINT' if name in AREA_NUMBERS else ''} IS NOT DISTINCT FROM h.{name}" for name in _LASTING)
-        db.execute(f"CREATE TABLE census AS SELECT a.geoid, h.area_no, {same} AS alike FROM (SELECT *, CASE sumlev WHEN '750' THEN '100' || substr(geoid, 4) ELSE geoid END AS known "
-                   f"FROM area) a JOIN {self._reader([str(path)], kinds)} h ON h.geoid = a.known")
+        db.execute(f"CREATE TABLE census AS SELECT a.geoid, h.area_no, bool_and({same}) AS alike FROM (SELECT *, CASE sumlev WHEN '750' THEN '100' || substr(geoid, 4) ELSE geoid END AS known "
+                   f"FROM area) a JOIN {self._reader([str(path)], kinds)} h ON h.geoid = a.known GROUP BY ALL")  # one line for a state, which the nation and its own file both list
         path.unlink()
         different, absent = db.execute(  # type: ignore[misc]
             "SELECT (SELECT count(*) FROM census WHERE NOT alike), (SELECT count(*) FROM area a LEFT JOIN census c USING (geoid) "
