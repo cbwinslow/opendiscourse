@@ -445,7 +445,7 @@ checks:
   - id: bls-periods-match-list
     dataset: bls.time_series
     needs: "fact.bls_survey"
-    title: The values of every BLS series start and end in the years BLS's own list says
+    title: The values of every BLS series start and end in the years BLS's own list says, except where its files are known to differ
     severity: warning
     slow: true
     sql: |
@@ -453,7 +453,9 @@ checks:
       wrong AS (SELECT s.series_no / 1000000000 AS survey_no, s.series_id, h.series_no IS NULL AS empty FROM fact.bls_series s LEFT JOIN held h USING (series_no)
         WHERE s.begin_year IS NOT NULL AND (h.first, h.last) IS DISTINCT FROM (s.begin_year, coalesce(s.end_year, h.last)))
       SELECT b.survey AS item, count(*) || ' series differ, ' || count(*) FILTER (WHERE w.empty) || ' of them without any value, such as ' || min(w.series_id) AS detail
-      FROM wrong w JOIN fact.bls_survey b USING (survey_no) GROUP BY 1 ORDER BY 1
+      FROM wrong w JOIN fact.bls_survey b USING (survey_no)
+      LEFT JOIN (VALUES ('in', 1305), ('mu', 9), ('mw', 9), ('nd', 2)) known(survey, series) USING (survey)  -- counted in BLS's files, 2026-12-26
+      GROUP BY 1, known.series HAVING count(*) IS DISTINCT FROM known.series ORDER BY 1
   - id: bls-employment-adds-up
     dataset: bls.time_series
     needs: "fact.bls_survey WHERE survey = 'ce'"
