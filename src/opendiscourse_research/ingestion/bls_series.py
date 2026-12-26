@@ -89,7 +89,7 @@ def use_of(survey: str, name: str) -> str:
     rest = name[len(survey) + 1:].lower() if name.lower().startswith(f"{survey}.") else ""
     if rest in ("series", "aspect"):
         return rest
-    if re.match(r"data(\.|$)", rest):
+    if re.match(r"data(\.|$)", rest) and rest != "data.type":  # hs.data.type and sh.data.type list the kinds of data
         return "value"
     return "kept" if not rest or rest in _NOT_CODES or rest.startswith("old.") or rest.endswith((".tar", ".txt")) else "code"
 
@@ -259,7 +259,19 @@ class SurveyFiles:
         """A line printed in several files is one row; two lines that disagree stop the load."""
         if twice := self.db.execute(f"SELECT {', '.join(key)}, count(*) FROM {table} GROUP BY ALL HAVING count(*) > 1 LIMIT 1").fetchone():
             many = self.db.execute(f"SELECT count(*) FROM (SELECT 1 FROM {table} GROUP BY {', '.join(key)} HAVING count(*) > 1)").fetchone()
+            if table == "bls_value" and many and many[0] == surveys()[self.survey].get("printed_twice"):
+                self._keep_both(key)
+                return
             raise DamagedFileError(f"{self.survey}: the files disagree about {many[0] if many else '?'} entries of {table}, first {twice[:-1]}")
+
+    def _keep_both(self, key: tuple[str, ...]) -> None:
+        """BLS itself printed two figures and nothing tells which is right: no value, and both in the notes."""
+        by = ", ".join(key)
+        self.db.execute(f"CREATE TABLE single AS SELECT {by}, CASE WHEN count(*) = 1 THEN min(value) END AS value, "
+                        "CASE WHEN count(*) = 1 THEN min(notes) ELSE 'BLS prints ' || string_agg(concat_ws(' ', coalesce(value, '-'), notes), ' and ' ORDER BY value, notes) END AS notes "
+                        f"FROM bls_value GROUP BY {by}")
+        self.db.execute("DROP TABLE bls_value")
+        self.db.execute("ALTER TABLE single RENAME TO bls_value")
 
     def ranges(self) -> Iterator[int]:
         """The first number of each range of series."""

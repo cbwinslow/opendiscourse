@@ -2,6 +2,7 @@
 # Titles are BLS's own, from the guide xx.txt in each folder; the letters are added where two surveys share a title. A null title: that folder has no guide.
 # series_columns: the columns of xx.series where its header names too few or too many (seen in every line, 2026-12-26). The missing name is the footnote column of the other
 # surveys, blank except for 38 lines of eb; unnamed_5 of ee is n in every line and no guide explains it; empty must be blank.
+# printed_twice: periods for which BLS printed two different figures in one file (21 series of ee, 1972-1987). Neither is chosen: the value stays empty and the note has both.
 surveys:
   "ap": {number: 1, title: "Average Price Data"}
   "bd": {number: 2, title: "Business Employment Dynamics"}
@@ -22,7 +23,7 @@ surveys:
   "cx": {number: 17, title: null}
   "eb": {number: 18, title: "Employee Benefits Survey", series_columns: [series_id, title_code, type_code, footnote_codes, begin_year, begin_period, end_year, end_period]}
   "ec": {number: 19, title: "Employment Cost Index (ec)", series_columns: [series_id, comp_code, group_code, ownership_code, periodicity_code, seasonal, footnote_codes, begin_year, begin_period, end_year, end_period]}
-  "ee": {number: 20, title: "Employment, Hours, and Earnings - National (ee)", series_columns: [series_id, industry_code, data_type_code, seasonal, unnamed_5, begin_year, begin_period, end_year, end_period]}
+  "ee": {number: 20, title: "Employment, Hours, and Earnings - National (ee)", series_columns: [series_id, industry_code, data_type_code, seasonal, unnamed_5, begin_year, begin_period, end_year, end_period], printed_twice: 2152}
   "ei": {number: 21, title: "International Price Index"}
   "ep": {number: 22, title: "Employment Projections"}
   "fa": {number: 23, title: "Census of Fatal Occupational Injuries (fa)"}

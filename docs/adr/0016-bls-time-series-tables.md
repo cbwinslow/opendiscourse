@@ -28,7 +28,7 @@ In job openings (`jt`) and consumer prices (`cu`) the values were compared in fu
 1. `fact.bls_survey`, `fact.bls_code_column` (survey, position, name), `fact.bls_code` (survey, name, code, text, other columns), `fact.bls_series` (number, ID, title, codes, notes, first and last period) and
    `fact.bls_value` (series number, year, period, value, notes). Aspects go to `fact.bls_aspect`.
 2. Series numbers follow the order of the IDs inside a survey, and each survey has its own range. The two large tables are compressed where TimescaleDB is installed.
-3. Every value file is read. A value printed several times is stored once; if two copies differ, the load of that survey stops.
+3. Every value file is read. A value printed several times is stored once; if two copies differ, the load of that survey stops. One exception is known: `ee` prints two figures for 2,152 months of 21 series in one file; the value stays empty and the note has both.
 4. A published `-` is a missing value: NULL, with its note. It is never zero.
 5. A survey is loaded or replaced as a whole in one transaction, and compared with the files before it counts as loaded.
    Series numbers can change then, so nothing outside these tables may keep one; the series ID is the lasting key.

@@ -109,7 +109,7 @@ def test_every_saved_survey_has_its_own_number() -> None:
 
 @pytest.mark.parametrize(("name", "use"), [
     ("cu.series", "series"), ("cu.data.0.Current", "value"), ("cu.data", "value"), ("cu.aspect", "aspect"), ("cu.area", "code"),
-    ("hs.case.type", "code"), ("cu.txt", "kept"), ("cu.contacts", "kept"), ("README", "kept"), ("ec.old.series.081297", "kept")])
+    ("hs.case.type", "code"), ("hs.data.type", "code"), ("cu.txt", "kept"), ("cu.contacts", "kept"), ("README", "kept"), ("ec.old.series.081297", "kept")])
 def test_files_are_told_apart_by_name(name: str, use: str) -> None:
     assert bs.use_of(name.split(".")[0] if "." in name else "cu", name) == use
 
@@ -166,6 +166,19 @@ def test_a_surprise_stops_its_survey_and_no_other(database: None, bls: Bls, name
     found = _load(bls, "cu", "bg", again=True)
     assert reason in found["problems"]["cu"] and "bg" in found["loaded"] and not found["finished"]
     assert _rows("SELECT * FROM fact.bls_value ORDER BY 1, 2, 3") == before
+
+
+@pytest.mark.db
+def test_two_figures_known_to_be_printed_are_both_kept_and_neither_chosen(database: None, bls: Bls, monkeypatch: pytest.MonkeyPatch) -> None:
+    bls.folders["cu"]["cu.data.1.AllItems"] = lines(VALUES, "CUSR0000SA0\t1947\tM01\t8.9\t", "CUSR0000SA0\t1947\tM01\t18.3\tP", "CUSR0000SA0\t1947\tM02\t9.0\t")
+    bls.changed["cu.data.1.AllItems"] = "1/14/2027"
+    known = {**bs.surveys(), "cu": {**bs.surveys()["cu"], "printed_twice": 1}}
+    monkeypatch.setattr(bs, "surveys", lambda: known)
+    assert _load(bls, "cu", again=True)["finished"]
+    assert [(r["period"], r["value"], r["notes"]) for r in _rows("SELECT * FROM fact.bls_history('CUSR0000SA0') WHERE year = 1947")] == [
+        ("M01", None, "BLS prints 18.3 P and 8.9"), ("M02", Decimal("9.0"), None)]
+    known["cu"]["printed_twice"] = 2
+    assert "disagree about 1 entries" in _load(bls, "cu", again=True)["problems"]["cu"], "any other number of them still stops the load"
 
 
 @pytest.mark.db
