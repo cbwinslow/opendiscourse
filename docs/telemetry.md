@@ -69,6 +69,7 @@ At the end of every command, one row goes to `ingest.command_run` and its timed 
   the Task Scheduler. The units run `%h/.local/bin/uv` explicitly because a systemd user manager's PATH may not
   include `~/.local/bin`. Installed and enabled on the server on 2026-12-20; its first run fired 8 new alerts
   (all stale datasets), wrote `logs/command-status.html` and pruned 0 commands.
+- A check whose data is not loaded reports `not loaded`, never `passed`, and raises no alarm. Named with `--only`, it makes `check-data` exit 2.
 - `scripts/ops/od-check-data.{service,timer}` runs every data check, including the slow ones that read whole tables, on Sundays at 14:00 UTC (`check-data --slow`).
   Results are stored in `ingest.data_check`; a failing check stays in `runs anomalies` until it passes.
 - Anomaly flags are deterministic comparisons; they describe evidence quality and never label a dataset or person.

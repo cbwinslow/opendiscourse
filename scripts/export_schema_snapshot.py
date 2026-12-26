@@ -45,6 +45,7 @@ OWNED_SCHEMAS = (
     "mart",
     "openstates_source",
     "stage",
+    "treasury",
     "public",
 )
 

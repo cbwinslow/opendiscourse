@@ -4,8 +4,8 @@
 (``item``, ``detail``); no rows means it passed. Results are kept in ``ingest.data_check``, so a failing
 check shows up in ``research-db runs anomalies``, the alert file and the status page until it passes.
 
-Checks decide by fixed rules only. A check on a dataset that is not loaded passes: other tools report
-missing datasets.
+Checks decide by fixed rules only. A check that finds no problem because its data is not loaded says ``not_loaded``,
+not ``pass``: nothing was proven.
 """
 
 from __future__ import annotations
@@ -42,6 +42,7 @@ class Check:
     sql: str
     severity: str = "error"
     slow: bool = False
+    needs: str = ""  # the table, with a WHERE where several datasets share it, that has rows once this data is loaded
     each: str = ""  # a query listing values; the check runs once per value (%(each)s), so each part gets its own time limit
 
 
@@ -51,6 +52,8 @@ def load_checks(path: Path = MANIFEST) -> list[Check]:
     ids = [c.id for c in checks]
     if len(set(ids)) != len(ids) or any(c.severity not in ("error", "warning") for c in checks):
         raise ValueError("a check id is repeated or a severity is not error/warning")
+    if silent := [c.id for c in checks if not c.needs and c.sql not in BUILT_IN]:
+        raise ValueError(f"these checks do not say which data they need: {', '.join(silent)}")
     return checks
 
 
@@ -111,6 +114,8 @@ def run_checks(
                     conn.execute(f"SET LOCAL statement_timeout = '{SLOW_LIMIT if check.slow else FAST_LIMIT}'")
                     problems = _problems(conn, check)
                 status = "fail" if problems else "pass"
+                if status == "pass" and check.needs and not conn.execute(f"SELECT 1 FROM {check.needs} LIMIT 1").fetchone():
+                    status = "not_loaded"
             except (psycopg.Error, OSError) as exc:
                 status, problems = "could_not_run", [redact(f"{type(exc).__name__}: {exc}")[:300]]
             conn.rollback()
@@ -118,7 +123,7 @@ def run_checks(
             "check_id": check.id, "dataset_id": check.dataset, "title": check.title, "severity": check.severity, "status": status,
             "problem_count": len(problems), "problems": problems[:KEEP], "seconds": round(time.monotonic() - started, 3),
         }
-        if status != "pass":
+        if status not in ("pass", "not_loaded"):
             emit("data_check", level=check.severity, message=f"{check.id} {status}", check_id=check.id, problem_count=len(problems))
         results.append(result)
     with connect() as conn:
@@ -134,12 +139,13 @@ def run_checks(
 
 
 def render_text(results: list[dict[str, Any]]) -> str:
-    """Plain text: failures first with examples, then the passes."""
-    order = {"fail": 0, "could_not_run": 1, "pass": 2}
-    words = {"fail": "FAILED", "could_not_run": "COULD NOT RUN", "pass": "passed"}
+    """Plain text: failures first with examples, then what is not loaded, then the passes."""
+    order = {"fail": 0, "could_not_run": 1, "not_loaded": 2, "pass": 3}
+    words = {"fail": "FAILED", "could_not_run": "COULD NOT RUN", "not_loaded": "not loaded", "pass": "passed"}
     lines = []
     for r in sorted(results, key=lambda r: order[r["status"]]):
         lines.append(f"{words[r['status']]:<14}{r['title']} [{r['check_id']}]" + (f" - {r['problem_count']} problems" if r["status"] == "fail" else ""))
         lines += [f"                {text}" for text in (r["problems"][:5] if r["status"] != "pass" else [])]
     passed = sum(r["status"] == "pass" for r in results)
-    return "\n".join([*lines, f"{passed} of {len(results)} checks passed."])
+    absent = sum(r["status"] == "not_loaded" for r in results)
+    return "\n".join([*lines, f"{passed} of {len(results)} checks passed." + (f" {absent} had nothing to check: their data is not loaded." if absent else "")])

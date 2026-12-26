@@ -321,7 +321,7 @@ ingest_data_check = Table(
     Column("checked_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
     Column("command_id", Text),
     CheckConstraint("severity IN ('error', 'warning')", name="data_check_severity_check"),
-    CheckConstraint("status IN ('pass', 'fail', 'could_not_run')", name="data_check_status_check"),
+    CheckConstraint("status IN ('pass', 'fail', 'could_not_run', 'not_loaded')", name="data_check_status_check"),
     Index("data_check_latest_idx", "check_id", text("checked_at DESC")),
     schema="ingest",
 )

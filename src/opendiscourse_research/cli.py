@@ -1633,7 +1633,10 @@ def check_data_command(
     slow: bool = typer.Option(False, "--slow", help="Also run the checks that read whole tables."),
     json_output: bool = typer.Option(False, "--json", help="Print JSON."),
 ) -> None:
-    """Check loaded data for gaps, broken joins, impossible values and wrong totals. Exit 2 when a check fails."""
+    """Check loaded data for gaps, broken joins, impossible values and wrong totals.
+
+    Exit 2 when a check fails, or when one named with --only finds its data not loaded: an empty table proves nothing.
+    """
     from .data_checks import load_checks, render_text, run_checks
 
     try:
@@ -1643,7 +1646,8 @@ def check_data_command(
         typer.secho(f"check-data failed: {exc}", err=True, fg=typer.colors.RED)
         raise typer.Exit(1) from None
     typer.echo(json.dumps(results, indent=2, default=str) if json_output else render_text(results))
-    if any(r["status"] != "pass" for r in results):
+    fine = {"pass"} if only else {"pass", "not_loaded"}
+    if any(r["status"] not in fine for r in results):
         raise typer.Exit(2)
 
 
@@ -1889,6 +1893,31 @@ def load_unemployment_command(
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True))
     if not connector.result["finished"]:
         raise typer.Exit(2)
+
+
+@app.command("load-treasury")
+def load_treasury_command(
+    table: list[str] = typer.Option([], "--table", help="Only this table (repeatable); the names are in treasury.published_table. Default is all 186."),
+    everything: bool = typer.Option(False, "--everything", help="Fetch every table and year again, also those that have not changed."),
+) -> None:
+    """Load every table of the Treasury's Fiscal Data: debt, receipts, spending, auctions, interest rates and trust funds. No key needed.
+
+    A rerun fetches only what is missing or has changed. Exits with code 1 when a table could not be loaded; the others are kept.
+    """
+    from .ingestion.treasury_tables import TreasuryTablesConnector
+
+    apply_migrations()
+    try:
+        with render_spinner("Loading the Treasury's tables") as update:
+            connector = TreasuryTablesConnector(only=table, everything=everything, report=update)
+            run_connector(connector)
+    except (OSError, RuntimeError, ValueError, KeyError) as exc:
+        typer.secho(f"load-treasury failed: {exc} (a rerun goes on from here)", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True))
+    if not connector.result["finished"]:
+        typer.secho(f"{len(connector.problems)} Treasury tables were not loaded; the reasons are above. Run the command again to retry them.", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1)
 
 
 @app.command("load-acs")

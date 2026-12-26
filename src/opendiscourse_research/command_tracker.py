@@ -193,6 +193,25 @@ def run_tracked(call: Any, argv: Sequence[str]) -> int:
     return exit_code
 
 
+def _not_set_up(exc: BaseException) -> bool:
+    """True when a command failed because the database was never set up with ``init-db``."""
+    import psycopg
+
+    from .db import connect
+
+    current: BaseException | None = exc
+    while current is not None and not isinstance(current, psycopg.errors.UndefinedTable | psycopg.errors.InvalidSchemaName):
+        current = current.__cause__ or current.__context__
+    if current is None:
+        return False
+    try:
+        with connect() as conn:
+            row = conn.execute("SELECT to_regclass('public.alembic_version') IS NULL AS missing").fetchone()
+    except psycopg.Error:
+        return False
+    return bool(row and row["missing"])
+
+
 def main() -> None:
     """Console entry point for ``research-db``."""
     from .cli import app
@@ -202,6 +221,11 @@ def main() -> None:
         run_tracked(app, sys.argv[1:])
     except SystemExit as exc:
         exit_code = _exit_code(exc)
+    except Exception as exc:
+        if not _not_set_up(exc):
+            raise
+        typer.secho("The database is empty: its tables have not been created. Run `research-db init-db` first, then this command again.", err=True, fg=typer.colors.RED)
+        exit_code = 1
     sys.exit(exit_code)
 
 

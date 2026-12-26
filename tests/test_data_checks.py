@@ -8,9 +8,11 @@ from pathlib import Path
 
 import pytest
 from db_cluster import cloned_database
+from typer.testing import CliRunner
 
 from opendiscourse_research import data_checks as dc
 from opendiscourse_research.catalog import load_inventory, sync_inventory
+from opendiscourse_research.cli import app
 from opendiscourse_research.db import connect
 from opendiscourse_research.monitor import failed_checks
 
@@ -39,9 +41,28 @@ def database() -> Iterator[None]:
 
 
 @pytest.mark.db
-def test_every_shipped_check_runs_and_passes_on_an_empty_database(database: None) -> None:
+def test_every_shipped_check_runs_on_an_empty_database_and_claims_nothing(database: None) -> None:
+    """On an empty test database 36 of 36 checks once said "passed" (2026-12-25)."""
     results = dc.run_checks(dc.load_checks(), slow=True)
-    assert {r["check_id"]: r["problems"] for r in results if r["status"] != "pass"} == {}
+    assert {r["check_id"]: r["problems"] for r in results if r["status"] not in ("pass", "not_loaded")} == {}
+    assert {r["check_id"] for r in results if r["status"] == "pass"} == {"kept-files", "report-views-built"}
+    assert "2 of" in (last := dc.render_text(results).splitlines()[-1]) and "their data is not loaded" in last
+    with connect() as conn:
+        assert failed_checks(conn) == [], "data nobody loaded is no alarm"
+
+
+@pytest.mark.db
+def test_a_check_asked_for_by_name_needs_its_data(database: None) -> None:
+    runner = CliRunner()
+    assert runner.invoke(app, ["check-data"]).exit_code == 0
+    assert runner.invoke(app, ["check-data", "--only", "area-tables-complete"]).exit_code == 2
+
+
+def test_a_check_must_say_what_it_needs(tmp_path: Path) -> None:
+    path = tmp_path / "checks.yaml"
+    path.write_text("checks:\n  - {id: a, dataset: all, title: t, sql: SELECT 1}\n")
+    with pytest.raises(ValueError, match="which data they need: a"):
+        dc.load_checks(path)
 
 
 @pytest.mark.db
