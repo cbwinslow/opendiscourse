@@ -116,31 +116,33 @@ def read_codes(survey: str, name: str, path: Path) -> list[tuple[Any, ...]] | No
     rows = []
     for number, cells in enumerate(lines[1:], start=1):
         cells = [cell.strip() for cell in cells]
-        if len(cells) > len(header) and any(cells[len(header):]):
-            raise DamagedFileError(f"{name} line {number + 1}: more entries than the header names")
         cells += [""] * (len(header) - len(cells))
-        more = {header[n] or f"column_{n + 1}": cells[n] for n in range(len(header)) if n not in (code, title) and cells[n]}
+        more = {(header[n] if n < len(header) else "") or f"column_{n + 1}": cells[n] for n in range(len(cells)) if n not in (code, title) and cells[n]}
         rows.append((survey, kind, number, cells[code] or None, cells[title] or None, Jsonb(more) if more else None))
     return rows
 
 
-def _header(survey: str, path: Path) -> tuple[list[str], Path]:
-    """Column names of a table file, and the file to read. In ``cc.series`` alone the header runs into the first line; a mended copy is read."""
+def _header(survey: str, path: Path, work: Path) -> tuple[list[str], Path]:
+    """Column names of a table file, and the file to read. In ``cc.series`` alone the header runs into the first line; a mended copy is read from ``work``."""
     with (gzip.open(path, "rb") if path.suffix == ".gz" else path.open("rb")) as raw:
         first = raw.readline().decode("latin-1").rstrip("\r\n")
         names = [cell.strip().lower() for cell in first.split("\t")]
         joined = re.fullmatch(r"(.*\tend_period)(CCU\w.*)", first, re.IGNORECASE) if survey == "cc" else None
         if joined is None:
             return names, path
-        mended = path.with_name("mended.series")
+        mended = work / "mended.series"
         with mended.open("wb") as out:
             out.write(f"{joined[1]}\r\n{joined[2]}\r\n".encode("latin-1"))
             shutil.copyfileobj(raw, out, 1 << 20)
     return [cell.strip().lower() for cell in joined[1].split("\t")], mended
 
 
-def _number(text: str) -> str:
-    """SQL that turns a printed number into PostgreSQL's own spelling of it and refuses anything else; a dash or nothing is NULL."""
+def _number(printed: str) -> str:
+    """SQL that turns a printed number into PostgreSQL's own spelling of it and refuses anything else; a dash or nothing is NULL.
+
+    ``nc`` prints a dollar sign before every wage; it is the unit, not part of the number.
+    """
+    text = f"regexp_replace({printed}, '^[$]', '')"
     clean = f"regexp_replace(regexp_replace({text}, '^(-?)\\.', '\\10.'), '^(-?)0+([0-9])', '\\1\\2')"
     return (f"CASE WHEN {text} IN ('', '-') THEN NULL WHEN regexp_full_match({text}, '-?([0-9]+([.][0-9]+)?|[.][0-9]+)') "
             f"THEN CASE WHEN regexp_full_match({text}, '-[0.]+') THEN substr({clean}, 2) ELSE {clean} END ELSE error('not a number: ' || {text}) END")
@@ -165,7 +167,9 @@ class SurveyFiles:
 
     def _read(self, name: str, path: Path, wanted: str, select: Callable[[list[str]], str]) -> None:
         """Append the lines of one file to ``wanted``; a line with more or fewer entries than the header stops the load."""
-        names, path = _header(self.survey, path)
+        names, path = _header(self.survey, path, self.work)
+        if name == f"{self.survey}.series":
+            names = surveys()[self.survey].get("series_columns") or names
         if len(set(names)) != len(names):
             raise DamagedFileError(f"{name}: a column name occurs twice")
         columns = "{" + ", ".join(f"'{n}': 'VARCHAR'" for n in names) + "}"
@@ -189,12 +193,13 @@ class SurveyFiles:
         if missing := {"series_id", *_DESCRIBED[1:]} - set(names):
             raise DamagedFileError(f"{self.survey}.series: no column {', '.join(sorted(missing))}")
         title = next((n for n in ("series_title", "series_name") if n in names), None)
-        codes = [n for n in names if n not in ("series_id", title, *_DESCRIBED)]
+        codes = [n for n in names if n not in ("series_id", title, "empty", *_DESCRIBED)]
         self.codes = [n.removesuffix("_code") for n in codes]
         if any("\x1f" in c for c in self.codes):
             raise DamagedFileError(f"{self.survey}.series: unreadable column names")
         text = {n: f"nullif(trim({n}), '')" for n in names}
-        return (f"trim(series_id) AS series_id, {text[title] if title else 'NULL::VARCHAR'} AS title, "
+        first = "CASE WHEN trim(empty) <> '' THEN error('an entry in the empty column') ELSE trim(series_id) END" if "empty" in names else "trim(series_id)"
+        return (f"{first} AS series_id, {text[title] if title else 'NULL::VARCHAR'} AS title, "
                 f"[{', '.join(f'trim({n})' for n in codes)}]::VARCHAR[] AS codes, {text.get('footnote_codes', 'NULL::VARCHAR')} AS notes, "
                 f"{text['begin_year']}::SMALLINT AS begin_year, {text['begin_period']} AS begin_period, {text['end_year']}::SMALLINT AS end_year, {text['end_period']} AS end_period")
 

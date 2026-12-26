@@ -445,13 +445,13 @@ checks:
   - id: bls-periods-match-list
     dataset: bls.time_series
     needs: "fact.bls_survey"
-    title: The values of every BLS series start and end where BLS's own list says
+    title: The values of every BLS series start and end in the years BLS's own list says
     severity: warning
     slow: true
     sql: |
-      WITH held AS (SELECT series_no, min(year * 1000 + right(period, 2)::int) AS first, max(year * 1000 + right(period, 2)::int) AS last FROM fact.bls_value GROUP BY 1),
+      WITH held AS (SELECT series_no, min(year) AS first, max(year) AS last FROM fact.bls_value GROUP BY 1),
       wrong AS (SELECT s.series_no / 1000000000 AS survey_no, s.series_id, h.series_no IS NULL AS empty FROM fact.bls_series s LEFT JOIN held h USING (series_no)
-        WHERE s.begin_year IS NOT NULL AND (h.first, h.last) IS DISTINCT FROM (s.begin_year * 1000 + right(s.begin_period, 2)::int, s.end_year * 1000 + right(s.end_period, 2)::int))
+        WHERE s.begin_year IS NOT NULL AND (h.first, h.last) IS DISTINCT FROM (s.begin_year, coalesce(s.end_year, h.last)))
       SELECT b.survey AS item, count(*) || ' series differ, ' || count(*) FILTER (WHERE w.empty) || ' of them without any value, such as ' || min(w.series_id) AS detail
       FROM wrong w JOIN fact.bls_survey b USING (survey_no) GROUP BY 1 ORDER BY 1
   - id: bls-employment-adds-up

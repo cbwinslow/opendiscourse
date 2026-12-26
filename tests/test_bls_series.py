@@ -34,13 +34,18 @@ def published() -> dict[str, dict[str, bytes]]:
             "cu.data.1.AllItems": lines(VALUES, "CUSR0000SA0      \t1947\tM01\t       21.48\t", "CUSR0000SA0      \t2026\tM10\t           -\t9", "CUUR0000SAF      \t2020\tM13\t       -0.0\t"),
             "cu.aspect": lines("series_id\tyear\tperiod\taspect_type\tvalue\tfootnote_codes", "CUSR0000SA0    \t2026\tM10\tV1\t         0.2\t", "CUSR0000SA0    \t2026\tM10\tH1\t S-Jan. 2012\t"),
             "cu.area": lines("area_code\tarea_name\tdisplay_level\tselectable\tsort_sequence", "0000\tU.S. city average\t0\tT\t1"),
-            "cu.item": lines("item_code\titem_name", "SA0\tAll items", "SAF\tFood"),
+            "cu.item": lines("item_code\titem_name", "SA0\tAll items\t0 \tT", "SAF\tFood"),
             "cu.period": lines("period\tmm\tmonth", "M01\tJAN  \tJanuary   ", "M10\tOCT\tOctober", end="\n"),
             "cu.txt": b"A guide\twith a tab\r\n",
         },
         "bg": {
             "bg.series": lines("series_id\tmeasure_code\tcontract_duration\tseasonal\tbegin_year\tbegin_period\tend_year\tend_period", "BGU01111001  \t01\t \tU\t1984\tQ02\t1995\tQ02"),
             "bg.data.1.AllData": lines("series_id\tyear\tperiod\tvalue\tcont_break\tstatus\tfootnote_exists", "BGU01111001  \t1984\tQ02\t       3.9\tN\tF\tN", "BGU01111001  \t1984\tQ03\t\tN\tF\tN"),
+        },
+        "hs": {  # its header lacks the footnote column and the empty one at the end
+            "hs.series": lines("series_id\tdivision_code\tindustry_code\tdata_type_code\tcase_type_code\tbegin_year\tbegin_period\tend_year\tend_period",
+                               "HSU00000001      \t00\t0000\t0\t1\t          \t1976\tA01\t1988\tA01\t"),
+            "hs.data.1.AllData": lines(VALUES, "HSU00000001      \t1976\tA01\t      $15.09\t"),
         },
         "cc": {
             "cc.series": (f"series_id\tsector_code{ENDS}CCU010000100000D \t0\t \t1994\tQ05\t2003\tQ04\r\nCCU010000100000P \t1\t \t1994\tQ05\t2003\tQ04\r\n").encode(),
@@ -124,6 +129,7 @@ def test_a_survey_is_stored_once_as_printed_and_left_alone(database: None, bls: 
     assert [str(r["value"]) for r in _rows("SELECT value FROM fact.bls_value WHERE value IS NOT NULL ORDER BY series_no, year")] == ["21.48", "0.0", "101.50", "0.5"]
     assert [(r["aspect_type"], r["value"], r["value_text"]) for r in _rows("SELECT * FROM fact.bls_aspect ORDER BY aspect_type")] == [("H1", None, "S-Jan. 2012"), ("V1", Decimal("0.2"), None)]
     assert _rows("SELECT code, title, details FROM fact.bls_code WHERE name = 'area'") == [{"code": "0000", "title": "U.S. city average", "details": {"display_level": "0", "selectable": "T", "sort_sequence": "1"}}]
+    assert _rows("SELECT details FROM fact.bls_code WHERE survey = 'cu' AND code = 'SA0'") == [{"details": {"column_3": "0", "column_4": "T"}}], "entries without a name are kept"
     assert [r["series_id"] for r in _rows("SELECT series_id FROM fact.bls_match('cu', 'item=SAF', 'seasonal=U')")] == ["CUUR0000SAF"]
     assert {r["file_name"]: (r["use"], r["line_count"]) for r in _rows("SELECT * FROM fact.bls_file")}["cu.txt"] == ("kept", None)
 
@@ -138,7 +144,9 @@ def test_a_survey_is_stored_once_as_printed_and_left_alone(database: None, bls: 
 
 @pytest.mark.db
 def test_old_surveys_with_other_forms_are_read_too(database: None, bls: Bls) -> None:
-    assert _load(bls, "bg", "cc")["finished"]
+    assert _load(bls, "bg", "cc", "hs")["finished"]
+    assert _rows("SELECT s.codes, s.begin_year, s.end_period, v.value FROM fact.bls_series s JOIN fact.bls_value v USING (series_no) WHERE series_id = 'HSU00000001'") == [
+        {"codes": ["00", "0000", "0", "1"], "begin_year": 1976, "end_period": "A01", "value": Decimal("15.09")}]
     assert [(r["value"], r["notes"]) for r in _rows("SELECT * FROM fact.bls_history('BGU01111001')")] == [(Decimal("3.9"), "cont_break=N status=F footnote_exists=N"), (None, "cont_break=N status=F footnote_exists=N")]
     assert _rows("SELECT codes FROM fact.bls_series WHERE series_id = 'BGU01111001'") == [{"codes": ["01", None, "U"]}]
     assert [r["series_id"] for r in _rows("SELECT series_id FROM fact.bls_match('cc', 'sector=0')")] == ["CCU010000100000D"], "the header that runs into the first line hides no series"
@@ -150,7 +158,6 @@ def test_old_surveys_with_other_forms_are_read_too(database: None, bls: Bls) -> 
     ("cu.data.1.AllItems", lines(VALUES, "CUSR0000SA0\t2026\tM10\tabc\t"), "not a number: abc"),
     ("cu.data.1.AllItems", lines(VALUES, "CUSR0000SA0\t2026\tM10"), "cu.data.1.AllItems: "),
     ("cu.data.1.AllItems", lines("series_id\tyear\tperiod\tamount", "CUSR0000SA0\t2026\tM10\t1"), "unexpected columns"),
-    ("cu.item", lines("item_code\titem_name", "SA0\tAll items\tmore"), "more entries than the header names"),
 ])
 def test_a_surprise_stops_its_survey_and_no_other(database: None, bls: Bls, name: str, content: bytes, reason: str) -> None:
     assert _load(bls, "cu", again=True)["finished"]
