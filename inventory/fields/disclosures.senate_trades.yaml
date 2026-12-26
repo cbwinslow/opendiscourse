@@ -1,0 +1,51 @@
+dataset: disclosures.senate_trades
+audited_on: '2026-12-26'
+origin: >-
+  https://efdsearch.senate.gov/search/ (official U.S. Senate Electronic Financial
+  Disclosure portal; Periodic Transaction Reports, report_types=[11], 2012-present).
+  Pure-HTTP session and pagination adapted from MIT-licensed DMulajkar/Quantgress.
+capture:
+  whole_record: fact.senate_trade_report.raw_record and fact.senate_trade.raw_record
+  notes: >-
+    Every electronic PTR HTML page is retained verbatim in DATA_ROOT with SHA-256
+    checksum in ingest.artifact. Every published table column (including '#' and
+    'Comment') is stored in typed columns plus raw_record (jsonb). Because eFD does
+    not publish BioGuide or LIS identifiers, person_id remains NULL until a reviewed
+    non-name-matching rule is approved.
+fields:
+  - name: "report metadata (id, kind, title, url, filed date, amendment flag)"
+    status: typed
+    where: fact.senate_trade_report (report_id, report_kind, filing_year, filed_on, filed_on_text, report_title, report_url, is_amendment)
+  - name: "filer first name, last name, office label, page heading"
+    status: typed
+    where: fact.senate_trade_report (first_name, last_name, office, heading_name; display only, never name-matched)
+  - name: "#"
+    status: typed
+    where: fact.senate_trade.published_row_number
+  - name: Transaction Date
+    status: typed
+    where: fact.senate_trade (traded_on, traded_on_text)
+  - name: Owner
+    status: typed
+    where: fact.senate_trade.owner
+  - name: Ticker
+    status: typed
+    where: fact.senate_trade (ticker, ticker_text)
+  - name: Asset Name
+    status: typed
+    where: fact.senate_trade.asset_name
+  - name: Asset Type
+    status: typed
+    where: fact.senate_trade.asset_type
+  - name: Type
+    status: typed
+    where: fact.senate_trade (transaction_type, transaction_type_text, is_partial_sale)
+  - name: Amount
+    status: typed
+    where: fact.senate_trade (amount_text, amount_low, amount_high)
+  - name: Comment
+    status: typed
+    where: fact.senate_trade.comment
+  - name: scanned paper PTR filings
+    status: not_stored
+    reason: PDF scans without HTML tables; recorded as report_kind='paper' and read_status='paper' for future OCR

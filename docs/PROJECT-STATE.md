@@ -1,5 +1,7 @@
 # Project state and handoff
 
+**Senate stock trades connector (2026-12-26, migration `d4b8e2f6a913`; not loaded live yet).** `load-senate-trades --year N` adapts the MIT-licensed `DMulajkar/Quantgress` pure-HTTP eFD flow (`providers/senate_efd.py`, zero extra HTML dependencies via stdlib `html.parser`) to fetch Periodic Transaction Reports from `efdsearch.senate.gov` (2012-present; 2,447 total listed on 2026-12-26). Retains every raw HTML page in `DATA_ROOT` with SHA-256 checksum and preserves every published column including `#`, `Comment`, and `raw_record` JSONB. Because eFD publishes no BioGuide or LIS ID, `person_id` stays `NULL` (`link_status = 'no_official_id'`) until a reviewed non-name-matching rule is approved. Check: `senate-trades-match-count`. Guide: [disclosures.senate_trades](datasets/disclosures.senate_trades.md).
+
 **Voting districts of the 2020 census (2026-12-25, migration `d8a5c3e1b946`; not loaded live yet).** The redistricting file (P.L. 94-171) has race, Hispanic origin, voting age, group quarters and vacancy for voting districts and
 their parts. `download-census decennial_pl --year 2020`, then `load-decennial --year 2020 --redistricting`, after the census itself. Everything it shares with the census, down to the block, has to be equal there and is not stored twice.
 - Corrected in the guide: the blocks of 2020 do name their voting district (`vtd`), so every table for blocks can be added up to them. Hawaii names none, and Maine only part.

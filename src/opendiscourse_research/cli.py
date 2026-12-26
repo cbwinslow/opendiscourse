@@ -1697,6 +1697,25 @@ def link_house_trades_command() -> None:
     typer.echo(json.dumps(counts, indent=2, sort_keys=True))
 
 
+@app.command("load-senate-trades")
+def load_senate_trades_command(
+    year: int = typer.Option(..., "--year", min=2012, help="Filing year on efdsearch.senate.gov (2012-present)."),
+    limit: int | None = typer.Option(None, "--limit", min=1, help="Optional cap on reports listed for a trial run."),
+    rate_limit: float = typer.Option(1.0, "--rate-limit", min=0.0, help="Seconds to pause between requests."),
+) -> None:
+    """Load Senate members' stock trades from efdsearch.senate.gov PTR HTML pages."""
+    from .ingestion.senate_trades import SenateTradesConnector
+
+    try:
+        with render_spinner(f"Loading Senate trades {year}") as update:
+            connector = SenateTradesConnector(year=year, limit=limit, rate_limit_seconds=rate_limit, report=update)
+            run_connector(connector)
+    except (ImportError, OSError, RuntimeError, ValueError, KeyError) as exc:
+        typer.secho(f"load-senate-trades failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True))
+
+
 @app.command("load-court-cases")
 def load_court_cases_command(
     year: int = typer.Option(..., "--year", min=1970, help="Year GovInfo gives the case; dense from about 2005."),

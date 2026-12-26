@@ -44,7 +44,7 @@ search, or export code. Wrap behind provenance.
 | `pdfplumber` | ADOPTED for House trade reports: pure Python, found 354 of 354 trades in 27 sample reports; `pypdf` found 328 |
 | `xlrd` 2 | ADOPTED for old `.xls` workbooks (IRS migration 1993-2004): BSD licence, pure Python, reads only `.xls`; `openpyxl` cannot open that format. Also reads the FEC's election workbooks of 2002-2014; the official workbooks replace MIT Election Lab (not a government source) |
 | Election Administration and Voting Survey (EAC) | No maintained reader found (GitHub code search, 2026-12-24); own reader over the official CSV and Excel files with `openpyxl` and `xlrd` |
-| `congress-trading-pipeline`, PoliTracker, Quantgress, `us-congress-stock-transactions-retrieval`, `pyCFR` | EVALUATE when the source's story starts; keep what is maintained and correct (ADR-0004) |
+| `congress-trading-pipeline`, PoliTracker, Quantgress, `us-congress-stock-transactions-retrieval`, `pyCFR` | `DMulajkar/Quantgress` (MIT) ADOPTED as reference for Senate eFD pure-HTTP session/CSRF/bounce/pagination flow in `providers/senate_efd.py` (`load-senate-trades`, 2026-12-26), extended to keep `#`, `Comment`, raw HTML evidence, and `raw_record` JSONB with zero extra HTML dependencies. Others remain candidates. |
 | Pandera | Adopt when the first loader needs frame validation before promotion |
 | Parquet/DuckDB "normalized lake" | Benchmark story planned (size); if it wins, a derived rebuildable layer, never the authority (ADR-0004) |
 | Data.gov | Discovery only; ingest from the publisher's endpoint |
