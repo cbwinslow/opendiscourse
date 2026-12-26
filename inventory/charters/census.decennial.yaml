@@ -62,6 +62,16 @@ districts_2020:          # the 2020 census printed again for the districts of th
   not_defined: Connecticut, Illinois and New Hampshire each list an area ZZ without a district and without people, so 440 areas stand for 435 districts, DC and Puerto Rico
   size: 118th measured 2026-12-25 on a trial database; 564,822 areas, 135,065,298 rows, 4.7 GB, 82 minutes
   numbers: product decennial_cd118 or decennial_cd119; table numbers 100,000 or 200,000 higher and area numbers five or six million further on than the census
+redistricting_2020:      # P.L. 94-171, examined 2026-12-25 on the national, Delaware and Maine files
+  files: "https://www2.census.gov/programs-surveys/decennial/2020/data/01-Redistricting_File--PL_94-171/<State>/<st>2020.pl.zip and National/us2020.npl.zip; 53 files; total size not known yet (Delaware 3.5 MB, Maine 6 MB)"
+  layout: three parts with P1 and P2, P3 and P4 and H1, P5; the area list has the 97 columns of the DHC. Table and figure names come from Census's API, which lists them
+  same_as_census: P1 to P4 and H1 are P8 to P11 and H3 of the DHC, and P5 adds up the sexes and ages of P18; proved area by area while loading. Blocks have level 750 here and 100 there
+  new_areas: voting districts (700), their parts, and further parts of the districts of the 116th Congress and the state legislatures of 2018
+  not_every_state: Hawaii names no voting district in its blocks, Maine only in part of them
+  later_corrections: some names and points inside an area were corrected in the DHC two years later; the DHC's are kept
+  trial: Delaware and the national file, 2026-12-26; 25,968 lines equal to the census in every figure, 8,878 new areas (412 voting districts), 53,268 rows, 30 seconds after the census itself
+  numbers: product decennial_pl, table numbers 300,000 higher, area numbers from seven million on
+  not_loaded: the noisy measurement files, which are Census's input for its privacy method and no counts
 layout_options:          # decided in docs/adr/0012-decennial-census-in-table-rows.md: the first one
   - one row per area and table with a list of numbers, compressed (as fact.acs_area_value does). Chosen; same queries as the survey tables, but blocks mean very many rows.
   - one row per area and segment, all its figures in one list. Far fewer rows; a reader has to find the position of a table in the list.

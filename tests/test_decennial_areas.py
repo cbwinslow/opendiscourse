@@ -331,6 +331,98 @@ def test_damaged_district_files_stop_the_load(
     assert [row for row in _rows(STORED) if not row[1].startswith(("500", "610"))] == before  # type: ignore[attr-defined]
 
 
+# --- the redistricting file of 2020 ---------------------------------------------------------------------------------------
+QUARTERS = ["9", "6", *["2", "1", "1", "0", "0", "0", "1", "1", "0", "0"] * 3, "3", *["1", "0", "0", "0", "0", "0", "1", "0", "1", "0"] * 3]
+NONE = ["0"] * 63
+#: The census tables with the figures of the redistricting file: races in P8 and P9, adults in P10 and P11, H3 and group quarters in P18.
+CENSUS_PL = [(name, universe, name, part, order, [f"{name[0]}{int(name[1:]):03d}{n:04d}" for n in range(1, size + 1)], [f"Total: {n}" for n in range(1, size + 1)])
+             for name, universe, part, order, size in (("P8", "Total population", 1, 1, 2), ("P9", "Total population", 1, 2, 2), ("P10", "Adults", 1, 3, 1), ("P11", "Adults", 1, 4, 1),
+                                                       ("H3", "Housing units", 1, 5, 3), ("P18", "Group quarters", 2, 1, 63))]
+CENSUS_PL_PARTS = {
+    ("us", 1): ["30|11|30|4|21|21|12|10|2", "20|9|20|3|15|15|7|6|1", "20|9|20|3|15|15|7|6|1"], ("vt", 1): ["20|9|20|3|15|15|7|6|1", "20|9|20|3|15|15|7|6|1", "5|2|5|1|4|4|0|0|0"],
+    ("us", 2): ["|".join(QUARTERS)] * 3, ("vt", 2): ["|".join(QUARTERS), "|".join(QUARTERS), "|".join(NONE)]}
+#: State, block (with a level of its own), voting district.
+VOTING = [("0000001", "0400000US50", "040", "Vermont", 20, 7), ("0000002", "7500000US500010001001000", "750", "Block 1000", 5, 0), ("0000003", "7000000US500010001-1", "700", "District 1", 20, 7)]
+P5 = "9|3|3|0|0|0|6|3|3|0"
+VOTING_PARTS = {1: ["20|9|20|3", "5|2|5|1", "20|9|20|3"], 2: ["15|15|7|6|1", "4|4|0|0|0", "15|15|7|6|1"], 3: [P5, "|".join(["0"] * 10), P5]}
+NATION_PARTS = {1: ["30|11|30|4", "20|9|20|3"], 2: ["21|21|12|10|2", "15|15|7|6|1"], 3: [P5, P5]}
+
+
+def _package_redistricting(folder: Path, parts: dict[int, list[str]] = VOTING_PARTS, areas: list[tuple[object, ...]] = VOTING) -> None:  # type: ignore[assignment]
+    folder.mkdir()
+    sizes = {"P1": 2, "P2": 2, "P3": 1, "P4": 1, "H1": 3, "P5": 10}
+    (folder / "groups.json").write_text(json.dumps({"groups": [{"name": name, "description": f"TITLE {name}"} for name in sizes]}))
+    (folder / "variables.json").write_text(json.dumps({"variables": {"NAME": {"label": "Name", "group": "N/A"}} | {
+        f"{name}_{n:03d}N": {"label": f" !!Total:!!{n}" if n > 1 else " !!Total:", "group": name} for name, size in sizes.items() for n in range(1, size + 1)}}))
+    for code, end, places, figures in (("us", "npl", US[:2], NATION_PARTS), ("vt", "pl", areas, parts)):
+        with zipfile.ZipFile(folder / f"{code}2020.{end}.zip", "w") as out:
+            lines = []
+            for line, geoid, level, name, people, homes in places:  # type: ignore[attr-defined]
+                row = dict.fromkeys(AREA_COLUMNS, "") | {
+                    "fileid": "PLST", "stusab": code.upper(), "sumlev": level, "geovar": "00", "geocomp": "00", "chariter": "000", "cifsn": "00", "logrecno": line, "geoid": geoid,
+                    "name": name, "state": geoid.split("US")[1][:2], "pop100": str(people), "hu100": str(homes), "intptlat": "+44.05", "arealand": "23873081385"}
+                lines.append("|".join(row.values()))
+            out.writestr(f"{code}geo2020.{end}", ("\n".join(lines) + "\n").encode("latin-1"))
+            for part, rows in figures.items():
+                out.writestr(f"{code}{part:05d}2020.{end}", "".join(f"PLST|{code.upper()}|000|{part:02d}|{n:07d}|{text}\n" for n, text in enumerate(rows, 1)))
+    for path in list(folder.iterdir()):
+        digest = sha256(path.read_bytes()).hexdigest()
+        kept = retained_path(path, digest)
+        shutil.copy(path, kept)
+        register_artifact(da.SOURCE_ID, f"https://www2.census.gov/pl/{path.name}", str(kept), f"decennial_pl:2020:/pl/{path.name}", status="downloaded",
+                          checksum_sha256=digest, bytes_downloaded=kept.stat().st_size)
+
+
+def test_the_redistricting_files_are_named_as_published() -> None:
+    [folder, lists] = products()["decennial_pl"].folders_for(2020)
+    names = [da.REDISTRICTING_2020.archives(code)[code] for code in da.FILES]
+    assert {"us2020.npl.zip", "de2020.pl.zip"} < set(names) and all(re.fullmatch(folder["include"][0], name) for name in names)
+    assert {name.rsplit("/", 1)[-1] for name in lists["files"]} == set(da.REDISTRICTING_2020.lists)
+    assert da.REDISTRICTING_2020.lines == (7_000_000, 10_000_000)
+    with pytest.raises(ValueError, match="read for 2020, without a Congress"):
+        da.DecennialAreasConnector(2010, redistricting=True)
+
+
+@pytest.mark.db
+def test_voting_districts_are_added_to_the_census(database: bool, tmp_path: Path) -> None:
+    _package(tmp_path / "in", CENSUS_PL_PARTS, tables=CENSUS_PL)
+    _package_redistricting(tmp_path / "pl")
+    with pytest.raises(RuntimeError, match="0 of 6 tables of the 2020 census are loaded"):
+        _load(redistricting=True)
+    _load()
+    before = _rows(STORED)
+    result = _load(redistricting=True)
+    assert (result["product"], result["tables_held"], result["tables_published"], result["areas"], result["areas_printed_twice_and_equal"], result["rows_loaded"]) == ("decennial_pl", 6, 6, 1, 4, 6)
+    assert _rows("SELECT area_no, geoid FROM fact.decennial_area WHERE area_no % 10000000 >= 7000000") == [(507000003, "7000000US500010001-1")]
+    assert _rows("SELECT * FROM fact.decennial_numbers('P1_002N', 2020, '700')") == [("7000000US500010001-1", "District 1", 9)]
+    assert _rows("SELECT * FROM fact.decennial_numbers('P5_003N', 2020, '700', '50')") == [("7000000US500010001-1", "District 1", 3)]
+    assert _rows("SELECT * FROM fact.decennial_numbers('P0080002', 2020, '040')") == [("0400000US50", "Vermont", 9)]
+    assert _rows("SELECT label FROM fact.decennial_field WHERE field_id = 'P1_002N'") == [("Total:!!2",)]
+    with connect() as conn, pytest.raises(Exception, match="the redistricting file adds no areas of level 040"):
+        conn.execute("SELECT * FROM fact.decennial_numbers('P1_002N', 2020, '040')")
+    assert _load(redistricting=True)["tables_loaded"] == _load()["tables_loaded"] == 0
+    everything = _rows(STORED)
+    assert _load(redistricting=True, reload=True)["tables_loaded"] == 6
+    assert _rows(STORED) == everything and [row for row in everything if row in before] == before
+
+
+@pytest.mark.db
+@pytest.mark.parametrize(("parts", "areas", "message", "left"), [
+    ({**VOTING_PARTS, 1: ["20|9|20|3", "5|2|5|2", "20|9|20|3"]}, VOTING, "P2: 1 of 4 areas whose figures differ from table P9 of the census", 1),
+    ({**VOTING_PARTS, 3: ["9|3|2|1|0|0|6|3|3|0", *VOTING_PARTS[3][1:]]}, VOTING, "P5: 1 of 4 areas whose figures differ from table P18", 5),
+    (VOTING_PARTS, [VOTING[0], (*VOTING[1][:4], 6, 0), VOTING[2]], "1 areas described differently than in the census", 0),
+    (VOTING_PARTS, [VOTING[0], (VOTING[1][0], "7500000US500010001001009", *VOTING[1][2:]), VOTING[2]], "1 blocks or other areas not found", 0),
+])
+def test_damaged_redistricting_files_stop_the_load(
+    database: bool, tmp_path: Path, parts: dict[int, list[str]], areas: list[tuple[object, ...]], message: str, left: int) -> None:
+    _package(tmp_path / "in", CENSUS_PL_PARTS, tables=CENSUS_PL)
+    _load()
+    _package_redistricting(tmp_path / "pl", parts, areas)
+    with pytest.raises(DamagedFileError, match=message):
+        _load(redistricting=True)
+    assert _rows("SELECT count(*) FROM fact.decennial_table WHERE product = 'decennial_pl'") == [(left,)]
+
+
 # --- 2010 -------------------------------------------------------------------------------------------------------------
 AREAS_2010 = {
     "us": [{"sumlev": "010", "name": "United States", "pop100": "30", "hu100": "12"}, {"sumlev": "040", "state": "50", "name": "Vermont", "pop100": "20", "hu100": "7"},
