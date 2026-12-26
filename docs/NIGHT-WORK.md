@@ -66,6 +66,10 @@ Each step writes `meta/STEP.log`. Steps wait while less space is free than their
 
 ## Decisions made without asking
 
+**Waiting for the operator (2026-12-26):** Google refuses the server's Drive sign-in (`invalid_grant`), so the backup of 26 December is only on this server. Do not retry; the operator has to sign in again (`rclone config reconnect gdrive:`).
+Afterwards upload the backup and the raw files downloaded since 25 December 21:12 UTC.
+**ADR 0015:** files may go only after a finished, verified backup or an archive copy holds their rows. `docs/adr-0015-corrections` must be rewritten to that after pull request 333 merges.
+
 | Decision | Why | Undo |
 |---|---|---|
 | From the 2020 redistricting file only areas that the census lacks are stored; the rest is proved equal and left out | It repeats five census tables for every block; a second copy would cost space and give two answers to look after. The function names the census table to use instead | Remove the comparison of areas in `decennial_areas.py` and load again; the files are kept |
