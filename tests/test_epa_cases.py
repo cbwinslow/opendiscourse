@@ -139,3 +139,10 @@ def test_epa_cases_connector_runs_end_to_end(tmp_path: Path, monkeypatch: pytest
     assert connector.result["penalties"] == 1
     assert connector.result["defendants"] == 1
     assert connector.result["total_rows"] == 4
+
+
+def test_clean_strips_nul_bytes() -> None:
+    from opendiscourse_research.ingestion.epa_cases import _clean
+
+    assert _clean("ABC\x00DEF ") == "ABCDEF"
+    assert _clean("\x00  ") is None

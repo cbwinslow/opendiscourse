@@ -47,7 +47,7 @@ def _sha256_file(path: Path) -> str:
 def _clean(value: str | None) -> str | None:
     if value is None:
         return None
-    text = value.strip()
+    text = value.replace("\x00", "").strip()
     return text or None
 
 
