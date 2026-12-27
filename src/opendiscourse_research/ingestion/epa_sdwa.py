@@ -286,40 +286,56 @@ def load_epa_sdwa(
         with conn.cursor() as cur:
             run_id = uuid4()
             cur.execute(
-                "INSERT INTO ingest.run (run_id, source_id, status, metadata) VALUES (%s, %s, 'running', '{}'::jsonb)",
+                "INSERT INTO ingest.run (run_id, dataset_id, mode, status, parameters) "
+                "VALUES (%s, %s, 'backfill', 'running', '{}'::jsonb)",
                 (run_id, SOURCE_ID),
             )
-            artifact_id = register_artifact(
-                cur,
-                source_id=SOURCE_ID,
-                artifact_key=ARTIFACT_KEY,
-                source_url=source_url,
-                local_path=str(dest),
-                sha256=checksum,
-                byte_size=byte_size,
-                media_type="application/zip",
-                run_id=run_id,
-            )
         conn.commit()
+        artifact = register_artifact(
+            SOURCE_ID,
+            source_url,
+            str(dest),
+            ARTIFACT_KEY,
+            status="downloaded",
+            checksum_sha256=checksum,
+            bytes_downloaded=byte_size,
+            content_type="application/zip",
+            metadata={"archive": dest.name},
+            conn=conn,
+        )
+        artifact_id = artifact["artifact_id"]
 
         snapshot_id = uuid4()
         report("Loading all 11 EPA SDWA CSVs via COPY")
-        counts = repo.replace_snapshot(
-            conn,
-            snapshot_id=snapshot_id,
-            source_url=source_url,
-            artifact_id=artifact_id,
-            run_id=run_id,
-            streams=iter_all_streams(dest, snapshot_id),
-        )
-        with conn.cursor() as cur:
-            cur.execute(
-                "UPDATE ingest.run SET status = 'completed', finished_at = now() WHERE run_id = %s",
-                (run_id,),
+        try:
+            counts = repo.replace_snapshot(
+                conn,
+                snapshot_id=snapshot_id,
+                source_url=source_url,
+                artifact_id=artifact_id,
+                run_id=run_id,
+                streams=iter_all_streams(dest, snapshot_id),
             )
-        conn.commit()
+            total_rows = sum(counts.values())
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE ingest.run SET status = 'succeeded', record_count = %s, finished_at = now() "
+                    "WHERE run_id = %s",
+                    (total_rows, run_id),
+                )
+            conn.commit()
+        except Exception as exc:
+            conn.rollback()
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE ingest.run SET status = 'failed', error_message = %s, finished_at = now() "
+                    "WHERE run_id = %s",
+                    (str(exc), run_id),
+                )
+            conn.commit()
+            raise
 
-    return {"snapshot_id": str(snapshot_id), "total_rows": sum(counts.values()), **counts}
+    return {"snapshot_id": str(snapshot_id), "total_rows": total_rows, **counts}
 
 
 class EpaSdwaConnector(BaseConnector):
