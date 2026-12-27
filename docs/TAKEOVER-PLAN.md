@@ -62,20 +62,20 @@ new accounts or keys; non-government or licensed sources; moving Docker (about 8
 The steps are in `meta/queue/LANE.list` (`name|GB that must be free|command`), what happened is in `meta/queue/LANE.log`, and each step writes `meta/NAME.log`. To repeat a failed step, delete its
 `.failed` and `.tries` files in `meta/queue` and start the unit. Add a load to a list; do not start it beside them.
 
-**Next steps, in order (updated 2026-12-26)**
-1. **DONE 2026-12-26 — `stage.acs_pums_record` (286 GB) dropped.** All three proofs passed (`meta/pums-files-proof.log`: 90/90 files OK; `meta/restore-drill.log`: `2026-12-26T10:34:37Z DRILL PASSED`; `meta/raw-to-drive.log`: `2026-12-25T21:12:01Z COMPLETE`). Database size fell from ~901 GB to 626 GB; `stage` shrank from 414 GB to 128 GB. Note: `df -h /mnt/storage` will show the reclaimed blocks once no background Postgres process/checkpoint holds them open.
+**Next steps, in order (updated 2026-12-26, 15:15 UTC)**
+1. **DONE 2026-12-26 — `stage.acs_pums_record` (286 GB) dropped.** All three proofs passed (`meta/pums-files-proof.log`: 90/90 files OK; `meta/restore-drill.log`: `2026-12-26T10:34:37Z DRILL PASSED`; `meta/raw-to-drive.log`: `2026-12-25T21:12:01Z COMPLETE`). Database size fell from ~901 GB to 626 GB; `stage` shrank from 414 GB to 128 GB. Note: `df -h /mnt/storage` still shows 315 GB free until background Postgres processes/checkpoints release unlinked blocks.
 2. **DONE 2026-12-26 — Political core additions merged & live.**
    - `govtrack/misconduct` (#337, migration `c7e4b2d9a513`): 515 cases, 1,266 consequences, 515/515 linked to `core.person` by GovTrack ID; both data checks passed.
-   - `disclosures.senate_trades` (#338, migration `d4b8e2f6a913`): pure-HTTP connector adapted from MIT `DMulajkar/Quantgress`. Backfill `2026-2012` running as `od-senate-trades-backfill.service` (resumable, ~2,447 reports total).
-3. **State legislature data:** `data-2026-12` restored cleanly on 2026-12-26 (`RESTORED`: 54.09M votes, 1.21M vote events). Next: compare, `activate-openstates`, `promote-openstates --all-states`, rebuild marts.
-4. **Running in `od-queue@disk`:** `census-2020` started 2026-12-26 11:13 UTC; older area releases and remaining FEC donation cycles (1982-2014) follow, then prove and drop `fact.acs_bulk_estimate` (105 GB).
-5. **Operator-approved outcome dataset wave (2026-12-26, from `inventory/dataset-roadmap.yaml`).** Build one thin Connector at a time, verifying official publisher URL, license, size, and reuse candidates before writing code:
-   - **Health outcomes:** `cdc.places` (county/place/tract/ZCTA via `data.cdc.gov`), then `cdc.wonder_mortality`
-   - **Crime & policing:** `fbi.ucr_nibrs` and `fbi.leec`
-   - **Housing affordability & lending:** `hud.chas` and `cfpb.hmda`
-   - **Education outcomes:** `nces.ccd` and `ed.crdc`
-   - **Broadband access:** `fcc.bdc`
-   - **Environment & pollution:** `epa.echo` and `epa.tri`
+   - `disclosures.senate_trades` (#338, migration `d4b8e2f6a913`): pure-HTTP connector adapted from MIT `DMulajkar/Quantgress`. Backfill **COMPLETE** for all years 2012-2026: **2,447 reports, 16,912 trades**; `senate-trades-match-count` passed.
+3. **Outcome dataset wave in progress (2026-12-26, from `inventory/dataset-roadmap.yaml`):**
+   - **LIVE & LOADING — `cdc.places`** (#340, migration `e5c9a3b7d142`): 2025 county table loaded (229,298 rows, `cdc-places-complete` passed); `od-cdc-places-2025` is loading ZCTA, place, and tract (~6.4M more rows). Uses Socrata v3 `/api/v3/views/{id}/export.csv` (legacy endpoint sunset 2026-12-22).
+   - **REBASED, CI RUNNING — `epa.echo`** (#341, migration `f6a1c8d3e924`): `echo_exporter.zip` (429 MB, 2.17 GB CSV, **3,249,932 real facilities**, 133 columns) downloaded on disk; preserves the 11,421 rows lacking `REGISTRY_ID` via `source_row_number` PK + `raw_record` JSONB.
+   - **OPEN, PASSED LINUX/WINDOWS — `fbi.crime`** (#342, migration `a7c2e9f4b183`): FBI CDE API using existing `api.data.gov` key (`FBI_API_KEY` or fallback `CONGRESS_API_KEY`); all 50 states + DC across 10 offense categories (1985-2025, `max_data_date=12/2026`) + agency rosters. Rebase once #341 merges.
+   - **SCOUTED & DOWNLOADED — `epa.cases`:** `case_downloads.zip` (79 MB, 22 relational CSV tables including defendants, penalties, violations, facilities, and law sections) downloaded to `DATA_ROOT/epa/cases/`.
+   - **SCOUTED (zero auth, public domain):** CDC NCHS mortality & tract life expectancy (`bi63-dtpu`, `u6jv-9ijr`, `5h56-n989`) and EPA SDWA (`SDWA_latest_downloads.zip`, 558 MB).
+   - **BLOCKED / NEEDS REVIEW:** `hud.chas` (`huduser.gov` is behind an AWS WAF challenge — do not bypass; check HUD Open Data ArcGIS Hub later).
+4. **State legislature data:** `data-2026-12` restored cleanly on 2026-12-26 (`RESTORED`: 54.09M votes, 1.21M vote events). Next: compare, `activate-openstates`, `promote-openstates --all-states`, rebuild marts.
+5. **Running in `od-queue@disk`:** `census-2020` started 2026-12-26 11:13 UTC; older area releases and remaining FEC donation cycles (1982-2014) follow, then prove and drop `fact.acs_bulk_estimate` (105 GB).
 6. **Then:** Congressional Record floor debates (`backfill-govinfo-record`), committee hearings (`load-govinfo-hearings`), federal courts (`load-court-cases` / CourtListener bulk), and RAG/citation search over `core.document_chunk`.
 
 **The server has stopped by itself twice** (2026-12-24 06:22, 2026-12-25 09:20 UTC); its watchdog restarted it. The cause is not known; the first time memory was short. Start big reads one at a time, and in a
