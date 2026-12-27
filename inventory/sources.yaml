@@ -922,3 +922,16 @@ providers:
           property-crime, HOM, RPE, ROB, ASS, BUR, LAR, MVT, ARS) plus every
           law-enforcement agency with lat/lon and NIBRS status. Raw JSON responses
           retained with SHA-256 checksums. Loaded by `research-db load-fbi-crime`.
+      - id: epa.cases
+        title: EPA federal environmental enforcement cases, facilities, penalties, and defendants
+        access: Public ZIP archive (https://echo.epa.gov/files/echodownloads/case_downloads.zip), zero authentication
+        client: httpx (streaming ZIP download + direct in-zip CSV reader + PostgreSQL COPY)
+        grain: enforcement case (activity_id) and linked facility/penalty/defendant rows
+        identifiers: [activity_id, case_number, registry_id]
+        cadence: monthly
+        priority: 2
+        notes: >-
+          Public-domain national archive (~79 MB ZIP, 22 CSVs). Loads CASE_ENFORCEMENTS,
+          CASE_FACILITIES (joins to fact.epa_echo_facility.registry_id), CASE_PENALTIES,
+          and CASE_DEFENDANTS directly via COPY; the remaining 18 CSVs stay preserved
+          inside the retained ZIP in DATA_ROOT. Loaded by `research-db load-epa-cases`.
