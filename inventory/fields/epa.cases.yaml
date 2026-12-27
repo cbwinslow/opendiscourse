@@ -1,0 +1,29 @@
+dataset: epa.cases
+audited_on: '2026-12-27'
+origin: >-
+  https://echo.epa.gov/files/echodownloads/case_downloads.zip
+  (official U.S. EPA ECHO federal enforcement case archive, public domain,
+  zero authentication; ~79 MB ZIP with 22 relational CSV tables).
+capture:
+  whole_record: null
+  notes: >-
+    The complete case_downloads.zip archive is retained verbatim in DATA_ROOT with
+    SHA-256 checksum in ingest.artifact. All columns of the four core tables are
+    stored as typed columns; the other 18 companion CSVs remain preserved inside
+    the retained ZIP.
+fields:
+  - name: "CASE_ENFORCEMENTS.csv (all 25 columns)"
+    status: typed
+    where: fact.epa_case_enforcement
+  - name: "CASE_FACILITIES.csv (all 10 columns)"
+    status: typed
+    where: fact.epa_case_facility (joins to fact.epa_echo_facility.registry_id)
+  - name: "CASE_PENALTIES.csv (all 9 columns)"
+    status: typed
+    where: fact.epa_case_penalty
+  - name: "CASE_DEFENDANTS.csv (all 5 columns)"
+    status: typed
+    where: fact.epa_case_defendant
+  - name: "18 companion CSVs (violations, law sections, pollutants, milestones, conclusions, inspections)"
+    status: whole_record_only
+    reason: preserved verbatim inside the retained case_downloads.zip archive for future loaders

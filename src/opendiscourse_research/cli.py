@@ -1801,6 +1801,23 @@ def load_fbi_crime_command(
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True))
 
 
+@app.command("load-epa-cases")
+def load_epa_cases_command(
+    refresh: bool = typer.Option(False, "--refresh", help="Download a fresh case_downloads.zip even if a copy is kept."),
+) -> None:
+    """Load EPA federal enforcement cases, facilities, penalties, and defendants."""
+    from .ingestion.epa_cases import EpaCasesConnector
+
+    try:
+        with render_spinner("Loading EPA enforcement cases") as update:
+            connector = EpaCasesConnector(refresh=refresh, report=update)
+            run_connector(connector)
+    except (ImportError, OSError, RuntimeError, ValueError, KeyError) as exc:
+        typer.secho(f"load-epa-cases failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True))
+
+
 @app.command("load-court-cases")
 def load_court_cases_command(
     year: int = typer.Option(..., "--year", min=1970, help="Year GovInfo gives the case; dense from about 2005."),

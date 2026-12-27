@@ -1,5 +1,7 @@
 # Project state and handoff
 
+**EPA federal enforcement cases connector (2026-12-27, migration `b8d3f1a6c294`; not loaded live yet).** `load-epa-cases` reads `CASE_ENFORCEMENTS.csv` (137,469 cases), `CASE_FACILITIES.csv` (206,078 links to `registry_id`), `CASE_PENALTIES.csv` (125,901 rows), and `CASE_DEFENDANTS.csv` (203,012 rows) directly from inside `case_downloads.zip` (~79 MB) via PostgreSQL `COPY`. Check: `epa-cases-complete`. Guide: [epa.cases](datasets/epa.cases.md).
+
 **CDC PLACES local health outcomes connector (2026-12-26, migration `e5c9a3b7d142`; not loaded live yet).** `load-cdc-places --year 2025` streams official public-domain bulk CSV exports from `data.cdc.gov` for every U.S. county (229,298 rows), census tract (3,047,284 rows), ZCTA (1,171,563 rows), and place (2,150,438 rows), verifies every level's exact row count against SODA `$select=count(*)`, deduplicates measure metadata into `fact.cdc_places_measure`, and bulk-loads all 24 published columns via PostgreSQL `COPY`. Check: `cdc-places-complete`. Guide: [cdc.places](datasets/cdc.places.md).
 
 **Senate stock trades backfill complete (2026-12-26).** `od-senate-trades-backfill` finished all years 2012-2026: 2,447 reports, 16,912 declared trades, 16,912 trade rows loaded; `senate-trades-match-count` passed.

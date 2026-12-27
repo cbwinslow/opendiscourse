@@ -829,3 +829,20 @@ checks:
       GROUP BY s.state_abbr, s.offense, s.row_count
       HAVING count(m.period_month) <> s.row_count
       ORDER BY 1
+  - id: epa-cases-complete
+    dataset: epa.cases
+    needs: "fact.epa_case_snapshot"
+    title: The loaded EPA enforcement snapshot matches its declared counts across all four tables
+    sql: |
+      SELECT 'enforcements' AS item, 'declared ' || s.enforcement_count || ', held ' || (SELECT count(*) FROM fact.epa_case_enforcement e WHERE e.snapshot_id = s.snapshot_id) AS detail
+      FROM fact.epa_case_snapshot s WHERE s.enforcement_count <> (SELECT count(*) FROM fact.epa_case_enforcement e WHERE e.snapshot_id = s.snapshot_id)
+      UNION ALL
+      SELECT 'facilities', 'declared ' || s.facility_count || ', held ' || (SELECT count(*) FROM fact.epa_case_facility f WHERE f.snapshot_id = s.snapshot_id)
+      FROM fact.epa_case_snapshot s WHERE s.facility_count <> (SELECT count(*) FROM fact.epa_case_facility f WHERE f.snapshot_id = s.snapshot_id)
+      UNION ALL
+      SELECT 'penalties', 'declared ' || s.penalty_count || ', held ' || (SELECT count(*) FROM fact.epa_case_penalty p WHERE p.snapshot_id = s.snapshot_id)
+      FROM fact.epa_case_snapshot s WHERE s.penalty_count <> (SELECT count(*) FROM fact.epa_case_penalty p WHERE p.snapshot_id = s.snapshot_id)
+      UNION ALL
+      SELECT 'defendants', 'declared ' || s.defendant_count || ', held ' || (SELECT count(*) FROM fact.epa_case_defendant d WHERE d.snapshot_id = s.snapshot_id)
+      FROM fact.epa_case_snapshot s WHERE s.defendant_count <> (SELECT count(*) FROM fact.epa_case_defendant d WHERE d.snapshot_id = s.snapshot_id)
+      ORDER BY 1
