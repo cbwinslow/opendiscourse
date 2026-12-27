@@ -98,6 +98,12 @@ def test_invalid_date_fails_fast() -> None:
         epa_sdwa._opt_date("2026-08-10")
 
 
+def test_default_zip_path_returns_path() -> None:
+    path = epa_sdwa._default_zip_path()
+    assert isinstance(path, Path)
+    assert path.name == "SDWA_latest_downloads.zip"
+
+
 def test_invalid_decimal_fails_fast() -> None:
     with pytest.raises(ValueError, match="invalid decimal"):
         epa_sdwa._opt_dec("not-a-number")
