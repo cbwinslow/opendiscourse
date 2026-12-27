@@ -6,6 +6,7 @@ import datetime
 import zipfile
 from decimal import Decimal
 from pathlib import Path
+from typing import Self
 from uuid import uuid4
 
 import pytest
@@ -107,3 +108,69 @@ def test_default_zip_path_returns_path() -> None:
 def test_invalid_decimal_fails_fast() -> None:
     with pytest.raises(ValueError, match="invalid decimal"):
         epa_sdwa._opt_dec("not-a-number")
+
+
+def test_load_epa_sdwa_uses_ingest_run_schema_and_register_artifact_signature(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    zip_path = tmp_path / "SDWA_latest_downloads.zip"
+    _make_sample_zip(zip_path)
+
+    executed: list[tuple[str, tuple[object, ...]]] = []
+    registered: list[tuple[tuple[object, ...], dict[str, object]]] = []
+
+    class _FakeCursor:
+        def __enter__(self) -> Self:
+            return self
+
+        def __exit__(self, *_args: object) -> None:
+            return None
+
+        def execute(self, sql: str, params: tuple[object, ...]) -> None:
+            executed.append((sql, params))
+
+    class _FakeConn:
+        committed = 0
+
+        def __enter__(self) -> Self:
+            return self
+
+        def __exit__(self, *_args: object) -> None:
+            return None
+
+        def cursor(self) -> _FakeCursor:
+            return _FakeCursor()
+
+        def commit(self) -> None:
+            self.committed += 1
+
+        def rollback(self) -> None:
+            return None
+
+    fake_conn = _FakeConn()
+    artifact_id = uuid4()
+
+    def _fake_register(*args: object, **kwargs: object) -> dict[str, object]:
+        registered.append((args, kwargs))
+        return {"artifact_id": artifact_id}
+
+    monkeypatch.setattr(epa_sdwa, "connect", lambda: fake_conn)
+    monkeypatch.setattr(epa_sdwa, "register_artifact", _fake_register)
+    monkeypatch.setattr(
+        epa_sdwa.repo,
+        "replace_snapshot",
+        lambda *_args, **_kwargs: {key: 1 for key, _member, _map in epa_sdwa._MEMBER_SPECS},
+    )
+
+    result = epa_sdwa.load_epa_sdwa(zip_path=zip_path, download=False)
+    assert result["total_rows"] == 11
+    assert "dataset_id" in executed[0][0]
+    assert "mode" in executed[0][0]
+    assert "source_id" not in executed[0][0]
+    assert "'succeeded'" in executed[1][0]
+    assert executed[1][1][0] == 11
+    assert len(registered) == 1
+    assert registered[0][0][0] == epa_sdwa.SOURCE_ID
+    assert registered[0][1]["conn"] is fake_conn
+    assert registered[0][1]["status"] == "downloaded"
