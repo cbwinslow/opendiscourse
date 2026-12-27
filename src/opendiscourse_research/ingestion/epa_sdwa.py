@@ -276,6 +276,11 @@ def load_epa_sdwa(
             report(f"Downloading {api.url}")
             api.stream_zip(dest)
         checksum = _sha256_file(dest)
+        final_path = retained_path(dest, checksum)
+        if dest != final_path:
+            if not final_path.exists():
+                dest.replace(final_path)
+            dest = final_path
         byte_size = dest.stat().st_size
         source_url = api.url
     finally:

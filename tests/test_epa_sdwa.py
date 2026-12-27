@@ -157,6 +157,7 @@ def test_load_epa_sdwa_uses_ingest_run_schema_and_register_artifact_signature(
 
     monkeypatch.setattr(epa_sdwa, "connect", lambda: fake_conn)
     monkeypatch.setattr(epa_sdwa, "register_artifact", _fake_register)
+    monkeypatch.setattr(epa_sdwa, "retained_path", lambda path, _sha: path)
     monkeypatch.setattr(
         epa_sdwa.repo,
         "replace_snapshot",

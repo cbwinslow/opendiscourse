@@ -237,3 +237,15 @@ The operator is not a database engineer and does not follow jargon. Every reply 
 6. Keep a short status view when asked: done, running, next, blocked. Do not claim work is done that has not been verified.
 
 Code, specs, ADRs and commit messages keep their normal precision; this rule is about replies to the operator.
+
+## Agent Proactivity, Free Tooling & Tracking (operator, 2026-12-27)
+
+- **Free & open-source tools only.** Never add paid SaaS tools, paid API tiers, or paid plugins without explicit operator approval.
+- **Authority to build our own tooling.** Agents may proactively create and maintain specialized agent definitions (in `~/.gemini/config/agents/`), skills, and reusable helper scripts (such as `scripts/status.sh` and `scripts/new_connector.py`) whenever doing so improves data quality, speed, reliability, or usage efficiency.
+- **Proactive recommendations.** Speak up whenever a new agent definition, plugin, skill, open-source repo, or refactor would help: state the recommendation clearly with *why* it helps ("we should add X because Y"), along with any trade-off or cost.
+- **Tracking & validation logs.**
+  - Repo plan log: `docs/TAKEOVER-PLAN.md` (goals, decisions, ordered work) + `inventory/dataset-roadmap.yaml`.
+  - Repo progress log: `docs/PROJECT-STATE.md` (dated entries of what changed and what was verified).
+  - Automated truth gate: `inventory/checks.yaml` → `ingest.data_check` and `ingest.command_run`.
+  - Visual task board: Linear project **`opendiscourse.com` (`P-CLO-1`)** when connected via MCP (GitHub PRs remain the source of truth for code and CI).
+
