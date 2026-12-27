@@ -887,6 +887,18 @@ providers:
           Public-domain health outcomes (chronic disease, mental health, disability,
           prevention) across every U.S. county, place, census tract, and ZCTA. Row counts
           verified against SODA $select=count(*). Loaded by `research-db load-cdc-places`.
+      - id: cdc.mortality
+        title: CDC NCHS leading causes of death, weekly deaths by cause, and tract life expectancy
+        access: Public Socrata v3 bulk CSV exports (https://data.cdc.gov/api/v3/views/{id}/export.csv), zero authentication
+        client: httpx (streaming CSV download + PostgreSQL COPY)
+        grain: state x year x cause (leading), jurisdiction x week x cause (weekly), census tract (life expectancy)
+        identifiers: [state_abbreviation, tract_geoid]
+        cadence: weekly
+        priority: 2
+        notes: >-
+          Covers bi63-dtpu (10,868 rows), u6jv-9ijr (481,140 rows), and 5h56-n989 (73,121
+          rows). Row counts verified against SODA $select=count(*). Loaded by
+          `research-db load-cdc-mortality`.
   - id: epa
     name: U.S. Environmental Protection Agency (ECHO)
     auth: none

@@ -33,6 +33,7 @@ One guide per subject: what a row is, how to load and join it, its traps and gap
 | [Districts](districts.md) | Maps since 1789, and people, jobs and taxes by district |
 | [National statistics for places](national-statistics.md) | Poverty, health insurance, building permits, house prices, regional economy, government finances, population by age, voting survey, jobs and wages, income on tax returns, moves between counties, election offices |
 | [CDC PLACES health outcomes](cdc.places.md) | Local chronic disease, mental health, disability and prevention rates by county, place, tract and ZCTA |
+| [CDC NCHS mortality & life expectancy](cdc.mortality.md) | Leading causes of death, weekly deaths by cause and census-tract life expectancy |
 | [EPA ECHO environmental facilities](epa.echo.md) | Regulated air, water, waste, toxic-release and greenhouse-gas facilities, inspections and penalties |
 | [FBI Crime Data Explorer](fbi.crime.md) | Law-enforcement agencies and monthly state crime rates, clearances and counts (1985-2025) |
 | [EPA enforcement cases](epa.cases.md) | Federal environmental enforcement cases, defendants, penalties and linked facilities |

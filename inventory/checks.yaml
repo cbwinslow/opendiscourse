@@ -846,3 +846,21 @@ checks:
       SELECT 'defendants', 'declared ' || s.defendant_count || ', held ' || (SELECT count(*) FROM fact.epa_case_defendant d WHERE d.snapshot_id = s.snapshot_id)
       FROM fact.epa_case_snapshot s WHERE s.defendant_count <> (SELECT count(*) FROM fact.epa_case_defendant d WHERE d.snapshot_id = s.snapshot_id)
       ORDER BY 1
+  - id: cdc-mortality-complete
+    dataset: cdc.mortality
+    needs: "fact.cdc_mortality_release"
+    title: Every loaded CDC NCHS mortality dataset matches its declared publisher row count
+    sql: |
+      SELECT r.dataset_key AS item,
+             'declared ' || r.row_count || ', held ' || CASE r.dataset_key
+               WHEN 'leading_causes' THEN (SELECT count(*) FROM fact.cdc_leading_cause_death t WHERE t.dataset_key = r.dataset_key)
+               WHEN 'weekly_deaths' THEN (SELECT count(*) FROM fact.cdc_weekly_death t WHERE t.dataset_key = r.dataset_key)
+               WHEN 'life_expectancy_tract' THEN (SELECT count(*) FROM fact.cdc_life_expectancy_tract t WHERE t.dataset_key = r.dataset_key)
+             END AS detail
+      FROM fact.cdc_mortality_release r
+      WHERE r.row_count <> CASE r.dataset_key
+        WHEN 'leading_causes' THEN (SELECT count(*) FROM fact.cdc_leading_cause_death t WHERE t.dataset_key = r.dataset_key)
+        WHEN 'weekly_deaths' THEN (SELECT count(*) FROM fact.cdc_weekly_death t WHERE t.dataset_key = r.dataset_key)
+        WHEN 'life_expectancy_tract' THEN (SELECT count(*) FROM fact.cdc_life_expectancy_tract t WHERE t.dataset_key = r.dataset_key)
+      END
+      ORDER BY 1
