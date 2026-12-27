@@ -34,6 +34,7 @@ steps:
   - {id: poverty, title: "Poverty and income by state, county and school district, 1993-2025", group: economy, profile: standard, run: "load-statistics poverty_and_income --year {n}", each: {from: 2025, to: 1993, except: [1994]}, gb: 0.3}
   - {id: health-insurance, title: "Health insurance coverage by state and county, 2005-2024", group: economy, profile: standard, run: "load-statistics health_insurance --year {n}", each: {from: 2024, to: 2005}, gb: 1.5}
   - {id: cdc-places, title: "CDC PLACES local health outcomes by county, place, tract and ZCTA (2025)", group: economy, profile: standard, run: "load-cdc-places --year 2025", refresh_days: 90, gb: 2.5}
+  - {id: epa-echo, title: "EPA ECHO regulated facilities, inspections, violations and penalties", group: economy, profile: full, run: load-epa-echo, refresh_days: 30, gb: 3.5}
   - {id: building-permits, title: "New homes permitted by state, county and place, 1980-2025", group: economy, profile: standard, run: "load-statistics building_permits --year {n}", each: {from: 2025, to: 1980}, gb: 0.5}
   - {id: house-prices, title: "House price index from census tracts to the nation, 1975-2025", group: economy, profile: standard, run: "load-statistics house_prices --year 2026", gb: 0.5}
   - {id: regional-economy, title: "GDP, income, jobs and prices by state, county and metro area, 1929-2025", group: economy, profile: standard, run: "load-statistics regional_economy --year 2026", gb: 1.5}

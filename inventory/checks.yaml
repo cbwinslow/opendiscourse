@@ -805,3 +805,15 @@ checks:
       GROUP BY r.release_year, r.geography_level, r.row_count
       HAVING count(e.location_id) <> r.row_count
       ORDER BY 1
+  - id: epa-echo-complete
+    dataset: epa.echo
+    needs: "fact.epa_echo_snapshot"
+    title: The loaded EPA ECHO snapshot holds exactly as many facilities as it declared
+    sql: |
+      SELECT s.snapshot_id::text AS item,
+             'declared ' || s.row_count || ' facilities, held ' || count(f.source_row_number) AS detail
+      FROM fact.epa_echo_snapshot s
+      LEFT JOIN fact.epa_echo_facility f USING (snapshot_id)
+      GROUP BY s.snapshot_id, s.row_count
+      HAVING count(f.source_row_number) <> s.row_count
+      ORDER BY 1

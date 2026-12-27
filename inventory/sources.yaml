@@ -887,3 +887,21 @@ providers:
           Public-domain health outcomes (chronic disease, mental health, disability,
           prevention) across every U.S. county, place, census tract, and ZCTA. Row counts
           verified against SODA $select=count(*). Loaded by `research-db load-cdc-places`.
+  - id: epa
+    name: U.S. Environmental Protection Agency (ECHO)
+    auth: none
+    datasets:
+      - id: epa.echo
+        title: EPA ECHO Exporter regulated environmental facilities, inspections, violations, and penalties
+        access: Public ZIP archive (https://echo.epa.gov/files/echodownloads/echo_exporter.zip), zero authentication
+        client: httpx (streaming ZIP download + direct in-zip CSV reader + PostgreSQL COPY)
+        grain: facility (REGISTRY_ID) per snapshot
+        identifiers: [registry_id, fac_derived_stcty_fips, fac_derived_cd113, fac_derived_zip]
+        cadence: weekly
+        priority: 2
+        notes: >-
+          Public-domain national export (~429 MB ZIP, 2.17 GB CSV, 133 columns) covering
+          Clean Air Act, Clean Water Act, RCRA, SDWA, TRI, and GHG facilities. Typed columns
+          cover identity, location, demographics, inspections, enforcement, and penalties;
+          every non-empty source column is preserved in raw_record JSONB. Loaded by
+          `research-db load-epa-echo`.
