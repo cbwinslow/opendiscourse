@@ -248,4 +248,3 @@ Code, specs, ADRs and commit messages keep their normal precision; this rule is 
   - Repo progress log: `docs/PROJECT-STATE.md` (dated entries of what changed and what was verified).
   - Automated truth gate: `inventory/checks.yaml` → `ingest.data_check` and `ingest.command_run`.
   - Visual task board: Linear project **`opendiscourse.com` (`P-CLO-1`)** when connected via MCP (GitHub PRs remain the source of truth for code and CI).
-
