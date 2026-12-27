@@ -1,0 +1,17 @@
+dataset: epa.sdwa
+audited_on: 2026-12-27
+origin: "https://echo.epa.gov/files/echodownloads/SDWA_latest_downloads.zip (public domain, zero auth)"
+capture:
+  whole_record: "All 11 CSV files and every published column are loaded into typed PostgreSQL columns in fact.epa_sdwa_*."
+fields:
+  - {name: "SDWA_REF_CODE_VALUES.csv (3 columns)", status: typed, where: "fact.epa_sdwa_ref_code"}
+  - {name: "SDWA_REF_ANSI_AREAS.csv (4 columns)", status: typed, where: "fact.epa_sdwa_ref_ansi"}
+  - {name: "SDWA_PUB_WATER_SYSTEMS.csv (49 columns)", status: typed, where: "fact.epa_sdwa_pws"}
+  - {name: "SDWA_GEOGRAPHIC_AREAS.csv (11 columns)", status: typed, where: "fact.epa_sdwa_geo_area"}
+  - {name: "SDWA_SERVICE_AREAS.csv (6 columns)", status: typed, where: "fact.epa_sdwa_service_area"}
+  - {name: "SDWA_FACILITIES.csv (19 columns)", status: typed, where: "fact.epa_sdwa_facility"}
+  - {name: "SDWA_EVENTS_MILESTONES.csv (10 columns)", status: typed, where: "fact.epa_sdwa_event"}
+  - {name: "SDWA_LCR_SAMPLES.csv (15 columns)", status: typed, where: "fact.epa_sdwa_lcr_sample"}
+  - {name: "SDWA_PN_VIOLATION_ASSOC.csv (12 columns)", status: typed, where: "fact.epa_sdwa_pn_violation"}
+  - {name: "SDWA_SITE_VISITS.csv (20 columns)", status: typed, where: "fact.epa_sdwa_site_visit"}
+  - {name: "SDWA_VIOLATIONS_ENFORCEMENT.csv (38 columns)", status: typed, where: "fact.epa_sdwa_violation"}

@@ -947,3 +947,17 @@ providers:
           CASE_FACILITIES (joins to fact.epa_echo_facility.registry_id), CASE_PENALTIES,
           and CASE_DEFENDANTS directly via COPY; the remaining 18 CSVs stay preserved
           inside the retained ZIP in DATA_ROOT. Loaded by `research-db load-epa-cases`.
+      - id: epa.sdwa
+        title: EPA Safe Drinking Water Act (SDWA) water systems, lead/copper tests, violations, and enforcement
+        access: Public ZIP archive (https://echo.epa.gov/files/echodownloads/SDWA_latest_downloads.zip), zero authentication
+        client: httpx (streaming ZIP download + direct in-zip CSV reader + PostgreSQL COPY)
+        grain: one row per record across all 11 published CSV tables per snapshot
+        identifiers: [pwsid, state_code, zip_code, county_served, ansi_entity_code, violation_id]
+        cadence: quarterly
+        priority: 2
+        notes: >-
+          Public-domain national export (~532 MiB ZIP, 4.9 GiB uncompressed, 22.8M rows
+          across 11 CSVs including 434,757 public water systems, 939,373 Lead & Copper Rule
+          samples, 2.53M site visits, and 15.55M violations/enforcement actions). Every
+          published column is loaded into a typed PostgreSQL column by
+          `research-db load-epa-sdwa`.
