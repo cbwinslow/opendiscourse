@@ -253,7 +253,7 @@ def iter_all_streams(zip_path: Path, snapshot_id: Any) -> dict[str, Iterator[tup
 
 
 def _default_zip_path() -> Path:
-    return settings.data_root / "epa" / "sdwa" / "SDWA_latest_downloads.zip"
+    return Path(settings.data_root) / "epa" / "sdwa" / "SDWA_latest_downloads.zip"
 
 
 def load_epa_sdwa(
