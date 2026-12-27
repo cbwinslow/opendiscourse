@@ -1757,6 +1757,28 @@ def load_cdc_places_command(
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True))
 
 
+@app.command("load-cdc-mortality")
+def load_cdc_mortality_command(
+    datasets: list[str] | None = typer.Option(None, "--dataset", help="Datasets to load (leading_causes, weekly_deaths, life_expectancy_tract). Defaults to all."),
+    refresh: bool = typer.Option(False, "--refresh", help="Download fresh CSV exports even if copies are kept."),
+) -> None:
+    """Load CDC NCHS leading causes of death, weekly deaths, and tract life expectancy."""
+    from .ingestion.cdc_mortality import CdcMortalityConnector
+
+    try:
+        with render_spinner("Loading CDC NCHS mortality & life expectancy") as update:
+            connector = CdcMortalityConnector(
+                datasets=tuple(datasets) if datasets else None,
+                refresh=refresh,
+                report=update,
+            )
+            run_connector(connector)
+    except (ImportError, OSError, RuntimeError, ValueError, KeyError) as exc:
+        typer.secho(f"load-cdc-mortality failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True))
+
+
 @app.command("load-epa-echo")
 def load_epa_echo_command(
     refresh: bool = typer.Option(False, "--refresh", help="Download a fresh echo_exporter.zip even if a copy is kept."),

@@ -1,0 +1,23 @@
+dataset: cdc.mortality
+audited_on: '2026-12-27'
+origin: >-
+  https://data.cdc.gov/api/v3/views/{socrata_id}/export.csv (official CDC NCHS
+  public-domain CSV exports, zero authentication): bi63-dtpu (leading causes of
+  death), u6jv-9ijr (weekly deaths by jurisdiction & cause), and 5h56-n989
+  (life expectancy at birth by state & census tract, 2010-2015).
+capture:
+  whole_record: null
+  notes: >-
+    Every CSV export is retained verbatim in DATA_ROOT with SHA-256 checksum in
+    ingest.artifact. All published columns are stored in typed columns and row
+    counts are verified against SODA $select=count(*).
+fields:
+  - name: "bi63-dtpu (all 6 columns: year, _113_cause_name, cause_name, state, deaths, aadr)"
+    status: typed
+    where: fact.cdc_leading_cause_death
+  - name: "u6jv-9ijr (all 15 columns: jurisdiction, week_ending_date, state_abbreviation, mmwr year/week, cause_group, deaths, subgroup, time_period, suppress, note, averages, diffs, type)"
+    status: typed
+    where: fact.cdc_weekly_death
+  - name: "5h56-n989 (all 6 columns: state_name, county_name, full_ct_num, le, le_range, se_le)"
+    status: typed
+    where: fact.cdc_life_expectancy_tract (joins to core.geography on tract_geoid)

@@ -2841,6 +2841,76 @@ fact_epa_case_defendant = Table(
     comment="Named defendants in EPA enforcement complaints and settlements (never name-matched to core.person).",
 )
 
+fact_cdc_mortality_release = Table(
+    "cdc_mortality_release",
+    SQLModel.metadata,
+    Column("dataset_key", Text, primary_key=True),
+    Column("socrata_id", Text, nullable=False),
+    Column("source_url", Text, nullable=False),
+    Column("row_count", Integer, nullable=False, server_default=text("0")),
+    Column("source_artifact_id", PostgreSQLUUID(as_uuid=True), ForeignKey("ingest.artifact.artifact_id"), nullable=False),
+    Column("source_run_id", PostgreSQLUUID(as_uuid=True), ForeignKey("ingest.run.run_id"), nullable=False),
+    schema="fact",
+    comment="Provenance metadata for CDC NCHS mortality and life-expectancy CSV exports on data.cdc.gov.",
+)
+
+fact_cdc_leading_cause_death = Table(
+    "cdc_leading_cause_death",
+    SQLModel.metadata,
+    Column("dataset_key", Text, ForeignKey("fact.cdc_mortality_release.dataset_key", ondelete="CASCADE"), primary_key=True),
+    Column("row_number", Integer, primary_key=True),
+    Column("year", SmallInteger),
+    Column("icd113_cause_name", Text),
+    Column("cause_name", Text),
+    Column("state_name", Text),
+    Column("deaths", Integer),
+    Column("age_adjusted_rate", Numeric(10, 2)),
+    Index("cdc_leading_cause_state_year_idx", "state_name", "year"),
+    schema="fact",
+    comment="NCHS Leading Causes of Death by state and year (data.cdc.gov bi63-dtpu).",
+)
+
+fact_cdc_weekly_death = Table(
+    "cdc_weekly_death",
+    SQLModel.metadata,
+    Column("dataset_key", Text, ForeignKey("fact.cdc_mortality_release.dataset_key", ondelete="CASCADE"), primary_key=True),
+    Column("row_number", Integer, primary_key=True),
+    Column("jurisdiction", Text),
+    Column("week_ending_date", Date),
+    Column("state_abbreviation", Text),
+    Column("mmwr_year", SmallInteger),
+    Column("mmwr_week", SmallInteger),
+    Column("cause_group", Text),
+    Column("number_of_deaths", Integer),
+    Column("cause_subgroup", Text),
+    Column("time_period", Text),
+    Column("suppress", Text),
+    Column("note", Text),
+    Column("average_number_of_deaths", Numeric(12, 2)),
+    Column("diff_2015_2019_to_2020", Numeric(12, 2)),
+    Column("pct_diff_2015_2019_to_2020", Numeric(10, 2)),
+    Column("estimate_type", Text),
+    Index("cdc_weekly_death_state_date_idx", "state_abbreviation", "week_ending_date"),
+    schema="fact",
+    comment="NCHS Weekly Counts of Death by jurisdiction and select causes (data.cdc.gov u6jv-9ijr).",
+)
+
+fact_cdc_life_expectancy_tract = Table(
+    "cdc_life_expectancy_tract",
+    SQLModel.metadata,
+    Column("dataset_key", Text, ForeignKey("fact.cdc_mortality_release.dataset_key", ondelete="CASCADE"), primary_key=True),
+    Column("row_number", Integer, primary_key=True),
+    Column("state_name", Text),
+    Column("county_name", Text),
+    Column("tract_geoid", Text),
+    Column("life_expectancy", Numeric(6, 2)),
+    Column("life_expectancy_range", Text),
+    Column("standard_error", Numeric(8, 4)),
+    Index("cdc_life_expectancy_tract_geoid_idx", "tract_geoid", postgresql_where=text("tract_geoid IS NOT NULL")),
+    schema="fact",
+    comment="U.S. Life Expectancy at Birth by state and census tract, 2010-2015 (data.cdc.gov 5h56-n989).",
+)
+
 
 def federal_award_tables() -> tuple[Table, Table, Table, Table]:
     """Return the federal award fact table, its agency names, its recipients by year and its code names."""
