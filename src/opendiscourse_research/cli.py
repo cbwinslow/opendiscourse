@@ -1840,6 +1840,22 @@ def load_epa_cases_command(
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True))
 
 
+@app.command("load-epa-sdwa")
+def load_epa_sdwa_command(
+    no_download: bool = typer.Option(False, "--no-download", help="Fail if SDWA_latest_downloads.zip is not already retained."),
+) -> None:
+    """Load all 11 EPA Safe Drinking Water Act (SDWA) bulk CSV tables."""
+    from .ingestion.epa_sdwa import load_epa_sdwa
+
+    try:
+        with render_spinner("Loading EPA SDWA drinking water tables") as update:
+            result = load_epa_sdwa(download=not no_download, progress=update)
+    except (ImportError, OSError, RuntimeError, ValueError, KeyError) as exc:
+        typer.secho(f"load-epa-sdwa failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(result, indent=2, sort_keys=True))
+
+
 @app.command("load-court-cases")
 def load_court_cases_command(
     year: int = typer.Option(..., "--year", min=1970, help="Year GovInfo gives the case; dense from about 2005."),

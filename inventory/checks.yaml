@@ -864,3 +864,37 @@ checks:
         WHEN 'life_expectancy_tract' THEN (SELECT count(*) FROM fact.cdc_life_expectancy_tract t WHERE t.dataset_key = r.dataset_key)
       END
       ORDER BY 1
+  - id: epa-sdwa-complete
+    dataset: epa.sdwa
+    needs: "fact.epa_sdwa_snapshot"
+    title: The loaded EPA SDWA snapshot holds every row declared across all 11 tables
+    sql: |
+      SELECT s.snapshot_id::text AS item,
+             'declared ' || s.total_row_count || ' rows, held ' || (
+               (SELECT count(*) FROM fact.epa_sdwa_ref_code WHERE snapshot_id = s.snapshot_id) +
+               (SELECT count(*) FROM fact.epa_sdwa_ref_ansi WHERE snapshot_id = s.snapshot_id) +
+               (SELECT count(*) FROM fact.epa_sdwa_pws WHERE snapshot_id = s.snapshot_id) +
+               (SELECT count(*) FROM fact.epa_sdwa_geo_area WHERE snapshot_id = s.snapshot_id) +
+               (SELECT count(*) FROM fact.epa_sdwa_service_area WHERE snapshot_id = s.snapshot_id) +
+               (SELECT count(*) FROM fact.epa_sdwa_facility WHERE snapshot_id = s.snapshot_id) +
+               (SELECT count(*) FROM fact.epa_sdwa_event WHERE snapshot_id = s.snapshot_id) +
+               (SELECT count(*) FROM fact.epa_sdwa_lcr_sample WHERE snapshot_id = s.snapshot_id) +
+               (SELECT count(*) FROM fact.epa_sdwa_pn_violation WHERE snapshot_id = s.snapshot_id) +
+               (SELECT count(*) FROM fact.epa_sdwa_site_visit WHERE snapshot_id = s.snapshot_id) +
+               (SELECT count(*) FROM fact.epa_sdwa_violation WHERE snapshot_id = s.snapshot_id)
+             ) AS detail
+      FROM fact.epa_sdwa_snapshot s
+      WHERE s.total_row_count <> (
+        (SELECT count(*) FROM fact.epa_sdwa_ref_code WHERE snapshot_id = s.snapshot_id) +
+        (SELECT count(*) FROM fact.epa_sdwa_ref_ansi WHERE snapshot_id = s.snapshot_id) +
+        (SELECT count(*) FROM fact.epa_sdwa_pws WHERE snapshot_id = s.snapshot_id) +
+        (SELECT count(*) FROM fact.epa_sdwa_geo_area WHERE snapshot_id = s.snapshot_id) +
+        (SELECT count(*) FROM fact.epa_sdwa_service_area WHERE snapshot_id = s.snapshot_id) +
+        (SELECT count(*) FROM fact.epa_sdwa_facility WHERE snapshot_id = s.snapshot_id) +
+        (SELECT count(*) FROM fact.epa_sdwa_event WHERE snapshot_id = s.snapshot_id) +
+        (SELECT count(*) FROM fact.epa_sdwa_lcr_sample WHERE snapshot_id = s.snapshot_id) +
+        (SELECT count(*) FROM fact.epa_sdwa_pn_violation WHERE snapshot_id = s.snapshot_id) +
+        (SELECT count(*) FROM fact.epa_sdwa_site_visit WHERE snapshot_id = s.snapshot_id) +
+        (SELECT count(*) FROM fact.epa_sdwa_violation WHERE snapshot_id = s.snapshot_id)
+      )
+      ORDER BY 1
