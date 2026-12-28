@@ -30,37 +30,20 @@ Linked issues:
 
 ## PostgreSQL Extensions
 
-### Already enabled live (24 total; 15 added on 2026-12-28 with zero restart)
+### Live enabled extensions (37 total as of 2026-12-28)
 
-Previously enabled (9): `btree_gin`, `pg_trgm`, `pgcrypto`, `plpgsql`, `postgis 3.6.4`, `postgres_fdw`, `timescaledb 2.32.3`, `unaccent`, `vector 0.8.5`.
+- **Previously enabled (9):** `btree_gin`, `pg_trgm`, `pgcrypto`, `plpgsql`, `postgis 3.6.4`, `postgres_fdw`, `timescaledb 2.32.3`, `unaccent`, `vector 0.8.5`.
+- **Enabled live without restart (15):** `amcheck`, `bloom`, `btree_gist`, `citext`, `fuzzystrmatch`, `intarray`, `ltree`, `pg_buffercache`, `pg_freespacemap`, `pg_prewarm`, `pg_visibility`, `pg_walinspect`, `pgstattuple`, `tablefunc`, `tsm_system_rows`.
+- **Installed via PGDG & enabled live (13, including `pg_stat_statements` after quiet-window restart):** `age 1.7.0`, `first_last_agg 0.1.4`, `h3 4.2.3`, `h3_postgis 4.2.3`, `hypopg 1.4.6`, `periods 1.2`, `pg_partman 5.5.1` (schema `partman`), `pg_repack 1.5.3`, `pg_stat_statements 1.11`, `postgis_raster 3.7.1`, `roaringbitmap 1.3`, `rum 1.3`, `tdigest 1.4.7`.
 
-Newly enabled on 2026-12-28 (15): `amcheck`, `bloom`, `btree_gist`, `citext`, `fuzzystrmatch`, `intarray`, `ltree`, `pg_buffercache`, `pg_freespacemap`, `pg_prewarm`, `pg_visibility`, `pg_walinspect`, `pgstattuple`, `tablefunc`, `tsm_system_rows`.
+> **Config gotcha:** `ALTER SYSTEM SET shared_preload_libraries = 'timescaledb,pg_stat_statements'` double-quoted the string in `postgresql.auto.conf`, causing PG startup failure until rewritten as single-quoted `shared_preload_libraries = 'timescaledb,pg_stat_statements'`.
 
-### Pending operator commands (require `sudo` / planned restart)
+### Follow-up verification notes (2026-12-28)
 
-1. Install high-value PG 17 PGDG extensions (no restart required just to install packages):
-
-```bash
-sudo apt-get update && sudo apt-get install -y \
-  postgresql-17-hypopg \
-  postgresql-17-repack \
-  postgresql-17-partman \
-  postgresql-17-rum \
-  postgresql-17-h3 \
-  postgresql-17-roaringbitmap \
-  postgresql-17-tdigest \
-  postgresql-17-first-last-agg \
-  postgresql-17-periods \
-  postgresql-17-age
-```
-
-2. Enable `pg_stat_statements` (already on disk as v1.11) during a quiet window with no active DB writers:
-
-```sql
-ALTER SYSTEM SET shared_preload_libraries = 'timescaledb,pg_stat_statements';
--- Restart PostgreSQL in a quiet window, then run:
-CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
-```
+- **`census.acs_5_bulk` 2021 5-year is complete:** `fact.acs_area_table` holds all **1,145** tables for `(window_years=5, release_year=2021)` (the earlier `fail` result of `189` was stale).
+- **`census.decennial` 2000 `decennial_sf1` is genuinely incomplete:** only **5 / 286** tables held (while 2020 `cd118`, `cd119`, and `dhc` hold all **249** each).
+- **`fact.acs_bulk_estimate` (105 GB):** confirmed **0 dependent views**.
+- **Top unindexed FKs on largest tables:** nearly all are `source_artifact_id` / `source_payload_id` provenance links (do not blind-index; use `hypopg` to verify query benefit first).
 
 ## Coordination Note (2026-12-28)
 
