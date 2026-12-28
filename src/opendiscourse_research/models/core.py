@@ -3223,6 +3223,67 @@ fact_epa_sdwa_violation = Table(
     schema="fact",
 )
 
+fact_epa_tri_snapshot = Table(
+    "epa_tri_snapshot",
+    SQLModel.metadata,
+    Column("snapshot_id", PostgreSQLUUID(as_uuid=True), primary_key=True),
+    Column("reporting_year", SmallInteger, nullable=False),
+    Column("epa_version_date", Text),
+    Column("source_url", Text, nullable=False),
+    Column("file_count", Integer, nullable=False, server_default=text("0")),
+    Column("total_row_count", BigInteger, nullable=False, server_default=text("0")),
+    Column("source_artifact_id", PostgreSQLUUID(as_uuid=True), ForeignKey("ingest.artifact.artifact_id"), nullable=False),
+    Column("source_run_id", PostgreSQLUUID(as_uuid=True), ForeignKey("ingest.run.run_id"), nullable=False),
+    Column("loaded_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
+    Index("epa_tri_snapshot_year_idx", "reporting_year"),
+    schema="fact",
+)
+
+fact_epa_tri_file = Table(
+    "epa_tri_file",
+    SQLModel.metadata,
+    Column("snapshot_id", PostgreSQLUUID(as_uuid=True), ForeignKey("fact.epa_tri_snapshot.snapshot_id", ondelete="CASCADE"), primary_key=True),
+    Column("file_type", Text, primary_key=True),
+    Column("member_name", Text, nullable=False),
+    Column("header_count", Integer, nullable=False),
+    Column("row_count", BigInteger, nullable=False, server_default=text("0")),
+    Column("epa_stamp", Text),
+    Column("headers", JSONB, nullable=False),
+    Column("notes", Text),
+    schema="fact",
+)
+
+fact_epa_tri_record = Table(
+    "epa_tri_record",
+    SQLModel.metadata,
+    Column("snapshot_id", PostgreSQLUUID(as_uuid=True), ForeignKey("fact.epa_tri_snapshot.snapshot_id", ondelete="CASCADE"), primary_key=True),
+    Column("reporting_year", SmallInteger, nullable=False),
+    Column("file_type", Text, primary_key=True),
+    Column("row_number", Integer, primary_key=True),
+    Column("form_type", Text),
+    Column("trifid", Text),
+    Column("document_control_number", Text),
+    Column("facility_name", Text),
+    Column("city", Text),
+    Column("county", Text),
+    Column("state", Text),
+    Column("zip_code", Text),
+    Column("latitude", Float(precision=53)),
+    Column("longitude", Float(precision=53)),
+    Column("primary_naics", Text),
+    Column("cas_number", Text),
+    Column("tri_chem_id", Text),
+    Column("chemical_name", Text),
+    Column("parent_company_name", Text),
+    Column("payload", JSONB, nullable=False),
+    Index("epa_tri_record_year_type_idx", "reporting_year", "file_type"),
+    Index("epa_tri_record_trifid_idx", "trifid", postgresql_where=text("trifid IS NOT NULL")),
+    Index("epa_tri_record_state_zip_idx", "state", "zip_code", postgresql_where=text("state IS NOT NULL")),
+    Index("epa_tri_record_cas_idx", "cas_number", postgresql_where=text("cas_number IS NOT NULL")),
+    Index("epa_tri_record_dcn_idx", "document_control_number", postgresql_where=text("document_control_number IS NOT NULL")),
+    schema="fact",
+)
+
 
 def federal_award_tables() -> tuple[Table, Table, Table, Table]:
     """Return the federal award fact table, its agency names, its recipients by year and its code names."""

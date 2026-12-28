@@ -1856,6 +1856,23 @@ def load_epa_sdwa_command(
     typer.echo(json.dumps(result, indent=2, sort_keys=True))
 
 
+@app.command("load-epa-tri")
+def load_epa_tri_command(
+    years: list[int] | None = typer.Option(None, "--year", help="Specific reporting year(s) to load (default: all 1987-present)."),
+    no_download: bool = typer.Option(False, "--no-download", help="Fail if an annual ZIP is not already retained."),
+) -> None:
+    """Load EPA Toxics Release Inventory (TRI) Basic Plus files (all 10 file types, 1987-present)."""
+    from .ingestion.epa_tri import load_epa_tri
+
+    try:
+        with render_spinner("Loading EPA TRI Basic Plus archives") as update:
+            results = load_epa_tri(years=years or None, download=not no_download, progress=update)
+    except (ImportError, OSError, RuntimeError, ValueError, KeyError) as exc:
+        typer.secho(f"load-epa-tri failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(results, indent=2, sort_keys=True))
+
+
 @app.command("load-court-cases")
 def load_court_cases_command(
     year: int = typer.Option(..., "--year", min=1970, help="Year GovInfo gives the case; dense from about 2005."),

@@ -38,6 +38,7 @@ One guide per subject: what a row is, how to load and join it, its traps and gap
 | [FBI Crime Data Explorer](fbi.crime.md) | Law-enforcement agencies and monthly state crime rates, clearances and counts (1985-2025) |
 | [EPA enforcement cases](epa.cases.md) | Federal environmental enforcement cases, defendants, penalties and linked facilities |
 | [EPA SDWA drinking water](epa.sdwa.md) | Public water systems, lead/copper tests, site visits, violations and enforcement actions |
+| [EPA TRI toxic releases](epa.tri.md) | Toxics Release Inventory Basic Plus chemical releases, waste management and transfers (1987-present) |
 | [The Treasury's own figures](treasury.fiscal_data.md) | Federal debt by the day, receipts and spending, auctions, interest cost, trust funds, exchange rates |
 | [Economic series and businesses](economy.md) | FRED and BLS series, businesses by county |
 | [2000, 2010 and 2020 census counts](census.decennial.md) | Every table of the 2000, 2010 and 2020 censuses for every area down to the block |
