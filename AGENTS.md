@@ -238,13 +238,16 @@ The operator is not a database engineer and does not follow jargon. Every reply 
 
 Code, specs, ADRs and commit messages keep their normal precision; this rule is about replies to the operator.
 
-## Agent Proactivity, Free Tooling & Tracking (operator, 2026-12-27)
+## Agent Proactivity, Free Tooling & Tracking (operator, 2026-12-27; updated 2026-12-28)
 
 - **Free & open-source tools only.** Never add paid SaaS tools, paid API tiers, or paid plugins without explicit operator approval.
-- **Authority to build our own tooling.** Agents may proactively create and maintain specialized agent definitions (in `~/.gemini/config/agents/`), skills, and reusable helper scripts (such as `scripts/status.sh` and `scripts/new_connector.py`) whenever doing so improves data quality, speed, reliability, or usage efficiency.
-- **Proactive recommendations.** Speak up whenever a new agent definition, plugin, skill, open-source repo, or refactor would help: state the recommendation clearly with *why* it helps ("we should add X because Y"), along with any trade-off or cost.
+- **Authority to build our own tooling.** Agents may proactively create and maintain specialized agent definitions (in `~/.gemini/config/agents/`), skills, and reusable helper scripts (such as `scripts/status.sh`, `scripts/new_connector.py`, and `scripts/discover_datagov.py`) whenever doing so improves data quality, speed, reliability, or usage efficiency.
+- **Proactive initiative & data expansion.** Do not wait to be asked for obvious high-value improvements. Continuously look for free, official government datasets, missing published fields, unlinked IDs/geographies, broken checks, and better open-source tools; propose and execute them within the project's safety and coverage rules.
+- **Three improvement recommendations in every reply (operator, 2026-12-28).** At the end of every response to the operator, recommend **three concrete ways to improve the work done in that prompt**, with **at least one recommendation related to the project as a whole or general workflow/infrastructure**. Explain briefly *why* each helps and any trade-off.
+- **Maintain GitHub and Linear together (operator, 2026-12-28).** Every meaningful piece of work must be kept current in **both**:
+  - **GitHub** (source of truth for code, PRs, CI, and ADRs in `docs/DECISIONS.md` / `docs/adr/`). Always link PRs to their Linear issue.
+  - **Linear** project **`opendiscourse.com` (`P-CLO-1`)** when connected via MCP: create issues for new workstreams, keep statuses accurate (`Backlog` / `Todo` / `In Progress` / `Done`), use priorities, labels, milestones, relationships, and short comments with PR links and verified counts.
 - **Tracking & validation logs.**
   - Repo plan log: `docs/TAKEOVER-PLAN.md` (goals, decisions, ordered work) + `inventory/dataset-roadmap.yaml`.
   - Repo progress log: `docs/PROJECT-STATE.md` (dated entries of what changed and what was verified).
   - Automated truth gate: `inventory/checks.yaml` → `ingest.data_check` and `ingest.command_run`.
-  - Visual task board: Linear project **`opendiscourse.com` (`P-CLO-1`)** when connected via MCP (GitHub PRs remain the source of truth for code and CI).

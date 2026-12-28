@@ -935,3 +935,31 @@ checks:
         (SELECT count(*) FROM fact.doj_fara_document WHERE snapshot_id = s.snapshot_id)
       )
       ORDER BY 1
+  - id: epa-tri-facility-geo-linked
+    dataset: epa.tri
+    needs: "fact.epa_tri_facility_geography"
+    title: Every EPA TRI facility with a trifid has an entry in fact.epa_tri_facility_geography
+    sql: |
+      SELECT r.trifid AS item,
+             'missing from fact.epa_tri_facility_geography' AS detail
+      FROM (
+        SELECT DISTINCT trifid FROM fact.epa_tri_record WHERE trifid IS NOT NULL
+      ) r
+      LEFT JOIN fact.epa_tri_facility_geography g ON g.trifid = r.trifid
+      WHERE g.trifid IS NULL
+      ORDER BY 1
+  - id: doj-fara-zip-anchor-linked
+    dataset: doj.fara
+    needs: "fact.zip_geography_anchor"
+    title: Every valid 5-digit ZIP code in DOJ FARA registrants has a reusable anchor row
+    sql: |
+      SELECT z.zip5 AS item,
+             'missing from fact.zip_geography_anchor' AS detail
+      FROM (
+        SELECT DISTINCT left(regexp_replace(zip, '[^0-9]', '', 'g'), 5) AS zip5
+        FROM fact.doj_fara_registrant
+        WHERE zip IS NOT NULL
+      ) z
+      LEFT JOIN fact.zip_geography_anchor a ON a.zip5 = z.zip5
+      WHERE z.zip5 ~ '^[0-9]{5}$' AND a.zip5 IS NULL
+      ORDER BY 1
