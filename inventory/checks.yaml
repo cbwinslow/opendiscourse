@@ -897,3 +897,17 @@ checks:
         (SELECT count(*) FROM fact.epa_sdwa_violation WHERE snapshot_id = s.snapshot_id)
       )
       ORDER BY 1
+  - id: epa-tri-complete
+    dataset: epa.tri
+    needs: "fact.epa_tri_snapshot"
+    title: Each loaded EPA TRI Basic Plus reporting year holds every row declared across its file types
+    sql: |
+      SELECT s.reporting_year::text AS item,
+             'declared ' || s.total_row_count || ' rows, held ' || (
+               SELECT count(*) FROM fact.epa_tri_record r WHERE r.snapshot_id = s.snapshot_id
+             ) AS detail
+      FROM fact.epa_tri_snapshot s
+      WHERE s.total_row_count <> (
+        SELECT count(*) FROM fact.epa_tri_record r WHERE r.snapshot_id = s.snapshot_id
+      )
+      ORDER BY 1

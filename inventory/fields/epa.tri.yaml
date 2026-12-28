@@ -1,0 +1,6 @@
+source: epa.tri
+title: EPA Toxics Release Inventory (Basic Plus)
+publisher_url: https://www.epa.gov/toxics-release-inventory-tri-program/tri-basic-plus-data-files-calendar-years-1987-present
+license: US Government Public Domain
+tables: []
+# Every published field must have status: typed | whole_record_only | not_stored

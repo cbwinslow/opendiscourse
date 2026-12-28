@@ -961,3 +961,17 @@ providers:
           samples, 2.53M site visits, and 15.55M violations/enforcement actions). Every
           published column is loaded into a typed PostgreSQL column by
           `research-db load-epa-sdwa`.
+      - id: epa.tri
+        title: EPA Toxics Release Inventory (TRI) Basic Plus chemical releases, waste management, and transfers
+        access: Public annual ZIP archives via EPA #select_year dropdown (1987-present), zero authentication
+        client: httpx (dynamic dropdown discovery + streaming ZIP download + latin-1 TSV COPY)
+        grain: one row per record across all 10 published Basic Plus file types (1a, 1b, 2a, 2b, 3a, 3b, 3c, 4, 5, 6) per reporting year
+        identifiers: [trifid, document_control_number, cas_number, tri_chem_id, state, zip_code, primary_naics]
+        cadence: annual
+        priority: 2
+        notes: >-
+          Public-domain national export (~50-72 MiB compressed per year, ~2.5 GiB total for
+          1987-2025). Core join keys are extracted to typed indexed columns on
+          fact.epa_tri_record while every single published column (92-288 columns per file)
+          is preserved verbatim in JSONB payload so nothing is lost across historical schema
+          changes. Loaded by `research-db load-epa-tri`.
