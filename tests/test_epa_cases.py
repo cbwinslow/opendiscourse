@@ -85,10 +85,18 @@ class _FakeCasesClient:
 
 
 class _FakeConn:
+    rowcount = 0
+
     def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *args: object) -> None:
+        return None
+
+    def cursor(self) -> Self:
+        return self
+
+    def execute(self, *args: object) -> None:
         return None
 
     def commit(self) -> None:

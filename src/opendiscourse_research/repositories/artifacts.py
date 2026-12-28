@@ -9,9 +9,10 @@ only Python reader of it so a new consumer cannot reintroduce the bug.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
 
-from sqlalchemy import BigInteger, Column, Date, Integer, Text, select, table
+from sqlalchemy import BigInteger, Column, Date, Integer, Text, select, table, update
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PostgreSQLUUID
 
@@ -115,3 +116,34 @@ def report_artifacts(keys: list[str]) -> list[dict[str, Any]]:
         ).mappings():
             rows.setdefault(row["artifact_key"], dict(row))
     return list(rows.values())
+
+
+def mark_artifacts_loaded(artifact_ids: Iterable[Any], *, conn: Any | None = None) -> int:
+    """Transition verified ``downloaded`` artifacts to ``loaded``.
+
+    Accepts an optional psycopg ``conn`` so loaders can mark artifacts loaded
+    atomically inside the same transaction that commits their warehouse rows.
+    Never downgrades or overwrites ``failed``, ``skipped``, or already-loaded
+    versions.
+    """
+    ids = list(dict.fromkeys(aid for aid in artifact_ids if aid is not None))
+    if not ids:
+        return 0
+    if conn is not None:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE ingest.artifact SET status = 'loaded' "
+                "WHERE artifact_id = ANY(%s) AND status = 'downloaded'",
+                (ids,),
+            )
+            return int(cur.rowcount or 0)
+    base = artifact_table()
+    statement = (
+        update(base)
+        .where(base.c.artifact_id.in_(ids), base.c.status == "downloaded")
+        .values(status="loaded")
+    )
+    with session() as active_session:
+        result = active_session.execute(statement)
+        active_session.commit()
+        return int(result.rowcount or 0)
