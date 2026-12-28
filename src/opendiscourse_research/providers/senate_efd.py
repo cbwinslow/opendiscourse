@@ -16,6 +16,8 @@ from typing import Any
 
 import httpx
 
+from ..telemetry import instrument
+
 ROOT_URL = "https://efdsearch.senate.gov"
 LANDING_URL = f"{ROOT_URL}/search/home/"
 SEARCH_URL = f"{ROOT_URL}/search/"
@@ -97,11 +99,11 @@ class SenateEfdClient:
     ) -> None:
         self.rate_limit_seconds = rate_limit_seconds
         self._owns_client = client is None
-        self._client = client or httpx.Client(
+        self._client = client or instrument(httpx.Client(
             timeout=timeout,
             headers={"User-Agent": DEFAULT_USER_AGENT},
             follow_redirects=True,
-        )
+        ))
         self._csrf: str | None = None
 
     def handshake(self) -> None:

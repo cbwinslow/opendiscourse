@@ -6,6 +6,8 @@ from pathlib import Path
 
 import httpx
 
+from ..telemetry import instrument
+
 CASES_URL = "https://echo.epa.gov/files/echodownloads/case_downloads.zip"
 DEFAULT_USER_AGENT = "opendiscourse-research/0.1 (public-policy research warehouse)"
 
@@ -22,11 +24,11 @@ class EpaCasesClient:
     ) -> None:
         self.url = url
         self._owns_client = client is None
-        self._client = client or httpx.Client(
+        self._client = client or instrument(httpx.Client(
             timeout=timeout,
             headers={"User-Agent": DEFAULT_USER_AGENT},
             follow_redirects=True,
-        )
+        ))
 
     def size(self) -> int | None:
         resp = self._client.head(self.url)

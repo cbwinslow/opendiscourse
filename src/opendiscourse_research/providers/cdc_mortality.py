@@ -6,6 +6,8 @@ from pathlib import Path
 
 import httpx
 
+from ..telemetry import instrument
+
 BASE_URL = "https://data.cdc.gov"
 DEFAULT_USER_AGENT = "opendiscourse-research/0.1 (public-policy research warehouse)"
 
@@ -29,11 +31,11 @@ class CdcMortalityClient:
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self._owns_client = client is None
-        self._client = client or httpx.Client(
+        self._client = client or instrument(httpx.Client(
             timeout=timeout,
             headers={"User-Agent": DEFAULT_USER_AGENT},
             follow_redirects=True,
-        )
+        ))
 
     def csv_url(self, socrata_id: str) -> str:
         return f"{self.base_url}/api/v3/views/{socrata_id}/export.csv"

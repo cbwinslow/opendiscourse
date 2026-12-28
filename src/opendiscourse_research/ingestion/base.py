@@ -221,6 +221,34 @@ class IngestionRun(AbstractContextManager):
             )
 
 
+def insert_ingest_run(
+    cur: Any,
+    *,
+    run_id: Any,
+    dataset_id: str,
+    mode: str = "backfill",
+    status: str = "running",
+    parameters: dict[str, Any] | None = None,
+) -> None:
+    """Insert a row into ``ingest.run`` with the exact supported schema columns.
+
+    Shared helper for raw-psycopg loaders so they never drift from ``ingest.run``
+    (for example, passing a nonexistent ``metadata`` column).
+    """
+    cur.execute(
+        "INSERT INTO ingest.run (run_id, dataset_id, mode, status, parameters, code_version) "
+        "VALUES (%s, %s, %s, %s, %s::jsonb, %s)",
+        (
+            run_id,
+            dataset_id,
+            mode,
+            status,
+            json.dumps(parameters or {}),
+            code_version(),
+        ),
+    )
+
+
 def client() -> httpx.Client:
     return instrument(
         httpx.Client(

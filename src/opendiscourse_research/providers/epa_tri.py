@@ -8,6 +8,8 @@ from urllib.parse import urljoin
 
 import httpx
 
+from ..telemetry import instrument
+
 LANDING_URL = (
     "https://www.epa.gov/toxics-release-inventory-tri-program/"
     "tri-basic-plus-data-files-calendar-years-1987-present"
@@ -44,7 +46,7 @@ class EpaTriClient:
 
     def __init__(self, *, landing_url: str = LANDING_URL, timeout: float = 120.0) -> None:
         self.landing_url = landing_url
-        self._client = httpx.Client(timeout=timeout, follow_redirects=True)
+        self._client = instrument(httpx.Client(timeout=timeout, follow_redirects=True))
 
     def discover_years(self) -> dict[int, str]:
         """Fetch the EPA landing page and return ``{year: zip_url}`` newest-first."""

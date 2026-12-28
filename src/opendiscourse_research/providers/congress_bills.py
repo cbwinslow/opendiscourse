@@ -12,6 +12,7 @@ from tenacity import Retrying, retry_if_exception_type
 
 from ..config import settings
 from ..rate_gate import SharedRateGate
+from ..telemetry import instrument
 from .congress_api import (
     CongressRetryStop,
     CongressServerError,
@@ -56,14 +57,14 @@ class CongressBillClient:
         if self._http is None:
             with self._client_lock:
                 if self._http is None:
-                    self._http = httpx.Client(
+                    self._http = instrument(httpx.Client(
                         timeout=60,
                         follow_redirects=True,
                         limits=httpx.Limits(
                             max_connections=HTTP_CONNECTIONS,
                             max_keepalive_connections=HTTP_CONNECTIONS,
                         ),
-                    )
+                    ))
         return self._http
 
     def _get(self, url: str) -> bytes:

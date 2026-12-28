@@ -27,6 +27,8 @@ At the end of every command, one row goes to `ingest.command_run` and its timed 
 - `research-db runs slowest [--kind run|http]`: the slowest steps.
 - `research-db runs show <command_id> [--json]`: one command as an indented call tree.
 - Add a custom step from new code: `from opendiscourse_research.spans import span` then `with span("step", "promote votes"): ...`. SQL batches are recorded automatically at the database boundary (`sql_trace.py`); the diagnostic flush pauses tracing so it never records itself.
+- **Checkpointing long runs (`spans.flush_partial(command_id)`):** long loaders can checkpoint in-flight spans with `ON CONFLICT DO NOTHING` so a forced kill does not lose the whole step tree (ADR 0013 Stage 3).
+- **Optional OpenTelemetry export (`otel.py`):** install the free, Apache 2.0 optional extra (`uv sync --extra otel`) and set `OTEL_EXPORTER_OTLP_ENDPOINT` (plus optional `OTEL_SERVICE_NAME`, default `opendiscourse-research`). Every `spans.span`, `spans.traced`, and `spans.record` call mirrors automatically to OpenTelemetry using the same secret-redacted attributes (host only for HTTP, never bound SQL values). When not installed or unconfigured, PostgreSQL `ingest.span` remains the sole backend with zero overhead.
 - Needs the database (`init-db` first); `command-report` keeps working without one.
 
 ### Anomalies, status page and retention (`monitor.py`)
