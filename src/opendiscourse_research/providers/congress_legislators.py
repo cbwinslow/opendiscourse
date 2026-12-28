@@ -14,6 +14,8 @@ from datetime import UTC, datetime
 
 import httpx
 
+from ..telemetry import instrument
+
 USER_AGENT = "opendiscourse-research/0.1"
 RAW = "https://raw.githubusercontent.com/unitedstates/congress-legislators"
 API = "https://api.github.com/repos/unitedstates/congress-legislators/commits"
@@ -45,7 +47,7 @@ class CongressLegislatorsClient:
 
     def _client(self) -> httpx.Client:
         if self._http is None:
-            self._http = httpx.Client(timeout=45, follow_redirects=True)
+            self._http = instrument(httpx.Client(timeout=45, follow_redirects=True))
         return self._http
 
     def _request(self, method: str, url: str, what: str) -> httpx.Response:

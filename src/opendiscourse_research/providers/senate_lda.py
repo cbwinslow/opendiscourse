@@ -10,6 +10,8 @@ from typing import Any
 
 import httpx
 
+from ..telemetry import instrument
+
 BASE_URL = "https://lda.gov/api/v1/filings/"
 DEFAULT_USER_AGENT = "opendiscourse-research/0.1 (public-policy research warehouse)"
 
@@ -45,7 +47,7 @@ class SenateLdaClient:
     ) -> None:
         self.base_url = base_url
         self._owns_client = client is None
-        self._client = client or httpx.Client(
+        self._client = client or instrument(httpx.Client(
             timeout=timeout,
             headers={
                 "User-Agent": DEFAULT_USER_AGENT,
@@ -53,7 +55,7 @@ class SenateLdaClient:
                 **({"Authorization": f"Token {api_key}"} if api_key else {}),
             },
             follow_redirects=True,
-        )
+        ))
 
     def build_url(self, *, year: int, page: int = 1, page_size: int = 25) -> str:
         return f"{self.base_url}?filing_year={year}&page={page}&page_size={page_size}"

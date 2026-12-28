@@ -1,9 +1,15 @@
 # Project state and handoff
 
+**OpenTelemetry bridge (ADR 0013 Stage 3), 19 HTTP providers instrumented, shared `insert_ingest_run` helper, and CBO/anchor PR fixes (2026-12-28).**
+- **OTel bridge (`src/opendiscourse_research/otel.py`, `spans.py`, `pyproject.toml`):** added free/Apache 2.0 optional `otel` extra (`opentelemetry-api`, `opentelemetry-sdk`, `opentelemetry-exporter-otlp-proto-http`). When installed and `OTEL_EXPORTER_OTLP_ENDPOINT` is set, every `spans.span`, `spans.traced`, and `spans.record` call mirrors automatically to OpenTelemetry using redacted attributes (host only for HTTP, never bound SQL values). Zero overhead/dependency when unconfigured; PostgreSQL `ingest.span` stays primary. Added `spans.flush_partial(command_id)` with `ON CONFLICT DO NOTHING` so long-running commands can checkpoint spans safely before exit.
+- **HTTP provider telemetry sweep:** wrapped all 19 remaining raw `httpx.Client(...)` providers (`cdc_mortality`, `cdc_places`, `congress_bills`, `congress_legislators`, `doj_fara`, `epa_cases`, `epa_echo`, `epa_sdwa`, `epa_tri`, `fbi_cde`, `fec`, `govtrack_misconduct`, `house_fd`, `irs_990`, `nyc_open_data`, `senate_efd`, `senate_lda`, `usaspending`, `voteview`) with `telemetry.instrument(...)`.
+- **Shared helper (`CLO-305`):** added `ingestion.base.insert_ingest_run(...)` so raw-psycopg loaders insert into `ingest.run` using the exact schema columns (`run_id`, `dataset_id`, `mode`, `status`, `parameters`, `code_version`).
+- **PR #361 (`CLO-302`) & PR #362 (`CLO-299` / `CLO-303`) fixes:** registered `fact.epa_tri_facility_geography`, `fact.zip_geography_anchor`, and all 4 `fact.cbo_*` tables in `models/core.py` (fixing `test_alembic_check_detects_no_unmigrated_model_changes`); updated `AGENTS.md` to require `telemetry.instrument()` + `@spans.traced()`/`spans.span()` in new code; fixed CBO `year` fallback in `ingestion/cbo_open_data.py` and backfilled live DB (`demographic`: 644,470 rows, `long_term_economic`: 7,425 rows → **941,426 / 941,426 / 100.0%** with `period_year`).
+
 **CBO Open Data (`cbo.open_data`, `US-CBO/cbo-data`) loaded live — 1,007,074 rows across all 13 datasets / 83 CSVs (2026-12-28, migration `b5d0f3a2c948`, `CLO-299`).**
 - Loaded via `uv run research-db load-cbo-open-data` (12s download + 47s load, SHA-256 retained artifacts, `raw_record` JSONB preserved on every row).
 - **`fact.cbo_spending_account_projection`:** **65,648 rows** (**100%** with `tin`, `agency`, and `function_code`; **1,788 unique federal budget accounts**, FY2024–FY2036 across 3 vintages).
-- **`fact.cbo_open_data_observation`:** **941,426 rows** across all 12 long-format datasets (1949–2056 across published vintages; `demographic` uses a different period column name so `period_year` is currently NULL while its exact row dict is preserved in `raw_record` JSONB).
+- **`fact.cbo_open_data_observation`:** **941,426 rows** across all 12 long-format datasets (1949–2056 across published vintages; `demographic` and `long_term_economic` `year` fallback backfilled to **941,426 / 941,426 / 100.0%** with `period_year`).
 - Check `cbo-open-data-complete` **passed** live (`1 of 1 checks passed`).
 
 **Anchor geography link layer live (`a4c9e2f1b837`) and `AGENTS.md` operating contract updated (2026-12-28).**

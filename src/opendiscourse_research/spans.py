@@ -18,6 +18,7 @@ from functools import wraps
 from threading import Lock
 from typing import Any, ParamSpec, TypeVar
 
+from . import otel
 from .telemetry import current_run_id, redact, redact_fields
 
 P = ParamSpec("P")
@@ -83,7 +84,8 @@ def span(kind: str, name: str, **fields: Any):
     clock = time.monotonic()
     status = "ok"
     try:
-        yield
+        with otel.start_span(kind, name, **fields):
+            yield
     except BaseException as exc:
         status = "error"
         fields = {**fields, "error": redact(f"{type(exc).__name__}: {exc}")[:300]}
@@ -135,6 +137,7 @@ def record(
 ) -> None:
     """Add an already-measured step (for example an HTTP call timed by a hook)."""
     started = started_at or datetime.now(UTC)
+    otel.record_span(kind, name, seconds, status=status, started_at=started, **fields)
     _add(
         Span(
             seq=_new_seq(),
@@ -176,12 +179,49 @@ def dropped() -> int:
     return _dropped
 
 
+def flush_partial(command_id: str) -> int:
+    """Checkpoint any collected spans for an in-flight command; returns rows written.
+
+    Never raises and never clears ``_collected`` so callers still see the full
+    in-memory tree; ``ON CONFLICT (command_id, seq) DO NOTHING`` makes repeated
+    checkpoints safe if a long load is killed mid-run (ADR 0013 Stage 3).
+    """
+    from psycopg.types.json import Jsonb
+
+    from .db import connect
+
+    items = collected()
+    if not items:
+        return 0
+    written = 0
+    with pause(), suppress(Exception), connect() as conn, conn.cursor() as cursor:
+        cursor.executemany(
+            """
+            INSERT INTO ingest.span
+                (command_id, seq, parent_seq, kind, name, started_at, seconds, status, run_id, fields)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT DO NOTHING
+            """,
+            [
+                (
+                    command_id, s.seq, s.parent_seq, s.kind, s.name, s.started_at,
+                    s.seconds, s.status, s.run_id, Jsonb(s.fields),
+                )
+                for s in items
+            ],
+        )
+        written = max(cursor.rowcount, 0)
+        conn.commit()
+    return written
+
+
 def flush(command: dict[str, Any]) -> bool:
     """Write the command row and its spans to the database; never raises, returns success."""
     from psycopg.types.json import Jsonb
 
     from .db import connect
 
+    otel.force_flush()
     items = collected()
     with pause(), suppress(Exception):  # diagnostics must never break or slow a command's exit
         with connect() as conn:
@@ -202,6 +242,7 @@ def flush(command: dict[str, Any]) -> bool:
                         INSERT INTO ingest.span
                             (command_id, seq, parent_seq, kind, name, started_at, seconds, status, run_id, fields)
                         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        ON CONFLICT DO NOTHING
                         """,
                         [
                             (

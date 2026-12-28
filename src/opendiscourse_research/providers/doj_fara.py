@@ -6,6 +6,8 @@ from pathlib import Path
 
 import httpx
 
+from ..telemetry import instrument
+
 BASE_URL = "https://efile.fara.gov/bulk/zip"
 FILES: dict[str, str] = {
     "registrants": f"{BASE_URL}/FARA_All_Registrants.csv.zip",
@@ -19,7 +21,7 @@ class DojFaraClient:
     """Thin HTTP client for streaming DOJ FARA bulk CSV ZIP archives."""
 
     def __init__(self, *, timeout: float = 120.0) -> None:
-        self._client = httpx.Client(timeout=timeout, follow_redirects=True)
+        self._client = instrument(httpx.Client(timeout=timeout, follow_redirects=True))
 
     def stream_url(self, url: str, dest: Path) -> Path:
         """Stream a single FARA bulk ZIP to ``dest`` atomically via a ``.part`` file."""

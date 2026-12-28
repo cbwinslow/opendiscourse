@@ -12,6 +12,8 @@ from dataclasses import dataclass
 
 import httpx
 
+from ..telemetry import instrument
+
 USER_AGENT = "opendiscourse-research/0.1 (Voteview connector; polite, resumable)"
 ORIGIN = "https://voteview.com/static/data/out"
 MEMBERS = "HSall_members.csv"
@@ -61,7 +63,7 @@ class VoteviewClient:
 
     def _client(self) -> httpx.Client:
         if self._http is None:
-            self._http = httpx.Client(timeout=300, follow_redirects=True)
+            self._http = instrument(httpx.Client(timeout=300, follow_redirects=True))
         return self._http
 
     def _request(self, method: str, name: str) -> httpx.Response:

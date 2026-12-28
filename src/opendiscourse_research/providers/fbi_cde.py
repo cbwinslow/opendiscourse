@@ -12,6 +12,8 @@ from typing import Any
 
 import httpx
 
+from ..telemetry import instrument
+
 BASE_URL = "https://api.usa.gov/crime/fbi/cde"
 DEFAULT_USER_AGENT = "opendiscourse-research/0.1 (public-policy research warehouse)"
 
@@ -63,11 +65,11 @@ class FbiCdeClient:
         self.base_url = base_url.rstrip("/")
         self.rate_limit_seconds = rate_limit_seconds
         self._owns_client = client is None
-        self._client = client or httpx.Client(
+        self._client = client or instrument(httpx.Client(
             timeout=timeout,
             headers={"User-Agent": DEFAULT_USER_AGENT},
             follow_redirects=True,
-        )
+        ))
 
     def _get_bytes(self, path: str, params: dict[str, Any] | None = None) -> tuple[str, bytes]:
         if self.rate_limit_seconds > 0:

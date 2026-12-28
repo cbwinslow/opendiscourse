@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import httpx
 
+from ..telemetry import instrument
+
 DEFAULT_BASE_URL = "https://data.cityofnewyork.us/resource/6ctv-n46c.json"
 DEFAULT_USER_AGENT = "opendiscourse-research/0.1 (public-policy research warehouse)"
 
@@ -20,11 +22,11 @@ class NycOpenDataClient:
     ) -> None:
         self.base_url = base_url
         self._owns_client = client is None
-        self._client = client or httpx.Client(
+        self._client = client or instrument(httpx.Client(
             timeout=timeout,
             headers={"User-Agent": DEFAULT_USER_AGENT, "Accept": "application/json"},
             follow_redirects=True,
-        )
+        ))
 
     def build_url(self, *, limit: int = 200, offset: int = 0) -> str:
         """Build a deterministic Socrata JSON query URL."""

@@ -7,6 +7,8 @@ from pathlib import Path
 
 import httpx
 
+from ..telemetry import instrument
+
 BASE_URL = "https://www.fec.gov/files/bulk-downloads"
 DEFAULT_USER_AGENT = "opendiscourse-research/0.1 (public-policy research warehouse)"
 
@@ -23,11 +25,11 @@ class FecBulkClient:
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self._owns_client = client is None
-        self._client = client or httpx.Client(
+        self._client = client or instrument(httpx.Client(
             timeout=timeout,
             headers={"User-Agent": DEFAULT_USER_AGENT},
             follow_redirects=True,
-        )
+        ))
 
     def archive_url(self, cycle: int, family: str) -> str:
         yy = cycle % 100

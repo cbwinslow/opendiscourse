@@ -14,6 +14,8 @@ from typing import Any
 
 import httpx
 
+from ..telemetry import instrument
+
 BASE_URL = "https://api.usaspending.gov/api/v2"
 DEFAULT_USER_AGENT = "opendiscourse-research/0.1 (public-policy research warehouse)"
 
@@ -62,11 +64,11 @@ class UsaspendingClient:
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self._owns_client = client is None
-        self._client = client or httpx.Client(
+        self._client = client or instrument(httpx.Client(
             timeout=timeout,
             headers={"User-Agent": DEFAULT_USER_AGENT, "Accept": "application/json"},
             follow_redirects=True,
-        )
+        ))
 
     def search_url(self) -> str:
         return f"{self.base_url}/search/spending_by_award/"
