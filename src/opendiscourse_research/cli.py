@@ -1889,6 +1889,22 @@ def load_doj_fara_command(
     typer.echo(json.dumps(result, indent=2, sort_keys=True))
 
 
+@app.command("load-cbo-open-data")
+def load_cbo_open_data_command(
+    no_download: bool = typer.Option(False, "--no-download", help="Fail if CBO CSV files are not already retained."),
+) -> None:
+    """Load all 13 official CBO Open Data (US-CBO/cbo-data) CSV datasets across vintages."""
+    from .ingestion.cbo_open_data import load_cbo_open_data
+
+    try:
+        with render_spinner("Loading CBO Open Data CSV datasets") as update:
+            result = load_cbo_open_data(download=not no_download, progress=update)
+    except (ImportError, OSError, RuntimeError, ValueError, KeyError) as exc:
+        typer.secho(f"load-cbo-open-data failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(result, indent=2, sort_keys=True))
+
+
 @app.command("load-court-cases")
 def load_court_cases_command(
     year: int = typer.Option(..., "--year", min=1970, help="Year GovInfo gives the case; dense from about 2005."),
