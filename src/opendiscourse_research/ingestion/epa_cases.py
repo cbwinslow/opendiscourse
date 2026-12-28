@@ -26,7 +26,7 @@ from ..config import settings
 from ..db import connect
 from ..providers.epa_cases import EpaCasesClient
 from ..repositories import epa_cases as repo
-from ..repositories.artifacts import current_artifacts
+from ..repositories.artifacts import current_artifacts, mark_artifacts_loaded
 from ..repositories.legislation import register_artifact
 from .connector import BaseConnector, ConnectorContext
 
@@ -259,6 +259,7 @@ class EpaCasesConnector(BaseConnector):
                 penalties=iter_penalties(zip_path, snapshot_id),
                 defendants=iter_defendants(zip_path, snapshot_id),
             )
+            mark_artifacts_loaded([self._artifact["artifact_id"]], conn=conn)
             conn.commit()
         total = sum(counts.values())
         self.result = {"snapshot_id": str(snapshot_id), **counts, "total_rows": total}

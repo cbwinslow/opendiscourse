@@ -24,7 +24,7 @@ from ..config import settings
 from ..db import connect
 from ..providers.senate_efd import SenateEfdClient
 from ..repositories import senate_trades as repo
-from ..repositories.artifacts import current_artifacts
+from ..repositories.artifacts import current_artifacts, mark_artifacts_loaded
 from ..repositories.legislation import register_artifact
 from .connector import BaseConnector, ConnectorContext
 from .senate_trades_html import parse_mdy_date, parse_ptr_html
@@ -194,8 +194,10 @@ class SenateTradesConnector(BaseConnector):
     def publish(self, ctx: ConnectorContext) -> ConnectorContext:
         run = self.start_run()
         if self._rows:
+            loaded_ids = [r["source_artifact_id"] for r in self._rows if r.get("source_artifact_id")]
             with connect() as conn:
                 saved = repo.save_reports(conn, self._rows, run_id=run.run_id)
+                mark_artifacts_loaded(loaded_ids, conn=conn)
                 conn.commit()
         else:
             saved = {"reports": 0, "trades": 0}
