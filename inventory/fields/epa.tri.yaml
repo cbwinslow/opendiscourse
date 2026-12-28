@@ -1,6 +1,60 @@
-source: epa.tri
-title: EPA Toxics Release Inventory (Basic Plus)
-publisher_url: https://www.epa.gov/toxics-release-inventory-tri-program/tri-basic-plus-data-files-calendar-years-1987-present
-license: US Government Public Domain
-tables: []
-# Every published field must have status: typed | whole_record_only | not_stored
+dataset: epa.tri
+audited_on: "2026-12-28"
+origin: "https://www.epa.gov/toxics-release-inventory-tri-program/tri-basic-plus-data-files-calendar-years-1987-present"
+capture:
+  whole_record: "fact.epa_tri_record.payload"
+fields:
+  - name: reporting_year
+    status: typed
+    where: "fact.epa_tri_record.reporting_year"
+  - name: file_type
+    status: typed
+    where: "fact.epa_tri_record.file_type"
+  - name: form_type
+    status: typed
+    where: "fact.epa_tri_record.form_type"
+  - name: trifid
+    status: typed
+    where: "fact.epa_tri_record.trifid"
+  - name: document_control_number
+    status: typed
+    where: "fact.epa_tri_record.document_control_number"
+  - name: facility_name
+    status: typed
+    where: "fact.epa_tri_record.facility_name"
+  - name: city
+    status: typed
+    where: "fact.epa_tri_record.city"
+  - name: county
+    status: typed
+    where: "fact.epa_tri_record.county"
+  - name: state
+    status: typed
+    where: "fact.epa_tri_record.state"
+  - name: zip_code
+    status: typed
+    where: "fact.epa_tri_record.zip_code"
+  - name: latitude
+    status: typed
+    where: "fact.epa_tri_record.latitude"
+  - name: longitude
+    status: typed
+    where: "fact.epa_tri_record.longitude"
+  - name: primary_naics
+    status: typed
+    where: "fact.epa_tri_record.primary_naics"
+  - name: cas_number
+    status: typed
+    where: "fact.epa_tri_record.cas_number"
+  - name: tri_chem_id
+    status: typed
+    where: "fact.epa_tri_record.tri_chem_id"
+  - name: chemical_name
+    status: typed
+    where: "fact.epa_tri_record.chemical_name"
+  - name: parent_company_name
+    status: typed
+    where: "fact.epa_tri_record.parent_company_name"
+  - name: all_remaining_basic_plus_columns
+    status: whole_record_only
+    reason: "92-288 published columns per file type (1a, 1b, 2a, 2b, 3a, 3b, 3c, 4, 5, 6) vary across 1987-2025; all verbatim values and any _extra_N overflow fields are preserved in fact.epa_tri_record.payload JSONB."
