@@ -1,5 +1,11 @@
 # Project state and handoff
 
+**CBO Open Data (`cbo.open_data`, `US-CBO/cbo-data`) loaded live — 1,007,074 rows across all 13 datasets / 83 CSVs (2026-12-28, migration `b5d0f3a2c948`, `CLO-299`).**
+- Loaded via `uv run research-db load-cbo-open-data` (12s download + 47s load, SHA-256 retained artifacts, `raw_record` JSONB preserved on every row).
+- **`fact.cbo_spending_account_projection`:** **65,648 rows** (**100%** with `tin`, `agency`, and `function_code`; **1,788 unique federal budget accounts**, FY2024–FY2036 across 3 vintages).
+- **`fact.cbo_open_data_observation`:** **941,426 rows** across all 12 long-format datasets (1949–2056 across published vintages; `demographic` uses a different period column name so `period_year` is currently NULL while its exact row dict is preserved in `raw_record` JSONB).
+- Check `cbo-open-data-complete` **passed** live (`1 of 1 checks passed`).
+
 **Anchor geography link layer live (`a4c9e2f1b837`) and `AGENTS.md` operating contract updated (2026-12-28).**
 - **Anchor links (`fact.epa_tri_facility_geography`, `fact.zip_geography_anchor`):** Alembic `a4c9e2f1b837` applied live; `scripts/link_anchor_geographies.py` ran in 1m18s using latest `core.geography_boundary` vintages (`county=2025`, `congressional_district=2024`, `zcta=2025`).
   - `fact.epa_tri_facility_geography`: **21,396** unique facilities — **21,395** matched via `point_in_polygon` (1 `missing_coords`), joining **523,567 / 523,578 (99.998%)** `fact.epa_tri_record` rows to exact `county_geoid` and `district_geoid`.

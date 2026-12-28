@@ -963,3 +963,19 @@ checks:
       LEFT JOIN fact.zip_geography_anchor a ON a.zip5 = z.zip5
       WHERE z.zip5 ~ '^[0-9]{5}$' AND a.zip5 IS NULL
       ORDER BY 1
+  - id: cbo-open-data-complete
+    dataset: cbo.open_data
+    needs: "fact.cbo_open_data_snapshot"
+    title: The loaded CBO Open Data snapshot holds every row declared across all 13 datasets and CSV files
+    sql: |
+      SELECT s.snapshot_id::text AS item,
+             'declared ' || s.total_row_count || ' rows, held ' || (
+               (SELECT count(*) FROM fact.cbo_open_data_observation WHERE snapshot_id = s.snapshot_id) +
+               (SELECT count(*) FROM fact.cbo_spending_account_projection WHERE snapshot_id = s.snapshot_id)
+             ) AS detail
+      FROM fact.cbo_open_data_snapshot s
+      WHERE s.total_row_count <> (
+        (SELECT count(*) FROM fact.cbo_open_data_observation WHERE snapshot_id = s.snapshot_id) +
+        (SELECT count(*) FROM fact.cbo_spending_account_projection WHERE snapshot_id = s.snapshot_id)
+      )
+      ORDER BY 1
