@@ -248,7 +248,7 @@ Code, specs, ADRs and commit messages keep their normal precision; this rule is 
 - **Three improvement recommendations in every reply (operator, 2026-12-28).** At the end of every response to the operator, recommend **three concrete ways to improve the work done in that prompt**, with **at least one recommendation related to the project as a whole or general workflow/infrastructure**. Explain briefly *why* each helps and any trade-off.
 - **Maintain GitHub and Linear together (operator, 2026-12-28).** Every meaningful piece of work must be kept current in **both**:
   - **GitHub** (source of truth for code, PRs, CI, and ADRs in `docs/DECISIONS.md` / `docs/adr/`). Always link PRs to their Linear issue.
-  - **Linear** project **`opendiscourse.com` (`P-CLO-1`)** when connected via MCP: create issues for new workstreams, keep statuses accurate (`Backlog` / `Todo` / `In Progress` / `Done`), use priorities, labels, milestones, relationships, and short comments with PR links and verified counts.
+  - **Linear** project **`opendiscourse.com` (`P-CLO-1`)** when connected via MCP: create issues for new workstreams, keep statuses accurate (`Backlog` / `Todo` / `In Progress` / `Done`), use priorities, labels, milestones, relationships, and post short comments at **each verified milestone** (not only PR open/close) with PR links and verified counts.
 - **Tracking & validation logs.**
   - Repo plan log: `docs/TAKEOVER-PLAN.md` (goals, decisions, ordered work) + `inventory/dataset-roadmap.yaml`.
   - Repo progress log: `docs/PROJECT-STATE.md` (dated entries of what changed and what was verified).

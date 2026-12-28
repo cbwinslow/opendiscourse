@@ -78,6 +78,14 @@ def test_format_report_text_includes_key_sections() -> None:
         varchar_or_char_column_count=0,
         artifact_status_counts={"loaded": 1549584, "downloaded": 30744},
         data_check_summary={"pass": 66, "fail": 7},
+        top_slow_queries=[
+            {
+                "calls": 10,
+                "total_ms": 420.5,
+                "mean_ms": 42.1,
+                "query": "SELECT * FROM core.bill",
+            }
+        ],
     )
     text = db_audit.format_report_text(report)
     assert "749 GB" in text
@@ -85,4 +93,5 @@ def test_format_report_text_includes_key_sections() -> None:
     assert "fact.acs_area_value" in text
     assert "fact.decennial_value" in text
     assert "Unindexed FKs (warehouse): 293" in text
+    assert "Top slow queries (pg_stat_statements): 1" in text
     assert report.has_actionable_issues() is True

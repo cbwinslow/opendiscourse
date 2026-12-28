@@ -102,6 +102,7 @@ class AuditReport:
     artifact_non_loaded_top: list[dict[str, Any]] = field(default_factory=list)
     data_check_summary: dict[str, int] = field(default_factory=dict)
     data_check_non_pass: list[dict[str, Any]] = field(default_factory=list)
+    top_slow_queries: list[dict[str, Any]] = field(default_factory=list)
     recommended_pgdg_packages: list[str] = field(
         default_factory=lambda: list(RECOMMENDED_PGDG_PACKAGES)
     )
@@ -403,6 +404,29 @@ def run_audit(dsn: str, timeout_ms: int = DEFAULT_TIMEOUT_MS) -> AuditReport:
                 for cid, did, st, pc, dt in cur.fetchall()
             ]
 
+            if any(ext["name"] == "pg_stat_statements" for ext in report.installed_extensions):
+                cur.execute(
+                    """
+                    SELECT calls,
+                           round(total_exec_time::numeric, 1)::float8 AS total_ms,
+                           round(mean_exec_time::numeric, 1)::float8 AS mean_ms,
+                           left(regexp_replace(query, E'\\s+', ' ', 'g'), 120) AS query
+                    FROM pg_stat_statements
+                    WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
+                    ORDER BY total_exec_time DESC
+                    LIMIT 15
+                    """
+                )
+                report.top_slow_queries = [
+                    {
+                        "calls": int(calls),
+                        "total_ms": float(total_ms),
+                        "mean_ms": float(mean_ms),
+                        "query": q,
+                    }
+                    for calls, total_ms, mean_ms, q in cur.fetchall()
+                ]
+
         conn.rollback()
     return report
 
@@ -459,6 +483,13 @@ def format_report_text(report: AuditReport) -> str:
             f"  - [{chk['status']}] {chk['dataset_id']} / {chk['check_id']} "
             f"(problems={chk['problem_count']}, checked={chk['checked_at']})"
         )
+    if report.top_slow_queries:
+        lines.append(f"Top slow queries (pg_stat_statements): {len(report.top_slow_queries)}")
+        for row in report.top_slow_queries[:5]:
+            lines.append(
+                f"  - {row['total_ms']:.1f}ms total ({row['calls']} calls, "
+                f"{row['mean_ms']:.1f}ms avg): {row['query']}"
+            )
     return "\n".join(lines)
 
 
