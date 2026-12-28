@@ -1873,6 +1873,22 @@ def load_epa_tri_command(
     typer.echo(json.dumps(results, indent=2, sort_keys=True))
 
 
+@app.command("load-doj-fara")
+def load_doj_fara_command(
+    no_download: bool = typer.Option(False, "--no-download", help="Fail if FARA bulk ZIPs are not already retained."),
+) -> None:
+    """Load all 4 DOJ Foreign Agents Registration Act (FARA) bulk CSV tables."""
+    from .ingestion.doj_fara import load_doj_fara
+
+    try:
+        with render_spinner("Loading DOJ FARA bulk CSV tables") as update:
+            result = load_doj_fara(download=not no_download, progress=update)
+    except (ImportError, OSError, RuntimeError, ValueError, KeyError) as exc:
+        typer.secho(f"load-doj-fara failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(result, indent=2, sort_keys=True))
+
+
 @app.command("load-court-cases")
 def load_court_cases_command(
     year: int = typer.Option(..., "--year", min=1970, help="Year GovInfo gives the case; dense from about 2005."),

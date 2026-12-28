@@ -3284,6 +3284,105 @@ fact_epa_tri_record = Table(
     schema="fact",
 )
 
+fact_doj_fara_snapshot = Table(
+    "doj_fara_snapshot",
+    SQLModel.metadata,
+    Column("snapshot_id", PostgreSQLUUID(as_uuid=True), primary_key=True),
+    Column("source_run_id", PostgreSQLUUID(as_uuid=True), ForeignKey("ingest.run.run_id"), nullable=False),
+    Column("registrant_count", Integer, nullable=False, server_default=text("0")),
+    Column("foreign_principal_count", Integer, nullable=False, server_default=text("0")),
+    Column("short_form_count", Integer, nullable=False, server_default=text("0")),
+    Column("document_count", Integer, nullable=False, server_default=text("0")),
+    Column("total_row_count", BigInteger, nullable=False, server_default=text("0")),
+    Column("shifted_row_count", Integer, nullable=False, server_default=text("0")),
+    Column("loaded_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
+    schema="fact",
+)
+
+fact_doj_fara_registrant = Table(
+    "doj_fara_registrant",
+    SQLModel.metadata,
+    Column("snapshot_id", PostgreSQLUUID(as_uuid=True), ForeignKey("fact.doj_fara_snapshot.snapshot_id", ondelete="CASCADE"), primary_key=True),
+    Column("row_number", Integer, primary_key=True),
+    Column("registration_number", Text),
+    Column("registration_date", Date),
+    Column("termination_date", Date),
+    Column("name", Text),
+    Column("business_name", Text),
+    Column("address_1", Text),
+    Column("address_2", Text),
+    Column("city", Text),
+    Column("state", Text),
+    Column("zip", Text),
+    Column("raw_record", JSONB),
+    Index("doj_fara_registrant_reg_idx", "registration_number"),
+    schema="fact",
+)
+
+fact_doj_fara_foreign_principal = Table(
+    "doj_fara_foreign_principal",
+    SQLModel.metadata,
+    Column("snapshot_id", PostgreSQLUUID(as_uuid=True), ForeignKey("fact.doj_fara_snapshot.snapshot_id", ondelete="CASCADE"), primary_key=True),
+    Column("row_number", Integer, primary_key=True),
+    Column("foreign_principal_termination_date", Date),
+    Column("foreign_principal", Text),
+    Column("foreign_principal_registration_date", Date),
+    Column("country_represented", Text),
+    Column("registration_number", Text),
+    Column("registrant_date", Date),
+    Column("registrant_name", Text),
+    Column("address_1", Text),
+    Column("address_2", Text),
+    Column("city", Text),
+    Column("state", Text),
+    Column("zip", Text),
+    Column("raw_record", JSONB),
+    Index("doj_fara_fp_reg_idx", "registration_number"),
+    Index("doj_fara_fp_country_idx", "country_represented"),
+    schema="fact",
+)
+
+fact_doj_fara_short_form = Table(
+    "doj_fara_short_form",
+    SQLModel.metadata,
+    Column("snapshot_id", PostgreSQLUUID(as_uuid=True), ForeignKey("fact.doj_fara_snapshot.snapshot_id", ondelete="CASCADE"), primary_key=True),
+    Column("row_number", Integer, primary_key=True),
+    Column("short_form_termination_date", Date),
+    Column("short_form_date", Date),
+    Column("short_form_last_name", Text),
+    Column("short_form_first_name", Text),
+    Column("registration_number", Text),
+    Column("registration_date", Date),
+    Column("registrant_name", Text),
+    Column("address_1", Text),
+    Column("address_2", Text),
+    Column("city", Text),
+    Column("state", Text),
+    Column("zip", Text),
+    Column("raw_record", JSONB),
+    Index("doj_fara_sf_reg_idx", "registration_number"),
+    schema="fact",
+)
+
+fact_doj_fara_document = Table(
+    "doj_fara_document",
+    SQLModel.metadata,
+    Column("snapshot_id", PostgreSQLUUID(as_uuid=True), ForeignKey("fact.doj_fara_snapshot.snapshot_id", ondelete="CASCADE"), primary_key=True),
+    Column("row_number", Integer, primary_key=True),
+    Column("date_stamped", Date),
+    Column("registrant_name", Text),
+    Column("registration_number", Text),
+    Column("document_type", Text),
+    Column("short_form_name", Text),
+    Column("foreign_principal_name", Text),
+    Column("foreign_principal_country", Text),
+    Column("url", Text),
+    Column("raw_record", JSONB),
+    Index("doj_fara_doc_reg_idx", "registration_number"),
+    Index("doj_fara_doc_country_idx", "foreign_principal_country"),
+    schema="fact",
+)
+
 
 def federal_award_tables() -> tuple[Table, Table, Table, Table]:
     """Return the federal award fact table, its agency names, its recipients by year and its code names."""

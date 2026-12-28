@@ -915,3 +915,23 @@ checks:
         SELECT count(*) FROM fact.epa_tri_record r WHERE r.snapshot_id = s.snapshot_id
       )
       ORDER BY 1
+  - id: doj-fara-complete
+    dataset: doj.fara
+    needs: "fact.doj_fara_snapshot"
+    title: The loaded DOJ FARA snapshot holds every row declared across all 4 bulk CSV tables
+    sql: |
+      SELECT s.snapshot_id::text AS item,
+             'declared ' || s.total_row_count || ' rows, held ' || (
+               (SELECT count(*) FROM fact.doj_fara_registrant WHERE snapshot_id = s.snapshot_id) +
+               (SELECT count(*) FROM fact.doj_fara_foreign_principal WHERE snapshot_id = s.snapshot_id) +
+               (SELECT count(*) FROM fact.doj_fara_short_form WHERE snapshot_id = s.snapshot_id) +
+               (SELECT count(*) FROM fact.doj_fara_document WHERE snapshot_id = s.snapshot_id)
+             ) AS detail
+      FROM fact.doj_fara_snapshot s
+      WHERE s.total_row_count <> (
+        (SELECT count(*) FROM fact.doj_fara_registrant WHERE snapshot_id = s.snapshot_id) +
+        (SELECT count(*) FROM fact.doj_fara_foreign_principal WHERE snapshot_id = s.snapshot_id) +
+        (SELECT count(*) FROM fact.doj_fara_short_form WHERE snapshot_id = s.snapshot_id) +
+        (SELECT count(*) FROM fact.doj_fara_document WHERE snapshot_id = s.snapshot_id)
+      )
+      ORDER BY 1
