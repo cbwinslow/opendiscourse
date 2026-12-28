@@ -410,7 +410,7 @@ def run_audit(dsn: str, timeout_ms: int = DEFAULT_TIMEOUT_MS) -> AuditReport:
                     SELECT calls,
                            round(total_exec_time::numeric, 1)::float8 AS total_ms,
                            round(mean_exec_time::numeric, 1)::float8 AS mean_ms,
-                           left(regexp_replace(query, E'\s+', ' ', 'g'), 120) AS query
+                           left(regexp_replace(query, '[[:space:]]+', ' ', 'g'), 120) AS query
                     FROM pg_stat_statements
                     WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
                     ORDER BY total_exec_time DESC
