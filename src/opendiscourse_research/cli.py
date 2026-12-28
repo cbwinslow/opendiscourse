@@ -3596,6 +3596,20 @@ def census_command(
         typer.echo(f"Only the first {len(rows)} are shown; --limit shows more.", err=True)
 
 
+@app.command("doctor")
+def doctor_cmd(
+    json_output: bool = typer.Option(False, "--json", help="Print JSON output."),
+) -> None:
+    """Check database, PostGIS, disk space, telemetry/OTel, API keys, and services."""
+    from .doctor import doctor_exit_code, format_report, run_doctor
+
+    checks = run_doctor()
+    typer.echo(format_report(checks, as_json=json_output))
+    code = doctor_exit_code(checks)
+    if code:
+        raise typer.Exit(code)
+
+
 @app.command("serve")
 def serve(
     host: str = typer.Option("127.0.0.1", help="Host interface to bind."),
