@@ -1,0 +1,21 @@
+dataset: doj.fara
+audited_on: "2026-12-28"
+origin: "https://efile.fara.gov/bulk/zip/"
+capture:
+  whole_record: "raw_record"
+fields:
+  - name: registrants_all_columns
+    status: typed
+    where: "fact.doj_fara_registrant"
+  - name: foreign_principals_all_columns
+    status: typed
+    where: "fact.doj_fara_foreign_principal"
+  - name: short_forms_all_columns
+    status: typed
+    where: "fact.doj_fara_short_form"
+  - name: documents_all_columns
+    status: typed
+    where: "fact.doj_fara_document"
+  - name: shifted_rows_raw_record
+    status: whole_record_only
+    reason: "DOJ emits occasional unescaped quotes in Foreign Principal rows; shifted rows preserve their exact original dict in raw_record JSONB."

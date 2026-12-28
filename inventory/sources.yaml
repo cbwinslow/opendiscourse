@@ -975,3 +975,20 @@ providers:
           fact.epa_tri_record while every single published column (92-288 columns per file)
           is preserved verbatim in JSONB payload so nothing is lost across historical schema
           changes. Loaded by `research-db load-epa-tri`.
+  - id: doj
+    name: U.S. Department of Justice (Foreign Agents Registration Act)
+    auth: none
+    datasets:
+      - id: doj.fara
+        title: DOJ FARA foreign lobbying registrants, foreign principals, short-form individuals, and filed PDFs
+        access: Public daily bulk CSV ZIPs (https://efile.fara.gov/bulk/zip/), zero authentication
+        client: httpx (streaming ZIP download + csv.DictReader + PostgreSQL COPY)
+        grain: one row per record across all 4 published bulk CSV tables per snapshot
+        identifiers: [registration_number, country_represented, foreign_principal]
+        cadence: daily
+        priority: 2
+        notes: >-
+          Public-domain national export (~5.0 MiB compressed, ~225K rows across
+          FARA_All_Registrants, FARA_All_ForeignPrincipals, FARA_All_ShortForms,
+          and FARA_All_RegistrantDocs). Occasional DOJ unescaped-quote shifts are
+          preserved verbatim in raw_record JSONB. Loaded by `research-db load-doj-fara`.
