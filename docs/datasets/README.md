@@ -51,4 +51,6 @@ One guide per subject: what a row is, how to load and join it, its traps and gap
 the national statistics tables. Bills: Congress, type and number, or `bill_id`. Never by name.
 
 Related: the [source registry](../../inventory/sources.yaml), [field lists](../../inventory/fields/), [source charters](../../inventory/charters/),
-[data checks](../../inventory/checks.yaml) and [load order](../../inventory/build.yaml).
+[data checks](../../inventory/checks.yaml), [load order](../../inventory/build.yaml), the
+[budget, spending & discovery architecture](../research/2026-12-28-budget-spending-and-discovery.md), and the
+[Data.gov Catalog API v4 scanner](../../scripts/discover_datagov.py).
