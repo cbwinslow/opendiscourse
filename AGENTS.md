@@ -111,8 +111,10 @@ together: whatever is in the database can be downloaded, loaded, refreshed, chec
   control-total check to `inventory/checks.yaml` (a query that returns the problems). `research-db check-data` runs them,
   stores results in `ingest.data_check` and raises failures in `runs anomalies` and the alert file. Rules decide pass or
   fail; an AI may suggest checks or explain a failure, never decide one.
-- **Everything is tracked.** `ingest.command_run` records every command with its error and code version; `ingest.span`
-  times each connector stage, download and database step. Decorate a slow or fragile function with `spans.traced`.
+- **Everything is tracked (telemetry & OpenTelemetry).** `ingest.command_run` records every command with its error and code version; `ingest.span`
+  times each connector stage, download and database step. Every new provider must wrap its `httpx.Client` with `telemetry.instrument()`, and every new
+  connector or loader must decorate slow/fragile functions with `@spans.traced(...)` or wrap stages in `with spans.span(...)`. When optional OpenTelemetry
+  (`otel` extra) is installed and `OTEL_EXPORTER_OTLP_ENDPOINT` is configured, `spans.py` emits matching OTel spans automatically (ADR 0013 Stage 3).
 - **Jobs are visible, honest and safe to restart** (operator, 2026-12-25; ADR 0013). Every job runs as a `research-db` command, so it is recorded. A failure says what
   happened, why, and what to do next, and is never swallowed; "loaded with gaps" is never reported as complete. A stopped job carries on when started again.
   Monitoring never breaks a load. New loads go in `inventory/build.yaml`, which Dagster reads (`docs/orchestration.md`), not in a shell script that waits on another.

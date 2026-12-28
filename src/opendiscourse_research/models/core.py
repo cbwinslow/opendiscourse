@@ -3383,6 +3383,68 @@ fact_doj_fara_document = Table(
     schema="fact",
 )
 
+fact_epa_tri_facility_geography = Table(
+    "epa_tri_facility_geography",
+    SQLModel.metadata,
+    Column("trifid", Text, primary_key=True),
+    Column("state", Text),
+    Column("county", Text),
+    Column("zip_code", Text),
+    Column("latitude", Float),
+    Column("longitude", Float),
+    Column("county_geography_id", PostgreSQLUUID(as_uuid=True), ForeignKey("core.geography.geography_id")),
+    Column("county_geoid", Text),
+    Column("county_vintage", Integer),
+    Column("state_fips", Text),
+    Column("district_geography_id", PostgreSQLUUID(as_uuid=True), ForeignKey("core.geography.geography_id")),
+    Column("district_geoid", Text),
+    Column("district_vintage", Integer),
+    Column("match_method", Text, nullable=False),
+    Column("linked_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
+    CheckConstraint(
+        "match_method IN ('point_in_polygon', 'missing_coords', 'unmatched')",
+        name="epa_tri_facility_geography_match_method_check",
+    ),
+    Index("epa_tri_facility_geo_county_idx", "county_geoid", postgresql_where=text("county_geoid IS NOT NULL")),
+    Index("epa_tri_facility_geo_district_idx", "district_geoid", postgresql_where=text("district_geoid IS NOT NULL")),
+    Index("epa_tri_facility_geo_state_fips_idx", "state_fips", postgresql_where=text("state_fips IS NOT NULL")),
+    schema="fact",
+)
+
+fact_zip_geography_anchor = Table(
+    "zip_geography_anchor",
+    SQLModel.metadata,
+    Column("zip5", Text, primary_key=True),
+    Column("zcta_geography_id", PostgreSQLUUID(as_uuid=True), ForeignKey("core.geography.geography_id")),
+    Column("zcta_vintage", Integer),
+    Column("county_geography_id", PostgreSQLUUID(as_uuid=True), ForeignKey("core.geography.geography_id")),
+    Column("county_geoid", Text),
+    Column("county_vintage", Integer),
+    Column("state_fips", Text),
+    Column("district_geography_id", PostgreSQLUUID(as_uuid=True), ForeignKey("core.geography.geography_id")),
+    Column("district_geoid", Text),
+    Column("district_vintage", Integer),
+    Column("match_method", Text, nullable=False),
+    Column(
+        "note",
+        Text,
+        nullable=False,
+        server_default=text(
+            "'Approximate centroid assignment; ZIPs/ZCTAs may span multiple counties or districts.'"
+        ),
+    ),
+    Column("linked_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
+    CheckConstraint("zip5 ~ '^[0-9]{5}$'", name="zip_geography_anchor_zip5_check"),
+    CheckConstraint(
+        "match_method IN ('zcta_centroid_in_polygon', 'unmatched')",
+        name="zip_geography_anchor_match_method_check",
+    ),
+    Index("zip_geography_anchor_county_idx", "county_geoid", postgresql_where=text("county_geoid IS NOT NULL")),
+    Index("zip_geography_anchor_district_idx", "district_geoid", postgresql_where=text("district_geoid IS NOT NULL")),
+    Index("zip_geography_anchor_state_fips_idx", "state_fips", postgresql_where=text("state_fips IS NOT NULL")),
+    schema="fact",
+)
+
 
 def federal_award_tables() -> tuple[Table, Table, Table, Table]:
     """Return the federal award fact table, its agency names, its recipients by year and its code names."""
