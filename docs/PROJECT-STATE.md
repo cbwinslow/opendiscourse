@@ -1,5 +1,13 @@
 # Project state and handoff
 
+**Anchor geography link layer live (`a4c9e2f1b837`) and `AGENTS.md` operating contract updated (2026-12-28).**
+- **Anchor links (`fact.epa_tri_facility_geography`, `fact.zip_geography_anchor`):** Alembic `a4c9e2f1b837` applied live; `scripts/link_anchor_geographies.py` ran in 1m18s using latest `core.geography_boundary` vintages (`county=2025`, `congressional_district=2024`, `zcta=2025`).
+  - `fact.epa_tri_facility_geography`: **21,396** unique facilities — **21,395** matched via `point_in_polygon` (1 `missing_coords`), joining **523,567 / 523,578 (99.998%)** `fact.epa_tri_record` rows to exact `county_geoid` and `district_geoid`.
+  - `fact.zip_geography_anchor`: **9,632** unique ZIP5 codes — **9,377** matched via `zcta_centroid_in_polygon` (255 `unmatched`), explicitly documented as approximate centroid links (never political district keys); joins **5,432 / 7,117** `fact.doj_fara_registrant` rows (**96.5%** of those with ZIPs).
+  - New `inventory/checks.yaml` checks `epa-tri-facility-geo-linked` and `doj-fara-zip-anchor-linked` both **passed** live (`2 of 2 checks passed`).
+- **Operating contract (`AGENTS.md`):** Updated with mandatory GitHub + Linear co-maintenance (`opendiscourse.com` / `P-CLO-1`), proactive data expansion, and 3 improvement recommendations per operator reply (at least 1 project-wide).
+- **Previous PR #360 (`1d04e70`):** Data.gov Catalog API v4 discovery scanner + budget/spending docs merged to `main`; Linear `CLO-301` marked **Done**.
+
 **`epa.tri` 2025, `doj.fara`, GovInfo XML backfills, and Data.gov v4 discovery infra verified (2026-12-28, migration `f3c8d1e5b726`).**
 - **`epa.tri` (#357, #359):** 2025 Basic Plus loaded live (**523,578 rows**, 10 file types, `epa-tri-complete` passed). PR #359 (`5c37b5f`) fixed `artifact["artifact_id"]`, `--no-download` content-addressed ZIP lookup, and `inventory/sources.yaml` grouping; `catalog.dataset.provider_id` updated from `fbi` to `epa` for `epa.cases`, `epa.sdwa`, and `epa.tri`. **Next:** backfill 1987–2024.
 - **`doj.fara` (#358, `CLO-296`):** loaded live in 20s (**225,158 rows**: 7,117 registrants, 17,822 foreign principals, 44,836 short forms, 155,383 documents; 15 shifted rows preserved verbatim in `raw_record`). `doj-fara-complete` passed.
