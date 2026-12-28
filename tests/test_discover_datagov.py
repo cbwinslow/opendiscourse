@@ -104,3 +104,81 @@ def test_url_identifier_not_double_prefixed() -> None:
     }
     ds = mod.normalize_record(raw, query="budget")
     assert ds.source_url == "https://data.ny.gov/api/views/e3kc-m93t"
+
+
+def test_load_dotenv_keys_and_resolve_fallback(tmp_path: Path) -> None:
+    mod = _load_module()
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "# comment\n"
+        "export GOVINFO_API_KEY='secret-gov'\n"
+        'CONGRESS_API_KEY="secret-cong"\n'
+        "UNRELATED_SECRET=ignored\n",
+        encoding="utf-8",
+    )
+    loaded = mod.load_dotenv_keys(env_file)
+    assert loaded == {"GOVINFO_API_KEY": "secret-gov", "CONGRESS_API_KEY": "secret-cong"}
+    assert mod.resolve_api_key({}, env_path=env_file) == ("secret-gov", "GOVINFO_API_KEY (.env)")
+    assert mod.resolve_api_key({"DATA_GOV_API_KEY": "env-dg"}, env_path=env_file) == (
+        "env-dg",
+        "DATA_GOV_API_KEY",
+    )
+
+
+def test_retry_after_seconds_integer_and_invalid() -> None:
+    mod = _load_module()
+    assert mod.retry_after_seconds("7") == 7.0
+    assert mod.retry_after_seconds("999") == 60.0
+    assert mod.retry_after_seconds("not-a-date") is None
+    assert mod.retry_after_seconds(None) is None
+
+
+def test_fetch_page_retries_429_respecting_retry_after() -> None:
+    import io
+    import json
+    import urllib.error
+    from email.message import Message
+
+    mod = _load_module()
+    slept: list[float] = []
+    calls = {"n": 0}
+
+    headers = Message()
+    headers["Retry-After"] = "5"
+
+    class FakeResp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps({"results": [{"id": "1", "title": "OK"}]}).encode("utf-8")
+
+    def fake_urlopen(req, timeout=30):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise urllib.error.HTTPError(
+                req.full_url,
+                429,
+                "Too Many Requests",
+                headers,
+                io.BytesIO(b"OVER_RATE_LIMIT"),
+            )
+        return FakeResp()
+
+    with patch.object(mod.urllib.request, "urlopen", side_effect=fake_urlopen):
+        payload = mod.fetch_page("budget", api_key="DEMO_KEY", sleep=slept.append)
+
+    assert calls["n"] == 2
+    assert slept == [5.0]
+    assert payload["results"][0]["title"] == "OK"
+
+
+def test_search_datasets_paces_between_requests() -> None:
+    mod = _load_module()
+    slept: list[float] = []
+    with patch.object(mod, "fetch_page", return_value={"results": [], "after": None}):
+        mod.search_datasets(["q1", "q2", "q3"], api_key="DEMO_KEY", delay_seconds=1.5, sleep=slept.append)
+    assert slept == [1.5, 1.5]
