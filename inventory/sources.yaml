@@ -992,3 +992,21 @@ providers:
           FARA_All_Registrants, FARA_All_ForeignPrincipals, FARA_All_ShortForms,
           and FARA_All_RegistrantDocs). Occasional DOJ unescaped-quote shifts are
           preserved verbatim in raw_record JSONB. Loaded by `research-db load-doj-fara`.
+  - id: cbo
+    name: Congressional Budget Office (Open Data Repository)
+    auth: none
+    datasets:
+      - id: cbo.open_data
+        title: CBO Open Data macro, budget, revenue, tax, trust fund, and budget-account spending projections
+        access: Public official GitHub repo (https://github.com/US-CBO/cbo-data, DCAT catalog.json), zero authentication
+        client: httpx (CSV download + csv.DictReader + PostgreSQL COPY)
+        grain: dataset x vintage x period x variable (12 long datasets) and vintage x fiscal_year x tin (spending_detail)
+        identifiers: [tin, function_code, subfunction_code, agency, bureau]
+        cadence: quarterly
+        priority: 1
+        notes: >-
+          All 13 datasets (83 CSV distributions) published by CBO in tidy CSV
+          format, including spending_detail (~2,000 federal budget accounts per
+          fiscal year keyed by Treasury Identification Number `tin`). Bypasses
+          the HTTP 403 block on CBO's legacy XML index. Every row keeps its full
+          original dict in raw_record JSONB. Loaded by `research-db load-cbo-open-data`.

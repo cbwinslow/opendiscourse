@@ -1,0 +1,14 @@
+dataset: cbo.open_data
+audited_on: "2026-12-28"
+origin: "https://github.com/US-CBO/cbo-data"
+capture:
+  whole_record: "raw_record"
+fields:
+  - name: spending_detail_all_columns
+    status: typed
+    where: "fact.cbo_spending_account_projection"
+    notes: "Typed columns for vintage, period_text, fiscal_year, tin, title, disc_or_mand, category, agency, bureau, function_code, subfunction_code, off_budget, budget_authority_millions, outlays_millions; full dict also stored in raw_record JSONB."
+  - name: canonical_12_datasets_all_columns
+    status: typed
+    where: "fact.cbo_open_data_observation"
+    notes: "All 12 tidy long-format CBO datasets (historical_economic, economic_projections, long_term_economic, potential_gdp, demographic, historical_budget, ten_year_budget, long_term_budget, trust_fund, revenue_detail, automatic_stabilizers, tax_parameters) stored with dataset_identifier, vintage, file_type, period_text, period_year, variable, value_num, value_text, and raw_record JSONB."
