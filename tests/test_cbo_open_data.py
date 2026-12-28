@@ -57,3 +57,8 @@ def test_parse_float_handles_commas_and_missing_markers() -> None:
     assert parse_float("N/A") is None
     assert parse_float(".") is None
     assert parse_float(None) is None
+
+
+def test_parse_period_year_handles_demographic_year_column() -> None:
+    assert parse_period_year("2023") == 2023
+    assert parse_period_year("2056") == 2056

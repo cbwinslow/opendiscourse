@@ -3383,6 +3383,112 @@ fact_doj_fara_document = Table(
     schema="fact",
 )
 
+fact_cbo_open_data_snapshot = Table(
+    "cbo_open_data_snapshot",
+    SQLModel.metadata,
+    Column("snapshot_id", PostgreSQLUUID(as_uuid=True), primary_key=True),
+    Column("source_run_id", PostgreSQLUUID(as_uuid=True), ForeignKey("ingest.run.run_id"), nullable=False),
+    Column("catalog_generated_at", Text),
+    Column("dataset_count", Integer, nullable=False, server_default=text("0")),
+    Column("file_count", Integer, nullable=False, server_default=text("0")),
+    Column("series_row_count", BigInteger, nullable=False, server_default=text("0")),
+    Column("spending_account_row_count", BigInteger, nullable=False, server_default=text("0")),
+    Column("total_row_count", BigInteger, nullable=False, server_default=text("0")),
+    Column("loaded_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
+    schema="fact",
+)
+
+fact_cbo_open_data_file = Table(
+    "cbo_open_data_file",
+    SQLModel.metadata,
+    Column("file_id", PostgreSQLUUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")),
+    Column(
+        "snapshot_id",
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("fact.cbo_open_data_snapshot.snapshot_id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("dataset_identifier", Text, nullable=False),
+    Column("publication_id", Text),
+    Column("vintage", Text, nullable=False),
+    Column("file_type", Text),
+    Column("file_name", Text, nullable=False),
+    Column("download_url", Text, nullable=False),
+    Column("source_artifact_id", PostgreSQLUUID(as_uuid=True), ForeignKey("ingest.artifact.artifact_id")),
+    Column("row_count", Integer, nullable=False, server_default=text("0")),
+    Column("loaded_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
+    Index("cbo_open_data_file_snap_ds_idx", "snapshot_id", "dataset_identifier", "vintage"),
+    schema="fact",
+)
+
+fact_cbo_open_data_observation = Table(
+    "cbo_open_data_observation",
+    SQLModel.metadata,
+    Column(
+        "snapshot_id",
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("fact.cbo_open_data_snapshot.snapshot_id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column(
+        "file_id",
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("fact.cbo_open_data_file.file_id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column("row_number", Integer, primary_key=True),
+    Column("dataset_identifier", Text, nullable=False),
+    Column("vintage", Text, nullable=False),
+    Column("file_type", Text),
+    Column("period_text", Text, nullable=False),
+    Column("period_year", SmallInteger),
+    Column("variable", Text, nullable=False),
+    Column("value_num", Float),
+    Column("value_text", Text),
+    Column("raw_record", JSONB, nullable=False),
+    Index("cbo_obs_ds_vintage_year_idx", "dataset_identifier", "vintage", "period_year"),
+    Index("cbo_obs_variable_year_idx", "variable", "period_year"),
+    schema="fact",
+)
+
+fact_cbo_spending_account_projection = Table(
+    "cbo_spending_account_projection",
+    SQLModel.metadata,
+    Column(
+        "snapshot_id",
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("fact.cbo_open_data_snapshot.snapshot_id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column(
+        "file_id",
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("fact.cbo_open_data_file.file_id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column("row_number", Integer, primary_key=True),
+    Column("vintage", Text, nullable=False),
+    Column("period_text", Text, nullable=False),
+    Column("fiscal_year", SmallInteger),
+    Column("tin", Text),
+    Column("title", Text),
+    Column("disc_or_mand", Text),
+    Column("category", Text),
+    Column("agency", Text),
+    Column("bureau", Text),
+    Column("function_code", Text),
+    Column("subfunction_code", Text),
+    Column("off_budget", Text),
+    Column("budget_authority_millions", Float),
+    Column("outlays_millions", Float),
+    Column("raw_record", JSONB, nullable=False),
+    Index("cbo_spend_tin_fy_idx", "tin", "fiscal_year", postgresql_where=text("tin IS NOT NULL")),
+    Index("cbo_spend_agency_fy_idx", "agency", "fiscal_year", postgresql_where=text("agency IS NOT NULL")),
+    Index("cbo_spend_func_fy_idx", "function_code", "fiscal_year", postgresql_where=text("function_code IS NOT NULL")),
+    Index("cbo_spend_vintage_fy_idx", "vintage", "fiscal_year"),
+    schema="fact",
+)
+
 
 def federal_award_tables() -> tuple[Table, Table, Table, Table]:
     """Return the federal award fact table, its agency names, its recipients by year and its code names."""
