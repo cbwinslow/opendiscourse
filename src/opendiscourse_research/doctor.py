@@ -79,8 +79,48 @@ def check_disk(path: Path | None = None) -> DoctorCheck:
     )
 
 
+def _repo_alembic_heads() -> tuple[str, ...] | None:
+    """Return Alembic head revision IDs from ``migrations/`` when present."""
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    repo_root = Path(__file__).resolve().parents[2]
+    ini_path = repo_root / "alembic.ini"
+    if not ini_path.exists():
+        return None
+    cfg = Config(str(ini_path))
+    cfg.set_main_option("script_location", str(repo_root / "migrations"))
+    return tuple(sorted(ScriptDirectory.from_config(cfg).get_heads()))
+
+
+def check_alembic_revision(
+    current_revs: tuple[str, ...] | None,
+    head_revs: tuple[str, ...] | None = None,
+) -> DoctorCheck:
+    """Compare live database Alembic revision(s) against repository head(s)."""
+    if head_revs is None:
+        head_revs = _repo_alembic_heads()
+    if not head_revs:
+        return DoctorCheck("migrations", "skip", "No alembic.ini found in checkout.")
+    if not current_revs:
+        return DoctorCheck(
+            "migrations",
+            "warn",
+            f"Database has no alembic_version rows (repo head: {', '.join(head_revs)})",
+            hint="Run: uv run alembic upgrade head",
+        )
+    if set(current_revs) == set(head_revs):
+        return DoctorCheck("migrations", "ok", f"at head ({', '.join(head_revs)})")
+    return DoctorCheck(
+        "migrations",
+        "warn",
+        f"db at {', '.join(current_revs)}, repo head is {', '.join(head_revs)}",
+        hint="Run: uv run alembic upgrade head",
+    )
+
+
 def check_database() -> list[DoctorCheck]:
-    """Check PostgreSQL connectivity and PostGIS availability."""
+    """Check PostgreSQL connectivity, PostGIS availability, and Alembic revision."""
     import psycopg
 
     from .db import connect
@@ -104,7 +144,18 @@ def check_database() -> list[DoctorCheck]:
                     f"PostGIS query failed: {type(exc).__name__}",
                     hint="Enable the PostGIS extension in the opendiscourse database.",
                 )
-            return [pg_check, gis_check]
+            try:
+                arows = conn.execute(
+                    "SELECT version_num FROM alembic_version ORDER BY version_num"
+                ).fetchall()
+                current_revs = tuple(
+                    str(r["version_num"] if isinstance(r, dict) else r[0])
+                    for r in arows
+                )
+            except psycopg.Error:
+                current_revs = ()
+            mig_check = check_alembic_revision(current_revs)
+            return [pg_check, gis_check, mig_check]
     except (OSError, psycopg.Error) as exc:
         return [
             DoctorCheck(
@@ -114,6 +165,7 @@ def check_database() -> list[DoctorCheck]:
                 hint="Start PostgreSQL or check OPENDISCOURSE_DATABASE_URL / port 5434.",
             ),
             DoctorCheck("postgis", "skip", "Skipped because PostgreSQL is unreachable."),
+            DoctorCheck("migrations", "skip", "Skipped because PostgreSQL is unreachable."),
         ]
 
 

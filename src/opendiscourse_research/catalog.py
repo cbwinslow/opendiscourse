@@ -112,6 +112,7 @@ def sync_inventory() -> None:
                     dataset_statement.on_conflict_do_update(
                         index_elements=(dataset_table.c.dataset_id,),
                         set_={
+                            "provider_id": dataset_statement.excluded.provider_id,
                             "title": dataset_statement.excluded.title,
                             "access_method": dataset_statement.excluded.access_method,
                             "grain_description": dataset_statement.excluded.grain_description,
