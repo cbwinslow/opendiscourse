@@ -149,6 +149,10 @@ def load_epa_tri_year(
     """Download/retain and load one annual EPA TRI Basic Plus ZIP."""
     report = progress or (lambda _msg: None)
     dest = path or _default_zip_path(year)
+    if not dest.exists():
+        retained = sorted(dest.parent.glob(f"us_{year}.*.zip"))
+        if retained:
+            dest = retained[-1]
     owns_client = client is None
     api = client or EpaTriClient()
     try:
@@ -198,7 +202,7 @@ def load_epa_tri_year(
                 reporting_year=year,
                 epa_version_date=None,
                 source_url=url,
-                source_artifact_id=artifact.artifact_id,
+                source_artifact_id=artifact["artifact_id"],
                 source_run_id=run_id,
             )
             file_count = 0
@@ -311,7 +315,7 @@ def load_epa_tri_year(
         "reporting_year": year,
         "snapshot_id": str(snapshot_id),
         "run_id": str(run_id),
-        "artifact_id": str(artifact.artifact_id),
+        "artifact_id": str(artifact["artifact_id"]),
         "file_count": file_count,
         "total_rows": total_rows,
         "bytes": byte_size,
