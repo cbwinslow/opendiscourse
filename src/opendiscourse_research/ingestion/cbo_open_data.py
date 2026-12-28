@@ -25,6 +25,7 @@ from ..config import settings
 from ..db import connect
 from ..providers.cbo_open_data import CATALOG_URL, RAW_BASE_URL, CboOpenDataClient
 from ..repositories.legislation import register_artifact
+from ..spans import traced
 
 SOURCE_ID = "cbo.open_data"
 YEAR_RE = re.compile(r"(19|20)\d{2}")
@@ -101,6 +102,7 @@ def parse_float(raw: str | None) -> float | None:
         return None
 
 
+@traced("copy", "cbo.observation_csv")
 def _copy_observation_csv(
     cur: psycopg.Cursor,
     *,
@@ -124,7 +126,9 @@ def _copy_observation_csv(
     ):
         reader = csv.DictReader(fh)
         for idx, row in enumerate(reader, start=1):
-            period_text = (row.get("date") or row.get("period") or "").strip()
+            period_text = (
+                row.get("date") or row.get("period") or row.get("year") or ""
+            ).strip()
             variable = (row.get("variable") or row.get("series") or "").strip()
             val_text = row.get("value")
             copy.write_row(
@@ -147,6 +151,7 @@ def _copy_observation_csv(
     return count
 
 
+@traced("copy", "cbo.spending_detail_csv")
 def _copy_spending_detail_csv(
     cur: psycopg.Cursor,
     *,

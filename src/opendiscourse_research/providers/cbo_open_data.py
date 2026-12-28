@@ -7,6 +7,8 @@ from typing import Any
 
 import httpx
 
+from ..telemetry import instrument
+
 RAW_BASE_URL = "https://raw.githubusercontent.com/US-CBO/cbo-data/main"
 CATALOG_URL = f"{RAW_BASE_URL}/catalog.json"
 
@@ -15,7 +17,7 @@ class CboOpenDataClient:
     """Thin HTTP client for fetching CBO Open Data catalog and CSV distributions."""
 
     def __init__(self, *, timeout: float = 120.0) -> None:
-        self._client = httpx.Client(timeout=timeout, follow_redirects=True)
+        self._client = instrument(httpx.Client(timeout=timeout, follow_redirects=True))
 
     def fetch_catalog(self) -> dict[str, Any]:
         """Download and parse ``catalog.json`` from ``US-CBO/cbo-data``."""
