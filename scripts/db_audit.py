@@ -245,17 +245,17 @@ def run_audit(dsn: str, timeout_ms: int = DEFAULT_TIMEOUT_MS) -> AuditReport:
 
             cur.execute(
                 """
-                SELECT t.table_schema, t.table_name
-                FROM information_schema.tables t
-                LEFT JOIN information_schema.table_constraints tc
-                  ON tc.table_schema = t.table_schema
-                 AND tc.table_name = t.table_name
-                 AND tc.constraint_type = 'PRIMARY KEY'
-                WHERE t.table_schema = ANY(%s)
-                  AND t.table_type = 'BASE TABLE'
-                  AND t.table_name NOT LIKE '_hyper_%%'
-                  AND tc.constraint_name IS NULL
-                ORDER BY t.table_schema, t.table_name
+                SELECT n.nspname, c.relname
+                FROM pg_class c
+                JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = ANY(%s)
+                  AND c.relkind IN ('r', 'p')
+                  AND c.relname NOT LIKE '_hyper_%%'
+                  AND NOT EXISTS (
+                    SELECT 1 FROM pg_constraint con
+                    WHERE con.conrelid = c.oid AND con.contype = 'p'
+                  )
+                ORDER BY n.nspname, c.relname
                 """,
                 (list(WAREHOUSE_SCHEMAS),),
             )
@@ -266,14 +266,14 @@ def run_audit(dsn: str, timeout_ms: int = DEFAULT_TIMEOUT_MS) -> AuditReport:
             cur.execute(
                 """
                 SELECT count(*)
-                FROM information_schema.tables t
-                LEFT JOIN information_schema.table_constraints tc
-                  ON tc.table_schema = t.table_schema
-                 AND tc.table_name = t.table_name
-                 AND tc.constraint_type = 'PRIMARY KEY'
-                WHERE t.table_schema = 'treasury'
-                  AND t.table_type = 'BASE TABLE'
-                  AND tc.constraint_name IS NULL
+                FROM pg_class c
+                JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = 'treasury'
+                  AND c.relkind IN ('r', 'p')
+                  AND NOT EXISTS (
+                    SELECT 1 FROM pg_constraint con
+                    WHERE con.conrelid = c.oid AND con.contype = 'p'
+                  )
                 """
             )
             report.missing_pks_treasury_count = int(cur.fetchone()[0])
@@ -406,11 +406,11 @@ def run_audit(dsn: str, timeout_ms: int = DEFAULT_TIMEOUT_MS) -> AuditReport:
 
             if any(ext["name"] == "pg_stat_statements" for ext in report.installed_extensions):
                 cur.execute(
-                    """
+                    r"""
                     SELECT calls,
                            round(total_exec_time::numeric, 1)::float8 AS total_ms,
                            round(mean_exec_time::numeric, 1)::float8 AS mean_ms,
-                           left(regexp_replace(query, E'\\s+', ' ', 'g'), 120) AS query
+                           left(regexp_replace(query, E'\s+', ' ', 'g'), 120) AS query
                     FROM pg_stat_statements
                     WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
                     ORDER BY total_exec_time DESC
