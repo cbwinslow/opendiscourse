@@ -107,6 +107,48 @@ def test_a_changed_or_missing_file_is_found(tmp_path: Path) -> None:
     assert dc._sampled_files(Conn()) == ["changed: file changed since it was downloaded", "gone: file is missing"]
 
 
+def test_sampled_files_verifies_deduplicated_archive_members(tmp_path: Path) -> None:
+    import zipfile
+
+    archive = tmp_path / "5YRData.zip"
+    with zipfile.ZipFile(archive, "w") as zf:
+        zf.writestr("good.dat", b"archived-same")
+        zf.writestr("bad.dat", b"archived-changed")
+    checksum = hashlib.sha256(b"archived-same").hexdigest()
+
+    class Conn:
+        def execute(self, *args: object) -> Conn:
+            return self
+
+        def fetchall(self) -> list[dict[str, object]]:
+            return [
+                {
+                    "artifact_key": "ok-member",
+                    "local_path": str(tmp_path / "removed-ok.dat"),
+                    "checksum_sha256": checksum,
+                    "metadata": {"copy_removed": {"same_bytes_in": str(archive), "member": "good.dat"}},
+                },
+                {
+                    "artifact_key": "bad-member",
+                    "local_path": str(tmp_path / "removed-bad.dat"),
+                    "checksum_sha256": checksum,
+                    "metadata": {"copy_removed": {"same_bytes_in": str(archive), "member": "bad.dat"}},
+                },
+                {
+                    "artifact_key": "missing-member",
+                    "local_path": str(tmp_path / "removed-missing.dat"),
+                    "checksum_sha256": checksum,
+                    "metadata": {"copy_removed": {"same_bytes_in": str(archive), "member": "nope.dat"}},
+                },
+            ]
+
+    problems = dc._sampled_files(Conn())
+    assert problems == [
+        "bad-member: file changed since it was downloaded",
+        "missing-member: file is missing (and member nope.dat unreadable in 5YRData.zip)",
+    ]
+
+
 @pytest.mark.db
 def test_a_report_view_nobody_built_is_named(database: None) -> None:
     """Four views were described in the guides for days before anyone saw that the database lacked them."""

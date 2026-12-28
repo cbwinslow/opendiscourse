@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import time
+import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -58,18 +59,34 @@ def load_checks(path: Path = MANIFEST) -> list[Check]:
 
 
 def _sampled_files(conn: psycopg.Connection, sample: int = 200) -> list[str]:
-    """Re-read a random sample of kept files and compare them with the checksum recorded at download."""
+    """Re-read a random sample of kept files (or their verified archive member) and compare checksums."""
     rows = conn.execute(
-        "SELECT artifact_key, local_path, checksum_sha256 FROM ingest.artifact TABLESAMPLE BERNOULLI (1) "
+        "SELECT artifact_key, local_path, checksum_sha256, metadata FROM ingest.artifact TABLESAMPLE BERNOULLI (1) "
         "WHERE checksum_sha256 IS NOT NULL AND bytes_downloaded < 50000000 AND status IN ('downloaded', 'loaded', 'validated') LIMIT %s",
         (sample,),
     ).fetchall()
     problems = []
     for row in rows:
         path = Path(row["local_path"])
-        if not path.is_file():
+        copy_removed = (row.get("metadata") or {}).get("copy_removed")
+        if path.is_file():
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        elif isinstance(copy_removed, dict) and copy_removed.get("same_bytes_in") and copy_removed.get("member"):
+            archive = Path(copy_removed["same_bytes_in"])
+            member = str(copy_removed["member"])
+            if not archive.is_file():
+                problems.append(f"{row['artifact_key']}: file is missing (and archive {archive.name} is missing)")
+                continue
+            try:
+                with zipfile.ZipFile(archive) as zf, zf.open(member) as fh:
+                    digest = hashlib.sha256(fh.read()).hexdigest()
+            except (KeyError, zipfile.BadZipFile, OSError):
+                problems.append(f"{row['artifact_key']}: file is missing (and member {member} unreadable in {archive.name})")
+                continue
+        else:
             problems.append(f"{row['artifact_key']}: file is missing")
-        elif hashlib.sha256(path.read_bytes()).hexdigest() != row["checksum_sha256"]:
+            continue
+        if digest != row["checksum_sha256"]:
             problems.append(f"{row['artifact_key']}: file changed since it was downloaded")
     return problems
 
