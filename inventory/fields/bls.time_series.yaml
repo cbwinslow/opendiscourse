@@ -1,0 +1,37 @@
+dataset: bls.time_series
+audited_on: '2026-12-26'
+origin: https://download.bls.gov/pub/time.series/
+capture:
+  whole_record: bls/time_series/SURVEY/FILE.gz under DATA_ROOT
+  notes: Every file of a survey's folder is kept packed, with the checksum of the published text. fact.bls_file names the files of each survey and what they were used for.
+fields:
+- name: series_id
+  status: typed
+  where: fact.bls_series.series_id; the values point to it with series_no
+- name: series_title (series_name in ei)
+  status: typed
+  where: fact.bls_series.title; empty where BLS prints none, then the codes describe the series
+- name: every code column of a series file (about 180 names in 66 surveys)
+  status: typed
+  where: fact.bls_series.codes, in the order of fact.bls_code_column; the meanings are in fact.bls_code
+- name: begin_year, begin_period, end_year, end_period
+  status: typed
+  where: fact.bls_series
+- name: year, period, value
+  status: typed
+  where: fact.bls_value; "-" and an empty entry become NULL
+- name: footnote_codes
+  status: typed
+  where: notes, in fact.bls_series, bls_value and bls_aspect; the texts are in fact.bls_code under the name footnote
+- name: cont_break, status, footnote_exists (bg and bp only)
+  status: typed
+  where: fact.bls_value.notes, each under its own name
+- name: aspect_type and value of the aspect files
+  status: typed
+  where: fact.bls_aspect; an entry that is no number is in value_text
+- name: columns of the code files
+  status: typed
+  where: fact.bls_code (code, title); the others, such as display_level and naics_code, are in details under their published names
+- name: guides and contacts (xx.txt, xx.contacts and similar)
+  status: whole_record_only
+  reason: Text for people, kept as files.
