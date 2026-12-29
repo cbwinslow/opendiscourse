@@ -1,5 +1,8 @@
 # Project state and handoff
 
+**Any BLS series can be searched and charted (2026-12-26, migration `d5b9e7c1a264`; branch `feat/bls-explorer`, follows the BLS tables).** `research-db series`, the web explorer and the AI tools search the titles of all surveys up to 70,000 series and
+read any series by ID. Where a survey prints no titles (job openings), the meaning of its codes stands in. Before `load-bls` has run they show the nine series of `bootstrap bls-core` as before.
+
 **One line of schema changes again, matching the live database (2026-12-29, migrations `d4a9e1b7c302` and `e5b2f8c9a413`, `CLO-311`).** #335 and #377 each added a migration after `b5d0f3a2c948`, so `main` had two heads and its checks
 failed; #384 put them in one line. Meanwhile live had been upgraded from uncommitted files and recorded `d4a9e1b7c302`, so `alembic upgrade head` from `main` stopped with "Can't locate revision". Both files are now in the repository with
 their IDs unchanged: `d4a9e1b7c302` changes nothing, `e5b2f8c9a413` adds `acs_area_level_area_no_idx` for the check `area-tables-add-up` and repairs an interrupted build. Do not upgrade the live database from files that are not on `main`.
