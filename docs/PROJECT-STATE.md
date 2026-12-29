@@ -18,6 +18,10 @@ Two public laws of the 94th are still without a bill. The Federal Register is lo
 **Rules by agency and year (2026-12-29, `CLO-318`; no schema change).** `mart.mart_agency_rulemaking_year` counts what each agency published in the Federal Register since 1994. Of 197,836 rules and proposed rules, 1,730 name a public law in title, abstract, action or dates, so rules
 will be linked to laws through the authority lines of the CFR once it is loaded.
 
+**Older amendments keep their notes, and one without a bill (2026-12-29, `CLO-311`, migration `b6e1d9a3c852`).** Congress.gov prints a link to the printed text on S.Amdt. 1 and 2420 of the 105th Congress; such notes
+now stand in `core.bill_amendment.metadata`. It lists S.Amdt. 4204 of the 107th with a date and no bill; that record is stored and marked `names_no_bill` instead of refused. After the merge: rerun the
+107th, and fill the two notes from the kept files.
+
 **The report card is on the explorer's member page (2026-12-29, `CLO-318`).** A Report Card tab for every Congress served, also `GET /api/report-card/{bioguide}` and the assistant tool `get_member_report_card`; labels and caveats come from `member_report.py`, so the page and
 the printed report agree. The member page now lists the newest 50 sponsored bills (it took 50 at random), finds recent votes in the last Congresses only, and names a section that ran out of time instead of failing. Still slow for long careers while loads run: sponsored bills need an index on `core.bill_sponsorship (person_id) WHERE role = 'sponsor'`.
 
