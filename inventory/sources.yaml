@@ -390,7 +390,7 @@ providers:
           is preserved verbatim in JSONB payload so nothing is lost across historical schema
           changes. Loaded by `research-db load-epa-tri`.
   - id: fbi
-    name: FBI Crime Data Explorer
+    name: Federal Bureau of Investigation (Crime Data Explorer)
     auth: api_key_or_bulk
     datasets:
       - id: fbi.crime_agency
@@ -402,6 +402,19 @@ providers:
         cadence: annual_with_incremental_updates
         priority: 2
         notes: Store reporting coverage; ORI-to-county is a non-authoritative crosswalk.
+      - id: fbi.crime
+        title: FBI CDE law-enforcement agencies and monthly state crime rates, clearances, and counts (UCR/NIBRS)
+        access: Official API (https://api.usa.gov/crime/fbi/cde/), uses FBI_API_KEY or fallback CONGRESS_API_KEY (api.data.gov)
+        client: httpx (JSON download + PostgreSQL COPY)
+        grain: agency (ori) and state x offense x month (1985-2025)
+        identifiers: [ori, state_abbr, offense]
+        cadence: monthly
+        priority: 1
+        notes: >-
+          Covers all 50 states + DC across 10 offense categories (violent-crime,
+          property-crime, HOM, RPE, ROB, ASS, BUR, LAR, MVT, ARS) plus every
+          law-enforcement agency with lat/lon and NIBRS status. Raw JSON responses
+          retained with SHA-256 checksums. Loaded by `research-db load-fbi-crime`.
   - id: congress
     name: Congress.gov and GovInfo
     auth: api_data_gov_key
@@ -958,23 +971,6 @@ providers:
           cover identity, location, demographics, inspections, enforcement, and penalties;
           every non-empty source column is preserved in raw_record JSONB. Loaded by
           `research-db load-epa-echo`.
-  - id: fbi
-    name: Federal Bureau of Investigation (Crime Data Explorer)
-    auth: api_key
-    datasets:
-      - id: fbi.crime
-        title: FBI CDE law-enforcement agencies and monthly state crime rates, clearances, and counts (UCR/NIBRS)
-        access: Official API (https://api.usa.gov/crime/fbi/cde/), uses FBI_API_KEY or fallback CONGRESS_API_KEY (api.data.gov)
-        client: httpx (JSON download + PostgreSQL COPY)
-        grain: agency (ori) and state x offense x month (1985-2025)
-        identifiers: [ori, state_abbr, offense]
-        cadence: monthly
-        priority: 1
-        notes: >-
-          Covers all 50 states + DC across 10 offense categories (violent-crime,
-          property-crime, HOM, RPE, ROB, ASS, BUR, LAR, MVT, ARS) plus every
-          law-enforcement agency with lat/lon and NIBRS status. Raw JSON responses
-          retained with SHA-256 checksums. Loaded by `research-db load-fbi-crime`.
   - id: doj
     name: U.S. Department of Justice (Foreign Agents Registration Act)
     auth: none

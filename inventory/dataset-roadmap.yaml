@@ -114,10 +114,10 @@ datasets:
     direct: false
     rule: weighted_crosswalk
     gate: slice_proven
-    status: planned
-    verified: false
+    status: loaded
+    verified: true
     connector: extend tiger_bulk
-    notes: Only geography PUMS can be tied to; not part of the 119th/2024 first slice.
+    notes: 2020 vintage loaded live (2,487 boundaries in core.geography_boundary).
   - id: census.tiger.tract
     existing: census.tiger
     priority: P0
@@ -125,13 +125,10 @@ datasets:
     native: [tract]
     rule: atomic_aggregate
     gate: slice_proven
-    status: planned
-    verified: false
+    status: loaded
+    verified: true
     connector: extend tiger_bulk
-    notes: >-
-      Tract and block group are deferred by the district spec's first phase
-      (85k and 242k geographies) until measured sizes are reviewed. Block
-      needed first for crosswalk weights (BEF, LODES).
+    notes: 2020 vintage loaded live (85,528 boundaries in core.geography_boundary).
   - id: census.tiger.block_group
     existing: census.tiger
     priority: P0
@@ -139,9 +136,10 @@ datasets:
     native: [block_group]
     rule: atomic_aggregate
     gate: slice_proven
-    status: planned
-    verified: false
+    status: loaded
+    verified: true
     connector: extend tiger_bulk
+    notes: 2020 vintage loaded live (242,747 boundaries in core.geography_boundary).
   - id: census.tiger.block
     existing: census.tiger
     priority: P0
@@ -666,13 +664,15 @@ datasets:
     status: planned
     verified: false
   - id: epa.tri
+    existing: epa.tri
     priority: P1
     stage: 17
     native: [facility_point]
     rule: spatial_interpolation
     gate: slice_proven
-    status: planned
-    verified: false
+    status: partial
+    verified: true
+    notes: 2025 Basic Plus loaded live (523,578 rows, 21,396 facilities linked in fact.epa_tri_facility_geography); 1987-2024 backfill queued (CLO-295).
   - id: epa.aqs
     priority: P2
     stage: 17

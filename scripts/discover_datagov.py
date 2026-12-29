@@ -24,14 +24,22 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any
 
 API_BASE_URL = "https://api.gsa.gov/technology/datagov/v4/search"
+DEFAULT_DELAY_SECONDS = 1.2
+DEFAULT_MAX_RETRIES = 3
+MAX_RETRY_AFTER_SECONDS = 60.0
+RETRYABLE_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
 
 KEY_ENV_ORDER = (
     "DATA_GOV_API_KEY",
@@ -119,14 +127,64 @@ class DiscoveredDataset:
     description_snippet: str
 
 
-def resolve_api_key(env: dict[str, str] | None = None) -> tuple[str, str]:
+def load_dotenv_keys(env_path: Path | None = None) -> dict[str, str]:
+    """Read only ``KEY_ENV_ORDER`` entries from a local ``.env`` file (never prints values)."""
+    target = env_path if env_path is not None else Path.cwd() / ".env"
+    loaded: dict[str, str] = {}
+    if not target.is_file():
+        return loaded
+    allowed = set(KEY_ENV_ORDER)
+    for raw_line in target.read_text(encoding="utf-8", errors="ignore").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        if line.startswith("export "):
+            line = line[len("export ") :].strip()
+        key, _, value = line.partition("=")
+        key = key.strip()
+        if key not in allowed:
+            continue
+        value = value.strip().strip('"').strip("'")
+        if value:
+            loaded[key] = value
+    return loaded
+
+
+def resolve_api_key(
+    env: dict[str, str] | None = None,
+    *,
+    env_path: Path | None = None,
+) -> tuple[str, str]:
     """Return ``(api_key, source_name)`` without exposing the key value."""
     source_env = os.environ if env is None else env
     for name in KEY_ENV_ORDER:
         value = source_env.get(name, "").strip()
         if value:
             return value, name
+    if env is None or env_path is not None:
+        dotenv_values = load_dotenv_keys(env_path)
+        for name in KEY_ENV_ORDER:
+            value = dotenv_values.get(name, "").strip()
+            if value:
+                return value, f"{name} (.env)"
     return "DEMO_KEY", "DEMO_KEY"
+
+
+def retry_after_seconds(value: str | None, *, now: datetime | None = None) -> float | None:
+    """Parse ``Retry-After`` header (integer seconds or HTTP-date), capped."""
+    if not value:
+        return None
+    cleaned = value.strip()
+    if cleaned.isdigit():
+        return min(float(int(cleaned)), MAX_RETRY_AFTER_SECONDS)
+    try:
+        when = parsedate_to_datetime(cleaned)
+    except (TypeError, ValueError):
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=UTC)
+    wait = (when - (now or datetime.now(UTC))).total_seconds()
+    return min(max(wait, 0.0), MAX_RETRY_AFTER_SECONDS)
 
 
 def build_search_url(query: str, *, per_page: int = 10, after: str | None = None) -> str:
@@ -210,16 +268,29 @@ def fetch_page(
     per_page: int = 10,
     after: str | None = None,
     timeout: int = 30,
+    max_retries: int = DEFAULT_MAX_RETRIES,
+    base_backoff: float = 2.0,
+    sleep: Callable[[float], None] = time.sleep,
 ) -> dict[str, Any]:
-    """Fetch one page from Data.gov Catalog API v4."""
+    """Fetch one page from Data.gov Catalog API v4 with 429/5xx retry backoff."""
     url = build_search_url(query, per_page=per_page, after=after)
     req = urllib.request.Request(url, headers={"X-Api-Key": api_key, "Accept": "application/json"})
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        body = exc.read().decode("utf-8", errors="replace")[:300]
-        raise RuntimeError(f"Data.gov v4 HTTP {exc.code} for query {query!r}: {body}") from exc
+    last_exc: Exception | None = None
+    for attempt in range(max_retries + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            body = exc.read().decode("utf-8", errors="replace")[:300]
+            if exc.code in RETRYABLE_STATUS_CODES and attempt < max_retries:
+                asked = retry_after_seconds(exc.headers.get("Retry-After") if exc.headers else None)
+                wait = asked if asked is not None else min(base_backoff * (2**attempt), MAX_RETRY_AFTER_SECONDS)
+                sleep(wait)
+                last_exc = RuntimeError(f"Data.gov v4 HTTP {exc.code} for query {query!r}: {body}")
+                continue
+            raise RuntimeError(f"Data.gov v4 HTTP {exc.code} for query {query!r}: {body}") from exc
+    assert last_exc is not None
+    raise last_exc
 
 
 def search_datasets(
@@ -229,14 +300,29 @@ def search_datasets(
     per_page: int = 10,
     pages: int = 1,
     timeout: int = 30,
+    delay_seconds: float = DEFAULT_DELAY_SECONDS,
+    max_retries: int = DEFAULT_MAX_RETRIES,
+    sleep: Callable[[float], None] = time.sleep,
 ) -> list[DiscoveredDataset]:
-    """Run one or more queries against Data.gov v4 and deduplicate by title+publisher."""
+    """Run one or more queries against Data.gov v4 with pacing and deduplicate."""
     seen: set[tuple[str, str]] = set()
     results: list[DiscoveredDataset] = []
+    request_count = 0
     for query in queries:
         after: str | None = None
         for _ in range(pages):
-            payload = fetch_page(query, api_key=api_key, per_page=per_page, after=after, timeout=timeout)
+            if request_count > 0 and delay_seconds > 0:
+                sleep(delay_seconds)
+            payload = fetch_page(
+                query,
+                api_key=api_key,
+                per_page=per_page,
+                after=after,
+                timeout=timeout,
+                max_retries=max_retries,
+                sleep=sleep,
+            )
+            request_count += 1
             items = payload.get("results") or []
             for raw in items:
                 if not isinstance(raw, dict):
@@ -291,6 +377,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--per-page", type=int, default=10, help="Results per page (default: 10).")
     parser.add_argument("--pages", type=int, default=1, help="Pages to fetch per query (default: 1).")
+    parser.add_argument(
+        "--delay",
+        type=float,
+        default=DEFAULT_DELAY_SECONDS,
+        help=f"Seconds to pause between API requests (default: {DEFAULT_DELAY_SECONDS}).",
+    )
+    parser.add_argument(
+        "--max-retries",
+        type=int,
+        default=DEFAULT_MAX_RETRIES,
+        help=f"Retries on HTTP 429/5xx respecting Retry-After (default: {DEFAULT_MAX_RETRIES}).",
+    )
     parser.add_argument("--json", action="store_true", help="Print JSON instead of Markdown.")
     parser.add_argument("--out", type=Path, help="Optional file path to write the report.")
     return parser.parse_args(argv)
@@ -315,6 +413,8 @@ def main(argv: list[str] | None = None) -> int:
         api_key=api_key,
         per_page=args.per_page,
         pages=args.pages,
+        delay_seconds=args.delay,
+        max_retries=args.max_retries,
     )
 
     if args.json:
