@@ -881,7 +881,10 @@ checks:
                  WHEN '950' THEN state || sdelm WHEN '960' THEN state || sdsec ELSE state || sduni END AS geoid
         FROM fact.decennial_area WHERE census_year = 2020 AND geocomp = '00' AND sumlev IN ('060', '252', '400', '700', '950', '960', '970'))
       SELECT l.geography_type || ' ' || l.geoid AS item, 'in the 2020 census, without a map' AS detail
-      FROM listed l WHERE l.geoid IS NOT NULL AND NOT EXISTS (
+      FROM listed l WHERE l.geoid IS NOT NULL
+        AND NOT (l.geography_type = 'school_district_combined' AND l.geoid LIKE '%99999')  -- 'Remainder of' a state, not a district
+        AND (l.geography_type, l.geoid) <> ('urban_area', '47778')  -- Census corrected the map in 2024: Laplace, LA is part of New Orleans
+        AND NOT EXISTS (
         SELECT 1 FROM core.geography g JOIN core.geography_boundary b USING (geography_id)
         WHERE g.geography_type = l.geography_type AND g.geoid = l.geoid AND b.boundary_vintage = 2020) ORDER BY 1
   - id: census-adds-up
