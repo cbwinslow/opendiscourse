@@ -2,7 +2,7 @@
 
 **Legislative audit, and views of how far each bill got (2026-12-29; branch `feat/research-views`, no migration).** `mart_federal_bill_progress` (one row for each of 382,777 federal bills since 1973), `mart_policy_area_progress` and
 `mart_member_bill_progress` read the official action codes. Audit, gaps, first findings and next tasks: [legislative audit](research/2026-12-29-legislative-audit-and-first-findings.md).
-- 2,077 laws of 1975-1982 were not in `core.bill_law`; new check `laws-recorded`. Another 53 are out of reach of `link-bill-laws`, which reads only a bill's last action.
+- 2,076 laws of 1975-1982 were not in `core.bill_law`; `link-bill-laws` added them the same day, and the new check `laws-recorded` finds none left. Another 54 are out of reach of `link-bill-laws`, which reads only a bill's last action.
 
 **Amendments since 2003 get their actions, votes and cosponsors (2026-12-29, `CLO-311`; no schema change).** `sync-billstatus` read only the heading of each amendment. It now also stores the actions with the roll calls they name and the cosponsors, and fills
 them in for bills already loaded, from the kept files, without a download. In the current files: 68,314 amendments, 203,667 actions, 28,188 of them votes, 64,625 cosponsors, none without an action or a BioGuide ID. Live is filled per Congress after the merge.

@@ -55,8 +55,8 @@ Not measured: how many bills of each Congress have actions and subjects, compare
 
 | # | Gap | Size | What to do |
 |---|---|---|---|
-| 1 | Laws of 1975-1982 not recorded | 2,077 bills (94th 308, 95th 804, 96th 736, 97th 229) | `research-db link-bill-laws`, from files already kept. Being run by the session that owns the loads. The new check `laws-recorded` watches it |
-| 2 | Laws whose bill's last action is something later | 53 bills since the 98th Congress, for example H.R. 1 of the 100th | `link-bill-laws` looks only at the last action, so it cannot find them. It should look at action codes 36000 and 41000 |
+| 1 | Laws of 1975-1982 not recorded | 2,076 bills (94th 308, 95th 803, 96th 736, 97th 229) | **Closed the same day** with `research-db link-bill-laws`, from files already kept. The new check `laws-recorded` finds none left and watches it |
+| 2 | Laws whose bill's last action is something later | 54 bills, 53 of them since the 98th Congress, for example H.R. 1 of the 100th | `link-bill-laws` looks only at the last action, so it cannot find them. It should look at action codes 36000 and 41000 |
 | 3 | The report `mart_bill_overview` shows no summary for federal bills | 0 of 17,828 in the 117th, although `core.bill_summary` holds them | Read the summary table |
 | 4 | Amendments before 2001, and the details of those since 2003 | Loading | Owned by the other session |
 | 5 | Summaries of the newest bills | 118th: 12,067 of 19,315; 119th: 6,711 of 21,059 | Probably not written yet by the Congressional Research Service. Not confirmed with the publisher |
