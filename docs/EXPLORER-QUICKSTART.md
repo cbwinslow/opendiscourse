@@ -100,6 +100,7 @@ uv run research-db mcp-serve
 12. `get_census_place_history` — one figure for one place in every release held, with margins of error.
 13. `get_census_figure_by_place` — one figure for every county, city, tract or other kind of place, highest first.
 14. `get_bill_timeline` — everything that happened to one bill, federal or state, in date order.
+15. `get_member_report_card` — a member's measures for each Congress beside the median of the same chamber and party, never ranked.
 
 Census lookups are also `research-db census` and `GET /api/census/figures?q=`, `/api/census/places?q=`, `/api/census/{figure}/place/{geo_id}` and `/api/census/{figure}/level/{level}`.
 The series search is `research-db series "federal funds"` on the command line and `GET /api/series/search?q=...` and `GET /api/series/{id}` in the API.

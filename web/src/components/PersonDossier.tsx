@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, Download, ExternalLink, Printer, ShieldCheck, AlertTriangle } from "lucide-react";
 import { apiClient, fmtDate, fmtNum, fmtUsd } from "../api";
 import { BriefPanel } from "./BriefPanel";
+import { ReportCard } from "./ReportCard";
 
 interface PersonDossierProps {
   namespace: string;
@@ -11,7 +12,7 @@ interface PersonDossierProps {
   onOpenStateBill?: (jurisdiction: string, session: string, billType: string, billNumber: string) => void;
 }
 
-type TabKey = "timeline" | "finance" | "donors" | "legislation" | "committees";
+type TabKey = "timeline" | "card" | "finance" | "donors" | "legislation" | "committees";
 
 export function PersonDossier({
   namespace,
@@ -76,6 +77,7 @@ export function PersonDossier({
     (acc: number, row: any) => acc + (Number(row.total_recorded_votes) || 0),
     0
   );
+  const bioguide: string | undefined = (data.identifiers || []).find((id: any) => id.namespace === "bioguide")?.external_id;
   const encodedExtId = externalId.split("/").map(encodeURIComponent).join("/");
   const exportBase = `/api/person/${encodeURIComponent(namespace)}/${encodedExtId}/export`;
 
@@ -181,6 +183,7 @@ export function PersonDossier({
         {(
           [
             ["timeline", `Evidence Timeline (${(data.timeline || []).length})`],
+            ...(bioguide ? ([["card", "Report Card"]] as Array<[TabKey, string]>) : []),
             ["finance", `Campaign Finance & PACs (${(data.campaign_finance || []).length} cycles)`],
             ["donors", "Individual Donors (Cold Tier)"],
             ["legislation", `Bills & Votes (${(data.sponsored_bills || []).length} / ${(data.recent_votes || []).length})`],
@@ -241,6 +244,8 @@ export function PersonDossier({
           ))}
         </section>
       )}
+
+      {tab === "card" && bioguide && <ReportCard bioguide={bioguide} />}
 
       {tab === "finance" && (
         <div className="space-y-6">

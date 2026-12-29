@@ -264,6 +264,14 @@ def create_app(
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from None
 
+    @app.get("/api/report-card/{bioguide}")
+    def member_report_card(bioguide: str, congress: int | None = Query(None, ge=1, le=200)) -> dict[str, Any]:
+        try:
+            with open_conn() as conn:
+                return queries.get_member_report_card(conn, bioguide, congress=congress)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+
     @app.get("/api/state-bills/{jurisdiction}/{session}/{bill_type}/{bill_number}")
     def state_bill_dossier(
         jurisdiction: str,

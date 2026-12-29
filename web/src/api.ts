@@ -102,6 +102,31 @@ export interface BillTimelineSteps {
   notes: string[];
 }
 
+export interface CardMeasure {
+  measure: string;
+  label: string;
+  unit: "share" | "count" | "scale";
+  numerator: number | null;
+  denominator: number | null;
+  value: number | null;
+  peer_median: number | null;
+  peer_members: number | null;
+  comparison: string;
+  why_not_compared: string | null;
+  fec_candidate_id: string | null;
+  election_cycle: number | null;
+  reliability_tier: string;
+}
+
+export interface CardSeat {
+  congress: number;
+  chamber: string;
+  party: string;
+  state: string;
+  notes: string[];
+  measures: CardMeasure[];
+}
+
 export interface SeriesInfo {
   id: string;
   title: string;
@@ -209,6 +234,8 @@ export const apiClient = {
       `/api/state-bills/${encodeURIComponent(jurisdiction)}/${encodeURIComponent(session)}/${encodeURIComponent(billType)}/${encodeURIComponent(billNumber)}`
     ),
   getBillTimeline: (billId: string) => fetchJson<BillTimelineSteps>(`/api/bill-timeline/${encodeURIComponent(billId)}`),
+  getReportCard: (bioguide: string) =>
+    fetchJson<{ bioguide: string; full_name: string | null; seats: CardSeat[] }>(`/api/report-card/${encodeURIComponent(bioguide)}`),
   findSeries: (q: string, limit = 25) =>
     fetchJson<{ query: string; series: SeriesInfo[] }>(`/api/series/search?q=${encodeURIComponent(q)}&limit=${limit}`),
   getSeries: (id: string) => fetchJson<SeriesValues>(`/api/series/${encodeURIComponent(id)}?limit=100000`),
