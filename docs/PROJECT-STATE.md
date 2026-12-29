@@ -2,7 +2,7 @@
 
 **The U.S. Code, now and in every year since 1994 (2026-12-29; migration `a7d2e9c4b1f6`; [guide](datasets/uscode.md)).** `research-db sync-us-code` loads the current
 Code, the 12 earlier releases still offered, and 32 yearly editions: 1,561 titles, 1,695 pages of text, 138 of them appendices such as the federal court rules.
-- In test databases three releases and the editions of 1994, 1995, 1996, 1998, 2001 and 2010 loaded in full, with no character unaccounted for.
+- In test databases three releases and the editions of 1994, 1995, 1996, 1998, 2001, 2010 and 2024 loaded in full, with no character unaccounted for; a second run of 2010 stored nothing twice.
 - A first version missed every appendix, and took titles 12, 13, 14 and 51 of 2010 for PDF only. GovInfo's own record misleads twice: its checksums are wrong for all 138 appendices,
   and it does not name text that its zips hold. The list inside the zip decides now, and a title without a sound whole page is taken in its chapters.
 - Still missing: 47 PDFs of 1994-2005 that the record lists without a name, mostly appendices; and titles that GovInfo leaves out of some years, such as 7, 28 and 39 of 1994.
