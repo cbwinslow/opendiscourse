@@ -20,7 +20,8 @@ SELECT b.bill_id, b.legislative_session AS congress, a.artifact_id, a.local_path
 FROM core.bill b
 LEFT JOIN ingest.current_artifact a ON a.dataset_id = %(source)s
   AND a.artifact_key = b.legislative_session || '/' || lower(b.bill_type) || '/' || b.bill_number || '/detail'
-WHERE b.jurisdiction = 'us' AND b.metadata->>'source' = %(source)s AND b.latest_action ~* '(public|private) law'
+WHERE b.jurisdiction = 'us' AND b.metadata->>'source' = %(source)s AND (b.latest_action ~* '(public|private) law'
+    OR EXISTS (SELECT 1 FROM core.bill_action s WHERE s.bill_id = b.bill_id AND s.description ~* '^became (public|private) law'))
   AND NOT EXISTS (SELECT 1 FROM core.bill_law l WHERE l.bill_id = b.bill_id)
 """
 _UPSERT = Path(__file__).resolve().parents[3] / "sql" / "query" / "legislation" / "upsert_bill_law.sql"
