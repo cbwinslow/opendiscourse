@@ -8,8 +8,25 @@ Dates and timestamps stay as the source's ISO text; the upsert SQL casts them.
 
 from __future__ import annotations
 
+from functools import cache
+from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
+
+import yaml
+
+LAW_ERRORS_PATH = Path(__file__).resolve().parents[3] / "inventory" / "bill_law_errors.yaml"
+
+
+@cache
+def _law_errors() -> frozenset[tuple[str, str]]:
+    listed = yaml.safe_load(LAW_ERRORS_PATH.read_text(encoding="utf-8"))["errors"]
+    return frozenset((one["bill"], one["law"]) for one in listed)
+
+
+def law_named_in_error(congress: Any, bill_type: str, bill_number: Any, law_number: str | None) -> bool:
+    """Whether the publisher's file of this bill names this law by mistake (reviewed list, ``inventory/bill_law_errors.yaml``)."""
+    return (f"{congress}/{bill_type.lower()}/{bill_number}", law_number) in _law_errors()
 
 
 def _clean(value: str | None) -> str | None:

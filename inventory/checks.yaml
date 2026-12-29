@@ -41,6 +41,14 @@ checks:
       FROM core.bill b LEFT JOIN core.bill_law l USING (bill_id)
       WHERE b.jurisdiction = 'us' AND b.legislative_session ~ '^[0-9]+$' AND b.legislative_session::int BETWEEN 98 AND 118
       GROUP BY b.legislative_session HAVING count(DISTINCT l.bill_id) < 200 AND count(DISTINCT b.bill_id) > 5000 ORDER BY 1
+  - id: laws-one-bill-per-law
+    dataset: congress.congress_gov_bills
+    needs: "core.bill_law"
+    title: Every federal law belongs to one bill, of its own Congress (mistakes in the publisher's files are listed in inventory/bill_law_errors.yaml)
+    sql: |
+      SELECT l.law_type || ' ' || l.law_number AS item, 'named by ' || string_agg(DISTINCT b.legislative_session || '/' || b.bill_type || '/' || b.bill_number, ', ') AS detail
+      FROM core.bill_law l JOIN core.bill b USING (bill_id) WHERE b.jurisdiction = 'us'
+      GROUP BY l.law_type, l.law_number HAVING count(DISTINCT l.bill_id) > 1 OR bool_or(split_part(l.law_number, '-', 1) <> b.legislative_session) ORDER BY 1
   - id: laws-complete
     dataset: govinfo.laws
     needs: "core.law_file"

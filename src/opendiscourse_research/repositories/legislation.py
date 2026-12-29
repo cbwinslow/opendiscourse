@@ -1252,6 +1252,8 @@ def _save_promoted_sections(
     """
     for key, query, json_columns in _PROMOTED_SECTIONS:
         for row in bill_data.get(key, []):
+            if key == "laws" and billstatus_sections.law_named_in_error(bill_data["congress"], bill_data["bill_type"], bill_data["bill_number"], row["law_number"]):
+                continue
             member = row.get("source_member") if source_artifacts is not None else source_member or row.get("source_member")
             params = {
                 **row,

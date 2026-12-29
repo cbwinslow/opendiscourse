@@ -10,7 +10,8 @@ Every volume of the Statutes at Large, and the single laws of recent Congresses 
 - **Not here:** what the law says today (that is the U.S. Code), and the scanned pictures, which are kept but not read. Old volumes have reading errors, and few references are marked before about 1950.
 - **Wrong numbers:** GovInfo gives 38 laws a wrong number, such as 103-800 for 103-300. `law_number` holds the true one, `printed_number` the publisher's; the list with evidence is `inventory/law_numbers.yaml`.
 - **Missing at the publisher:** the file of volume 69 lacks Public Law 84-120, and that of volume 70 lacks 84-468 to 84-484 (it holds pages 84 to 86 twice instead).
-- **Checks:** `laws-complete`, `laws-numbered-without-gap`, `laws-one-law-per-number`, `laws-of-bills-have-text`.
+- **Wrong bills:** the publisher's files of four bills name the law of another bill, such as H.R. 766 for 119-120, which S. 766 became. `core.bill_law` leaves these out; the list is `inventory/bill_law_errors.yaml`.
+- **Checks:** `laws-one-bill-per-law`, `laws-complete`, `laws-numbered-without-gap`, `laws-one-law-per-number`, `laws-of-bills-have-text`.
 
 ```sql
 -- Laws that name section 1395 of title 42 of the U.S. Code
