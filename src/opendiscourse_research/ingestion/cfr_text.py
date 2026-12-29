@@ -21,6 +21,8 @@ BLOCKS = frozenset({"P", "FP", "HD", "ROW", "EXTRACT", "NOTE", "EXAMPLE", "GPOTA
 NAME = re.compile(r"CFR-(\d{4})-title(\d+)-vol(\d+)\.xml$", re.IGNORECASE)
 _PART_HEADING = re.compile(r"^PARTS?\s*(\d+[A-Za-z]*(?:[-–]\d+[A-Za-z]*)?)", re.IGNORECASE)
 _NUMBER_PART = re.compile(r"^(?:[A-Z]+ )?(\d+[A-Za-z]*(?:-\d+[A-Za-z]*)?)\.")
+#: Some sections have an empty number and print it in their heading: ``§ 3.1705 Burial allowance``.
+_NUMBER_IN_HEADING = re.compile(r"^§?\s*(\d+[A-Za-z]*\.\d+[A-Za-z0-9-]*)\s+(?=\S)")
 _SPACE = re.compile(r"[^\S\n]+")
 
 
@@ -122,6 +124,9 @@ class _Reader:
             unit.reserved = tag == "RESERVED" or "[reserved]" in unit.heading.lower()
             if unit.kind == "part" and (match := _PART_HEADING.match(unit.heading)):
                 unit.part = unit.number = match[1].replace("–", "-")
+            elif unit.kind == "section" and unit.number is None and (match := _NUMBER_IN_HEADING.match(unit.heading)) and unit.part in (None, part_of(match[1])):
+                unit.number, unit.heading = match[1], unit.heading[match.end():]
+                unit.part = unit.part or part_of(unit.number)
         elif tag == "RESERVED":
             unit.reserved = True
             unit.pieces.append("\n")

@@ -47,6 +47,17 @@ def test_every_character_is_stored_or_counted() -> None:
     assert units["Appendix A to Part 1"].body == "[image ER01.001]"
 
 
+@pytest.mark.parametrize(("subject", "number", "heading"), [
+    ("§ 1.4 Burial allowance.", "1.4", "Burial allowance."), ("1.10 Purpose.", "1.10", "Purpose."),
+    ("Table 1 to Subpart A of Part 1", None, "Table 1 to Subpart A of Part 1"), ("2.5 percent rule.", None, "2.5 percent rule."),
+])
+def test_a_number_printed_in_the_heading_is_read(subject: str, number: str | None, heading: str) -> None:
+    """GovInfo leaves the number of some sections empty; only a number of the same part is taken from the heading."""
+    volume = read_volume(_volume(f"<SECTION><SECTNO/><SUBJECT>{subject}</SUBJECT><P>Text.</P></SECTION>"))
+    assert [(unit.number, unit.heading, unit.part) for unit in volume.units if unit.body == "Text."] == [(number, heading, "1")]
+    assert volume.characters == volume.kept + sum(volume.left_out.values())
+
+
 def test_presidential_documents_are_kept_apart() -> None:
     volume = read_volume(b"<CFRDOC><PROC><PRNO>1</PRNO></PROC><HD>First</HD><FP>Words.</FP><PROC><PRNO>2</PRNO></PROC><FP>More.</FP></CFRDOC>")
     assert [unit.body for unit in volume.units if unit.kind == "document"] == ["1\nFirst\nWords.", "2\nMore."]
