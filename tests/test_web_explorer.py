@@ -285,6 +285,7 @@ def test_mcp_server_protocol_and_tools() -> None:
         "get_organization_dossier",
         "get_bill_dossier",
         "get_state_bill_dossier",
+        "get_bill_timeline",
         "search_bill_clauses",
         "find_series",
         "get_series",
@@ -427,3 +428,33 @@ def test_api_person_individual_donors_endpoint() -> None:
     assert body["status"] == "resolved"
     assert body["committee_ids"] == ["C00213512"]
     assert "52 U.S.C. 30111(a)(4)" in body["notice"]
+
+
+@pytest.mark.unit
+def test_bill_timeline_endpoint_tool_and_built_page() -> None:
+    import psycopg
+
+    bill = "44444444-4444-4444-4444-444444444444"
+    step = {"occurred_on": "2022-08-16", "kind": "action", "description": "Signed by President."}
+    open_conn, conn = _factory([[step, step, step]])
+    client = TestClient(api.create_app(conn_factory=open_conn))
+    body = client.get(f"/api/bill-timeline/{bill}", params={"kind": "action", "limit": 2}).json()
+    assert (len(body["steps"]), body["more"], body["steps"][0]["description"]) == (2, True, "Signed by President.")
+    assert "NOT is_repeat" in conn.calls[0][0] and conn.calls[0][1][1:] == (["action"], ["action"], 3)
+    assert client.get("/api/bill-timeline/119-hr-1").status_code == 400
+    assert client.get(f"/api/bill-timeline/{bill}", params={"kind": "rumour"}).status_code == 400
+
+    open_mcp, _ = _factory([[step]])
+    assert mcp_server.call_tool("get_bill_timeline", {"bill_id": bill}, conn_factory=open_mcp)["more"] is False
+
+    class _NoView:
+        def execute(self, sql: str, params: tuple[Any, ...] = ()) -> Any:
+            raise psycopg.errors.UndefinedTable('relation "mart.mart_bill_timeline" does not exist')
+
+    @contextmanager
+    def _open():
+        yield _NoView()
+
+    unbuilt = TestClient(api.create_app(conn_factory=_open)).get(f"/api/bill-timeline/{bill}")
+    assert unbuilt.status_code == 503 and "build-marts" in unbuilt.json()["detail"]
+    assert any("/api/bill-timeline/" in f.read_text(encoding="utf-8") for f in (api.STATIC_DIR / "assets").glob("*.js")), "run `npm run build` in web/"

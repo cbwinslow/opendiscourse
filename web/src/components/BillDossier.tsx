@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, ExternalLink, Printer, ShieldCheck } from "lucide-react";
-import { apiClient, fmtDate, fmtNum, fmtUsd } from "../api";
+import { apiClient, fmtDate, fmtNum, fmtUsd, plainText } from "../api";
+import { BillTimeline } from "./BillTimeline";
 import { BriefPanel } from "./BriefPanel";
 
 interface BillDossierProps {
@@ -11,7 +12,7 @@ interface BillDossierProps {
   onOpenPerson: (ns: string, id: string) => void;
 }
 
-type BillTab = "citations" | "clauses" | "sponsors" | "votes";
+type BillTab = "timeline" | "citations" | "clauses" | "sponsors" | "votes";
 
 export function BillDossier({
   congress,
@@ -23,7 +24,7 @@ export function BillDossier({
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<BillTab>("citations");
+  const [tab, setTab] = useState<BillTab>("timeline");
   const [citeFilter, setCiteFilter] = useState<string>("all");
 
   useEffect(() => {
@@ -125,7 +126,7 @@ export function BillDossier({
         {bill.plain_language_summary && (
           <div className="mt-4 rounded-lg border border-[var(--border)] bg-[var(--surface-elevated)] p-4 text-xs leading-relaxed text-[var(--ink-muted)]">
             <div className="mb-1 font-semibold uppercase tracking-wider text-[var(--ink)]">CRS Summary</div>
-            <div className="line-clamp-6 whitespace-pre-wrap">{bill.plain_language_summary}</div>
+            <div className="line-clamp-6 whitespace-pre-wrap">{plainText(bill.plain_language_summary)}</div>
           </div>
         )}
 
@@ -154,9 +155,10 @@ export function BillDossier({
       <div className="no-print flex flex-wrap gap-2 border-b border-[var(--border)] pb-2">
         {(
           [
+            ["timeline", "Timeline"],
             ["citations", `Citations & Appropriations (${allCitations.length})`],
             ["clauses", `Bill Clauses (${(data.clauses || []).length})`],
-            ["sponsors", `Sponsors & Actions (${(data.sponsors || []).length} / ${(data.actions || []).length})`],
+            ["sponsors", `Sponsors (${(data.sponsors || []).length})`],
             ["votes", `Votes & Lobbying (${(data.roll_calls || []).length} / ${(data.lobbying_links || []).length})`],
           ] as Array<[BillTab, string]>
         ).map(([key, label]) => (
@@ -174,6 +176,8 @@ export function BillDossier({
           </button>
         ))}
       </div>
+
+      {tab === "timeline" && <BillTimeline billId={bill.bill_id} name={`${bill.legislative_session}-${bill.bill_type}-${bill.bill_number}`} />}
 
       {tab === "citations" && (
         <section className="space-y-3">
@@ -265,17 +269,6 @@ export function BillDossier({
                     {s.full_name || `${s.member_namespace}:${s.member_external_id}`}
                   </button>
                   <span className="font-mono-id uppercase text-[var(--ink-muted)]">{s.role}</span>
-                </div>
-              ))}
-            </div>
-          </section>
-          <section className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4">
-            <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-[var(--ink-muted)]">Legislative Actions</h2>
-            <div className="space-y-2 text-xs">
-              {(data.actions || []).map((a: any) => (
-                <div key={a.bill_action_id} className="rounded border border-[var(--border)] bg-[var(--surface-elevated)] p-3">
-                  <div className="font-mono-id text-[10px] text-[var(--ink-muted)]">{fmtDate(a.action_date)}</div>
-                  <div className="mt-1">{a.description}</div>
                 </div>
               ))}
             </div>

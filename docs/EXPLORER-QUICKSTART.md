@@ -28,7 +28,7 @@ Then open **http://127.0.0.1:8080** in your browser.
 - Open a **Census Figure** to rank states, counties, cities, districts or ZIP areas by it, or type a place to follow it over the years with margins of error.
 - Open any **Politician Dossier** (federal `bioguide:...` or state `openstates:ocd-person/...`) to inspect 1980–2026 campaign finance, separated PAC direct contributions vs. outside spending FOR/AGAINST, optional cold-tier **Individual Donors**, state voting profiles, executive terms, sponsored bills, roll-call votes, committees, and a dated evidence timeline.
 - Open any **Organization Dossier** to inspect IRS Form 990 history, Senate LDA lobbying filings and linked bills (`matched_by_identifier` vs. `ambiguous_congress`), and USAspending federal awards.
-- Open any **Federal or State Bill Dossier** (e.g. `119 hr 1` or `SD HB 1174`) to inspect CRS summaries, extracted `U.S.C.` / `Pub. L.` / `$` appropriation citations, GovInfo XML bill clauses, state governor signings/vetoes/overrides, sponsors, actions, and roll-call votes.
+- Open any **Federal or State Bill Dossier** (e.g. `119 hr 1` or `SD HB 1174`) to read its **Timeline** (every action, vote, amendment, text and cost estimate in date order, with a CSV download) and inspect CRS summaries, extracted `U.S.C.` / `Pub. L.` / `$` appropriation citations, GovInfo XML bill clauses, state governor signings/vetoes/overrides, sponsors, actions, and roll-call votes.
 - Click **Print / PDF** for a clean print-formatted dossier report, or **JSON** / **CSV Timeline** to export the verified records.
 - Toggle **Dark / Light** mode in the top bar (defaults to dark investigative newsroom mode).
 
@@ -99,6 +99,7 @@ uv run research-db mcp-serve
 11. `find_census_figures` and `find_census_places` — Census survey figures by words, and places by name or official code.
 12. `get_census_place_history` — one figure for one place in every release held, with margins of error.
 13. `get_census_figure_by_place` — one figure for every county, city, tract or other kind of place, highest first.
+14. `get_bill_timeline` — everything that happened to one bill, federal or state, in date order.
 
 Census lookups are also `research-db census` and `GET /api/census/figures?q=`, `/api/census/places?q=`, `/api/census/{figure}/place/{geo_id}` and `/api/census/{figure}/level/{level}`.
 The series search is `research-db series "federal funds"` on the command line and `GET /api/series/search?q=...` and `GET /api/series/{id}` in the API.

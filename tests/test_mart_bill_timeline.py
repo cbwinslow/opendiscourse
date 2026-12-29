@@ -11,6 +11,7 @@ import yaml
 from db_cluster import cloned_database
 
 from opendiscourse_research.db import connect
+from opendiscourse_research.web.queries import get_bill_timeline
 
 ROOT = Path(__file__).resolve().parents[1]
 MODEL = ROOT / "dbt" / "models" / "marts" / "mart_bill_timeline.sql"
@@ -60,6 +61,10 @@ def test_steps_of_a_bill_are_dated_ordered_and_marked(zone: str) -> None:
         conn.execute("INSERT INTO core.bill_cbo_cost_estimate (bill_id, source_artifact_id, source_member, source_ordinal, published_at, title, source_url) "
                      "VALUES (%s, gen_random_uuid(), 'm', 1, '2022-08-04 01:00:00+00', 'Estimate', 'https://www.cbo.gov/1')", (ids["us"],))
         rows = conn.execute(f"SELECT * FROM ({_select()}) t ORDER BY occurred_on, kind_order, step_order").fetchall()  # type: ignore[arg-type]
+        conn.execute("CREATE SCHEMA IF NOT EXISTS mart")
+        conn.execute(f"CREATE VIEW mart.mart_bill_timeline AS {_select()}")  # type: ignore[arg-type]
+        page = get_bill_timeline(conn, str(ids["us"]))  # type: ignore[arg-type]
+        votes = get_bill_timeline(conn, str(ids["us"]), kinds=["vote"], limit=1)  # type: ignore[arg-type]
         in_order = conn.execute(check["sql"]).fetchall()
         conn.execute("UPDATE core.bill_action SET source_ordinal = 100 - source_ordinal WHERE bill_id = %s", (ids["us"],))
         for entry, day in ((1, "2022-08-01"), (2, "2022-08-02")):
@@ -68,6 +73,8 @@ def test_steps_of_a_bill_are_dated_ordered_and_marked(zone: str) -> None:
         reversed_order = conn.execute(check["sql"]).fetchall()
         conn.rollback()
     assert (in_order, [p["item"] for p in reversed_order]) == ([], ["Amendments of Congress 117", "Bills of Congress 117"]), "a loader that turned the order round is noticed"
+    assert [s["description"] for s in page["steps"]] == [r["description"] for r in rows if r["jurisdiction"] == "us" and not r["is_repeat"]], "the page shows the same order, without repeats"
+    assert ([s["kind"] for s in votes["steps"]], votes["more"]) == (["vote"], False)
     federal = [r for r in rows if r["jurisdiction"] == "us"]
     actions = [(r["description"], r["is_repeat"]) for r in federal if r["kind"] == "action"]
     assert actions == [("Worded in its own way.", False), ("Agreed. (text: CR H1)", False), ("Resolving differences -- House actions: Agreed.(text: CR H1)", True), ("Signed by President.", False),

@@ -158,6 +158,23 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "get_bill_timeline",
+        "description": (
+            "Everything that happened to one federal or state bill in date order: actions, recorded votes, amendments, "
+            "texts, summaries and cost estimates. Takes the bill_id a bill dossier returns."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "bill_id": {"type": "string", "description": "The bill's UUID, from get_bill_dossier or get_state_bill_dossier."},
+                "kinds": {"type": "array", "items": {"type": "string", "enum": list(queries.TIMELINE_KINDS)}, "description": "Only these kinds of step; default is all."},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 200},
+            },
+            "required": ["bill_id"],
+            "additionalProperties": False,
+        },
+    },
+    {
         "name": "search_bill_clauses",
         "description": (
             "Full-text search across GovInfo federal bill clauses with highlighted excerpts, "
@@ -327,6 +344,8 @@ def call_tool(
                 str(args.get("bill_number", "")),
                 limit=int(args.get("limit", 50)),
             )
+        if name == "get_bill_timeline":
+            return queries.get_bill_timeline(conn, str(args.get("bill_id", "")), kinds=args.get("kinds"), limit=min(int(args.get("limit", 200)), 1000))
         if name == "search_bill_clauses":
             congress_val = args.get("congress")
             return queries.search_bill_clauses(
