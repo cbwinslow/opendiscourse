@@ -1,6 +1,6 @@
 -- Unified cross-layer bill & summary overview (grain: bill_id, Work Order #5 foundation).
 -- Exposes federal, state/territory, and municipal bills with official titles,
--- plain-language summaries where published in metadata, sponsorship counts,
+-- the newest plain-language summary (federal: Congressional Research Service, HTML as published), sponsorship counts,
 -- linked roll-call counts, and enacted law status (core.bill_law or NYC law_number).
 {{ config(materialized='view') }}
 
@@ -43,7 +43,10 @@ select
     b.introduced_date,
     b.latest_action_date,
     b.latest_action,
-    coalesce(b.metadata->>'summary', b.metadata->>'crs_summary') as plain_language_summary,
+    coalesce(
+        b.metadata->>'summary', b.metadata->>'crs_summary',
+        (select s.text from {{ source('core', 'bill_summary') }} s where s.bill_id = b.bill_id order by s.action_date desc nulls last, s.source_ordinal desc limit 1)
+    ) as plain_language_summary,
     coalesce(l.enacted_law_count, 0) as enacted_law_count,
     coalesce(l.enacted_law_numbers, b.metadata->>'law_number') as enacted_law_number,
     (coalesce(l.enacted_law_count, 0) > 0 or nullif(b.metadata->>'law_number', '') is not null) as is_enacted_law,
