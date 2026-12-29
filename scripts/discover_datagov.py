@@ -337,7 +337,15 @@ def search_datasets(
             if not next_after or not items:
                 break
             after = str(next_after)
-    return results
+    return sort_datasets_by_join_keys(results)
+
+
+def sort_datasets_by_join_keys(datasets: list[DiscoveredDataset]) -> list[DiscoveredDataset]:
+    """Rank datasets with more detected OpenDiscourse join keys first without filtering any out."""
+    return sorted(
+        datasets,
+        key=lambda ds: (-len(ds.join_keys), -len(ds.formats), ds.title.lower()),
+    )
 
 
 def render_markdown(datasets: list[DiscoveredDataset], *, key_source: str, queries: list[str]) -> str:
