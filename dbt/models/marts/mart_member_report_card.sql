@@ -4,7 +4,7 @@
 -- independents, members listed on fewer than half of the chamber's roll calls, and members whose own record is too thin for the measure. A member without bills counts as zero.
 {{ config(materialized='table', indexes=[{'columns': ['person_id', 'congress']}, {'columns': ['congress', 'chamber', 'measure']}]) }}
 
-with seats as (
+with listed as (
     -- a member who changed party within a Congress has two rows: the one with more votes stands for both
     select distinct on (v.person_id, v.congress, v.chamber)
         v.person_id, v.congress, v.chamber, v.state_abbrev as state, case v.party_code when 100 then 'D' when 200 then 'R' else 'I' end as party,
@@ -12,6 +12,22 @@ with seats as (
     from {{ source('core', 'voteview_member') }} v
     where v.congress >= 93 and v.chamber in ('house', 'senate') and v.person_id is not null
     order by v.person_id, v.congress, v.chamber, v.nominate_number_of_votes desc nulls last
+),
+seats as (
+    select * from listed
+    union all
+    -- Voteview lists a delegate or resident commissioner only for a Congress in which they voted in the Committee of the Whole; the published terms give the others.
+    -- A term counts for a Congress it overlaps by more than ten days. The parties of Puerto Rico count as neither Democratic nor Republican.
+    (select distinct on (m.person_id, g.congress)
+        m.person_id, g.congress, 'house', m.metadata->>'state', case m.metadata->>'party' when 'Democrat' then 'D' when 'Republican' then 'R' else 'I' end, true, null, null
+    from {{ source('core', 'membership') }} m
+    join {{ source('core', 'organization_identifier') }} o on o.organization_id = m.organization_id and o.namespace = 'ocd'
+        and o.external_id = 'ocd-organization/24af4233-d9b5-5933-91b2-51d29f721037'  -- the U.S. House
+    cross join generate_series(93, (select max(congress) from listed)) as g (congress)
+    where m.role = 'representative' and m.metadata->>'state' in ('AS', 'DC', 'GU', 'MP', 'PR', 'VI')
+        and least(coalesce(m.end_date, 'infinity'), make_date(1789 + 2 * g.congress, 1, 3)) > greatest(m.start_date, make_date(1787 + 2 * g.congress, 1, 3)) + 10
+        and not exists (select 1 from listed l where l.person_id = m.person_id and l.congress = g.congress and l.chamber = 'house')
+    order by m.person_id, g.congress, m.start_date desc)
 ),
 voting as (
     select person_id, legislative_session::int as congress, chamber, total_recorded_votes, not_voting_votes, split_party_matches, split_party_denominator

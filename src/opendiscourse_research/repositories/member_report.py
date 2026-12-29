@@ -4,10 +4,14 @@ PERSON = (
     "SELECT p.person_id, p.full_name, i.external_id AS bioguide_id FROM core.person_identifier i "
     "JOIN core.person p USING (person_id) WHERE i.namespace = 'bioguide' AND i.external_id = %s"
 )
+# Voteview leaves out delegates in most Congresses; their report card, built from the published terms, has the others. A delegate has no numbered district.
 SERVICE = (
+    "WITH listed AS ("
     "SELECT congress, chamber, state_abbrev AS state, district_code AS district, "
     "CASE party_code WHEN 100 THEN 'D' WHEN 200 THEN 'R' WHEN 328 THEN 'I' ELSE party_code::text END AS party "
-    "FROM core.voteview_member WHERE person_id = %(person)s AND chamber IN ('house', 'senate') ORDER BY congress DESC, chamber"
+    "FROM core.voteview_member WHERE person_id = %(person)s AND chamber IN ('house', 'senate')) "
+    "SELECT * FROM listed UNION ALL SELECT DISTINCT c.congress, c.chamber, c.state, 0, c.party FROM mart.mart_member_report_card c "
+    "WHERE c.person_id = %(person)s AND NOT EXISTS (SELECT 1 FROM listed l WHERE l.congress = c.congress AND l.chamber = c.chamber) ORDER BY congress DESC, chamber"
 )
 VOTING = (
     "SELECT legislative_session AS congress, chamber, total_recorded_votes, attended_votes, attendance_rate, yea_votes, nay_votes, "
