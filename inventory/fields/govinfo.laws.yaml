@@ -1,0 +1,38 @@
+dataset: govinfo.laws
+audited_on: '2026-12-29'
+origin: https://www.govinfo.gov/bulkdata/STATUTE
+capture:
+  whole_record: null
+  notes: >-
+    The files are kept with their checksum. Every character is stored or counted as left out by element in core.law_file.left_out; a file with a remainder is refused.
+fields:
+- name: 'type, number, Congress, session, title, date, Statutes citation'
+  status: typed
+  where: core.law_document; where the publisher gives no citation it is made from the volume and the page
+- name: 'other metadata (all citations, creator, processing date, public or private)'
+  status: typed
+  where: core.law_document.meta
+- name: 'sections, articles, text around them, legislative history'
+  status: typed
+  where: core.law_piece.body, with number, heading and page
+- name: 'notes in the margin'
+  status: typed
+  where: core.law_piece.margin_notes
+- name: 'references to the U.S. Code, bills, laws, reports and regulations'
+  status: typed
+  where: core.law_reference; the target is empty where the publisher marks a reference without an address
+- name: 'prefaces, lists of laws and indexes'
+  status: typed
+  where: core.law_document with kind preface, backMatter or other
+- name: 'publisher, format, language, rights'
+  status: not_stored
+  reason: The same in every file
+- name: 'running heads'
+  status: not_stored
+  reason: They repeat the title at the top of each page
+- name: 'scanned pictures'
+  status: not_stored
+  reason: The zips are kept and registered; nothing reads them
+- name: 'type of amendment (insert, strike) and italics'
+  status: not_stored
+  reason: The words themselves say it; the kept file has the markup

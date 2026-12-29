@@ -911,6 +911,47 @@ def sync_cfr_command(year: list[int] = typer.Option(..., help="Yearly edition to
         raise typer.Exit(2)
 
 
+@app.command("sync-laws")
+def sync_laws_command(
+    volume: list[int] = typer.Option([], help="Only this volume of the Statutes at Large (repeatable)."),
+    congress: list[int] = typer.Option([], help="Only the single laws of this Congress (repeatable), from the 113th."),
+) -> None:
+    """Load or refresh the laws as passed, 1789 to today, from GovInfo. Without options: every file, newest first. No key is needed.
+
+    Exit code 0: complete. 1: the publisher's list could not be read. 2: finished, but a file failed; a rerun asks only for what is missing or new.
+    """
+    from .catalog import sync_inventory
+    from .ingestion.connector import run_connector
+    from .ingestion.laws import LawsConnector, every_package
+    from .providers.govinfo import GovInfoLaws
+
+    sync_inventory()
+    client, done, saved = GovInfoLaws(), 0, 0
+    failed: list[str] = []
+    try:
+        if volume or congress:
+            packages = [one for number in congress for one in client.congress(number)] + [client.volume(number) for number in volume]
+        else:
+            with render_spinner("Reading the publisher's list of laws"):
+                packages = list(every_package(client))
+    except (OSError, RuntimeError, ValueError) as exc:
+        typer.secho(f"sync-laws failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    for number, package in enumerate(packages, start=1):
+        try:
+            with render_spinner(f"{package.name}, file {number} of {len(packages)}") as report:
+                connector = LawsConnector(package, report=report)
+                run_connector(connector)
+            done, saved = done + 1, saved + connector.result["saved"]
+        except (OSError, RuntimeError, ValueError, psycopg.Error, SQLAlchemyError) as exc:
+            failed.append(f"{package.name}: {exc}")
+            typer.secho(failed[-1], err=True, fg=typer.colors.RED)
+    typer.echo(json.dumps({"listed": len(packages), "held": done, "saved": saved, "failed": failed}, sort_keys=True))
+    if failed:
+        typer.echo("What is loaded stays: rerun the same command for the rest.", err=True)
+        raise typer.Exit(2)
+
+
 @app.command("recover-congress-bills")
 def recover_congress_bills_command(
     endpoint: list[str] = typer.Option(

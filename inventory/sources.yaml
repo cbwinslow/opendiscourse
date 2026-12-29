@@ -616,6 +616,17 @@ providers:
         notes: >-
           `research-db sync-cfr --year 2025`. Each distinct text is stored once and every edition points to it. The newest edition grows as its volumes are printed.
           Rules in the Federal Register name the title and part they change. The daily eCFR is a later step.
+      - id: govinfo.laws
+        title: Laws as passed, every volume of the Statutes at Large (1789 on) and the laws of recent Congresses
+        access: https://www.govinfo.gov/bulkdata/STATUTE and https://www.govinfo.gov/bulkdata/PLAW
+        client: httpx
+        grain: law, resolution, proclamation or treaty with its sections
+        identifiers: [law_number, statutes_citation, congress]
+        cadence: weekly
+        priority: 1
+        notes: >-
+          `research-db sync-laws`. The law number is written as in core.bill_law, so a bill leads to the text of its law. References to the U.S. Code, bills and
+          other laws are kept as the publisher marks them. The U.S. Code itself is a separate source.
       - id: govinfo.uscourts
         title: Federal court cases with published opinions (USCOURTS index)
         access: GovInfo API published listing, api.data.gov key

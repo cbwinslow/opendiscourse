@@ -22,6 +22,7 @@ One guide per subject: what a row is, how to load and join it, its traps and gap
 | [Individual contributions](fec.individual_contributions.md) | Itemized donations to federal committees since 1980 |
 | [Lobbying](senate.lda_lobbying.md) | Who lobbied, for whom, on what, since 1999 |
 | [Federal Register](federalregister.documents.md) | Rules, proposed rules, notices and presidential documents since 1994, with agencies and the regulations they change |
+| [Laws as passed](govinfo.laws.md) | The text of every federal law since 1789, its sections, and the code sections and bills it names |
 | [Code of Federal Regulations](govinfo.cfr.md) | The text of every federal rule in each yearly edition since 1996, and when each section changed |
 | [Foreign lobbying (DOJ FARA)](doj.fara.md) | Foreign agents, principals, short-form individuals and filed PDFs |
 | [CBO Open Data (`cbo.open_data`)](cbo.open_data.md) | All 13 CBO budget, spending-account (`tin`), revenue, tax, and economic projection datasets (83 CSVs) |

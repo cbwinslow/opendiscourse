@@ -1,0 +1,35 @@
+# Measured on 2026-12-29 from the publisher's own listing and files; anything not measured says so.
+source_id: govinfo.laws
+status: approved
+coverage:
+  vintages:
+    - "Statutes at Large, volumes 1 to 138 (1789 to 2024): 138 XML files, 2.47 GB, and 103 zips of scanned pictures, 1.94 GB"
+    - "single public and private laws of the 113th to 119th Congress (2013 to today), for laws whose volume is not bound yet"
+  publisher_limits: "Public Law 119-155 was not published on 2026-12-29 although 119-156 to 119-162 were. Laws after the last volume come only from the single files"
+grain: "a law, resolution, proclamation or treaty; its sections; the references it makes"
+keys:
+  person: none
+  organisation: none
+  geography: none
+  time: "date of approval or signature"
+  legislation: "law number as in core.bill_law (Congress-number, since 1957); Statutes citation; bill numbers and U.S. Code sections as references"
+entities: [file, document, piece, reference]
+size_estimate_gb: 6  # 4.4 GB of files. 14 files take 110 MB in the database; the total for all is an estimate
+licence_terms: "U.S. government work; each file says 'Pursuant to Title 17 Section 105 of the United States Code, this file is not subject to copyright protection'"
+storage_tier: hot
+ingest:
+  connector: "BaseConnector; the shared resumable download"
+  endpoint: "https://www.govinfo.gov/bulkdata/STATUTE and /PLAW"
+  resume: "each file is saved on its own"
+  retry: "paced client; a download continues where it stopped and must have the stated size"
+refresh: {cadence: weekly, freshness_check: "size and date in the publisher's listing"}
+verification:
+  - "volumes and Congresses without a gap"
+  - "every character of a file is stored or counted as left out, by element; otherwise the file is refused"
+  - "the numbers of public laws run from 1 without a gap in every Congress since 1957"
+  - "every law that core.bill_law names has its text"
+reporting_uses: [text of any law since 1789, laws that name a section of the U.S. Code, from a bill to its law]
+risks:
+  - "older volumes were digitised by a vendor: words can be run together, and the markup of references is sparse before about 1950"
+  - "laws before 1957 are numbered by chapter and session, not by law number"
+  - "pictures (maps, forms, some treaties in other languages) are kept but not read"

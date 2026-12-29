@@ -41,6 +41,37 @@ checks:
       FROM core.bill b LEFT JOIN core.bill_law l USING (bill_id)
       WHERE b.jurisdiction = 'us' AND b.legislative_session ~ '^[0-9]+$' AND b.legislative_session::int BETWEEN 98 AND 118
       GROUP BY b.legislative_session HAVING count(DISTINCT l.bill_id) < 200 AND count(DISTINCT b.bill_id) > 5000 ORDER BY 1
+  - id: laws-complete
+    dataset: govinfo.laws
+    needs: "core.law_file"
+    title: Every volume of the Statutes at Large and the laws of every Congress since the 113th are loaded, and every character is accounted for
+    sql: |
+      SELECT 'volume ' || v AS item, 'not loaded' AS detail FROM generate_series(1, (SELECT greatest(max(volume), 138) FROM core.law_file)) v
+      WHERE EXISTS (SELECT 1 FROM core.law_file) AND NOT EXISTS (SELECT 1 FROM core.law_file f WHERE f.volume = v)
+      UNION ALL
+      SELECT 'Congress ' || c, 'no single laws loaded' FROM generate_series(113, (SELECT greatest(max(congress), 119) FROM core.law_file)) c
+      WHERE EXISTS (SELECT 1 FROM core.law_file) AND NOT EXISTS (SELECT 1 FROM core.law_file f WHERE f.congress = c)
+      UNION ALL
+      SELECT f.file, f.characters - f.characters_kept - coalesce(o.n, 0) || ' characters unaccounted for'
+      FROM core.law_file f LEFT JOIN LATERAL (SELECT sum(value::bigint) AS n FROM jsonb_each_text(f.left_out)) o ON true WHERE f.characters <> f.characters_kept + coalesce(o.n, 0)
+  - id: laws-numbered-without-gap
+    dataset: govinfo.laws
+    needs: "core.law_file"
+    title: The numbers of the public laws of each Congress run from 1 without a gap (a law can be published late)
+    severity: warning
+    sql: |
+      WITH n AS (SELECT congress, split_part(law_number, '-', 2)::int AS number FROM core.public_law WHERE law_type = 'Public Law')
+      SELECT 'Public Law ' || t.congress || '-' || g AS item, 'missing between 1 and ' || t.last AS detail
+      FROM (SELECT congress, max(number) AS last FROM n GROUP BY 1) t CROSS JOIN LATERAL generate_series(1, t.last) g
+      WHERE NOT EXISTS (SELECT 1 FROM n WHERE n.congress = t.congress AND n.number = g) ORDER BY t.congress, g
+  - id: laws-of-bills-have-text
+    dataset: govinfo.laws
+    needs: "core.law_file"
+    title: Every law that a bill became has its text (a new law can be published late)
+    severity: warning
+    sql: |
+      SELECT DISTINCT b.law_type || ' ' || b.law_number AS item, 'named by a bill, no text' AS detail FROM core.bill_law b
+      WHERE EXISTS (SELECT 1 FROM core.law_file) AND NOT EXISTS (SELECT 1 FROM core.public_law l WHERE (l.law_type, l.law_number) = (b.law_type, b.law_number)) ORDER BY 1
   - id: cfr-editions-complete
     dataset: govinfo.cfr
     needs: "core.cfr_volume"
