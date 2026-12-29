@@ -58,6 +58,7 @@ H.R. 5376 of the 117th (472 steps) was read from live in milliseconds. Known gap
 **Amendments since 2003 get their actions, votes and cosponsors (2026-12-29, `CLO-311`; no schema change).** `sync-billstatus` read only the heading of each amendment. It now also stores the actions with the roll calls they name and the cosponsors, and fills
 them in for bills already loaded, from the kept files, without a download. In the current files: 68,314 amendments, 203,667 actions, 28,188 of them votes, 64,625 cosponsors, none without an action or a BioGuide ID. Live is filled per Congress after the merge.
 Amendments of 1981-2002 were put in the `congress` queue on 2026-12-29 and wait for the backup. Still missing: the addresses of 9,718 amendment texts since 2003, which only Congress.gov has.
+`mart_amendment_votes` now also reads a roll call that the publisher prints only in the action's text (78 votes, 74 of them of September 2017 on H.R. 3354), when the printed tally equals the recorded one.
 
 
 **Any BLS series can be searched and charted (2026-12-26, migration `d5b9e7c1a264`; branch `feat/bls-explorer`, follows the BLS tables).** `research-db series`, the web explorer and the AI tools search the titles of all surveys up to 70,000 series and

@@ -33,7 +33,7 @@ ORDER BY occurred_on, kind_order, step_order;
 ## Joins
 - Congress number: `legislative_session` holds it as text (`'119'`).
 - Vote to bill: `core.roll_call.bill_id`, set by `link-vote-bills`. Nominations, treaties and elections of a Speaker have no bill.
-- Vote to amendment, 1981-2002: `mart.mart_amendment_votes`. The amendment's own record names the roll call. An amendment changes a bill (`bill_id`) or a treaty (`treaty_congress`, `treaty_number`).
+- Vote to amendment: `mart.mart_amendment_votes`. The amendment's own record names the roll call, in a field or, for 78 votes, only in the action's text (used only when the printed tally equals the recorded one). Held from the 105th Congress on: 99% of the votes on amendments lead to theirs. An amendment changes a bill (`bill_id`) or a treaty (`treaty_congress`, `treaty_number`).
 - Senate vote to nomination or treaty: `mart.mart_senate_executive_votes`. The vote's `document_number` is the nomination's `citation` without `PN`.
 - Person: `core.person_identifier` with `namespace = 'bioguide'`. **Never join people by name.**
 
