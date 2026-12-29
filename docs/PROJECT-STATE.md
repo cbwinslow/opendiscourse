@@ -1,7 +1,8 @@
 # Project state and handoff
 
 **State bills of December, the U.S. Code, corrected laws and regulations, and the 2020 local maps are on live (2026-12-29).**
-- **State legislatures (`CLO-294`):** all 56 states and territories are promoted from the December copy (`data-2026-12`): 11,628 bills, 43,016 roll calls and 2,242,944 member votes written. 25 of them end as
+- **State legislatures (`CLO-294`):** all 56 states and territories are promoted from the December copy (`data-2026-12`): 1,504,682 bills and 1,213,044 roll calls read. New since
+  the last copy: 11,628 bills, 43,016 roll calls and 2,242,944 member votes (the report calls these `upserted`, but they count new rows only). 25 states end as
   `partial` for one reason: 53 politicians have two or three records each (110 in all). None of these records voted in the same roll call as its twin. In 52 cases OpenStates' own IDs link every record; Shawnna Bolick
   (Arizona) is linked by social media accounts only. No record is merged before the operator decides.
 - **U.S. Code (`CLO-323`):** 45 editions in 2,550 files, every year from 1994 to 2025 and 13 releases; `us-code-complete` passes.
