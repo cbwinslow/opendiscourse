@@ -1,5 +1,8 @@
 # Project state and handoff
 
+**The timeline is on the explorer's bill pages (2026-12-29, `CLO-318`).** It is the first tab for federal and state bills, with a filter per kind of step and a CSV download; also `GET /api/bill-timeline/{bill_id}` and the AI tool `get_bill_timeline`.
+It replaces the old lists of actions, which stopped at 100. A missing report view now answers with the command that builds it.
+
 **The 2020 redistricting files are named one by one (2026-12-29).** `download-census decennial_pl` stopped twice at the folder page of Iowa, the second time with 20 seconds between requests, so the pace was not the cause: Census's site refuses that
 one page and gives the file in it. The catalog names the 53 files as the parent folder and the folder pages show them, and the refused page is no longer asked for. If Census ever refuses a file, the download still stops and says so.
 

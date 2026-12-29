@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, Printer, ShieldCheck, Landmark } from "lucide-react";
 import { apiClient, fmtDate, fmtNum } from "../api";
+import { BillTimeline } from "./BillTimeline";
 import { BriefPanel } from "./BriefPanel";
 
 interface StateBillDossierProps {
@@ -12,7 +13,7 @@ interface StateBillDossierProps {
   onOpenPerson: (ns: string, id: string) => void;
 }
 
-type StateBillTab = "actions" | "sponsors" | "votes";
+type StateBillTab = "timeline" | "sponsors" | "votes";
 
 export function StateBillDossier({
   jurisdiction,
@@ -25,7 +26,7 @@ export function StateBillDossier({
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<StateBillTab>("actions");
+  const [tab, setTab] = useState<StateBillTab>("timeline");
 
   useEffect(() => {
     setLoading(true);
@@ -177,7 +178,7 @@ export function StateBillDossier({
       <div className="no-print flex flex-wrap gap-2 border-b border-[var(--border)] pb-2">
         {(
           [
-            ["actions", `Legislative Actions (${actions.length})`],
+            ["timeline", "Timeline"],
             ["sponsors", `Sponsors (${sponsors.length})`],
             ["votes", `Roll-Call Votes (${rollCalls.length})`],
           ] as Array<[StateBillTab, string]>
@@ -197,23 +198,7 @@ export function StateBillDossier({
         ))}
       </div>
 
-      {tab === "actions" && (
-        <section className="space-y-2">
-          {actions.length === 0 ? (
-            <div className="text-xs text-[var(--ink-muted)]">No legislative actions recorded.</div>
-          ) : (
-            actions.map((a: any) => (
-              <div
-                key={a.bill_action_id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-xs"
-              >
-                <div className="flex-1 text-[var(--ink)]">{a.description}</div>
-                <span className="font-mono-id text-[var(--ink-muted)]">{fmtDate(a.action_date)}</span>
-              </div>
-            ))
-          )}
-        </section>
-      )}
+      {tab === "timeline" && <BillTimeline billId={bill.bill_id} name={`${bill.jurisdiction}-${bill.legislative_session}-${bill.bill_type}-${bill.bill_number}`} />}
 
       {tab === "sponsors" && (
         <section className="grid gap-2.5 sm:grid-cols-2">

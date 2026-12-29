@@ -78,6 +78,30 @@ export interface BriefResponse {
   setup_hint?: string;
 }
 
+export interface TimelineStep {
+  occurred_on: string | null;
+  occurred_at: string | null;
+  kind: string;
+  chamber: string | null;
+  description: string | null;
+  action_code: string | null;
+  roll_call_id: string | null;
+  result: string | null;
+  yea_total: number | null;
+  nay_total: number | null;
+  amendment_type: string | null;
+  amendment_number: string | null;
+  url: string | null;
+  source_table: string;
+}
+
+export interface BillTimelineSteps {
+  bill_id: string;
+  steps: TimelineStep[];
+  more: boolean;
+  notes: string[];
+}
+
 export interface SeriesInfo {
   id: string;
   title: string;
@@ -184,6 +208,7 @@ export const apiClient = {
     fetchJson<any>(
       `/api/state-bills/${encodeURIComponent(jurisdiction)}/${encodeURIComponent(session)}/${encodeURIComponent(billType)}/${encodeURIComponent(billNumber)}`
     ),
+  getBillTimeline: (billId: string) => fetchJson<BillTimelineSteps>(`/api/bill-timeline/${encodeURIComponent(billId)}`),
   findSeries: (q: string, limit = 25) =>
     fetchJson<{ query: string; series: SeriesInfo[] }>(`/api/series/search?q=${encodeURIComponent(q)}&limit=${limit}`),
   getSeries: (id: string) => fetchJson<SeriesValues>(`/api/series/${encodeURIComponent(id)}?limit=100000`),
@@ -225,6 +250,13 @@ export function fmtNum(value: number | null | undefined): string {
 export function fmtDate(value: string | null | undefined): string {
   if (!value) return "—";
   return value.slice(0, 10);
+}
+
+/** The words of a published HTML passage, one paragraph per line. Nothing in it is run or loaded. */
+export function plainText(html: string): string {
+  const lines = html.replace(/<\/(p|li|h\d)>|<br\s*\/?>/gi, "$&\n");
+  const words = new DOMParser().parseFromString(lines, "text/html").body.textContent ?? "";
+  return words.replace(/[ \t]*\n\s*/g, "\n").trim();
 }
 
 /** A figure as published, without rounding away its decimals. */

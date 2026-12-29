@@ -15,7 +15,7 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager
 from datetime import date
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import httpx
 import psycopg
@@ -96,6 +96,11 @@ def create_app(
                 )
             },
         )
+
+    @app.exception_handler(psycopg.errors.UndefinedTable)
+    def handle_unbuilt_view(_request: Request, exc: psycopg.errors.UndefinedTable) -> JSONResponse:
+        name = exc.diag.message_primary or "A table is missing"
+        return JSONResponse(status_code=503, content={"detail": f"{name}. Build the report views with `research-db build-marts`, then retry."})
 
     @app.get("/api/health")
     def health() -> dict[str, Any]:
@@ -250,6 +255,14 @@ def create_app(
                 detail=f"No federal bill found for {congress} {bill_type} {bill_number}",
             )
         return result
+
+    @app.get("/api/bill-timeline/{bill_id}")
+    def bill_timeline(bill_id: str, kind: Annotated[list[str] | None, Query()] = None, limit: int = Query(10000, ge=1, le=10000)) -> dict[str, Any]:
+        try:
+            with open_conn() as conn:
+                return queries.get_bill_timeline(conn, bill_id, kinds=kind, limit=limit)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
 
     @app.get("/api/state-bills/{jurisdiction}/{session}/{bill_type}/{bill_number}")
     def state_bill_dossier(

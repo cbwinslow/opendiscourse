@@ -31,6 +31,13 @@ COVERAGE_NOTES: tuple[str, ...] = (
     "hearings (govinfo.hearings) witnesses are unresolved source strings",
 )
 
+TIMELINE_KINDS: tuple[str, ...] = ("action", "vote", "amendment_submitted", "amendment_action", "text", "summary", "cost_estimate")
+
+TIMELINE_NOTES: tuple[str, ...] = (
+    "Steps of different kinds on the same day are grouped by kind; their order within the day is not known.",
+    "Dates are as published. A summary is dated by the stage it describes. A text without a published date is listed last.",
+)
+
 PERSON_COVERAGE_NOTES: tuple[str, ...] = (
     "House financial disclosures are not attached to people: no BioGuide bridge exists",
     (
@@ -1074,10 +1081,11 @@ def get_bill_dossier(
             (SELECT bs.text FROM core.bill_summary bs
               WHERE bs.bill_id = b.bill_id
               ORDER BY bs.action_date DESC NULLS LAST LIMIT 1) AS plain_language_summary,
-            (SELECT count(*) FROM core.bill_law bl WHERE bl.bill_id = b.bill_id) AS enacted_law_count,
-            (SELECT bl.law_number FROM core.bill_law bl
-              WHERE bl.bill_id = b.bill_id LIMIT 1) AS enacted_law_number,
-            EXISTS (SELECT 1 FROM core.bill_law bl WHERE bl.bill_id = b.bill_id) AS is_enacted_law,
+            -- the publisher's files for three bills also name a law of another Congress
+            (SELECT count(*) FROM core.bill_law bl WHERE bl.bill_id = b.bill_id AND split_part(bl.law_number, '-', 1) = b.legislative_session) AS enacted_law_count,
+            (SELECT string_agg(DISTINCT bl.law_number, ', ' ORDER BY bl.law_number) FROM core.bill_law bl
+              WHERE bl.bill_id = b.bill_id AND split_part(bl.law_number, '-', 1) = b.legislative_session) AS enacted_law_number,
+            EXISTS (SELECT 1 FROM core.bill_law bl WHERE bl.bill_id = b.bill_id AND split_part(bl.law_number, '-', 1) = b.legislative_session) AS is_enacted_law,
             (SELECT count(*) FROM core.bill_sponsorship sp
               WHERE sp.bill_id = b.bill_id AND sp.role = 'sponsor') AS sponsor_count,
             (SELECT count(*) FROM core.bill_sponsorship sp
@@ -1139,7 +1147,7 @@ def get_bill_dossier(
         SELECT bill_action_id, action_date, description, classification
         FROM core.bill_action
         WHERE bill_id = %s
-        ORDER BY action_date DESC NULLS LAST, source_ordinal DESC NULLS LAST
+        ORDER BY action_date DESC NULLS LAST, source_ordinal NULLS LAST
         LIMIT %s
         """,
         (bill_id, min(clamped, 100)),
@@ -1178,8 +1186,9 @@ def get_bill_dossier(
             canonical_url, reliability_tier
         FROM mart.mart_bill_clauses
         WHERE congress = %s
-          AND lower(bill_type) = %s
+          AND bill_type = %s  -- stored in lower case; this and the version test let the index find the bill
           AND bill_number = %s
+          AND version_code IS NOT NULL
         ORDER BY version_code DESC, ordinal ASC
         LIMIT %s
         """,
@@ -1217,6 +1226,38 @@ def get_bill_dossier(
         "citations": citations,
         "coverage_notes": list(COVERAGE_NOTES),
     }
+
+
+def get_bill_timeline(
+    conn: ReadOnlyConnection,
+    bill_id: str,
+    *,
+    kinds: list[str] | None = None,
+    limit: int = 10000,
+) -> dict[str, Any]:
+    """Return the dated steps of one bill, federal or state, oldest first, without the lines that only repeat another."""
+    try:
+        key = uuid.UUID(str(bill_id))
+    except ValueError:
+        raise ValueError("bill_id must be the bill's identifier (a UUID), as the bill dossier gives it.") from None
+    unknown = sorted(set(kinds or ()) - set(TIMELINE_KINDS))
+    if unknown:
+        raise ValueError(f"Unknown kind of step: {', '.join(unknown)}. Known: {', '.join(TIMELINE_KINDS)}.")
+    clamped = _clamp_limit(limit, default=10000, maximum=10000)
+    steps = _safe_fetchall(
+        conn,
+        """
+        SELECT
+            occurred_on, occurred_at, kind, chamber, description, action_code, roll_call_id, result,
+            yea_total, nay_total, amendment_type, amendment_number, url, source_table
+        FROM mart.mart_bill_timeline
+        WHERE bill_id = %s AND NOT is_repeat AND (%s::text[] IS NULL OR kind = ANY(%s::text[]))
+        ORDER BY occurred_on NULLS LAST, kind_order, step_order
+        LIMIT %s
+        """,
+        (key, kinds or None, kinds or None, clamped + 1),
+    )
+    return {"bill_id": str(key), "steps": steps[:clamped], "more": len(steps) > clamped, "notes": list(TIMELINE_NOTES)}
 
 
 def get_state_bill_dossier(
@@ -1259,7 +1300,7 @@ def get_state_bill_dossier(
             (SELECT count(*) FROM core.roll_call rc WHERE rc.bill_id = b.bill_id) AS linked_roll_call_count,
             'established'::text AS reliability_tier
         FROM core.bill b
-        WHERE lower(b.jurisdiction) = %s
+        WHERE b.jurisdiction = %s  -- stored in lower case; lower() here would bypass the index
           AND b.legislative_session = %s
           AND lower(b.bill_type) = %s
           AND b.bill_number = %s
