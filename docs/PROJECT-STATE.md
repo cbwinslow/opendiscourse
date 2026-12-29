@@ -1,5 +1,9 @@
 # Project state and handoff
 
+**The table of lobbying reports and bills builds in 22 minutes and reaches back to 1999 (2026-12-29).** `mart_lobbying_bill_links` was last built when only the reports of 2024-2026 were loaded, and held 289,805 links. With all 1.9 million
+reports its query did not finish in 2 hours 12 minutes: to save a sort, PostgreSQL walked all 12.5 million documents in the order of their IDs. The citations are now taken out first (`materialized`), so only the lobbying reports are read.
+On live data the query gives 2,891,594 links, 2,844,002 of them to a bill we hold.
+
 **Four bills no longer count as the law of another bill (2026-12-29, `CLO-322`).** GovInfo's files of 109 H.R. 5441, 110 H.R. 6124, 110 S. 2499 and 119 H.R. 766 name 107-295, 106-246, 108-173 and 119-120, but the text
 of each of these laws names another bill (107 S. 1214, 106 H.R. 4425, 108 H.R. 1, 119 S. 766). The loader now leaves out what `inventory/bill_law_errors.yaml` lists; the publisher's words stay in `core.bill_source_record`.
 `laws-one-bill-per-law` finds exactly these four on live before the fix. After the merge their four rows in `core.bill_law` are deleted.
