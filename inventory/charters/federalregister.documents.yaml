@@ -1,6 +1,6 @@
 # Measured on 2026-12-29 from the publishers' own listings; anything not measured says so.
 source_id: federalregister.documents
-status: researched
+status: approved
 coverage:
   vintages:
     - "1994 to today: every document as a typed record (federalregister.gov API; 1,015,744 documents on 2026-12-29)"
@@ -15,8 +15,8 @@ keys:
   time: "publication date, effective date, comment deadline, signing date"
   legislation: "CFR title and part, RIN and docket number; links to laws only where the text cites them (later)"
 entities: [document, agency, cfr_reference, docket, regulation_id]
-size_estimate_gb: null  # full-text zips 2000-2026 total 3.63 GB; one day of full API records was 1.07 MB for 245 documents, about 4.4 GB for all if typical. Confirm before loading
-licence_terms: "unverified: read and quote the terms of federalregister.gov and GovInfo before loading"
+size_estimate_gb: 5  # records only: four days between 1995 and 2025 averaged 2.5 KB a document, so 2.5 GB as sent and about 0.5 GB kept compressed. Full text (3.63 GB of zips, 2000-2026) is a later step
+licence_terms: "U.S. government work. GovInfo quotes 17 U.S.C. 105: 'Copyright protection under this title is not available for any work of the United States Government'. The pages that describe the federalregister.gov API could not be read, so any limit it states is unverified; one request at a time, half a second apart"
 storage_tier: hot
 ingest:
   connector: "BaseConnector, modelled on executive_business (evidence kept per day, unknown fields reported)"
@@ -27,7 +27,7 @@ refresh: {cadence: daily, freshness_check: "the publisher's count per day; page_
 verification:
   - "documents stored per day and per year equal the API's own counts (facets/daily, facets/yearly)"
   - "every document since 2000 is found in the full text of its issue"
-  - "whether document_number repeats across dates is measured over all years before it is made a key; until then the key is number plus publication date"
+  - "document_number repeats across dates (six cases in January and February of 1995 and 2008), so the key is publication date and number"
 reporting_uses: [rules and proposed rules by agency, executive orders, open comment periods, regulations behind a law]
 risks:
   - "a search returns at most 10,000 documents, so it is asked per day (the busiest day of 2025 had 279)"

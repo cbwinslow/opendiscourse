@@ -1,0 +1,33 @@
+dataset: federalregister.documents
+audited_on: '2026-12-29'
+origin: https://www.federalregister.gov/api/v1/documents.json
+capture:
+  whole_record: null
+  notes: >-
+    Each day's reply is kept compressed with its checksum. It holds the 40 fields asked for by name. Every run compares one whole record with the lists here
+    and reports a field that is new.
+fields:
+- name: 'document number, dates, type, subtype, title, abstract, action, citation and pages, order and proclamation numbers, notes, significance, contents entry, addresses'
+  status: typed
+  where: core.federal_register_document
+- name: 'docket_ids, regulation_id_numbers, topics, corrections'
+  status: typed
+  where: core.federal_register_document (lists)
+- name: regulation_id_number_info
+  status: typed
+  where: core.federal_register_document.regulation_info (as published, by regulation number)
+- name: 'agencies (id, name, name as printed)'
+  status: typed
+  where: core.federal_register_document_agency; the publisher's list is core.federal_register_agency
+- name: 'cfr_references (title, part, chapter)'
+  status: typed
+  where: core.federal_register_document_cfr
+- name: 'page_views, dockets, regulations_dot_gov_info'
+  status: not_stored
+  reason: View and comment counts change all the time, so every day would look corrected. Dockets and comments belong to Regulations.gov, a source of its own
+- name: 'images, images_metadata, body_html_url, json_url, public_inspection_pdf_url'
+  status: not_stored
+  reason: Pictures, and addresses that follow from the number and date
+- name: full text
+  status: not_stored
+  reason: Its addresses are stored. The text comes from GovInfo's bulk files (2000 on) in a later step

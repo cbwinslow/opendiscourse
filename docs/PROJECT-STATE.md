@@ -1,5 +1,8 @@
 # Project state and handoff
 
+**Federal Register documents, 1994 to today (2026-12-29, migration `b8d3f6a1c597`; not loaded live yet).** `research-db sync-federal-register --year N` stores rules, proposed rules, notices and presidential documents with their agencies and the regulations they
+name. The publisher counts 1,015,744. Tried on four real days (1995, 2003, 2016, 2025): every count equal, no unknown field. Next: full text from GovInfo (2000 on), then the CFR. [Guide](datasets/federalregister.documents.md).
+
 **One line of schema changes again, matching the live database (2026-12-29, migrations `d4a9e1b7c302` and `e5b2f8c9a413`, `CLO-311`).** #335 and #377 each added a migration after `b5d0f3a2c948`, so `main` had two heads and its checks
 failed; #384 put them in one line. Meanwhile live had been upgraded from uncommitted files and recorded `d4a9e1b7c302`, so `alembic upgrade head` from `main` stopped with "Can't locate revision". Both files are now in the repository with
 their IDs unchanged: `d4a9e1b7c302` changes nothing, `e5b2f8c9a413` adds `acs_area_level_area_no_idx` for the check `area-tables-add-up` and repairs an interrupted build. Do not upgrade the live database from files that are not on `main`.
