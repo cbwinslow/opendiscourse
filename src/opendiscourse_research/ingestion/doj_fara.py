@@ -26,6 +26,7 @@ from ..config import settings
 from ..db import connect
 from ..providers.doj_fara import FILES, DojFaraClient
 from ..repositories import doj_fara as repo
+from ..repositories.artifacts import mark_artifacts_loaded
 from ..repositories.legislation import register_artifact
 from .connector import BaseConnector
 
@@ -160,8 +161,9 @@ def load_doj_fara(
             )
         conn.commit()
 
+        artifact_ids: list[Any] = []
         for key, (url, dest, checksum, byte_size) in retained.items():
-            register_artifact(
+            art = register_artifact(
                 SOURCE_ID,
                 url,
                 str(dest),
@@ -173,6 +175,7 @@ def load_doj_fara(
                 metadata={"filename": dest.name, "table_key": key},
                 conn=conn,
             )
+            artifact_ids.append(art["artifact_id"])
 
         counts: dict[str, int] = {}
         shifted_total = 0
@@ -211,6 +214,7 @@ def load_doj_fara(
                     "WHERE run_id = %s",
                     (total, run_id),
                 )
+            mark_artifacts_loaded(artifact_ids, conn=conn)
             conn.commit()
         except Exception as exc:
             conn.rollback()

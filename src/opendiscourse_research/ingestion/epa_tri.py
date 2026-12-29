@@ -23,6 +23,7 @@ from ..config import settings
 from ..db import connect
 from ..providers.epa_tri import EpaTriClient
 from ..repositories import epa_tri as repo
+from ..repositories.artifacts import mark_artifacts_loaded
 from ..repositories.legislation import register_artifact
 from .connector import BaseConnector
 
@@ -299,6 +300,7 @@ def load_epa_tri_year(
                     "WHERE run_id = %s",
                     (total_rows, run_id),
                 )
+            mark_artifacts_loaded([artifact["artifact_id"]], conn=conn)
             conn.commit()
         except Exception as exc:
             conn.rollback()
