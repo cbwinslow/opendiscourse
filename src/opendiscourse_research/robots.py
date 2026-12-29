@@ -26,12 +26,61 @@ class RobotsPolicy:
     parser: RobotFileParser | None
     crawl_delay_seconds: float | None = None
     unavailable: bool = False
+    disallow_patterns: tuple[re.Pattern[str], ...] = ()
 
     def can_fetch(self, url: str, user_agent: str = DEFAULT_USER_AGENT) -> bool:
         """Return True unless ``robots.txt`` explicitly disallows ``url``."""
         if self.parser is None or self.unavailable:
             return True
+        parsed = urlparse(url)
+        target = parsed.path + (f"?{parsed.query}" if parsed.query else "")
+        if any(pat.search(target) for pat in self.disallow_patterns):
+            return False
         return self.parser.can_fetch(user_agent, url)
+
+
+_DISALLOW_RE = re.compile(r"^\s*disallow\s*:\s*(.+?)\s*$", re.IGNORECASE)
+
+
+def _rule_to_regex(rule: str) -> re.Pattern[str]:
+    """Compile a robots.txt path pattern with ``*`` wildcard and ``$`` anchor."""
+    anchored = rule.endswith("$")
+    body = rule[:-1] if anchored else rule
+    parts = [re.escape(part) for part in body.split("*")]
+    pattern = "^" + ".*".join(parts) + ("$" if anchored else "")
+    return re.compile(pattern)
+
+
+def parse_disallow_patterns(text: str, user_agent: str = DEFAULT_USER_AGENT) -> tuple[re.Pattern[str], ...]:
+    """Extract wildcard-capable ``Disallow`` regexes matching ``user_agent`` or ``*``."""
+    ua_lower = user_agent.lower()
+    active_agents: list[str] = []
+    exact: list[re.Pattern[str]] = []
+    wildcard: list[re.Pattern[str]] = []
+    saw_rule = False
+
+    for raw_line in text.splitlines():
+        line = raw_line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        if match := _USER_AGENT_RE.match(line):
+            if saw_rule:
+                active_agents = []
+                saw_rule = False
+            active_agents.append(match.group(1).strip().lower())
+            continue
+        saw_rule = True
+        if match := _DISALLOW_RE.match(line):
+            rule = match.group(1).strip()
+            if not rule or "*" not in rule and "$" not in rule:
+                continue
+            pat = _rule_to_regex(rule)
+            if any(agent == ua_lower or (agent != "*" and agent in ua_lower) for agent in active_agents):
+                exact.append(pat)
+            elif "*" in active_agents:
+                wildcard.append(pat)
+
+    return tuple(exact if exact else wildcard)
 
 
 def parse_crawl_delay(text: str, user_agent: str = DEFAULT_USER_AGENT) -> float | None:
@@ -73,6 +122,7 @@ def parse_robots_text(host: str, text: str, user_agent: str = DEFAULT_USER_AGENT
         parser=parser,
         crawl_delay_seconds=parse_crawl_delay(text, user_agent=user_agent),
         unavailable=False,
+        disallow_patterns=parse_disallow_patterns(text, user_agent=user_agent),
     )
 
 
