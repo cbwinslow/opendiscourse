@@ -1,7 +1,9 @@
 -- One row per federal bill or resolution since 1973: its topic, sponsor, cosponsors by party, and how far it got.
 -- How far it got comes only from the Library of Congress's numeric action codes, which are the same for every Congress; the wording changes.
 -- A law is read from codes 36000 and 41000, or from a last action that is a law number (three laws of the 94th Congress have no code). It is not read
--- from core.bill_law, which `law_recorded` reports on: GovInfo's file for H.R. 766 of the 119th names the law that S. 766 became. Party is the one printed beside the name.
+-- from core.bill_law: GovInfo's file for H.R. 766 of the 119th names the law that S. 766 became. Party is the one printed beside the name.
+-- `law_numbers` are the numbers core.bill_law holds for the bill's own Congress; GovInfo's files for three bills also name a law of another Congress. A joint resolution
+-- can hold two. A bill signed days ago has no number yet: `law_number_status` says so, apart from an old law whose number we have not recorded.
 -- Not seen here: text of one bill that was enacted inside another. A bill that "died" may have become law that way.
 {{ config(materialized='table', indexes=[{'columns': ['bill_id'], 'unique': true}, {'columns': ['congress', 'policy_area']}, {'columns': ['sponsor_bioguide_id', 'congress']}]) }}
 
@@ -53,7 +55,10 @@ topics as (
     group by bill_id
 ),
 laws as (
-    select distinct bill_id from {{ source('core', 'bill_law') }}
+    select l.bill_id, string_agg(distinct l.law_number, ', ' order by l.law_number) as law_numbers
+    from {{ source('core', 'bill_law') }} l
+    join bills b on b.bill_id = l.bill_id and split_part(l.law_number, '-', 1) = b.congress::text
+    group by l.bill_id
 )
 select
     b.bill_id, b.congress, b.bill_type, b.bill_number, b.title, b.bill_type in ('hr', 's', 'hjres', 'sjres') as can_become_law, t.policy_area,
@@ -70,7 +75,13 @@ select
         when m.reported_on is not null or m.discharged_on is not null then 'left_committee'
         else 'introduced'
     end as furthest_stage,
-    coalesce(m.became_law_on, b.law_named_on) - b.introduced_date as days_to_law, (l.bill_id is not null) as law_recorded, b.latest_action_date, b.latest_action,
+    coalesce(m.became_law_on, b.law_named_on) - b.introduced_date as days_to_law, (l.bill_id is not null) as law_recorded, l.law_numbers,
+    case
+        when coalesce(m.became_law_on, b.law_named_on) is null then null
+        when l.bill_id is not null then 'numbered'
+        when b.latest_action ~* '^signed by president' then 'signed_number_pending'
+        else 'number_not_recorded'
+    end as law_number_status, b.latest_action_date, b.latest_action,
     'established'::text as reliability_tier, 'v1'::text as metric_version
 from bills b
 left join milestones m on m.bill_id = b.bill_id
