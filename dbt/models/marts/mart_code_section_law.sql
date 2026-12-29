@@ -13,4 +13,10 @@ with credited as materialized (
 select c.usc_identifier, c.edition, c.public_law, split_part(c.public_law, '-', 1)::int as congress, l.title as law_title, l.document_date as law_date, b.bill_id
 from credited c
 left join {{ source('core', 'public_law') }} l on l.law_type = 'Public Law' and l.law_number = c.public_law
-left join {{ source('core', 'bill_law') }} b on b.law_type = 'Public Law' and b.law_number = c.public_law
+left join (
+    -- a law belongs to a bill of its own Congress; the publisher's files name a few laws of another
+    select l.law_number, l.bill_id
+    from {{ source('core', 'bill_law') }} l
+    join {{ source('core', 'bill') }} k on k.bill_id = l.bill_id and k.legislative_session = split_part(l.law_number, '-', 1)
+    where l.law_type = 'Public Law'
+) b on b.law_number = c.public_law

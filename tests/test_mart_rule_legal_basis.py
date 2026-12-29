@@ -29,6 +29,7 @@ def _code(conn) -> None:
         for entry, number in enumerate(numbers):
             conn.execute("INSERT INTO core.usc_unit (edition, file, entry, title, kind, number, identifier, credit_id) VALUES (%s, 't42', %s, '42', 'section', %s, %s, %s)",
                          (edition, entry, number, f"/us/usc/t42/s{number}", 7 if number == "7411" else None))
+        conn.execute("INSERT INTO core.usc_unit (edition, file, entry, title, kind, number) VALUES (%s, 't42', 90, '42', 'chapter', '603')", (edition,))
     conn.execute("INSERT INTO core.usc_text (text_id, sha256, body) OVERRIDING SYSTEM VALUE VALUES (7, 'x', 'Pub. L. 101-549')")
     conn.execute("INSERT INTO core.usc_text_reference (text_id, entry, target) VALUES (7, 1, '/us/pl/101/549/s1'), (7, 2, '/us/pl/101/549/s2'), (7, 3, '/us/stat/104/2399')")
 
@@ -36,7 +37,10 @@ def _code(conn) -> None:
 def _law(conn, number: str) -> None:
     conn.execute("INSERT INTO core.law_file (file, documents, characters, characters_kept, left_out, source_artifact_id) VALUES (%s, 1, 1, 1, '{}', %s)", (number, RUN))
     conn.execute("INSERT INTO core.law_document (file, document, kind, meta, law_type, law_number, congress, title) VALUES (%s, 1, 'law', '{}', 'Public Law', %s, 101, 'Clean Air')", (number, number))
-    conn.execute("INSERT INTO core.bill_law (bill_id, source_artifact_id, source_member, source_ordinal, law_type, law_number) VALUES (%s, %s, 'x', 1, 'Public Law', %s)", (RUN, RUN, number))
+    # the second bill is of another Congress: the publisher names the law by mistake
+    for bill, congress in ((RUN, "101"), ("00000000-0000-0000-0000-000000000002", "109")):
+        conn.execute("INSERT INTO core.bill (bill_id, jurisdiction, legislative_session, bill_type, bill_number, title) VALUES (%s, 'us', %s, 's', '1630', 'Clean Air')", (bill, congress))
+        conn.execute("INSERT INTO core.bill_law (bill_id, source_artifact_id, source_member, source_ordinal, law_type, law_number) VALUES (%s, %s, 'x', 1, 'Public Law', %s)", (bill, RUN, number))
 
 
 def _authority(conn, edition: int, title: int, part: str, entry: int, text: str) -> None:
@@ -53,6 +57,8 @@ def test_citations_are_read_as_printed_and_checked_against_the_code() -> None:
         "an unknown end": ("Authority: 42 U.S.C. 601-699.", {("range_not_resolved", "601-699")}),
         "a misprint": ("Authority: 42 U.S.C. 7114.", {("not_found", "7114")}),
         "words after": ("Authority: 42 U.S.C. 602 as amended, 603.", {("found", "602")}),
+        "a chapter, then a section": ("Authority: 42 U.S.C. chapter 7 and 602(d).", {("not_checked", None), ("found", "602")}),
+        "a list of chapters": ("Authority: 42 U.S.C. ch. 7, 603.", {("not_checked", None)}),
         "an appendix": ("Authority: 42 App. U.S.C. 601.", {("not_checked", "601")}),
         "a repealed one": ("Authority: 42 U.S.C. 9.", {("found", "9")}),
         "another act": ("Authority: Sec. 602, 84 Stat. 603.", set()),

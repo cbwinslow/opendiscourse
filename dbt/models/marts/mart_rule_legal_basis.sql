@@ -7,4 +7,10 @@ select r.publication_date, r.document_number, r.document_type, r.cfr_title, r.cf
 from {{ ref('mart_rule_authority_edition') }} r
 join {{ ref('mart_regulation_authority') }} a on a.cfr_title = r.cfr_title and a.cfr_part = r.cfr_part and a.edition = r.edition
 join {{ ref('mart_authority_citation') }} c on c.authority_id = a.authority_id
-left join {{ source('core', 'bill_law') }} b on b.law_type = 'Public Law' and b.law_number = c.public_law
+left join (
+    -- a law belongs to a bill of its own Congress; the publisher's files name a few laws of another
+    select l.law_number, l.bill_id
+    from {{ source('core', 'bill_law') }} l
+    join {{ source('core', 'bill') }} k on k.bill_id = l.bill_id and k.legislative_session = split_part(l.law_number, '-', 1)
+    where l.law_type = 'Public Law'
+) b on b.law_number = c.public_law

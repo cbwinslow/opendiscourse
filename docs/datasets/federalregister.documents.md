@@ -8,7 +8,7 @@ The daily record of what federal agencies and the President publish: rules, prop
 - **Key:** publication date and document number. The number alone is not unique: a few were used on two dates.
 - **Join:** agencies on `agency_id`; regulations on title and part; a rulemaking across its proposed and final rule on `regulation_ids` or `docket_ids`.
 - **Ready-made summary:** `mart.mart_agency_rulemaking_year`, rules, proposed rules, notices and pages for each agency and year. Never add agencies together: a document counts for every agency it names. Use `scope = 'all'` for the total. In 1994 nearly no document has a type.
-- **Laws:** `mart.mart_rule_legal_basis` leads from a rule to the sections of the U.S. Code, public laws and executive orders on which the regulations it changes say they rest: 117,462 rules and 74,121 proposed rules.
+- **Laws:** `mart.mart_rule_legal_basis` leads from a rule to the sections of the U.S. Code, public laws and executive orders on which the regulations it changes say they rest: 117,480 rules and 74,134 proposed rules.
   It names what the whole part rests on, not the law behind one change, and `basis` says which edition was read. Authority lines cite the Code far more often than the law itself, so to go from a law to its rules, join `mart.mart_code_section_law` on `usc_identifier`.
   Of 1,464 rules that name a law in their own title or abstract, the authority line names the same law for 163 and a section made or amended by it for 830 (57%); for a law taken from another rule it is 3%. The rest is a gap: the views do not prove that a rule has nothing to do with a law.
 - **Not here:** the full text (its addresses are), issues before 1994, public comments. Presidents are not matched to persons.

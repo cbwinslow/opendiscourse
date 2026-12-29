@@ -20,6 +20,9 @@ code as materialized (
     cross join lateral regexp_split_to_table(u.number, '\s*,\s*') n(number)
     where u.kind = 'section' and u.number is not null
 ),
+chapter_numbers as materialized (
+    select distinct u.title, u.number from {{ source('core', 'usc_unit') }} u where u.kind = 'chapter' and u.number is not null
+),
 known as materialized (
     select title, number, max(identifier) as identifier, bool_or(rank = 9999) as in_current_code,
         min(rank) filter (where rank < 9999) as first_code_year, max(rank) filter (where rank < 9999) as last_code_year
@@ -27,8 +30,10 @@ known as materialized (
 ),
 lines as materialized (
     select md5(authority) as authority_id,
-        regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(
+        regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(
             translate(authority, '–—‑−', '----'),
+            '\m[Cc]hs\.?\s*(?=\d)', 'chapters ', 'g'),
+            '\m[Cc]h\.\s*(?=\d)', 'chapter ', 'g'),
             '\m(\d+)\s+App\.?\s+U\.?\s*S\.?\s*C\.?', '\1 U.S.C. App. ', 'gi'),
             '\mU\.?\s*S\.?\s*C\.?(\s*A\.)?(?=[^a-z])(\s*([Ss]ecs?\.|[Ss]ections?\M|§+))?', 'U.S.C. ', 'g'),
             '\s*(-|\mthrough\M|\mthru\M|(?<=[0-9a-z)])\s+to\s+(?=\d))\s*', '-', 'g'),
@@ -62,7 +67,8 @@ tokens as materialized (
         '\s*[,;:]\s*|\s+(?:and|or|&)\s+|\.\s+(?=[A-Z0-9])') with ordinality t(token, place)
 ),
 read as materialized (
-    select *, bool_and(fits) over list as reached, bool_or(token ~* '^app') over list as appendix, bool_or(token ~* '^(chapters|chs)') over list as chapters
+    select *, bool_and(fits) over list as reached, bool_or(token ~* '^app') over list as appendix, bool_or(token ~* '^(chapters|chs)') over list as chapters,
+        bool_or(token ~* '^ch') over list as after_chapter
     from (
         select *, case head
             when 'usc' then token ~* '^(app(endix)?\.?\s*)?((chapters?|chs?\.)\s*)?\d+[a-z]*(-[0-9a-z]+)*( et seq| note)*$' or token ~* '^app(endix)?$'
@@ -71,9 +77,10 @@ read as materialized (
     ) t
     window list as (partition by authority_id, position order by place)
 ),
+-- "chapters 35, 36" are chapters. After one "chapter" or "ch." a number can be either: it is a chapter if the title has a chapter with it ("ch. 106, 107, 1606"), else a section ("chapter 43 and 5307").
 cited as materialized (
     select authority_id, position, place, head, usc_title, token as printed, appendix,
-        chapters or token ~* '\mch(apter|\.)' as chapter, token ~ 'note' as note, token ~ 'et seq' as act,
+        chapters or token ~* '\mch(apter|\.)' or (after_chapter and exists (select 1 from chapter_numbers n where n.title = usc_title and n.number = regexp_replace(token, '( et seq| note)+$', '', 'i'))) as chapter, token ~ 'note' as note, token ~ 'et seq' as act,
         regexp_replace(regexp_replace(token, '( et seq| note)+$', '', 'i'), '^(app(endix)?\.?\s*)?((chapters?|chs?\.)\s*)?', '', 'i') as number
     from read where reached and token !~* '^app(endix)?$'
 ),
