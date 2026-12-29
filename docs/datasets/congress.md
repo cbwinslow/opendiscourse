@@ -20,6 +20,14 @@ Ready-made summaries: `mart.mart_member_overview` (a career), `mart.mart_member_
 `mart.mart_member_vote_history` (every vote), `mart.mart_bill_overview`, `mart.mart_roll_call_results`.
 How far bills got, since 1973: `mart.mart_federal_bill_progress` (each bill), `mart.mart_policy_area_progress` (each topic), `mart.mart_member_bill_progress` (each sponsor). They are as fresh as the last `research-db build-marts`.
 
+Everything that happened to one bill, in order (state bills too), is `mart.mart_bill_timeline`. Name one bill; over all bills it is slow:
+
+```sql
+SELECT occurred_on, kind, description, result, yea_total, nay_total FROM mart.mart_bill_timeline
+WHERE jurisdiction = 'us' AND legislative_session = '117' AND bill_type = 'hr' AND bill_number = '5376' AND NOT is_repeat
+ORDER BY occurred_on, kind_order, step_order;
+```
+
 **Coverage.** Votes since 1989 (Senate) and 1990 (House). Bills with full detail since 2003, and 1999-2002 from Congress.gov; 1973-1998 is being loaded (December 2026).
 
 ## Joins

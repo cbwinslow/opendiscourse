@@ -725,3 +725,29 @@ models:
         tests: [not_null]
       - name: congress
         tests: [not_null]
+
+  - name: mart_bill_timeline
+    description: >
+      Every dated step of a bill in every jurisdiction, one row per step: actions, recorded votes, amendments, texts, summaries, cost estimates.
+      Read one bill at a time, ordered by occurred_on, kind_order, step_order. The tests read one Congress's joint resolutions, not the whole country.
+    columns:
+      - name: bill_id
+        tests:
+          - not_null:
+              config:
+                where: "jurisdiction = 'us' and legislative_session = '119' and bill_type = 'sjres'"
+      - name: kind
+        tests:
+          - accepted_values:
+              arguments:
+                values: [action, vote, amendment_submitted, amendment_action, text, summary, cost_estimate]
+              config:
+                where: "jurisdiction = 'us' and legislative_session = '119' and bill_type = 'sjres'"
+      - name: occurred_on
+        description: Day in Washington, or as the state prints it. Empty only for a federal text published without a date.
+        tests:
+          - not_null:
+              config:
+                where: "jurisdiction = 'us' and legislative_session = '119' and bill_type = 'sjres' and kind <> 'text'"
+      - name: is_repeat
+        description: True where another line of the same day already gives these words. Leave them out for reading; nothing is lost.
