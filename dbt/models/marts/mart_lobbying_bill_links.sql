@@ -30,7 +30,8 @@ with activity_texts as (
       and nullif(d.metadata->>'filing_year', '') is not null
       and nullif(act->>'description', '') is not null
 ),
-extracted as (
+-- materialized: otherwise PostgreSQL reads all 12 million documents one by one in the order of their IDs to save the sort below
+extracted as materialized (
     select
         a.document_id,
         a.filing_uuid,
