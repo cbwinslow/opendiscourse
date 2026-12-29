@@ -8,7 +8,7 @@ fields:
 - name: 'congress, type, number, chamber, purpose, description, submittedDate, proposedDate, updateDate, latestAction, first sponsor, amendedBill, amendedTreaty'
   status: typed
   where: core.bill_amendment
-- name: 'amendedAmendment, further sponsors, sponsors without an identifier (committees), links, notes'
+- name: 'amendedAmendment, further sponsors, sponsors without an identifier (committees), links, notes, and names_no_bill when Congress.gov does not say what the amendment changes'
   status: typed
   where: core.bill_amendment.metadata
 - name: 'actions and the roll calls they name'

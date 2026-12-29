@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import psycopg
 import pytest
 from db_cluster import cloned_database
 
@@ -265,6 +266,22 @@ def test_an_amendment_waits_for_its_bill_and_is_replaced_not_repeated(congress: 
         conn.commit()
     assert _query("SELECT b.bill_number, a.purpose FROM core.bill_amendment a JOIN core.bill b USING (bill_id)") == [("10", "To test.")]
     assert [_query(f"SELECT count(*) FROM core.amendment_{part}") for part in ("action", "cosponsor", "text")] == [[(2,)], [(1,)], [(2,)]]
+
+
+@pytest.mark.db
+def test_an_amendment_that_names_no_bill_is_kept_and_marked(congress: _Congress) -> None:
+    """Congress.gov lists S.Amdt. 4204 of the 107th Congress with a date and nothing else."""
+    replies, base = _amendment(amendedBill=None), "/amendment/107/samdt/17"
+    key = {"amendment_congress": 107, "amendment_type": "SAMDT", "amendment_number": "17"}
+    congress.load()
+    [(artifact,)] = _query("SELECT artifact_id FROM ingest.artifact LIMIT 1")
+    with connect() as conn:
+        assert save(conn, "amendment", key, read_amendment(replies, base, Fields()), str(artifact))
+        conn.commit()
+        with pytest.raises(psycopg.errors.CheckViolation):
+            conn.execute("UPDATE core.bill_amendment SET metadata = '{}'")
+        conn.rollback()
+    assert _query("SELECT bill_id, treaty_number, metadata ->> 'names_no_bill' FROM core.bill_amendment") == [(None, None, "true")]
 
 
 @pytest.mark.db

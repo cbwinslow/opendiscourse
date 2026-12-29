@@ -721,7 +721,7 @@ core_bill_amendment = Table(
     Column("metadata", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
     Column("treaty_congress", Integer),
     Column("treaty_number", Integer),
-    CheckConstraint("bill_id IS NOT NULL OR (treaty_congress IS NOT NULL AND treaty_number IS NOT NULL)", name="bill_amendment_changes_something"),
+    CheckConstraint("bill_id IS NOT NULL OR (treaty_congress IS NOT NULL AND treaty_number IS NOT NULL) OR metadata ? 'names_no_bill'", name="bill_amendment_changes_something"),
     UniqueConstraint("bill_id", "source_artifact_id", "source_member", "source_ordinal"),
     Index("bill_amendment_identity_idx", "amendment_congress", "amendment_type", "amendment_number"),
     Index("bill_amendment_sponsor_idx", "sponsor_bioguide_id"),

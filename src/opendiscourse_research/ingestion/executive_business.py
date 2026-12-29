@@ -147,6 +147,8 @@ def read_amendment(replies: dict[str, Any], base: str, fields: Fields) -> Rows:
         metadata["links"] = [link["name"] for link in links]
     if notes:
         metadata["notes"] = notes
+    if not bill and treaty_number is None:
+        metadata["names_no_bill"] = True  # Congress.gov lists it without what it changes
     rows: Rows = {
         "bill": [{"congress": str(bill.get("congress")), "type": str(bill.get("type")).lower(), "number": str(bill.get("number"))}] if bill else [],
         "bill_amendment": [{
@@ -217,13 +219,13 @@ def fetch(client: CongressBillClient, kind: str, base: str) -> tuple[bytes, dict
 
 
 def save(conn: Connection[Any], kind: str, key: dict[str, Any], rows: Rows, artifact_id: str) -> bool:
-    """Replace one record and its lines. False when it changes a bill that is not loaded, or names nothing; the database is then as it was."""
+    """Replace one record and its lines. False when it changes a bill that is not loaded; the database is then as it was."""
     match = sql.SQL(" AND ").join(sql.SQL("{} = {}").format(sql.Identifier(name), sql.Placeholder(name)) for name in key)
     if kind == "amendment":
         bill = conn.execute("SELECT bill_id FROM core.bill WHERE jurisdiction = 'us' AND legislative_session = %(congress)s AND bill_type = %(type)s AND bill_number = %(number)s",
                             rows["bill"][0]).fetchone() if rows["bill"] else None
         amendment = rows["bill_amendment"][0]
-        if bill is None and (rows["bill"] or amendment["treaty_number"] is None):
+        if bill is None and rows["bill"]:
             return False
         rows = {**{table: [{**line, "source_artifact_id": artifact_id} for line in lines] for table, lines in rows.items() if table.startswith("amendment_")},
                 "bill_amendment": [{**amendment, "bill_id": bill["bill_id"] if bill else None, "source_artifact_id": artifact_id, "source_member": "/".join(map(str, key.values())), "source_ordinal": 1,
