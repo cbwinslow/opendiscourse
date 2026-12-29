@@ -70,6 +70,22 @@ VERIFIED_RULES: tuple[ReconciliationRule, ...] = (
         min_rows=16_000,
         required_passing_checks=("senate-trades-match-count",),
     ),
+    ReconciliationRule(
+        dataset_id="fbi.crime",
+        target_table="fact.fbi_crime_monthly",
+        min_rows=200_000,
+        required_passing_checks=("fbi-crime-complete",),
+    ),
+    ReconciliationRule(
+        dataset_id="census.acs_5_bulk",
+        target_table="fact.acs_area_table",
+        min_rows=25_000,
+        required_passing_checks=(
+            "area-tables-complete",
+            "area-places-linked",
+            "area-values-match-list",
+        ),
+    ),
 )
 
 
