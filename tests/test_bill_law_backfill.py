@@ -6,6 +6,11 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
+from db_cluster import cloned_database
+
+from opendiscourse_research.catalog import sync_inventory
+from opendiscourse_research.db import connect
 from opendiscourse_research.ingestion.bill_law_backfill import backfill_laws
 from opendiscourse_research.ingestion.congress_bills import assemble_bill, bill_laws
 
@@ -45,3 +50,22 @@ def test_laws_are_saved_and_gaps_are_reported(tmp_path: Path) -> None:
     result = backfill_laws(conn)  # type: ignore[arg-type]
     assert [(p["bill_id"], p["law_number"], p["source_artifact_id"]) for p in conn.saved] == [(1, "107-265", "f1")]
     assert result["record_names_no_law"] == {"107": 1} and len(result["unreadable"]) == 1 and conn.committed
+
+
+@pytest.mark.db
+def test_a_bill_with_actions_after_the_law_is_found() -> None:
+    """The last action of H.R. 2014 of the 105th Congress came after it became Public Law 105-34."""
+    with cloned_database():
+        sync_inventory()
+        _load_one_bill_with_later_actions()
+
+
+def _load_one_bill_with_later_actions() -> None:
+    with connect() as conn:
+        file = conn.execute("INSERT INTO ingest.artifact (dataset_id, remote_url, local_path, artifact_key, status) "
+                            "VALUES ('congress.congress_gov_bills', 'https://example.gov', '/kept', 'actions', 'downloaded') RETURNING artifact_id").fetchone()["artifact_id"]
+        for number, action in (("2014", "Became Public Law No: 105-34."), ("9", "Referred to a committee.")):
+            row = conn.execute("INSERT INTO core.bill (jurisdiction, legislative_session, bill_type, bill_number, latest_action, metadata) "
+                               "VALUES ('us', '105', 'hr', %s, 'Disapproval bills introduced.', '{\"source\": \"congress.congress_gov_bills\"}') RETURNING bill_id", (number,)).fetchone()
+            conn.execute("INSERT INTO core.bill_action (bill_id, description, source_artifact_id, source_member, source_ordinal) VALUES (%s, %s, %s, 'actions', 1)", (row["bill_id"], action, file))
+        assert len(backfill_laws(conn)["unreadable"]) == 1  # selected, and without a kept record here
