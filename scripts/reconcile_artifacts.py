@@ -86,6 +86,12 @@ VERIFIED_RULES: tuple[ReconciliationRule, ...] = (
             "area-values-match-list",
         ),
     ),
+    ReconciliationRule(
+        dataset_id="census.lehd_lodes",
+        target_table="fact.lodes_district_measure",
+        min_rows=800_000,
+        required_passing_checks=("jobs-every-state",),
+    ),
 )
 
 
