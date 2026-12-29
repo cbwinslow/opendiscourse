@@ -124,7 +124,12 @@ def _entries_in(
 ) -> list[DirectoryEntry]:
     """Everything one folder rule points at: named files, a folder, or one folder per state."""
     if folder["files"]:
-        return [remote_entry(host + file) if isinstance(file, str) else remote_entry(host + file["path"], file["name"]) for file in folder["files"]]
+        named: list[DirectoryEntry] = []
+        for index, file in enumerate(folder["files"]):
+            if index > 0 and pause > 0:
+                sleep(pause)
+            named.append(remote_entry(host + file) if isinstance(file, str) else remote_entry(host + file["path"], file["name"]))
+        return named
     if not folder.get("each_subfolder"):
         return listing(host + folder["path"])
     places = folders(host + folder["path"])

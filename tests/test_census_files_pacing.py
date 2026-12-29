@@ -26,3 +26,13 @@ def test_entries_in_pauses_between_subfolders() -> None:
     )
     assert len(entries) == 3
     assert pauses == [20, 20]
+
+
+def test_named_files_are_asked_for_at_the_same_pace(monkeypatch) -> None:
+    """Fifty named files are fifty requests, just like fifty folder pages."""
+    pauses: list[float] = []
+    monkeypatch.setattr("opendiscourse_research.ingestion.census_files.remote_entry", lambda url, name=None: DirectoryEntry(name or url.rsplit("/", 1)[-1], url, 1))
+    folder = {"files": ["a/al.zip", "b/ak.zip", {"path": "api?get=1", "name": "list.json"}]}
+    entries = _entries_in(folder, "https://example.test/", lambda _: [], lambda _: [], pause=20, sleep=pauses.append)
+    assert [e.name for e in entries] == ["al.zip", "ak.zip", "list.json"]
+    assert pauses == [20, 20]
