@@ -691,3 +691,37 @@ models:
                 values: [established]
       - name: metric_version
         tests: [not_null]
+
+  - name: mart_federal_bill_progress
+    description: One row per federal bill or resolution since 1973, with its topic, sponsor, cosponsors by party, and how far it got by the official action codes.
+    columns:
+      - name: bill_id
+        tests: [not_null, unique]
+      - name: congress
+        tests: [not_null]
+      - name: furthest_stage
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [introduced, left_committee, passed_one_chamber, passed_both_chambers, sent_to_president, vetoed, became_law]
+      - name: reliability_tier
+        tests: [not_null]
+      - name: metric_version
+        tests: [not_null]
+
+  - name: mart_policy_area_progress
+    description: One row per Congress and official topic, with how many bills that can become law were introduced and how far they got.
+    columns:
+      - name: congress
+        tests: [not_null]
+      - name: policy_area
+        tests: [not_null]
+
+  - name: mart_member_bill_progress
+    description: One row per sponsor and Congress, with how many of the member's own bills left committee, passed and became law. Counts, no score.
+    columns:
+      - name: bioguide_id
+        tests: [not_null]
+      - name: congress
+        tests: [not_null]
