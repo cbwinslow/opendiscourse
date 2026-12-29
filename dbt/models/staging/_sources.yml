@@ -9,6 +9,8 @@ sources:
       - name: bill_law
       - name: bill_subject
       - name: bill_summary
+      - name: bill_document
+      - name: bill_cbo_cost_estimate
       - name: document
       - name: document_chunk
       - name: amendment_action

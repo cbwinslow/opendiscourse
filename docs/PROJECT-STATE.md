@@ -4,6 +4,9 @@
 `mart_member_bill_progress` read the official action codes. Audit, gaps, first findings and next tasks: [legislative audit](research/2026-12-29-legislative-audit-and-first-findings.md).
 - 2,076 laws of 1975-1982 were not in `core.bill_law`; `link-bill-laws` added them the same day, and the new check `laws-recorded` finds none left. Another 51 (97th-107th) are out of reach of `link-bill-laws`, which reads only a bill's last action.
 
+**A timeline of any bill (2026-12-29, `CLO-318`; no schema change).** `mart.mart_bill_timeline` puts a bill's actions, recorded votes, amendments, texts, summaries and cost estimates in date order, federal and state. It is a view, so it is always current;
+H.R. 5376 of the 117th (472 steps) was read from live in milliseconds. Known gaps: the actions of amendments since 2003 appear when their load ends (until then only the last one); state documents have no dates and are left out.
+
 **Amendments since 2003 get their actions, votes and cosponsors (2026-12-29, `CLO-311`; no schema change).** `sync-billstatus` read only the heading of each amendment. It now also stores the actions with the roll calls they name and the cosponsors, and fills
 them in for bills already loaded, from the kept files, without a download. In the current files: 68,314 amendments, 203,667 actions, 28,188 of them votes, 64,625 cosponsors, none without an action or a BioGuide ID. Live is filled per Congress after the merge.
 Amendments of 1981-2002 were put in the `congress` queue on 2026-12-29 and wait for the backup. Still missing: the addresses of 9,718 amendment texts since 2003, which only Congress.gov has.

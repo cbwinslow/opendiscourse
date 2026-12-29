@@ -239,6 +239,24 @@ checks:
     dataset: all
     title: A random sample of kept source files is unchanged
     sql: kept_files
+  - id: newest-action-first
+    dataset: congress.congress_gov_bills
+    needs: "core.amendment_action"
+    title: The actions of federal bills and amendments are stored newest first, as `mart.mart_bill_timeline` reads them
+    sql: |
+      SELECT 'Bills of Congress ' || b.legislative_session AS item, count(*) || ' list their oldest action first, such as ' || min(b.bill_type || ' ' || b.bill_number) AS detail
+      FROM core.bill b
+      CROSS JOIN LATERAL (SELECT min(a.action_date) AS first_day, max(a.action_date) AS last_day FROM core.bill_action a WHERE a.bill_id = b.bill_id) d
+      WHERE b.jurisdiction = 'us' AND d.first_day < d.last_day
+        AND (SELECT min(a.source_ordinal) FROM core.bill_action a WHERE a.bill_id = b.bill_id AND a.action_date = d.last_day)
+          > (SELECT max(a.source_ordinal) FROM core.bill_action a WHERE a.bill_id = b.bill_id AND a.action_date = d.first_day)
+      GROUP BY b.legislative_session
+      UNION ALL
+      SELECT 'Amendments of Congress ' || amendment_congress, count(*) || ' list their oldest action first, such as ' || min(amendment_type || ' ' || amendment_number)
+      FROM (SELECT amendment_congress, amendment_type, amendment_number, min(entry) FILTER (WHERE action_date = last_day) AS newest, max(entry) FILTER (WHERE action_date = first_day) AS oldest
+            FROM (SELECT v.*, min(action_date) OVER w AS first_day, max(action_date) OVER w AS last_day FROM core.amendment_action v WINDOW w AS (PARTITION BY amendment_congress, amendment_type, amendment_number)) x
+            WHERE first_day < last_day GROUP BY 1, 2, 3) y
+      WHERE newest > oldest GROUP BY amendment_congress ORDER BY 1
   - id: report-views-built
     dataset: all
     title: Every report view in the code is in the database
