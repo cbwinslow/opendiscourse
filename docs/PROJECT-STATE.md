@@ -1,5 +1,9 @@
 # Project state and handoff
 
+**Amendments since 2003 get their actions, votes and cosponsors (2026-12-29, `CLO-311`; no schema change).** `sync-billstatus` read only the heading of each amendment. It now also stores the actions with the roll calls they name and the cosponsors, and fills
+them in for bills already loaded, from the kept files, without a download. In the current files: 68,314 amendments, 203,667 actions, 28,188 of them votes, 64,625 cosponsors, none without an action or a BioGuide ID. Live is filled per Congress after the merge.
+Amendments of 1981-2002 were put in the `congress` queue on 2026-12-29 and wait for the backup. Still missing: the addresses of 9,718 amendment texts since 2003, which only Congress.gov has.
+
 **One line of schema changes again, matching the live database (2026-12-29, migrations `d4a9e1b7c302` and `e5b2f8c9a413`, `CLO-311`).** #335 and #377 each added a migration after `b5d0f3a2c948`, so `main` had two heads and its checks
 failed; #384 put them in one line. Meanwhile live had been upgraded from uncommitted files and recorded `d4a9e1b7c302`, so `alembic upgrade head` from `main` stopped with "Can't locate revision". Both files are now in the repository with
 their IDs unchanged: `d4a9e1b7c302` changes nothing, `e5b2f8c9a413` adds `acs_area_level_area_no_idx` for the check `area-tables-add-up` and repairs an interrupted build. Do not upgrade the live database from files that are not on `main`.

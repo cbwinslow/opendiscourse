@@ -33,6 +33,7 @@ from ..models.core import (
     person_identifier_table,
 )
 from ..models.ingest import identity_exception_table, resume_cursor_table
+from .billstatus import replace_amendment_lines
 from .people import resolve_person
 
 _QUERY_ROOT = Path(__file__).resolve().parents[3] / "sql" / "query" / "legislation"
@@ -1263,6 +1264,8 @@ def _save_promoted_sections(
             for column in json_columns:
                 params[column] = Jsonb(params[column])
             cur.execute(_query(query), params)
+            if key == "amendments":
+                replace_amendment_lines(cur, row, params["source_artifact_id"])
     record = bill_data.get("record")
     if record is not None:
         cur.execute(

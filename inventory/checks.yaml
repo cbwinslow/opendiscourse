@@ -79,6 +79,14 @@ checks:
       SELECT 'Congress ' || c AS item, 'no amendments' AS detail FROM generate_series(97, 119) c
       WHERE EXISTS (SELECT 1 FROM core.bill_amendment WHERE amendment_congress < 108)
         AND NOT EXISTS (SELECT 1 FROM core.bill_amendment WHERE amendment_congress = c) ORDER BY c
+  - id: amendment-actions-complete
+    dataset: congress.govinfo_billstatus
+    needs: "core.amendment_action"
+    title: Every amendment since the 108th Congress has its actions
+    sql: |
+      SELECT a.amendment_congress || ' ' || a.amendment_type || ' ' || a.amendment_number AS item, 'no action stored' AS detail FROM core.bill_amendment a
+      WHERE a.amendment_congress >= 108 AND NOT EXISTS (SELECT 1 FROM core.amendment_action l
+        WHERE l.amendment_congress = a.amendment_congress AND l.amendment_type = a.amendment_type AND l.amendment_number = a.amendment_number) ORDER BY 1
   - id: amendment-votes-exist
     dataset: congress.congress_gov_amendments
     needs: "core.amendment_action"

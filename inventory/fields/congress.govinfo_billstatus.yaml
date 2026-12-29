@@ -34,6 +34,18 @@ fields:
 - name: amendments (the per-bill list)
   status: typed
   where: core.bill_amendment
+- name: 'amendments: actions, the roll calls they name, and cosponsors'
+  status: typed
+  where: core.amendment_action, core.amendment_cosponsor
+  reason: >-
+    For the 108th to 117th Congress the file's own count of actions is one higher than the actions it lists. For two amendments compared on 2026-12-29
+    (108 SAMDT 3574, 108 HAMDT 12) Congress.gov lists as many as the file does, so the count is wrong and nothing is missing.
+- name: 'amendments: text versions'
+  status: not_stored
+  reason: The file gives only their number (9,718 since the 108th Congress). Their addresses must come from Congress.gov; not loaded yet.
+- name: 'amendments: onBehalfOfSponsor, further sponsors, sponsoring committees, notes, links'
+  status: whole_record_only
+  where: core.bill_source_record
 - name: CBO cost estimates
   status: typed
   where: core.bill_cbo_cost_estimate
