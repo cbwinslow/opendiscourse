@@ -130,7 +130,13 @@ checks:
       UNION ALL SELECT n.citation || ' of ' || p.congress, 'counted ' || p.nominee_count || ', held ' || count(m.entry)
       FROM core.nomination_position p JOIN core.nomination n USING (congress, number, part)
       LEFT JOIN core.nominee m ON (m.congress, m.number, m.part, m.position_entry) = (p.congress, p.number, p.part, p.entry)
-      GROUP BY n.citation, p.congress, p.number, p.part, p.entry, p.nominee_count HAVING count(m.entry) <> p.nominee_count ORDER BY 1
+      GROUP BY n.citation, p.congress, p.number, p.part, p.entry, p.nominee_count HAVING count(m.entry) <> p.nominee_count
+        -- Congress.gov gives several positions of these the same list of people, so its count beside a position is not the length of its list. Every list is held in full:
+        -- compared with the kept replies, 2026-12-29.
+        AND (p.congress, p.number, p.part, p.entry::int, p.nominee_count::int, count(m.entry)::int) NOT IN (VALUES (97, 1047, 0, 1, 29, 30), (97, 1047, 0, 2, 5, 6), (97, 1047, 0, 3, 8, 7),
+          (97, 33, 0, 6, 4, 2), (97, 33, 0, 7, 16, 22), (97, 33, 0, 8, 3, 5), (97, 33, 0, 23, 2, 4), (97, 33, 0, 26, 4, 3), (97, 33, 0, 41, 6, 7), (97, 33, 0, 46, 2, 1), (97, 33, 0, 47, 1, 3),
+          (97, 33, 0, 48, 19, 4), (97, 33, 0, 57, 8, 4), (97, 33, 0, 58, 3, 4), (97, 910, 0, 1, 6, 3), (97, 910, 0, 2, 16, 9), (107, 166, 0, 1, 1, 11))
+      ORDER BY 1
   - id: executive-business-complete
     dataset: congress.nominations
     needs: "core.nomination"
@@ -142,7 +148,9 @@ checks:
         UNION ALL SELECT 'core.treaty', congress_received, count(*) FROM core.treaty GROUP BY 2
         UNION ALL SELECT 'core.bill_amendment', amendment_congress, count(*) FROM core.bill_amendment WHERE amendment_congress BETWEEN 97 AND 107 GROUP BY 2),
       listed AS (
-        SELECT DISTINCT ON (t.target, t.coverage_key) t.target, substring(t.coverage_key FROM '^congress=([0-9]+)$')::int AS congress, t.rows_parsed AS n
+        SELECT DISTINCT ON (t.target, t.coverage_key) t.target, substring(t.coverage_key FROM '^congress=([0-9]+)$')::int AS congress,
+          -- Congress.gov counts a few treaties twice, once as an empty entry; a run that succeeded has seen every entry, so its different records are the number to hold.
+          CASE WHEN t.target = 'core.treaty' AND t.status = 'succeeded' THEN t.rows_inserted + t.rows_skipped ELSE t.rows_parsed END AS n
         FROM ingest.run_target t JOIN ingest.run r USING (run_id)
         WHERE r.dataset_id IN ('congress.nominations', 'congress.treaties', 'congress.congress_gov_amendments') AND t.coverage_key ~ '^congress=[0-9]+$' AND t.status <> 'failed'
         ORDER BY t.target, t.coverage_key, t.recorded_at DESC)
@@ -285,6 +293,7 @@ checks:
     dataset: census.saipe
     needs: "fact.statistics_file"
     title: Every published year of poverty, health insurance, building permits and government finances is loaded, and every state is in every year, once any is
+    slow: true  # about 45 seconds while loads run
     sql: |
       WITH expected AS (
         SELECT 'poverty_and_income' AS product, y FROM generate_series(1993, 2025) y WHERE y <> 1994
@@ -297,13 +306,13 @@ checks:
         UNION ALL SELECT 'county_population_by_age', unnest(ARRAY[2010, 2020, 2025])),
       states AS (
         SELECT 'poverty_and_income' AS product, year, count(DISTINCT state_fips) AS n FROM fact.poverty_estimate WHERE state_fips <> '00' GROUP BY year
-        UNION ALL SELECT 'health_insurance', year, count(DISTINCT state_fips) FROM fact.health_insurance_estimate GROUP BY year
+        UNION ALL SELECT 'health_insurance', year, count(*) FROM (SELECT year, state_fips FROM fact.health_insurance_estimate GROUP BY 1, 2) h GROUP BY year
         UNION ALL SELECT 'building_permits', year, count(DISTINCT state_fips) FROM fact.building_permit WHERE level = 'state' AND state_fips <= '56' AND state_fips NOT IN ('43', '52') GROUP BY year
         UNION ALL SELECT 'government_finances', year, count(DISTINCT state_fips) FROM fact.government_finance_total WHERE state_fips <> '00' GROUP BY year
         UNION ALL SELECT 'county_income', year, count(DISTINCT state_fips) FROM fact.county_income WHERE county_fips <> '000' GROUP BY year
         UNION ALL SELECT 'school_finances', year, count(DISTINCT state_fips) FROM fact.school_finance GROUP BY year
-        UNION ALL SELECT 'county_migration', year, min(n) FROM (SELECT year, direction, count(DISTINCT state_fips) AS n FROM fact.county_migration
-          WHERE state_fips BETWEEN '01' AND '56' GROUP BY year, direction) d GROUP BY year HAVING count(*) = 2
+        UNION ALL SELECT 'county_migration', year, min(n) FROM (SELECT year, direction, count(*) AS n FROM (SELECT year, direction, state_fips FROM fact.county_migration
+          WHERE state_fips BETWEEN '01' AND '56' GROUP BY 1, 2, 3) m GROUP BY year, direction) d GROUP BY year HAVING count(*) = 2
         UNION ALL SELECT 'county_population_by_age', series_end, count(DISTINCT state_fips) FROM fact.county_population_group GROUP BY series_end)
       SELECT e.product || ' ' || e.y AS item, CASE WHEN s.n IS NULL THEN 'not loaded' ELSE s.n || ' states' END AS detail
       FROM expected e LEFT JOIN states s ON s.product = e.product AND s.year = e.y
@@ -410,8 +419,8 @@ checks:
     title: All 21 economic indicator programs of the Census Bureau are loaded, and the ones that go on have recent figures
     sql: |
       WITH wanted (program) AS (SELECT unnest('{M3ADV,MARTS,MRTSADV,FTDADV,MWTSADV,BFS,VIP,HV,MHS,MHS2,M3,MTIS,MRTS,MWTS,RESSALES,RESCONST,QFR,QSS,QTAX,QPR,FTD}'::text[])),
-      held AS (SELECT w.program, p.frequency, l.newest FROM wanted w LEFT JOIN fact.economic_indicator_program p USING (program) LEFT JOIN LATERAL (
-        SELECT max(period_start) AS newest FROM fact.economic_indicator_value v WHERE v.program = w.program AND v.value IS NOT NULL) l ON true)
+      held AS (SELECT w.program, p.frequency, l.newest FROM wanted w LEFT JOIN fact.economic_indicator_program p USING (program) LEFT JOIN (
+        SELECT program, max(period_start) AS newest FROM fact.economic_indicator_value WHERE value IS NOT NULL GROUP BY 1) l USING (program))
       SELECT program AS item, coalesce('the newest figure is of ' || newest, 'not loaded') AS detail FROM held
       WHERE (newest IS NULL OR (program <> 'MHS' AND newest < current_date - CASE frequency WHEN 'month' THEN 130 ELSE 300 END))
         AND EXISTS (SELECT 1 FROM fact.economic_indicator_program)
@@ -580,10 +589,13 @@ checks:
     title: The values of every BLS series start and end in the years BLS's own list says, except where its files are known to differ
     severity: warning
     slow: true
+    each: SELECT survey_no FROM fact.bls_survey ORDER BY 1  # one survey at a time: all 184 million series at once take more than 30 minutes
     sql: |
-      WITH held AS (SELECT series_no, min(year) AS first, max(year) AS last FROM fact.bls_value GROUP BY 1),
+      WITH held AS (SELECT series_no, min(year) AS first, max(year) AS last FROM fact.bls_value
+        WHERE series_no >= %(each)s * 1000000000::bigint AND series_no < (%(each)s + 1) * 1000000000::bigint GROUP BY 1),
       wrong AS (SELECT s.series_no / 1000000000 AS survey_no, s.series_id, h.series_no IS NULL AS empty FROM fact.bls_series s LEFT JOIN held h USING (series_no)
-        WHERE s.begin_year IS NOT NULL AND (h.first, h.last) IS DISTINCT FROM (s.begin_year, coalesce(s.end_year, h.last)))
+        WHERE s.series_no >= %(each)s * 1000000000::bigint AND s.series_no < (%(each)s + 1) * 1000000000::bigint
+          AND s.begin_year IS NOT NULL AND (h.first, h.last) IS DISTINCT FROM (s.begin_year, coalesce(s.end_year, h.last)))
       SELECT b.survey AS item, count(*) || ' series differ, ' || count(*) FILTER (WHERE w.empty) || ' of them without any value, such as ' || min(w.series_id) AS detail
       FROM wrong w JOIN fact.bls_survey b USING (survey_no)
       LEFT JOIN (VALUES ('cf', 207), ('eb', 1), ('ee', 1), ('in', 1305), ('mu', 9), ('mw', 9), ('nd', 2), ('sa', 2339)) known(survey, series) USING (survey)  -- counted in BLS's files, 2026-12-26
@@ -1010,6 +1022,7 @@ checks:
     dataset: epa.sdwa
     needs: "fact.epa_sdwa_snapshot"
     title: The loaded EPA SDWA snapshot holds every row declared across all 11 tables
+    slow: true  # counts 22.8 million rows
     sql: |
       SELECT s.snapshot_id::text AS item,
              'declared ' || s.total_row_count || ' rows, held ' || (
