@@ -1,0 +1,66 @@
+"""The approved report card measures: who is compared with whom, and what is never compared."""
+
+from __future__ import annotations
+
+import re
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+from db_cluster import cloned_database
+
+from opendiscourse_research import member_report
+from opendiscourse_research.db import connect
+
+MODEL = Path(__file__).resolve().parents[1] / "dbt" / "models" / "marts" / "mart_member_report_card.sql"
+# member, party code, state, votes listed, missed, split votes, with party, position
+MEMBERS = [("A", 100, "CA", 1000, 10, 500, 480, -0.4), ("B", 100, "NY", 1000, 30, 500, 490, -0.3), ("C", 100, "OH", 1000, 50, 500, 500, -0.2), ("Late", 100, "TX", 200, 100, 90, 45, -0.1),
+           ("Thin", 100, "WA", 900, 0, 20, 0, -0.5), ("Ind", 328, "VT", 1000, 20, 400, 300, -0.5), ("Del", 100, "DC", 600, 300, 300, 290, -0.3), ("R", 200, "UT", 1000, 0, 500, 500, 0.5)]
+
+
+@pytest.mark.db
+def test_each_member_is_compared_only_with_fitting_peers() -> None:
+    text = re.sub(r"\{\{ config\(.*?\) \}\}", "", MODEL.read_text(encoding="utf-8"), flags=re.DOTALL)
+    text = re.sub(r"\{\{ source\('(\w+)', '(\w+)'\) \}\}", r"\1.\2", text)
+    text = re.sub(r"\{\{ ref\('(\w+)'\) \}\}", r"pg_temp.\1", text)
+    with cloned_database(), connect() as conn:
+        conn.execute("SET session_replication_role = replica")
+        conn.execute("CREATE TEMP TABLE mart_member_voting_profile (person_id uuid, legislative_session text, chamber text, total_recorded_votes bigint, not_voting_votes bigint, split_party_matches bigint, split_party_denominator bigint)")
+        conn.execute("CREATE TEMP TABLE mart_federal_bill_progress (bill_id uuid, congress int, bill_type text, can_become_law boolean, sponsor_person_id uuid, sponsor_party text, other_party_cosponsors bigint, "
+                     "reported_on date, discharged_on date, passed_house_on date, passed_senate_on date, became_law_on date)")
+        conn.execute("CREATE TEMP TABLE mart_member_campaign_finance (person_id uuid, cycle int, fec_candidate_id text, total_receipts numeric, individual_contributions numeric, pac_contributions numeric, "
+                     "party_contributions numeric, candidate_contributions numeric, candidate_loans numeric)")
+        who = {}
+        for n, (name, party, state, listed, missed, split, matches, position) in enumerate(MEMBERS):
+            who[name] = conn.execute("INSERT INTO core.person (full_name) VALUES (%s) RETURNING person_id", (name,)).fetchone()["person_id"]  # type: ignore[index]
+            conn.execute("INSERT INTO core.voteview_member (bioname, congress, chamber, icpsr, state_abbrev, party_code, person_id, nominate_dim1, nominate_number_of_votes, record, source_artifact_id, run_id) "
+                         "VALUES ('x', 118, 'house', %s, %s, %s, %s, %s, %s, '{}', gen_random_uuid(), gen_random_uuid())", (n + 1, state, party, who[name], position, listed - missed))
+            conn.execute("INSERT INTO mart_member_voting_profile VALUES (%s, '118', 'house', %s, %s, %s, %s)", (who[name], listed, missed, matches, split))
+            conn.execute("INSERT INTO mart_member_campaign_finance VALUES (%s, 2022, %s, 100, 60, 30, 0, 1, 4), (%s, 2024, %s, 100, 1, 1, 1, 1, 1), (%s, 2022, %s, 100, 9, 9, 9, 9, 9)",
+                         (who[name], f"H{n}", who[name], f"H{n}", who[name], f"S{n}"))
+        for sponsor, party, kind, law, crossed in [("A", "D", "hr", True, 2)] * 4 + [("A", "D", "hr", False, 0)] * 2 + [("B", "D", "hr", False, 0)] * 2 + [("A", "D", "s", False, 0)] + [("R", "R", "hr", False, 0)] * 25:
+            bill = conn.execute("INSERT INTO mart_federal_bill_progress VALUES (gen_random_uuid(), 118, %s, true, %s, %s, %s, NULL, NULL, CASE WHEN %s THEN date '2023-05-01' END, NULL, "
+                                "CASE WHEN %s THEN date '2023-06-01' END) RETURNING bill_id", (kind, who[sponsor], party, crossed, law, law)).fetchone()["bill_id"]  # type: ignore[index]
+            for helper in ("B", "Ind") if kind == "hr" else ():
+                conn.execute("INSERT INTO core.bill_sponsorship (bill_id, person_id, member_namespace, member_external_id, role, source_artifact_id, source_member, metadata) "
+                             "VALUES (%s, %s, 'bioguide', %s, 'cosponsor', gen_random_uuid(), 'm', '{}')", (bill, who[helper], helper))
+        rows = conn.execute(text).fetchall()  # type: ignore[arg-type]
+        conn.rollback()
+    card = {(r["full_name"], r["measure"]): r for r in rows}
+    assert len(rows) == len(card) == 8 * 13, "one row per member and measure; the other office's candidate number and the open cycle are left out"
+    assert {r["measure"] for r in rows} == set(member_report.CARD_LABELS) and {r["comparison"] for r in rows} <= {"compared", *member_report.NOT_COMPARED}
+    missed = card["A", "votes_missed"]
+    assert (missed["value"], missed["peer_median"], missed["peer_members"]) == (Decimal("0.0100"), Decimal("0.0200"), 4), "A, B, C and Thin: 1%, 3%, 5%, 0%"
+    assert {n: card[n, "votes_missed"]["comparison"] for n in ("Late", "Del", "Ind", "Thin")} == {"Late": "part_term", "Del": "delegate", "Ind": "independent", "Thin": "compared"}
+    assert (card["Late", "votes_missed"]["value"], card["Late", "votes_missed"]["peer_median"]) == (Decimal("0.5000"), None), "shown, but beside nothing"
+    party = card["A", "voted_with_party"]
+    assert (party["value"], party["peer_median"], card["Thin", "voted_with_party"]["comparison"]) == (Decimal("0.9600"), Decimal("0.9800"), "too_few")
+    assert (card["Ind", "voted_with_party"]["value"], card["Ind", "voted_with_party"]["comparison"]) == (None, "not_applicable")
+    assert [card[n, "bills_introduced"]["value"] for n in ("A", "B", "C")] == [6, 2, 0], "a Senate bill does not count for a House card, and no bills is zero"
+    assert card["A", "bills_introduced"]["peer_median"] == 1 and card["A", "bills_became_law"]["value"] == 4
+    assert (card["A", "own_bills_with_other_party_cosponsor"]["value"], card["B", "own_bills_with_other_party_cosponsor"]["comparison"]) == (Decimal("0.6667"), "too_few")
+    crossed = card["B", "cosponsored_bills_of_other_party"]
+    assert (crossed["numerator"], crossed["denominator"]) == (25, 33)
+    assert (card["C", "cosponsored_bills_of_other_party"]["comparison"], card["A", "left_right_position"]["reliability_tier"]) == ("no_record", "estimated")
+    money = card["A", "money_from_candidate"]
+    assert (money["value"], money["election_cycle"], money["peer_members"]) == (Decimal("0.0500"), 2022, 5)

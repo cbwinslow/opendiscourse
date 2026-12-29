@@ -31,6 +31,8 @@ Reliability: *established* = counted from official records; *estimated* = comes 
 
 Committees, latest votes, sponsored bills, PAC givers, lobbying and district figures stay in the report as lists, not measures.
 
+Built as `mart.mart_member_report_card`. Two details the build settled: a member who served in both chambers is credited with each chamber's bills on that chamber's card, and measure 8 counts the candidate's own loans with the candidate's gifts. A member who changed party within a Congress is placed with the party of most of their votes.
+
 ## What the data showed
 
 Read from the live database on 2026-12-29, as totals only.
@@ -45,7 +47,9 @@ Read from the live database on 2026-12-29, as totals only.
 | Support given to the other party's bills, 118th, middle member (lowest and highest tenth) | House Democrats 20% (11-39), House Republicans 13% (4-28), Senate Democrats 16% (9-39), Senate Republicans 23% (14-40) | It separates members well. Whether it repeats between Congresses was not measured: the query was too slow. |
 | Roll calls held against Voteview's list, 113th and 117th-119th | Senate equal in all four; House 2 to 6 more than Voteview | Small, not explained yet. |
 
-## To fix before building
+## Found while drafting, and what was done
+
+Items 1, 2, 3 and 5 are fixed in the views and the report (2026-12-29); each text below describes the state before. Items 4 and 6 are open.
 
 1. **Independents.** Three senators of the 118th are compared with each other as if independents were a party. Print "not applicable" until an official record of which party they sit with is loaded.
 2. **Delegates.** The [delegates and Puerto Rico's resident commissioner](https://www.everycrsreport.com/reports/R48063.html) could vote in the Committee of the Whole, where amendments are decided, in the 103rd, 110th, 111th and 116th-118th Congresses, but never on passing a bill. Our rows match: amendment and similar votes only, none on passage, for those six Congresses and the 119th.

@@ -11,8 +11,12 @@ SERVICE = (
 )
 VOTING = (
     "SELECT legislative_session AS congress, chamber, total_recorded_votes, attended_votes, attendance_rate, yea_votes, nay_votes, "
-    "not_voting_votes, party_agreement_rate FROM mart.mart_member_voting_profile WHERE person_id = %(person)s "
+    "not_voting_votes, split_party_agreement_rate FROM mart.mart_member_voting_profile WHERE person_id = %(person)s "
     "ORDER BY legislative_session::int DESC, chamber"
+)
+CARD = (
+    "SELECT measure, unit, numerator, denominator, value, peer_median, peer_members, comparison, fec_candidate_id, election_cycle, reliability_tier, metric_version "
+    "FROM mart.mart_member_report_card WHERE person_id = %(person)s AND congress = %(congress)s AND chamber = %(chamber)s ORDER BY fec_candidate_id NULLS FIRST, measure_order"
 )
 KEY_VOTES = (
     "SELECT v.occurred_at::date AS voted_on, v.chamber, b.bill_type, b.bill_number, b.title AS bill_title, v.question, m.position, "
@@ -26,7 +30,7 @@ BILL_COUNTS = (
 )
 SPONSORED = (
     "SELECT b.bill_type, b.bill_number, b.title, b.introduced_date, b.latest_action, "
-    "EXISTS (SELECT 1 FROM core.bill_law l WHERE l.bill_id = b.bill_id) AS is_enacted_law, "
+    "EXISTS (SELECT 1 FROM mart.mart_federal_bill_progress g WHERE g.bill_id = b.bill_id AND g.became_law_on IS NOT NULL) AS is_enacted_law, "
     "(SELECT count(DISTINCT c.member_external_id) FROM core.bill_sponsorship c WHERE c.bill_id = b.bill_id AND c.role = 'cosponsor') AS cosponsor_count "
     "FROM core.bill b WHERE b.jurisdiction = 'us' AND b.legislative_session = %(congress)s::text AND b.bill_id IN "
     "(SELECT bill_id FROM core.bill_sponsorship WHERE person_id = %(person)s AND role = 'sponsor') "

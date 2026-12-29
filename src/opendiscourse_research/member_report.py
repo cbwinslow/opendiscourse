@@ -41,7 +41,7 @@ def build_member_report(conn: Connection, bioguide: str, congress: int | None = 
         raise LookupError(f"{bioguide} did not serve in the {congress}th Congress; served in {', '.join(map(str, sorted(set(served))))}")
     seat = next(row for row in service if row["congress"] == congress)
     elected = 1786 + 2 * congress
-    key |= {"congress": congress, "cycles": [elected, elected + 2]}
+    key |= {"congress": congress, "chamber": seat["chamber"], "cycles": [elected, elected + 2]}
 
     def rows(statement: str, **extra: Any) -> list[dict[str, Any]]:
         return conn.execute(statement, {**key, **extra}).fetchall()
@@ -71,7 +71,7 @@ def build_member_report(conn: Connection, bioguide: str, congress: int | None = 
     notes.append(f"Lobbying filings loaded so far: {loaded.get('filings') or 0:,}, for {loaded.get('first_year')} to {loaded.get('last_year')}.")
     return {
         "member": dict(person), "congress": congress, "seat": seat, "service": service,
-        "voting": rows(sql.VOTING), "key_votes": rows(sql.KEY_VOTES),
+        "card": rows(sql.CARD), "voting": rows(sql.VOTING), "key_votes": rows(sql.KEY_VOTES),
         "bill_counts": rows(sql.BILL_COUNTS), "sponsored_bills": rows(sql.SPONSORED), "committees": rows(sql.COMMITTEES),
         "campaign_finance": rows(sql.FINANCE), "top_pacs": rows(sql.PACS), "pac_cycles": key["cycles"], "outside_spending": rows(sql.OUTSIDE),
         "lobbying_on_sponsored_bills": rows(sql.LOBBYING), "district": district, "district_awards": awards, "notes": notes,
@@ -106,6 +106,66 @@ def _bill(row: dict[str, Any]) -> str:
     return f"{row['bill_type'] or ''} {row['bill_number'] or ''}".strip().upper() or "no bill"
 
 
+CARD_LABELS = {
+    "votes_missed": "Votes missed",
+    "voted_with_party": "Voted with own party when the parties split",
+    "bills_introduced": "Bills introduced",
+    "bills_left_committee": "Own bills that left committee",
+    "bills_passed_a_chamber": "Own bills that passed at least one chamber",
+    "bills_became_law": "Own bills that became law",
+    "own_bills_with_other_party_cosponsor": "Own bills with a cosponsor of the other party",
+    "cosponsored_bills_of_other_party": "Cosponsored bills that came from the other party",
+    "left_right_position": "Left-right position, -1 to 1 (Voteview's estimate)",
+    "money_from_people": "Campaign money from people",
+    "money_from_pacs": "Campaign money from PACs",
+    "money_from_party": "Campaign money from party committees",
+    "money_from_candidate": "Campaign money from the candidate, gifts and loans",
+}
+NOT_COMPARED = {
+    "too_few": "too few to compare",
+    "part_term": "not compared: served part of the Congress",
+    "delegate": "not compared: a delegate cannot vote on passing bills",
+    "independent": "not compared: no party group",
+    "not_applicable": "",
+    "no_record": "",
+}
+CARD_NOTES = [
+    "The middle member is the median of the same chamber, party and Congress. A difference from it is not good or bad by itself.",
+    "The record gives no reason for a missed vote. The Speaker votes less than others, and House members could vote by proxy from 15 May 2020, which may lower absences.",
+    "Bills are bills and joint resolutions, because only those can become law. Text enacted inside another member's bill is not credited. Most members have no law in a Congress.",
+    "The left-right position is a model of who votes with whom, one score for a whole career. It measures no policy and cannot show a member moving.",
+    "Campaign money is for the two years up to the election that filled the House; a senator's other years are not in it. The shares need not add up to 100%, because transfers and other income are left out.",
+]
+
+
+def _card(rows: list[dict[str, Any]], party: str, congress: int) -> list[str]:
+    """The approved measures beside the middle member of the same party. No total, grade or rank."""
+    out = [f"## Report card, Congress {congress}", ""]
+    if not rows:
+        return [*out, "No report card for this Congress. The measures start with the 93rd (1973); if this one is later, run `research-db build-marts --select mart_member_report_card`.", ""]
+
+    def figure(row: dict[str, Any], value: Any) -> str:
+        return f"{float(value):.1%}" if row["unit"] == "share" else f"{float(value):.2f}" if row["unit"] == "scale" else f"{float(value):,.1f}".removesuffix(".0")
+
+    lines = []
+    for row in rows:
+        money = row["measure"].startswith("money_")
+        if row["comparison"] == "not_applicable":
+            own = "does not apply to an independent"
+        elif row["value"] is None:
+            own = "nothing recorded"
+        elif row["unit"] == "share":
+            sign = "$" if money else ""
+            own = f"{figure(row, row['value'])} ({sign}{row['numerator']:,.0f} of {sign}{row['denominator']:,.0f})"
+        else:
+            own = figure(row, row["value"])
+        middle = NOT_COMPARED[row["comparison"]] if row["comparison"] != "compared" else f"{figure(row, row['peer_median'])} ({row['peer_members']} members)"
+        label = CARD_LABELS[row["measure"]] + (f", {row['election_cycle']} election, {row['fec_candidate_id']}" if money else "")
+        lines.append({"label": label, "own": own, "middle": middle, "tier": row["reliability_tier"]})
+    out += _table(lines, [("label", "Measure", ""), ("own", "This member", ""), ("middle", f"Middle member, party {party}", ""), ("tier", "Reliability", "")])
+    return [*out, *[f"- {note}" for note in CARD_NOTES], ""]
+
+
 def render_markdown(report: dict[str, Any]) -> str:
     """The report as Markdown."""
     member, seat, congress = report["member"], report["seat"], report["congress"]
@@ -118,13 +178,14 @@ def render_markdown(report: dict[str, Any]) -> str:
     out = [
         f"# {member['full_name']} ({seat['party']}, {place})", "",
         f"BioGuide {member['bioguide_id']}. Details below are for Congress {congress} ({1787 + 2 * congress}-{1788 + 2 * congress}).", "",
+        *_card(report["card"], seat["party"], congress),
         "## Voting record", "",
         *_table(report["voting"], [("congress", "Congress", ""), ("chamber", "Chamber", ""), ("total_recorded_votes", "Votes", ""), ("attendance_rate", "Voted", "%"),
-                                   ("yea_votes", "Yes", ""), ("nay_votes", "No", ""), ("party_agreement_rate", "With own party", "%")]),
+                                   ("yea_votes", "Yes", ""), ("nay_votes", "No", ""), ("split_party_agreement_rate", "With own party when the parties split", "%")]),
         f"## Latest votes on passing bills, Congress {congress}", "",
         *_table(votes, [("voted_on", "Date", ""), ("bill", "Bill", ""), ("about", "About", ""), ("position", "Voted", ""), ("result", "Result", "")]),
         "## Bills", "",
-        *_table(report["bill_counts"], [("congress", "Congress", ""), ("bills_sponsored", "Sponsored", ""), ("bills_cosponsored", "Cosponsored", ""), ("sponsored_enacted_laws", "Sponsored, became law", "")]),
+        *_table(report["bill_counts"], [("congress", "Congress", ""), ("bills_sponsored", "Bills and resolutions sponsored", ""), ("bills_cosponsored", "Cosponsored", ""), ("sponsored_enacted_laws", "Sponsored, became law", "")]),
         f"### Sponsored in Congress {congress}", "",
         *_table(bills, [("bill", "Bill", ""), ("title", "Title", ""), ("introduced_date", "Introduced", ""), ("cosponsor_count", "Cosponsors", ""), ("is_enacted_law", "Law", "")]),
         "## Committees today", "",
