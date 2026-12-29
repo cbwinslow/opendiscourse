@@ -22,7 +22,7 @@ from idempotency_harness import IdempotencyCase, check_all
 from opendiscourse_research.catalog import sync_inventory
 from opendiscourse_research.config import settings
 from opendiscourse_research.db import connect, engine
-from opendiscourse_research.ingestion import billstatus
+from opendiscourse_research.ingestion import billstatus, billstatus_sections
 from opendiscourse_research.ingestion.billstatus import BillStatusConnector
 from opendiscourse_research.ingestion.bulk import ArtifactSpec, register_local
 from opendiscourse_research.ingestion.connector import Connector, run_connector
@@ -595,6 +595,19 @@ def _count(table: str) -> int:
         f"SELECT count(*) AS n FROM core.{table} t JOIN core.bill b USING (bill_id) "
         "WHERE b.legislative_session = '998'"
     )
+
+
+def test_a_law_named_by_mistake_is_not_linked_but_stays_in_the_record(origin: FakeOrigin, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(billstatus_sections, "_law_errors", lambda: frozenset({("998/hr/2", "998-2")}))
+    _sync(origin)
+    assert _rows(
+        "SELECT b.bill_number, l.law_number FROM core.bill_law l JOIN core.bill b USING (bill_id) "
+        "WHERE b.legislative_session = '998' ORDER BY 1"
+    ) == [("1", "998-1"), ("3", "998-3")]
+    assert _one(
+        "SELECT r.record #>> '{bill,laws,item,0,number}' AS v FROM core.bill_source_record r "
+        "JOIN core.bill b USING (bill_id) WHERE b.bill_number = '2' AND b.legislative_session = '998'"
+    ) == "998-2"
 
 
 def test_first_sync_stores_the_whole_record_and_promotes_the_sections(origin: FakeOrigin) -> None:

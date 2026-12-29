@@ -1,0 +1,8 @@
+# Laws that the publisher's file of a bill names by mistake (GovInfo BILLSTATUS). Read when a bill is saved: these are not written to `core.bill_law`.
+# The file's own words stay in `core.bill_source_record`. Add an entry only with evidence: `became` is the bill that the text of the law itself names (`core.law_piece`).
+version: 1
+errors:
+  - {bill: 109/hr/5441, law: 107-295, became: 107/s/1214}   # its own law is 109-295
+  - {bill: 110/hr/6124, law: 106-246, became: 106/hr/4425}  # its own law is 110-246
+  - {bill: 110/s/2499, law: 108-173, became: 108/hr/1}      # its own law is 110-173
+  - {bill: 119/hr/766, law: 119-120, became: 119/s/766}     # H.R. 766 did not leave its committee

@@ -13,6 +13,7 @@ from xml.etree import ElementTree
 
 import pytest
 
+from opendiscourse_research.ingestion import billstatus_sections
 from opendiscourse_research.ingestion.billstatus_record import (
     record_leaves,
     record_paths,
@@ -193,6 +194,13 @@ def test_laws_are_promoted() -> None:
     assert [(x["law_type"], x["law_number"]) for x in data["laws"]] == [
         (e.findtext("type").strip(), e.findtext("number").strip()) for e in expected
     ]
+
+
+def test_only_the_listed_law_of_a_bill_is_an_error() -> None:
+    wrong = billstatus_sections.law_named_in_error
+    assert wrong(119, "HR", "766", "119-120") and wrong("119", "hr", 766, "119-120")
+    assert not wrong(119, "s", "766", "119-120")  # the bill that did become this law
+    assert wrong(109, "hr", "5441", "107-295") and not wrong(109, "hr", "5441", "109-295")
 
 
 def test_related_bills_are_promoted_with_their_relationships() -> None:

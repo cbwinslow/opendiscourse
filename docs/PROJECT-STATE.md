@@ -1,5 +1,9 @@
 # Project state and handoff
 
+**Four bills no longer count as the law of another bill (2026-12-29, `CLO-322`).** GovInfo's files of 109 H.R. 5441, 110 H.R. 6124, 110 S. 2499 and 119 H.R. 766 name 107-295, 106-246, 108-173 and 119-120, but the text
+of each of these laws names another bill (107 S. 1214, 106 H.R. 4425, 108 H.R. 1, 119 S. 766). The loader now leaves out what `inventory/bill_law_errors.yaml` lists; the publisher's words stay in `core.bill_source_record`.
+`laws-one-bill-per-law` finds exactly these four on live before the fix. After the merge their four rows in `core.bill_law` are deleted.
+
 **State bills of December, the U.S. Code, corrected laws and regulations, and the 2020 local maps are on live (2026-12-29).**
 - **State legislatures (`CLO-294`):** all 56 states and territories are promoted from the December copy (`data-2026-12`): 1,504,682 bills and 1,213,044 roll calls read. New since
   the last copy: 11,628 bills, 43,016 roll calls and 2,242,944 member votes (the report calls these `upserted`, but they count new rows only). 25 states end as
