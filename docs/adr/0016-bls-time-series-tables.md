@@ -1,6 +1,6 @@
 # ADR 0016: One set of tables for every BLS time series
 
-Status: accepted 2026-12-26 under the operator's standing instruction to decide and record. Built as `research-db load-bls`; trials in progress.
+Status: accepted 2026-12-26 under the operator's standing instruction to decide and record. Built as `research-db load-bls`; 63 of the 66 surveys tried, all equal to the files.
 
 ## What BLS publishes
 `download.bls.gov/pub/time.series/` holds 71 folders, 60.6 GB, listed on 2026-12-26. 66 are surveys with the same three kinds of file:
@@ -39,13 +39,14 @@ In job openings (`jt`) and consumer prices (`cu`) the values were compared in fu
 10. `fact.local_unemployment` stays until `la` is loaded and proved equal; then one of the two is retired, with the views that use it.
 
 ## Open
-- Injury surveys are not measured yet; they are most of the series.
+- The three largest injury surveys (`ca`, `ch`, `cs`) are not measured yet; `cb` and `nw` stand for them below.
 
 ## Measured on the test server, 2026-12-26
 | Surveys | Series | Values | Space |
 |---|---|---|---|
 | `jt`, `cu`, `ce` | 32,213 | 10.8 million | 54 MB |
 | 39 smaller surveys with `cu` and `ce` | 3.7 million | 37.7 million | 235 MB |
+| The six largest tried: `sm` `oe` `la` `fw` `nw` `cb` | 76.5 million | 135.0 million | 1,272 MB |
 
 One series is read in 5 to 10 ms.
 

@@ -2,8 +2,8 @@
 
 **Every BLS survey in one set of tables (2026-12-26, migration `c2f8a6d4b139`, [ADR 0016](adr/0016-bls-time-series-tables.md); not loaded live yet).** `research-db load-bls` fetches the 66 surveys of BLS's bulk files (prices, jobs, wages,
 injuries, productivity, time use), keeps them packed, and replaces a survey as a whole after comparing every stored row with the files. [Guide](datasets/bls.time_series.md).
-- Trials on the test server: national employment 8,426,063 values since 1939, consumer prices 1,780,788 since 1913, job openings 629,650. 57 of the 66 surveys load and equal their files. Eleven of the old ones
-  needed their columns named by hand (`inventory/bls_surveys.yaml`). Six large surveys follow after the backup; the three largest injury surveys (`ca`, `ch`, `cs`) are first loaded live.
+- Trials on the test server: national employment 8,426,063 values since 1939, consumer prices 1,780,788 since 1913, job openings 629,650. 63 of the 66 surveys load and equal their files (the six large ones: 135 million values in 1.3 GB). Eleven of the old ones
+  needed their columns named by hand (`inventory/bls_surveys.yaml`). The three largest injury surveys (`ca`, `ch`, `cs`) are first loaded live.
 - BLS wants a contact address: `BLS_CONTACT` in `.env`. It is sent to BLS alone.
 
 **Data.gov v4 rate-limit hardening, inventory drift cleanup, and provider rate-limit audit (2026-12-28, `CLO-312`–`CLO-315`).**

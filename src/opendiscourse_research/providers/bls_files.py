@@ -13,6 +13,7 @@ from urllib.parse import urljoin, urlparse
 
 import httpx
 
+from .. import telemetry
 from ..config import settings
 
 HOST = "download.bls.gov"
@@ -49,7 +50,8 @@ def _refuse(url: str, response: httpx.Response) -> None:
 
 
 def _client(transport: httpx.BaseTransport | None) -> httpx.Client:
-    return httpx.Client(timeout=120, follow_redirects=False, headers=_headers(), transport=transport)
+    # telemetry keeps the address and the status of a call, never its headers, so the contact stays out of the logs
+    return telemetry.instrument(httpx.Client(timeout=120, follow_redirects=False, headers=_headers(), transport=transport))
 
 
 def read_folder(url: str = ROOT, *, transport: httpx.BaseTransport | None = None, sleep: Callable[[float], None] = time.sleep) -> str:
