@@ -14,7 +14,7 @@ keys:
   time: "date of approval or signature"
   legislation: "law number as in core.bill_law (Congress-number, since 1957); Statutes citation; bill numbers and U.S. Code sections as references"
 entities: [file, document, piece, reference]
-size_estimate_gb: 6  # 4.4 GB of files. 14 files take 110 MB in the database; the total for all is an estimate
+size_estimate_gb: 6  # 4.4 GB of files. 13 files take 110 MB in the database; the total for all is an estimate
 licence_terms: "U.S. government work; each file says 'Pursuant to Title 17 Section 105 of the United States Code, this file is not subject to copyright protection'"
 storage_tier: hot
 ingest:
