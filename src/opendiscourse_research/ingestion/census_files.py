@@ -113,19 +113,34 @@ def require_whole_country(names: list[str], folder: dict[str, Any], label: str) 
             raise IncompleteCoverageError(f"{label}: {len(absent)} states missing: {', '.join(absent)}")
 
 
-def _entries_in(folder: dict[str, Any], host: str, listing: Callable[[str], list[DirectoryEntry]], folders: Callable[[str], list[str]]) -> list[DirectoryEntry]:
+def _entries_in(
+    folder: dict[str, Any],
+    host: str,
+    listing: Callable[[str], list[DirectoryEntry]],
+    folders: Callable[[str], list[str]],
+    *,
+    pause: float = 0,
+    sleep: Callable[[float], None] = time.sleep,
+) -> list[DirectoryEntry]:
     """Everything one folder rule points at: named files, a folder, or one folder per state."""
     if folder["files"]:
         return [remote_entry(host + file) if isinstance(file, str) else remote_entry(host + file["path"], file["name"]) for file in folder["files"]]
     if not folder.get("each_subfolder"):
         return listing(host + folder["path"])
     places = folders(host + folder["path"])
-    return [entry for place in places for entry in listing(place)]
+    entries: list[DirectoryEntry] = []
+    for index, place in enumerate(places):
+        if index > 0 and pause > 0:
+            sleep(pause)
+        entries.extend(listing(place))
+    return entries
 
 
 def select_files(
     product: Product, year: int, listing: Callable[[str], list[DirectoryEntry]] = list_directory,
     folders_in: Callable[[str], list[str]] = list_folders,
+    *,
+    sleep: Callable[[float], None] = time.sleep,
 ) -> list[DirectoryEntry]:
     """All files of ``product`` for ``year``, after the whole-country test."""
     chosen: dict[str, DirectoryEntry] = {}
@@ -133,7 +148,7 @@ def select_files(
     if year not in product.years or not folders:
         raise ValueError(f"{product.name} has no {year} release; published: {product.years[0]}-{product.years[-1]}")
     for folder in folders:
-        found = _entries_in(folder, product.host, listing, folders_in)
+        found = _entries_in(folder, product.host, listing, folders_in, pause=product.pause, sleep=sleep)
         if folder["include"]:
             found = [e for e in found if any(re.fullmatch(p, unquote(e.name)) for p in folder["include"])]
         require_whole_country([unquote(e.name) for e in found], folder, f"{product.name} {year}")
@@ -164,7 +179,7 @@ class CensusFilesConnector(BaseConnector):
         return {"product": self.product.name, "year": self.year}
 
     def discover(self, ctx: ConnectorContext) -> ConnectorContext:
-        self.files = select_files(self.product, self.year, self._listing)
+        self.files = select_files(self.product, self.year, self._listing, sleep=self._sleep)
         ctx.artifact_urls = tuple(e.url for e in self.files)
         return ctx
 
