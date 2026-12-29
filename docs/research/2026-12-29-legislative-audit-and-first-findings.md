@@ -62,8 +62,8 @@ Not measured: how many bills of each Congress have actions and subjects, compare
 | 1 | Laws of 1975-1982 not recorded | 2,076 bills (94th 308, 95th 803, 96th 736, 97th 229) | **Closed the same day** with `research-db link-bill-laws`, from files already kept. The new check `laws-recorded` finds none left and watches it |
 | 2 | Laws whose bill's last action is something later | 51 bills of the 97th to 107th Congress, for example H.R. 1 of the 100th. Three more, signed 23 to 28 December 2026, have no law number yet | `link-bill-laws` looks only at the last action, so it cannot find them. It should look at action codes 36000 and 41000 |
 | 3 | The report `mart_bill_overview` shows no summary for federal bills | 0 of 17,828 in the 117th, although `core.bill_summary` holds them | Read the summary table |
-| 4 | Amendments before 2001, and the details of those since 2003 | Loading | Owned by the other session |
-| 5 | Summaries of the newest bills | 118th: 12,067 of 19,315; 119th: 6,711 of 21,059 | Probably not written yet by the Congressional Research Service. Not confirmed with the publisher |
+| 4 | Amendments of the 97th to 104th Congress, and their votes | Loading | Owned by the other session. From the 105th on they are loaded: 8,515 of 8,571 votes on amendments (99%) lead to their amendment |
+| 5 | Summaries of the newest bills | 118th: 12,067 of 19,315; 119th: 6,711 of 21,059 | Not published yet. From bills of early 2023 to those of late 2024 the share falls from 100% to about 6%, in both chambers. Of 24 random `hr` and `s` bills of the 118th without a summary here, none has one in the publisher's current file; 5 of 5 with one here do. Why is not known |
 | 6 | Past committee membership | Only today's members are held (529 people) | Needed for "who sat on the committee when the bill was there" and for report cards of a past date |
 | 7 | Votes before 1989 by bill | Only from Voteview | No official machine-readable source is known to us |
 | 8 | Bill text before 1989 | Laws only | Publisher limit as far as we know (`unverified`) |

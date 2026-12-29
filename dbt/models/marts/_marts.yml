@@ -16,7 +16,7 @@ models:
                 field: bill_id
 
   - name: mart_amendment_votes
-    description: One row per roll call and amendment of 1981-2002 that it decided, with the bill.
+    description: One row per roll call and amendment that it decided, with the bill or treaty. The amendment's record names the roll call, in a field or in its text.
     columns:
       - name: roll_call_id
         tests: [not_null]
