@@ -16,6 +16,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import PurePosixPath
+from typing import Any
 
 import httpx
 
@@ -252,3 +253,52 @@ class GovInfoCfr(GovInfoBulk):
         if not titles:
             raise GovInfoError(f"CFR {edition}: no titles listed")
         return frozenset().union(*(self._manifest_xml(f"{CFR_ROOT_MANIFEST}/{edition}/{title}") for title in titles))
+
+
+@dataclass(frozen=True)
+class LawPackage:
+    """One file of laws: a volume of the Statutes at Large, or the public or private laws of one Congress. ``pictures`` are its scanned images."""
+
+    name: str
+    url: str
+    size: int
+    last_modified: str
+    volume: int | None = None
+    congress: int | None = None
+    pictures: tuple[str, int] | None = None
+
+
+class GovInfoLaws(GovInfoBulk):
+    """The Statutes at Large (all volumes) and the laws of recent Congresses that are not bound yet."""
+
+    def _files(self, path: str) -> list[dict[str, Any]]:
+        url = f"{BULK_ROOT}/json/{path}"
+        try:
+            files = self._request("GET", url).json()["files"]
+            return [{"name": item["name"], "folder": bool(item["folder"]), "link": item["link"], "size": item.get("size"), "modified": item["formattedLastModifiedTime"]} for item in files]
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            raise GovInfoError(f"{url}: unreadable manifest ({exc})") from exc
+
+    def _package(self, files: list[dict[str, Any]], name: str, **place: int) -> LawPackage:
+        item = next((one for one in files if one["name"] == name), None)
+        if item is None or not item["size"]:
+            raise GovInfoError(f"{name} is not listed with a size")
+        pictures = next(((one["link"], int(one["size"])) for one in files if one["name"].endswith("-graphics.zip") and one["size"]), None)
+        return LawPackage(name.rsplit(".", 1)[0], item["link"], int(item["size"]), item["modified"], pictures=pictures, **place)
+
+    def volumes(self) -> list[int]:
+        """Volumes of the Statutes at Large, ascending."""
+        return self._congresses(f"{BULK_ROOT}/json/STATUTE")
+
+    def volume(self, number: int) -> LawPackage:
+        """The file of one volume."""
+        return self._package(self._files(f"STATUTE/{number}"), f"STATUTE-{number}.xml", volume=number)
+
+    def congresses(self) -> list[int]:
+        """Congresses with single public laws, ascending."""
+        return self._congresses(f"{BULK_ROOT}/json/PLAW")
+
+    def congress(self, number: int) -> list[LawPackage]:
+        """The zip of the public laws of one Congress and, where there are any, of its private laws."""
+        kinds = [item["name"] for item in self._files(f"PLAW/{number}") if item["folder"]]
+        return [self._package(self._files(f"PLAW/{number}/{kind}"), f"PLAW-{number}-{kind}.zip", congress=number) for kind in kinds]
