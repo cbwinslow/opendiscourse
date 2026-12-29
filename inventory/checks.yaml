@@ -1010,3 +1010,19 @@ checks:
         (SELECT count(*) FROM fact.cbo_spending_account_projection WHERE snapshot_id = s.snapshot_id)
       )
       ORDER BY 1
+  - id: cbo-spending-account-tin-fy-complete
+    dataset: cbo.open_data
+    needs: "fact.cbo_spending_account_projection"
+    title: Every CBO spending account projection has a fiscal year and standard AAA-NNNN TIN, and every observation has a period_year
+    sql: |
+      SELECT 'spending_account_invalid_tin_or_fy' AS item,
+             count(*) || ' rows missing fiscal_year or standard TIN' AS detail
+      FROM fact.cbo_spending_account_projection
+      WHERE fiscal_year IS NULL OR tin IS NULL OR tin !~ '^[0-9]{3}-[0-9]{4}-'
+      HAVING count(*) > 0
+      UNION ALL
+      SELECT 'observation_missing_period_year' AS item,
+             count(*) || ' rows missing period_year' AS detail
+      FROM fact.cbo_open_data_observation
+      WHERE period_year IS NULL
+      HAVING count(*) > 0

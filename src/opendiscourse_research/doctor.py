@@ -190,11 +190,36 @@ def check_telemetry() -> DoctorCheck:
     return DoctorCheck("telemetry", "ok", ", ".join(parts))
 
 
-def check_api_keys(environ: dict[str, str] | None = None) -> DoctorCheck:
-    """Report which API keys are set or unset (never prints secret values)."""
+def _dotenv_key_names(env_path: Path | None = None) -> set[str]:
+    """Return key names from ``.env`` that have a non-empty value (never returns values)."""
+    target = env_path if env_path is not None else Path.cwd() / ".env"
+    names: set[str] = set()
+    if not target.is_file():
+        return names
+    allowed = set(API_KEY_NAMES)
+    for raw_line in target.read_text(encoding="utf-8", errors="ignore").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        if line.startswith("export "):
+            line = line[len("export ") :].strip()
+        key, _, value = line.partition("=")
+        key = key.strip()
+        if key in allowed and value.strip().strip('"').strip("'"):
+            names.add(key)
+    return names
+
+
+def check_api_keys(
+    environ: dict[str, str] | None = None,
+    *,
+    env_path: Path | None = None,
+) -> DoctorCheck:
+    """Report which API keys are set in env or ``.env`` (never prints secret values)."""
     env = os.environ if environ is None else environ
-    present = [name for name in API_KEY_NAMES if env.get(name)]
-    missing = [name for name in API_KEY_NAMES if not env.get(name)]
+    dotenv_keys = _dotenv_key_names(env_path) if (environ is None or env_path is not None) else set()
+    present = [name for name in API_KEY_NAMES if env.get(name) or name in dotenv_keys]
+    missing = [name for name in API_KEY_NAMES if not env.get(name) and name not in dotenv_keys]
     detail = f"{len(present)}/{len(API_KEY_NAMES)} set"
     if present:
         detail += f" (set: {', '.join(present)})"

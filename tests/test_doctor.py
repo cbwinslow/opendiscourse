@@ -75,3 +75,14 @@ def test_check_alembic_revision_states() -> None:
     empty = doctor.check_alembic_revision((), ("b5d0f3a2c948",))
     assert empty.status == "warn"
     assert doctor.check_alembic_revision(("abc",), None).status in {"ok", "warn", "skip"}
+
+
+def test_check_api_keys_reads_dotenv_without_values(tmp_path: Path) -> None:
+    env_file = tmp_path / ".env"
+    env_file.write_text("export FRED_API_KEY='super-secret-value'\nCENSUS_API_KEY=\"another-secret\"\n", encoding="utf-8")
+    result = doctor.check_api_keys({}, env_path=env_file)
+    assert result.status == "ok"
+    assert "FRED_API_KEY" in result.detail
+    assert "CENSUS_API_KEY" in result.detail
+    assert "super-secret-value" not in result.detail
+    assert "another-secret" not in result.detail
