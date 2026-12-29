@@ -86,7 +86,7 @@ def test_search_datasets_paginates_and_dedupes() -> None:
         found = mod.search_datasets(["budget"], api_key="DEMO_KEY", per_page=2, pages=3)
 
     assert len(found) == 2
-    assert [d.title for d in found] == ["Budget A", "Budget B"]
+    assert [d.title for d in found] == ["Budget B", "Budget A"]
     assert mock_fetch.call_count == 2
     md = mod.render_markdown(found, key_source="DEMO_KEY", queries=["budget"])
     assert "| [Budget A]" in md
@@ -182,3 +182,45 @@ def test_search_datasets_paces_between_requests() -> None:
     with patch.object(mod, "fetch_page", return_value={"results": [], "after": None}):
         mod.search_datasets(["q1", "q2", "q3"], api_key="DEMO_KEY", delay_seconds=1.5, sleep=slept.append)
     assert slept == [1.5, 1.5]
+
+
+def test_sort_datasets_by_join_keys_keeps_all_records() -> None:
+    mod = _load_module()
+    items = [
+        mod.DiscoveredDataset(
+            dataset_id="1",
+            title="No Keys",
+            publisher="A",
+            source_url="https://example.gov/1",
+            query="q",
+            modified="",
+            formats=["csv"],
+            join_keys=[],
+            description_snippet="",
+        ),
+        mod.DiscoveredDataset(
+            dataset_id="2",
+            title="Two Keys",
+            publisher="B",
+            source_url="https://example.gov/2",
+            query="q",
+            modified="",
+            formats=["csv"],
+            join_keys=["county", "fips"],
+            description_snippet="",
+        ),
+        mod.DiscoveredDataset(
+            dataset_id="3",
+            title="One Key More Formats",
+            publisher="C",
+            source_url="https://example.gov/3",
+            query="q",
+            modified="",
+            formats=["csv", "json"],
+            join_keys=["state"],
+            description_snippet="",
+        ),
+    ]
+    ranked = mod.sort_datasets_by_join_keys(items)
+    assert len(ranked) == 3
+    assert [d.title for d in ranked] == ["Two Keys", "One Key More Formats", "No Keys"]
