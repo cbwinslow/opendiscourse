@@ -1,5 +1,7 @@
 # Project state and handoff
 
+**Measures of the member report card (2026-12-29, `CLO-318`; approved by the operator, not built yet).** [Eight measures](research/2026-12-29-member-report-card-measures.md), each with its definition, limits and coverage. Members are compared with the median of their chamber and party, never ranked; misconduct cases wait for a legal review.
+
 **The timeline is on the explorer's bill pages (2026-12-29, `CLO-318`).** It is the first tab for federal and state bills, with a filter per kind of step and a CSV download; also `GET /api/bill-timeline/{bill_id}` and the AI tool `get_bill_timeline`.
 It replaces the old lists of actions, which stopped at 100. A missing report view now answers with the command that builds it.
 
