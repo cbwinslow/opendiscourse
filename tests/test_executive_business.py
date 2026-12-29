@@ -147,6 +147,26 @@ def test_a_lost_row_is_loaded_again_and_noticed_by_the_check(congress: _Congress
 
 
 @pytest.mark.db
+def test_a_treaty_the_publisher_counts_twice_is_not_missing_but_a_lost_one_is(congress: _Congress) -> None:
+    """Congress.gov counted 29 treaties of the 108th Congress, one of them twice: a run that succeeded saw 28 different ones."""
+    [check] = [item for item in load_checks() if item.id == "executive-business-complete"]
+    congress.load()
+    with connect() as conn:
+        conn.execute("UPDATE ingest.run_target SET target = 'core.treaty', rows_parsed = 3, rows_inserted = 1, rows_skipped = 1 WHERE target = 'core.nomination'")
+        conn.execute("INSERT INTO core.treaty (congress_received, number, suffix, countries, index_terms, related_documents, source_artifact_id) SELECT 117, n, '', '{}', '{}', '{}', source_artifact_id FROM core.nomination, generate_series(1, 2) n WHERE number = 882")
+        conn.commit()
+
+    def problems() -> list[Any]:
+        return [detail for item, detail in _query(check.sql) if item == "treaties of Congress 117"]
+
+    assert problems() == []
+    with connect() as conn:
+        conn.execute("DELETE FROM core.treaty WHERE number = 2")
+        conn.commit()
+    assert problems() == ["Congress.gov listed 2, held 1"]
+
+
+@pytest.mark.db
 def test_a_refused_record_stops_the_run_and_the_next_one_goes_on(congress: _Congress) -> None:
     congress.broken = {"/nomination/117/882/1"}
     with pytest.raises(RuntimeError, match="refused"):

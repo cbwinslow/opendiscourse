@@ -22,6 +22,14 @@ and Congress, never ranked; `research-db member-report BIOGUIDE` prints it first
 **The timeline is on the explorer's bill pages (2026-12-29, `CLO-318`).** It is the first tab for federal and state bills, with a filter per kind of step and a CSV download; also `GET /api/bill-timeline/{bill_id}` and the AI tool `get_bill_timeline`.
 It replaces the old lists of actions, which stopped at 100. A missing report view now answers with the command that builds it.
 
+**Checks that failed for no fault of the data (2026-12-29, `CLO-292`).**
+- Poverty and income of 1997, 2006 and 2008 are loaded: three small files that Census had refused came on a plain retry, except `est06-ma.txt`; the national file of 2006 holds Massachusetts.
+- `nominations-complete`: Congress.gov gives several positions of PN33, PN910 and PN1047 (97th) and PN166 (107th) one shared list of people, so its count beside a position is not the length
+  of its list. The 17 cases are named in the check with their exact numbers; the kept replies show that every list is held in full. A person can therefore stand under more than one position there.
+- `executive-business-complete`: Congress.gov counts three treaties twice (108th, 109th, 110th Congress). Only the amendments of 1981-2002 are still missing, and they are loading.
+- `economic-indicators-complete` reads its table once (0.4 seconds, it ran out of 60). `bls-periods-match-list` runs survey by survey; `statistics-years-complete` and `epa-sdwa-complete` have the
+  long time limit of the weekly run. `unemployment-adds-up` (Michigan, July 1998) and `trades-after-filing` stay: they show what the publishers printed.
+
 **The 2020 redistricting files are named one by one (2026-12-29).** `download-census decennial_pl` stopped twice at the folder page of Iowa, the second time with 20 seconds between requests, so the pace was not the cause: Census's site refuses that
 one page and gives the file in it. The catalog names the 53 files as the parent folder and the folder pages show them, and the refused page is no longer asked for. If Census ever refuses a file, the download still stops and says so.
 
