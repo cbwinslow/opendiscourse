@@ -13,6 +13,11 @@ Code, the 12 earlier releases still offered, and 32 yearly editions: 1,561 title
 and load one after the other. `link-bill-laws` recorded 2,076 laws of the 94th-97th Congress and, after #394, 51 more of the 97th-107th whose last action was a later one.
 Two public laws of the 94th are still without a bill. The Federal Register is loaded: 1,015,744 documents, the publisher's own total. The census of 2010 (#399) and the voting districts of 2020 (#393) load again when the `disk` queue is free.
 
+**Research: early cosponsors of the other party (2026-12-29).** [Bills with one within 30 days became law 4.4% of the time, the others 0.9%](research/2026-12-29-early-cosponsors-and-passage.md), 2003-2024, in every Congress and chamber; timing does not explain the gap. Not shown to be a cause.
+
+**Rules by agency and year (2026-12-29, `CLO-318`; no schema change).** `mart.mart_agency_rulemaking_year` counts what each agency published in the Federal Register since 1994. Of 197,836 rules and proposed rules, 1,730 name a public law in title, abstract, action or dates, so rules
+will be linked to laws through the authority lines of the CFR once it is loaded.
+
 **The report card is on the explorer's member page (2026-12-29, `CLO-318`).** A Report Card tab for every Congress served, also `GET /api/report-card/{bioguide}` and the assistant tool `get_member_report_card`; labels and caveats come from `member_report.py`, so the page and
 the printed report agree. The member page now lists the newest 50 sponsored bills (it took 50 at random), finds recent votes in the last Congresses only, and names a section that ran out of time instead of failing. Still slow for long careers while loads run: sponsored bills need an index on `core.bill_sponsorship (person_id) WHERE role = 'sponsor'`.
 

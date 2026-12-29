@@ -732,6 +732,19 @@ models:
       - name: congress
         tests: [not_null]
 
+  - name: mart_agency_rulemaking_year
+    description: >
+      Documents each agency published in the Federal Register each year since 1994, by type, with pages. Never add agencies together:
+      a document counts for every agency it names. Scope 'all' counts each document once.
+    columns:
+      - name: scope
+        tests:
+          - accepted_values:
+              arguments:
+                values: [all, agency]
+      - name: year
+        tests: [not_null]
+
   - name: mart_member_report_card
     description: >
       The approved report card measures, one row per member, chamber, Congress and measure since the 93rd Congress, beside the middle member of the

@@ -7,6 +7,8 @@ The daily record of what federal agencies and the President publish: rules, prop
 - **Tables:** `core.federal_register_document` (one row for each document), `core.federal_register_document_agency`, `core.federal_register_document_cfr` (the regulations it changes), `core.federal_register_agency`.
 - **Key:** publication date and document number. The number alone is not unique: a few were used on two dates.
 - **Join:** agencies on `agency_id`; regulations on title and part; a rulemaking across its proposed and final rule on `regulation_ids` or `docket_ids`.
+- **Ready-made summary:** `mart.mart_agency_rulemaking_year`, rules, proposed rules, notices and pages for each agency and year. Never add agencies together: a document counts for every agency it names. Use `scope = 'all'` for the total. In 1994 nearly no document has a type.
+- **Laws:** only about 1% of rules and proposed rules name a public law in their title, abstract, action or dates, so those fields cannot link rules to laws.
 - **Not here:** the full text (its addresses are), issues before 1994, public comments. Presidents are not matched to persons.
 - **Checks:** `federal-register-complete`, `federal-register-agencies-listed`.
 
