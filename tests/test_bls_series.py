@@ -18,6 +18,7 @@ from opendiscourse_research.config import settings
 from opendiscourse_research.db import connect
 from opendiscourse_research.ingestion import bls_series as bs
 from opendiscourse_research.ingestion.connector import run_connector
+from opendiscourse_research.web import queries, series
 
 ENDS = "\tfootnote_codes\tbegin_year\tbegin_period\tend_year\tend_period"
 VALUES = "series_id        \tyear\tperiod\t       value\tfootnote_codes"
@@ -188,3 +189,28 @@ def test_a_refusal_ends_the_run(database: None, bls: Bls) -> None:
     bls.refuse = "bg"
     found = _load(bls, "bg", "cc", again=True)
     assert "HTTP 403" in found["problems"]["bg"] and "cc" not in found["loaded"] and "cc" not in bls.asked
+
+
+@pytest.mark.db
+def test_the_explorer_finds_and_reads_any_series(database: None, bls: Bls) -> None:
+    bls.folders["jt"] = {
+        "jt.series": lines("series_id\tseasonal\tdataelement_code\tratelevel_code" + ENDS, "JTS000JOL\tS\tJO\tL\t\t2025\tQ04\t2026\tQ01", "JTS000JOR\tS\tJO\tR\t\t2025\tA01\t2025\tA01"),
+        "jt.data.1.AllItems": lines(VALUES, "JTS000JOL\t2025\tQ04\t7\tP", "JTS000JOL\t2025\tQ05\t6\t", "JTS000JOL\t2026\tQ01\t8\t", "JTS000JOR\t2025\tA01\t4.5\t"),
+        "jt.dataelement": lines("dataelement_code\tdataelement_text", "JO\tJob openings"),
+        "jt.ratelevel": lines("ratelevel_code\tratelevel_text", "L\tLevel - In Thousands", "R\t100% rate"),
+        "jt.footnote": lines("footnote_code\tfootnote_text", "P\tPreliminary"),
+    }
+    assert _load(bls, "cu", "jt", again=True)["finished"]
+    with queries.connect_readonly() as conn:
+        found = series.find_series(conn, "openings level")["series"]
+        assert [(r["id"], r["title"], r["frequency"], r["first_period"], r["last_period"]) for r in found] == [
+            ("bls:JTS000JOL:Q", "S, Job openings, Level - In Thousands", "Quarterly", "2025-10-01", "2026-01-01")], "without a title the codes describe it"
+        assert [r["id"] for r in series.find_series(conn, "100%")["series"]] == ["bls:JTS000JOR:A"] and series.find_series(conn, "1_0")["series"] == []
+        assert [r["id"] for r in series.find_series(conn, "cuur0000saf")["series"]] == ["bls:CUUR0000SAF:M"]
+        assert series.find_series(conn, "cpi")["series"][0]["title"].startswith("Consumer prices (CPI), all items"), "our own title and words for the best known ones"
+        quarters = series.get_series(conn, "bls:jts000jol:q")
+        assert quarters is not None and [(v["period"], v["amount"], v["status"]) for v in quarters["values"]] == [("2026-01-01", 8, None), ("2025-10-01", 7, "Preliminary")], "the year's average is no quarter"
+        assert sorted(f["remote_url"].rsplit("/", 1)[-1] for f in quarters["files"]) == ["jt.data.1.AllItems", "jt.series"]
+        months = series.get_series(conn, "bls:CUSR0000SA0:M")
+        assert months is not None and [(v["period"], v["status"]) for v in months["values"]] == [("2026-10-01", "not published"), ("1947-01-01", None)]
+        assert series.get_series(conn, "bls:CUXX:M") is None and series.get_series(conn, "bls:JTS000JOL:M") is None
