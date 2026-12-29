@@ -42,7 +42,7 @@ Source: `mart_federal_bill_progress`, 382,777 federal bills and resolutions, one
 | Area | State on 2026-12-29 |
 |---|---|
 | Bills | Every Congress since the 93rd (1973), 382,777 in all. All have a title; all but 6, of the current Congress, have an introduction date |
-| Sponsors | All but 34 bills; every federal sponsor and cosponsor is linked to a person by BioGuide |
+| Sponsors | All but 42 bills; every federal sponsor and cosponsor is linked to a person by BioGuide |
 | Topics | 379,646 of 382,777. Bills before 2003 mark it as `external_id LIKE 'policy-area:%'`, later ones as `metadata->>'kind' = 'policy_area'`. The new view reads both |
 | Committees | 65 committee codes appear on bills. Three former committees have no entry in `core.committee`: House Children, Youth and Families; House Aging; Senate Year 2000 Technology Problem |
 | Votes | House and Senate since 1989/1990, up to 2026-12-21. Senate votes on nominations and treaties: all 3,453 lead to their record. They have no bill because they are not about one |
