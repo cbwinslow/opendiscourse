@@ -54,6 +54,15 @@ def test_pieces_margin_notes_and_references() -> None:
     assert section.body.startswith("None of the funds under section 1 is taxed") and section.body.endswith("Sec. 9. Quoted.")
 
 
+def test_notes_page_numbers_and_references_in_a_heading() -> None:
+    heading = 'Changes<sidenote><p>5 USC 552.</p></sidenote> to <ref href="/us/usc/t5/s552">section 552</ref><page identifier="/us/stat/97/817">817</page> of title 5.'
+    content = read_laws(_volume(_law().replace("Short title.", heading)))
+    section = content.documents[1].pieces[1]
+    assert (section.heading, section.references[0]) == ("Changes to section 552 of title 5.", ("/us/usc/t5/s552", "section 552", False))
+    assert section.margin_notes == "5 USC 552.\n42 USC 1." and section.body.startswith("None of the funds")
+    assert content.characters == content.kept + sum(content.left_out.values())
+
+
 @pytest.mark.parametrize(("printed", "day"), [("1983-11-30", date(1983, 11, 30)), ("February 8, 2019", date(2019, 2, 8)), ("Sept. 24, 1862", date(1862, 9, 24)), ("1789", None), (None, None)])
 def test_dates_as_printed(printed: str | None, day: date | None) -> None:
     assert read_date(printed) == day

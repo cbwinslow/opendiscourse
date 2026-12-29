@@ -190,10 +190,10 @@ class _Reader:
                 self.kept += sum(_size(text) for text in child.itertext())
                 piece.number = (child.get("value") or _all(child)).strip() or None
                 return
-            if tag == "heading" and not piece.heading and next(child.iter("{*}sidenote"), None) is None and next(child.iter("{*}page"), None) is None:
-                self.kept += sum(_size(text) for text in child.itertext())
-                piece.heading = _all(child)
-                piece.references += [(one.get("href") or None, _all(one), False) for one in child.iter("{*}ref")]
+            if tag == "heading" and not piece.heading:  # read like any text, so that a margin note or page number in it goes where it belongs
+                before, piece.parts = piece.parts, []
+                self.walk(child)
+                piece.heading, piece.parts = " ".join(_lines(piece.parts).split()), before
                 return
         aside, block = margin or tag in MARGIN, tag in BLOCKS and not (previous == "num" and tag in _INLINE_AFTER_NUMBER)
         if block or (aside and not margin):
