@@ -6,11 +6,13 @@
 
 with laws as (
     select
-        bill_id,
+        bl.bill_id,
         count(*) as enacted_law_count,
-        string_agg(distinct law_number, ', ' order by law_number) as enacted_law_numbers
-    from {{ source('core', 'bill_law') }}
-    group by bill_id
+        string_agg(distinct bl.law_number, ', ' order by bl.law_number) as enacted_law_numbers
+    from {{ source('core', 'bill_law') }} bl
+    join {{ source('core', 'bill') }} lb on lb.bill_id = bl.bill_id
+    where split_part(bl.law_number, '-', 1) = lb.legislative_session  -- the publisher's files for three bills also name a law of another Congress
+    group by bl.bill_id
 ),
 sponsorships as (
     select
