@@ -26,13 +26,18 @@ SELECT * FROM fact.bls_history('CUSR0000SA0') WHERE year >= 2020;
 -- Which series are there? Consumer prices of the whole country, seasonally adjusted
 SELECT series_id, title FROM fact.bls_match('cu', 'area=0000', 'seasonal=S');
 
+-- Series by words in the title. Surveys above 70,000 series, such as job projections (ep), are searched only when named
+SELECT series_id, title FROM fact.bls_search(ARRAY['gasoline', 'city average']);
+SELECT series_id, title FROM fact.bls_search(ARRAY['nurses'], 20, 'ep');
+
 -- The codes a survey uses, and what they mean
 SELECT name FROM fact.bls_code_column WHERE survey = 'cu' ORDER BY position;
 SELECT code, title FROM fact.bls_code WHERE survey = 'cu' AND name = 'item';
 ```
 
 ## Good to know
-- **Use the three functions** `bls_find`, `bls_history` and `bls_match`. They open only the part of the table that belongs to the survey.
+- **Without SQL:** `research-db series "gasoline city average"`, then `research-db series bls:CUSR0000SETB01:M --csv`; the web explorer has the same search. The last letter is M, Q, S (half years) or A (years).
+- **Use the functions** `bls_find`, `bls_history`, `bls_match`, `bls_search` and `bls_describe`. They open only the part of the table that belongs to the survey.
 - **Keep the series ID, not `series_no`.** The number can change when a survey is loaded again.
 - **An empty value is not zero.** BLS prints a dash when it does not publish a figure; `notes` says why.
 - **Two figures for one month:** the old national employment survey (`ee`) prints 2,152 of them. We store no value and put both in `notes`.
