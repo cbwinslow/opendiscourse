@@ -10,7 +10,7 @@ legislation rows of the [scorecard spec](2026-12-28-district-politician-scorecar
 1. **One card is one member, one chamber, one Congress.** It has happened 12 times since the 101st Congress that a member voted in both chambers in one Congress; that makes two cards.
 2. **Show the count behind each share**, such as "412 of 430 votes", with the date of the newest vote or bill used.
 3. **Compare only with the median of the same chamber, party and Congress.** In the 118th House, 8.7% of Republican bills passed a chamber and 3.2% of Democratic ones; in the 117th, 5.0% and 9.0%. The party in control passes more, so a bare count misleads.
-4. **No comparison on thin records.** Below the minimum in the table, print the count and "too few to compare". Members listed on fewer than half of the Congress's roll calls, because they joined late or left early, do not count toward the median. Neither do delegates, whom the profile now puts in the party groups.
+4. **No comparison on thin records.** Below the minimum in the table, print the count and "too few to compare". Members listed on fewer than half of the Congress's roll calls, because they joined late, left early or were Speaker, do not count toward the median. Neither do delegates, whom the profile now puts in the party groups.
 5. **No total score, grade, rank or verdict word.** Say what happened, not what it means about the person.
 6. **Every measure has a version.** Changing a definition makes a new version; old cards keep theirs.
 
@@ -20,7 +20,7 @@ Reliability: *established* = counted from official records; *estimated* = comes 
 
 | # | Measure | Exact definition | Minimum to compare | Source | Congresses | Reliability | What the reader must be told |
 |---|---|---|---|---|---|---|---|
-| 1 | Votes missed | Roll calls recorded "not voting", of all roll calls that list the member. "Present" is not missed. | 100 roll calls | `mart_member_voting_profile` | 101-119 | Established | The record gives no reason (illness, travel, campaign). The Speaker votes less than others (reason and rule to be sourced). From 15 May 2020 ([H.Res. 965](https://www.congress.gov/116/crec/2020/05/15/CREC-2020-05-15-pt1-PgH2019-2.pdf)) House members could vote by proxy, which may lower absences; the end date is still to be sourced. |
+| 1 | Votes missed | Roll calls recorded "not voting", of all roll calls that list the member. "Present" is not missed. | 100 roll calls | `mart_member_voting_profile` | 101-119 | Established | The record gives no reason (illness, travel, campaign). The House lists its Speaker only on the votes the Speaker cast (137 of 998 in the 117th), so a Speaker shows few or none missed. From 15 May 2020 ([H.Res. 965](https://www.congress.gov/116/crec/2020/05/15/CREC-2020-05-15-pt1-PgH2019-2.pdf)) House members could vote by proxy, which may lower absences; the [rules of the 118th](https://sgp.fas.org/crs/misc/R47490.pdf), adopted on 9 January 2023, did not renew it. |
 | 2 | Voted with own party when the parties split | Yes/no votes matching the majority of the member's party, of votes where most Democrats and most Republicans took opposite sides. | 50 such votes | same, `split_party_*` | 101-119 | Established | Not defined for independents (see below). |
 | 3 | Bills introduced | Bills and joint resolutions the member sponsored. Simple and concurrent resolutions are left out: they cannot become law. | none | `mart_member_bill_progress` | 93-119 | Established | A count of activity, not of quality. A member with no bills has no row; count that as zero in the median. |
 | 4 | Bills that moved | Of those: left committee, passed at least one chamber, became law. Three counts. | none | same | 93-119 | Established | Text enacted inside another member's bill is not credited. |
@@ -49,7 +49,7 @@ Read from the live database on 2026-12-29, as totals only.
 
 ## Found while drafting, and what was done
 
-Items 1, 2, 3 and 5 are fixed in the views and the report (2026-12-29); each text below describes the state before. Items 4 and 6 are open.
+Items 1, 2, 3 and 5 are fixed in the views and the report (2026-12-29); each text below describes the state before. Items 4 and 6 are open. For item 3 the report keeps the older count, now labelled "bills and resolutions", and both views count laws the same way.
 
 1. **Independents.** Three senators of the 118th are compared with each other as if independents were a party. Print "not applicable" until an official record of which party they sit with is loaded.
 2. **Delegates.** The [delegates and Puerto Rico's resident commissioner](https://www.everycrsreport.com/reports/R48063.html) could vote in the Committee of the Whole, where amendments are decided, in the 103rd, 110th, 111th and 116th-118th Congresses, but never on passing a bill. Our rows match: amendment and similar votes only, none on passage, for those six Congresses and the 119th.

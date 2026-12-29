@@ -104,3 +104,27 @@ def test_the_card_shows_counts_beside_the_middle_member_and_says_why_not() -> No
     assert "does not apply to an independent" in text and "| 50.0% (1 of 2) | too few to compare |" in text
     assert "Campaign money from PACs, 2022 election, H1 | 40.0% ($400,000 of $1,000,000) | 35.0% (200 members)" in text
     assert "build-marts --select mart_member_report_card" in render_markdown(build_member_report(_conn(_seat(118)), "O000001"))
+
+
+def test_the_proxy_note_is_printed_only_where_it_applied() -> None:
+    row = {"measure": "bills_introduced", "unit": "count", "value": Decimal(3), "numerator": Decimal(3), "denominator": None, "peer_median": None, "peer_members": None,
+           "comparison": "part_term", "fec_candidate_id": None, "election_cycle": None, "reliability_tier": "established", "metric_version": "v1"}
+    shown = {(c, h): "by proxy" in render_markdown(build_member_report(_conn(_seat(c, h), CARD=[row]), "O000001")) for c in (115, 116, 117, 118) for h in ("house", "senate")}
+    assert {seat for seat, printed in shown.items() if printed} == {(116, "house"), (117, "house")}
+
+
+def test_a_view_that_is_not_built_is_named_with_the_command_that_builds_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    import contextlib
+
+    import psycopg
+    from typer.testing import CliRunner
+
+    from opendiscourse_research import cli
+
+    def missing(*_: Any) -> None:
+        raise psycopg.errors.UndefinedTable('relation "mart.mart_member_report_card" does not exist')
+
+    monkeypatch.setattr(cli, "connect", lambda: contextlib.nullcontext())
+    monkeypatch.setattr("opendiscourse_research.member_report.build_member_report", missing)
+    result = CliRunner().invoke(cli.app, ["member-report", "O000001"])
+    assert result.exit_code == 1 and "build-marts" in result.output

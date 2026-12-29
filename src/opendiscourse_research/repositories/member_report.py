@@ -84,4 +84,4 @@ TRADE_YEARS = (
     "count(*) FILTER (WHERE transaction_type = 'sale') AS sales, count(*) FILTER (WHERE days_to_report > 45) AS reported_after_45_days "
     "FROM mart.mart_member_trades WHERE person_id = %(person)s GROUP BY 1 ORDER BY 1 DESC"
 )
-LOADED = "SELECT min(filing_year) AS first_year, max(filing_year) AS last_year, count(*) AS filings FROM mart.mart_lobbying_filings"
+LOADED = "SELECT min(filing_year) AS first_year, max(filing_year) AS last_year, count(DISTINCT filing_uuid) AS filings FROM mart.mart_lobbying_bill_links"

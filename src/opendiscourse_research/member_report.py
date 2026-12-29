@@ -68,7 +68,7 @@ def build_member_report(conn: Connection, bioguide: str, congress: int | None = 
         else:
             notes.append("Federal award totals are published on today's district map, so they are shown only for the current Congress.")
     loaded = conn.execute(sql.LOADED).fetchone() or {}
-    notes.append(f"Lobbying filings loaded so far: {loaded.get('filings') or 0:,}, for {loaded.get('first_year')} to {loaded.get('last_year')}.")
+    notes.append(f"Lobbying filings loaded so far that name a bill: {loaded.get('filings') or 0:,}, for {loaded.get('first_year')} to {loaded.get('last_year')}.")
     return {
         "member": dict(person), "congress": congress, "seat": seat, "service": service,
         "card": rows(sql.CARD), "voting": rows(sql.VOTING), "key_votes": rows(sql.KEY_VOTES),
@@ -123,7 +123,7 @@ CARD_LABELS = {
 }
 NOT_COMPARED = {
     "too_few": "too few to compare",
-    "part_term": "not compared: served part of the Congress",
+    "part_term": "not compared: listed on fewer than half of the votes (joined late, left early, or was Speaker)",
     "delegate": "not compared: a delegate cannot vote on passing bills",
     "independent": "not compared: no party group",
     "not_applicable": "",
@@ -131,14 +131,14 @@ NOT_COMPARED = {
 }
 CARD_NOTES = [
     "The middle member is the median of the same chamber, party and Congress. A difference from it is not good or bad by itself.",
-    "The record gives no reason for a missed vote. The Speaker votes less than others, and House members could vote by proxy from 15 May 2020, which may lower absences.",
+    "The record gives no reason for a missed vote. The House lists its Speaker only on the votes the Speaker cast, so a Speaker shows few or none missed.",
     "Bills are bills and joint resolutions, because only those can become law. Text enacted inside another member's bill is not credited. Most members have no law in a Congress.",
     "The left-right position is a model of who votes with whom, one score for a whole career. It measures no policy and cannot show a member moving.",
     "Campaign money is for the two years up to the election that filled the House; a senator's other years are not in it. The shares need not add up to 100%, because transfers and other income are left out.",
 ]
 
 
-def _card(rows: list[dict[str, Any]], party: str, congress: int) -> list[str]:
+def _card(rows: list[dict[str, Any]], party: str, chamber: str, congress: int) -> list[str]:
     """The approved measures beside the middle member of the same party. No total, grade or rank."""
     out = [f"## Report card, Congress {congress}", ""]
     if not rows:
@@ -163,7 +163,8 @@ def _card(rows: list[dict[str, Any]], party: str, congress: int) -> list[str]:
         label = CARD_LABELS[row["measure"]] + (f", {row['election_cycle']} election, {row['fec_candidate_id']}" if money else "")
         lines.append({"label": label, "own": own, "middle": middle, "tier": row["reliability_tier"]})
     out += _table(lines, [("label", "Measure", ""), ("own", "This member", ""), ("middle", f"Middle member, party {party}", ""), ("tier", "Reliability", "")])
-    return [*out, *[f"- {note}" for note in CARD_NOTES], ""]
+    proxy = ["House members could vote by proxy from 15 May 2020 until the 118th Congress adopted its rules, which may lower absences."] if chamber == "house" and congress in (116, 117) else []
+    return [*out, *[f"- {note}" for note in CARD_NOTES + proxy], ""]
 
 
 def render_markdown(report: dict[str, Any]) -> str:
@@ -178,7 +179,7 @@ def render_markdown(report: dict[str, Any]) -> str:
     out = [
         f"# {member['full_name']} ({seat['party']}, {place})", "",
         f"BioGuide {member['bioguide_id']}. Details below are for Congress {congress} ({1787 + 2 * congress}-{1788 + 2 * congress}).", "",
-        *_card(report["card"], seat["party"], congress),
+        *_card(report["card"], seat["party"], seat["chamber"], congress),
         "## Voting record", "",
         *_table(report["voting"], [("congress", "Congress", ""), ("chamber", "Chamber", ""), ("total_recorded_votes", "Votes", ""), ("attendance_rate", "Voted", "%"),
                                    ("yea_votes", "Yes", ""), ("nay_votes", "No", ""), ("split_party_agreement_rate", "With own party when the parties split", "%")]),

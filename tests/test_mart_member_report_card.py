@@ -64,3 +64,41 @@ def test_each_member_is_compared_only_with_fitting_peers() -> None:
     assert (card["C", "cosponsored_bills_of_other_party"]["comparison"], card["A", "left_right_position"]["reliability_tier"]) == ("no_record", "estimated")
     money = card["A", "money_from_candidate"]
     assert (money["value"], money["election_cycle"], money["peer_members"]) == (Decimal("0.0500"), 2022, 5)
+
+
+def _model(name: str) -> str:
+    path = next((MODEL.parents[1]).glob(f"*/{name}.sql"))
+    text = re.sub(r"\{\{ config\(.*?\) \}\}", "", path.read_text(encoding="utf-8"), flags=re.DOTALL)
+    text = re.sub(r"\{\{ source\('(\w+)', '(\w+)'\) \}\}", r"\1.\2", text)
+    return re.sub(r"\{\{ ref\('(\w+)'\) \}\}", lambda m: f"(\n{_model(m[1])}\n)", text)
+
+
+@pytest.mark.db
+def test_profiles_leave_independents_unscored_and_count_laws_by_the_action_codes() -> None:
+    with cloned_database(), connect() as conn:
+        conn.execute("SET session_replication_role = replica")
+        who = {n: conn.execute("INSERT INTO core.person (full_name) VALUES (%s) RETURNING person_id", (n,)).fetchone()["person_id"] for n in ("D1", "D2", "D3", "R1", "R2", "I1", "I2", "Del")}  # type: ignore[index]
+        conn.execute("INSERT INTO core.voteview_member (bioname, congress, chamber, icpsr, state_abbrev, party_code, person_id, record, source_artifact_id, run_id) "
+                     "VALUES ('x', 118, 'house', 1, 'GU', 200, %s, '{}', gen_random_uuid(), gen_random_uuid())", (who["Del"],))
+        for number, dissent in (("1", False), ("2", True)):
+            vote = conn.execute("INSERT INTO core.roll_call (jurisdiction, legislative_session, chamber, external_id, occurred_at, vote_kind) VALUES ('us', '118', 'house', %s, '2023-02-01', 'passage') "
+                                "RETURNING roll_call_id", (number,)).fetchone()["roll_call_id"]  # type: ignore[index]
+            for name, position in (("D1", "yes"), ("D2", "yes"), ("D3", "no" if dissent else "yes"), ("R1", "no"), ("R2", "no"), ("I1", "yes"), ("I2", "yes"), ("Del", "not voting")):
+                conn.execute("INSERT INTO fact.member_vote (roll_call_id, person_id, position, party_at_vote, state_at_vote, source_artifact_id) VALUES (%s, %s, %s, %s, %s, gen_random_uuid())",
+                             (vote, who[name], position, "R" if name == "Del" else name[0], "XX" if name == "Del" else "CA"))
+        for number, coded, listed in (("766", False, True), ("8481", True, False)):
+            bill = conn.execute("INSERT INTO core.bill (jurisdiction, legislative_session, bill_type, bill_number, title) VALUES ('us', '119', 'hr', %s, 'A bill') RETURNING bill_id", (number,)).fetchone()["bill_id"]  # type: ignore[index]
+            conn.execute("INSERT INTO core.bill_sponsorship (bill_id, person_id, member_namespace, member_external_id, role, source_artifact_id, source_member, metadata) "
+                         "VALUES (%s, %s, 'bioguide', 'x', 'sponsor', gen_random_uuid(), 'm', '{}')", (bill, who["D1" if coded else "D2"]))
+            if coded:
+                conn.execute("INSERT INTO core.bill_action (bill_id, action_date, description, source_artifact_id, source_member, source_ordinal, metadata) "
+                             "VALUES (%s, '2026-12-28', 'Signed', gen_random_uuid(), 'm', 1, '{\"action_code\": \"36000\"}')", (bill,))
+            if listed:
+                conn.execute("INSERT INTO core.bill_law (bill_id, source_artifact_id, source_member, source_ordinal, law_type, law_number) VALUES (%s, gen_random_uuid(), 'm', 1, 'Public Law', '119-9')", (bill,))
+        votes = {r["full_name"]: r for r in conn.execute(_model("mart_member_voting_profile")).fetchall()}  # type: ignore[arg-type]
+        laws = {r["full_name"]: r["sponsored_enacted_laws"] for r in conn.execute(_model("mart_member_legislative_profile")).fetchall()}  # type: ignore[arg-type]
+        conn.rollback()
+    assert (votes["D3"]["split_party_matches"], votes["D3"]["split_party_denominator"], votes["D3"]["party_agreement_rate"]) == (1, 2, Decimal("0.5000"))
+    assert (votes["I1"]["party_agreement_rate"], votes["I1"]["split_party_denominator"], votes["I1"]["total_recorded_votes"]) == (None, 0, 2), "two independents are not a party"
+    assert (votes["Del"]["primary_state"], votes["D1"]["primary_state"]) == ("GU", "CA")
+    assert laws == {"D1": 1, "D2": 0}, "a signed bill counts; a law listed under the wrong bill does not"
