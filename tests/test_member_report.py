@@ -101,7 +101,7 @@ def test_the_card_shows_counts_beside_the_middle_member_and_says_why_not() -> No
     text = render_markdown(report)
     assert "| Votes missed | 5.0% (60 of 1,200) | 2.6% (219 members) | established |" in text
     assert "| Own bills that became law | 0 | 0 (219 members) | established |" in text
-    assert "does not apply to an independent" in text and "| 50.0% (1 of 2) | too few to compare |" in text
+    assert "does not apply: neither Democrat nor Republican" in text and "| 50.0% (1 of 2) | too few to compare |" in text
     assert "Campaign money from PACs, 2022 election, H1 | 40.0% ($400,000 of $1,000,000) | 35.0% (200 members)" in text
     assert "build-marts --select mart_member_report_card" in render_markdown(build_member_report(_conn(_seat(118)), "O000001"))
 

@@ -157,7 +157,7 @@ def _card(rows: list[dict[str, Any]], party: str, chamber: str, congress: int) -
     for row in rows:
         money = row["measure"].startswith("money_")
         if row["comparison"] == "not_applicable":
-            own = "does not apply to an independent"
+            own = "does not apply: neither Democrat nor Republican"
         elif row["value"] is None:
             own = "nothing recorded"
         elif row["unit"] == "share":

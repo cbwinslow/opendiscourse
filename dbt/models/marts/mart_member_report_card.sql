@@ -25,7 +25,7 @@ seats as (
         and o.external_id = 'ocd-organization/24af4233-d9b5-5933-91b2-51d29f721037'  -- the U.S. House
     cross join generate_series(93, (select max(congress) from listed)) as g (congress)
     where m.role = 'representative' and m.metadata->>'state' in ('AS', 'DC', 'GU', 'MP', 'PR', 'VI')
-        and m.start_date < make_date(1789 + 2 * g.congress, 1, 3) - 10 and coalesce(m.end_date, 'infinity') > make_date(1787 + 2 * g.congress, 1, 3) + 10
+        and least(coalesce(m.end_date, 'infinity'), make_date(1789 + 2 * g.congress, 1, 3)) > greatest(m.start_date, make_date(1787 + 2 * g.congress, 1, 3)) + 10
         and not exists (select 1 from listed l where l.person_id = m.person_id and l.congress = g.congress and l.chamber = 'house')
     order by m.person_id, g.congress, m.start_date desc)
 ),

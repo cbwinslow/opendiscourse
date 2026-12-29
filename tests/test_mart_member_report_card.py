@@ -11,6 +11,7 @@ from db_cluster import cloned_database
 
 from opendiscourse_research import member_report
 from opendiscourse_research.db import connect
+from opendiscourse_research.repositories.member_report import SERVICE
 
 MODEL = Path(__file__).resolve().parents[1] / "dbt" / "models" / "marts" / "mart_member_report_card.sql"
 # member, party code, state, votes listed, missed, split votes, with party, position
@@ -48,11 +49,17 @@ def test_each_member_is_compared_only_with_fitting_peers() -> None:
         house = conn.execute("SELECT gen_random_uuid() AS id").fetchone()["id"]  # type: ignore[index]
         conn.execute("INSERT INTO core.organization_identifier (organization_id, namespace, external_id) VALUES (%s, 'ocd', 'ocd-organization/24af4233-d9b5-5933-91b2-51d29f721037')", (house,))
         who["PR"] = conn.execute("INSERT INTO core.person (full_name) VALUES ('PR') RETURNING person_id").fetchone()["person_id"]  # type: ignore[index]
-        for name, state, term_party, start, end in (("PR", "PR", "New Progressive", "2021-01-03", "2025-01-03"), ("Del", "DC", "Democrat", "2023-01-03", "2025-01-03")):
+        for name, state, term_party, start, end in (("PR", "PR", "New Progressive", "2021-01-03", "2025-01-03"), ("Del", "DC", "Democrat", "2023-01-03", "2025-01-03"),
+                                                      ("PR", "PR", "New Progressive", "2019-06-01", "2019-06-06")):  # five days: too short to count
             conn.execute("INSERT INTO core.membership (person_id, organization_id, role, start_date, end_date, source_artifact_id, metadata) "
                          "VALUES (%s, %s, 'representative', %s, %s, gen_random_uuid(), jsonb_build_object('state', %s::text, 'party', %s::text))", (who[name], house, start, end, state, term_party))
         everyone = conn.execute(text).fetchall()  # type: ignore[arg-type]
+        conn.execute("CREATE TABLE mart.mart_member_report_card AS " + text)  # type: ignore[arg-type]
+        served = [(r["congress"], r["chamber"], r["state"], r["district"], r["party"]) for r in conn.execute(SERVICE, {"person": who["PR"]}).fetchall()]
+        listed = [r["congress"] for r in conn.execute(SERVICE, {"person": who["Del"]}).fetchall()]
         conn.rollback()
+    assert served == [(118, "house", "PR", 0, "I"), (117, "house", "PR", 0, "I")], "the report opens a card that only the published terms give"
+    assert listed == [118], "a delegate in both sources is listed once"
     termed = [r for r in everyone if r["full_name"] == "PR"]
     rows = [r for r in everyone if r["full_name"] != "PR"]
     assert {(r["congress"], r["party"], r["state"]) for r in termed} == {(117, "I", "PR"), (118, "I", "PR")}

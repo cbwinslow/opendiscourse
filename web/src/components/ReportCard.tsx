@@ -64,6 +64,7 @@ export function ReportCard({ bioguide }: { bioguide: string }) {
         chamber: seat.chamber,
         party: seat.party,
         measure: m.label,
+        unit: m.unit,
         value: m.value,
         numerator: m.numerator,
         denominator: m.denominator,
@@ -124,7 +125,7 @@ export function ReportCard({ bioguide }: { bioguide: string }) {
                 </td>
                 <td className="px-4 py-2">
                   {m.value === null ? (
-                    <span className="text-[var(--ink-muted)]">{m.comparison === "not_applicable" ? "Does not apply to an independent" : "Nothing recorded"}</span>
+                    <span className="text-[var(--ink-muted)]">{m.comparison === "not_applicable" ? "Does not apply: neither Democrat nor Republican" : "Nothing recorded"}</span>
                   ) : (
                     <>
                       <span className="font-mono-id text-sm font-semibold">{figure(m, m.value)}</span>
