@@ -18,6 +18,9 @@ Two public laws of the 94th are still without a bill. The Federal Register is lo
 **Rules by agency and year (2026-12-29, `CLO-318`; no schema change).** `mart.mart_agency_rulemaking_year` counts what each agency published in the Federal Register since 1994. Of 197,836 rules and proposed rules, 1,730 name a public law in title, abstract, action or dates, so rules
 will be linked to laws through the authority lines of the CFR once it is loaded.
 
+**The daily Congress refresh survives a file that GovInfo rebuilds mid-download (2026-12-29, `CLO-292`).** One bill-status zip came one byte larger than GovInfo had stated, which failed the whole refresh. The two bill loaders now ask
+GovInfo again and fetch up to three times before they stop. Also done: amendments of the 97th Congress onward keep their notes (`CLO-311`); six rows of the 104th and 105th were filled from the kept files.
+
 **Older amendments keep their notes, and one without a bill (2026-12-29, `CLO-311`, migration `b6e1d9a3c852`).** Congress.gov prints a link to the printed text on S.Amdt. 1 and 2420 of the 105th Congress; such notes
 now stand in `core.bill_amendment.metadata`. It lists S.Amdt. 4204 of the 107th with a date and no bill; that record is stored and marked `names_no_bill` instead of refused. After the merge: rerun the
 107th, and fill the two notes from the kept files.

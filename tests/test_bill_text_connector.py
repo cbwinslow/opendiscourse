@@ -519,6 +519,24 @@ def test_download_only_registers_bytes_and_a_later_sync_loads_without_refetching
     assert origin.downloads == [KEY] and _records() == 6 and _artifact()["status"] == "loaded"
 
 
+def test_a_file_that_changes_while_it_is_fetched_is_fetched_again(
+    origin: FakeOrigin, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _seed_bills(1, 2, 3)
+    download = origin.download
+
+    def changed_on_the_way(spec: ArtifactSpec, *, overwrite: bool = False) -> Path:
+        if not origin.downloads:  # GovInfo rebuilds the zip after it stated its size
+            origin.publish({**origin.members, "README.txt": "new"}, "Tue, 01 Dec 2026 00:00:00 GMT")
+        return download(spec, overwrite=overwrite)
+
+    monkeypatch.setattr(origin, "download", changed_on_the_way)
+    connector = _sync(origin)
+    assert len(origin.downloads) == 2
+    assert _records() == 6
+    assert connector.result["items"][0]["action"] == "download"
+
+
 def test_a_truncated_download_is_never_ingested(origin: FakeOrigin) -> None:
     _seed_bills(1, 2, 3)
     origin.truncate = True

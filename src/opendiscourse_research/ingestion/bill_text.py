@@ -58,6 +58,7 @@ SOURCE_ID = "congress.govinfo_bills"
 LOCK_KEY = f"{SOURCE_ID}:sync"
 BATCH_SIZE = 200
 CAPACITY_RESERVE_BYTES = 10 * GiB
+DOWNLOAD_ATTEMPTS = 3  # when the file GovInfo sent is not the size it stated
 SKIP_NAMES = frozenset({"bill.dtd", "billres.xsl", "res.dtd"})
 
 Downloader = Callable[..., Path]
@@ -243,6 +244,13 @@ class BillTextConnector:
         ctx.extras["congresses"] = sorted({i.remote.congress for i in self._items})
         return ctx
 
+    def _ask_again(self, item: _Item) -> RemoteZip:
+        """What GovInfo holds now for one zip or fallback XML."""
+        known = item.remote
+        if item.member_name is not None:
+            return self._govinfo.xml_info(known.congress, known.session, known.bill_type, item.member_name)
+        return self._govinfo.zip_info(known.congress, known.session, known.bill_type)
+
     def _discover_type(self, congress: int, session: int, bill_type: str) -> None:
         try:
             self._items.append(_Item(self._govinfo.zip_info(congress, session, bill_type)))
@@ -312,20 +320,28 @@ class BillTextConnector:
             self._report(
                 f"downloading {item.label} ({position + 1}/{len(downloads)}): {item.reason}"
             )
-            spec = ArtifactSpec(
-                dataset_id=SOURCE_ID,
-                artifact_key=item.key,
-                url=item.remote.url,
-                filename=item.filename,
-                metadata={**_origin_state(item.remote), "run_id": ctx.run_id, "kind": item.kind},
-            )
-            self._discard_stale_partial(spec, item.remote)
-            path = self._download(spec, overwrite=True)
-            got = Path(path).stat().st_size
-            if got != item.remote.size:
+            for attempt in range(DOWNLOAD_ATTEMPTS):
+                if attempt:
+                    # GovInfo rebuilds these files during the day: ask what it holds now, then fetch that.
+                    self._report(f"{item.label} came with another size than GovInfo stated; fetching it again")
+                    self._sleep(self._pace)
+                    item.remote = self._ask_again(item)
+                spec = ArtifactSpec(
+                    dataset_id=SOURCE_ID,
+                    artifact_key=item.key,
+                    url=item.remote.url,
+                    filename=item.filename,
+                    metadata={**_origin_state(item.remote), "run_id": ctx.run_id, "kind": item.kind},
+                )
+                self._discard_stale_partial(spec, item.remote)
+                got = Path(self._download(spec, overwrite=True)).stat().st_size
+                if got == item.remote.size:
+                    break
+            else:
+                # The next run's size check in _decide sees this and fetches it again.
                 raise RuntimeError(
                     f"{item.key}: downloaded {got} bytes but GovInfo reports "
-                    f"{item.remote.size}; rerun to fetch it again"
+                    f"{item.remote.size}, {DOWNLOAD_ATTEMPTS} times in a row; rerun to fetch it again"
                 )
         return ctx
 
