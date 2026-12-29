@@ -1,5 +1,18 @@
 # Project state and handoff
 
+**The U.S. Code, now and in every year since 1994 (2026-12-29; migration `a7d2e9c4b1f6`; [guide](datasets/uscode.md)).** `research-db sync-us-code` loads the current
+Code, the 12 earlier releases still offered, and 32 yearly editions: 1,561 titles, 1,695 pages of text, 138 of them appendices such as the federal court rules.
+- In test databases three releases and the editions of 1994, 1995, 1996, 1998, 2001 and 2010 loaded in full, with no character unaccounted for.
+- A first version missed every appendix, and took titles 12, 13, 14 and 51 of 2010 for PDF only. GovInfo's own record misleads twice: its checksums are wrong for all 138 appendices,
+  and it does not name text that its zips hold. The list inside the zip decides now, and a title without a sound whole page is taken in its chapters.
+- Still missing: 47 PDFs of 1994-2005 that the record lists without a name, mostly appendices; and titles that GovInfo leaves out of some years, such as 7, 28 and 39 of 1994.
+- 84,376 of the 93,803 sections that the Code cites are found by their address in the current release. The other 9,427 are not looked into yet.
+- Not on live yet: the load joins the `register` queue behind the CFR and the laws (`CLO-311`).
+
+**Laws, regulations and older bills (2026-12-29).** The loaders of the Federal Register (#388), the CFR (#389) and the laws since 1789 (#390, headings corrected in #398) are on main
+and load one after the other. `link-bill-laws` recorded 2,076 laws of the 94th-97th Congress and, after #394, 51 more of the 97th-107th whose last action was a later one.
+Two public laws of the 94th are still without a bill. The Federal Register is loaded: 1,015,744 documents, the publisher's own total. The census of 2010 (#399) and the voting districts of 2020 (#393) load again when the `disk` queue is free.
+
 **The report card is on the explorer's member page (2026-12-29, `CLO-318`).** A Report Card tab for every Congress served, also `GET /api/report-card/{bioguide}` and the assistant tool `get_member_report_card`; labels and caveats come from `member_report.py`, so the page and
 the printed report agree. The member page now lists the newest 50 sponsored bills (it took 50 at random), finds recent votes in the last Congresses only, and names a section that ran out of time instead of failing. Still slow for long careers while loads run: sponsored bills need an index on `core.bill_sponsorship (person_id) WHERE role = 'sponsor'`.
 

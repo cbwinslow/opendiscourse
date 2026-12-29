@@ -1,0 +1,41 @@
+dataset: uscode
+audited_on: '2026-12-29'
+origin: https://uscode.house.gov/download.html
+capture:
+  whole_record: null
+  notes: >-
+    The files are kept with their checksum. Every character is stored or counted as left out in core.usc_file.left_out; a title with a remainder is refused.
+fields:
+- name: 'title, chapter, section and other levels with number, address, heading and place'
+  status: typed
+  where: core.usc_unit
+- name: 'status (repealed, omitted, transferred, renumbered, reserved, vacant)'
+  status: typed
+  where: core.usc_unit.status. Releases mark all of these, and empty means in force. Yearly editions mark only repealed and omitted; a transferred or renumbered section has an empty status and says so in its heading
+- name: 'text of a section'
+  status: typed
+  where: core.usc_text.body through core.usc_unit.text_id
+- name: 'source credit (the laws a section comes from)'
+  status: typed
+  where: core.usc_text.body through core.usc_unit.credit_id
+- name: 'notes with topic and heading'
+  status: typed
+  where: core.usc_note
+- name: 'references to laws, Statutes pages and sections'
+  status: typed
+  where: core.usc_text_reference (releases only; the yearly editions mark none)
+- name: 'day a file is current through'
+  status: typed
+  where: core.usc_file.current_through; for a release core.usc_edition.as_of
+- name: 'metadata of a release (title, publisher, creation date, positive law)'
+  status: typed
+  where: core.usc_file.meta
+- name: 'lines at the top of a yearly page (edition, publisher)'
+  status: not_stored
+  reason: The same on every page
+- name: 'printed page numbers, sort keys and style'
+  status: not_stored
+  reason: They serve the publisher's own pages; the kept file has them
+- name: 'pictures'
+  status: not_stored
+  reason: Neither text file holds them

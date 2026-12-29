@@ -636,6 +636,20 @@ providers:
         cadence: daily
         priority: 2
         notes: Context only. Names in case titles are never matched to people or organizations.
+  - id: olrc
+    name: Office of the Law Revision Counsel, U.S. House of Representatives
+    datasets:
+      - id: uscode
+        title: U.S. Code as it stands now, after each recent law, and in every yearly edition since 1994
+        access: https://uscode.house.gov/download.html (releases) and https://www.govinfo.gov/app/collection/uscode (yearly editions)
+        client: httpx
+        grain: section, or a heading above sections, of one edition
+        identifiers: [usc_title, usc_section, edition]
+        cadence: weekly
+        priority: 1
+        notes: >-
+          `research-db sync-us-code`. Each distinct text is stored once and every edition points to it. `identifier` is the address that laws use for a section
+          (core.law_reference.target). The current Code marks what it cites; the yearly editions do not.
   - id: federalregister
     name: Office of the Federal Register
     base_url: https://www.federalregister.gov/api/v1

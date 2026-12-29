@@ -108,6 +108,7 @@ steps:
   - {id: federal-register, title: "Federal rules, notices and presidential documents since 1994", group: congress, profile: standard, run: "sync-federal-register --year {n}", each: {from: this_year, to: 1994}, refresh_days: 1, gb: 3, gaps: true}
   - {id: federal-regulations, title: "Code of Federal Regulations, every yearly edition since 1996", group: congress, profile: standard, run: "sync-cfr --year {n}", each: {from: this_year, to: 1996}, refresh_days: 7, gb: 10, gaps: true}
   - {id: statutes, title: "Laws as passed, 1789 to today (Statutes at Large)", group: congress, profile: standard, run: "sync-laws", refresh_days: 7, gb: 6, gaps: true}
+  - {id: us-code, title: "U.S. Code as it stands now and every yearly edition since 1994", group: congress, profile: standard, run: "sync-us-code", refresh_days: 7, gb: 17, gaps: true}
   - {id: old-bills, title: "Bills, 1973-1998", group: congress, profile: full, needs: [members], key: CONGRESS_API_KEY, run: "sync-congress-bills --congress {n}", each: {from: 105, to: 93}, gb: 5, gaps: true}
   - {id: old-amendments, title: "Amendments, 1981-2002", group: congress, profile: full, needs: [old-bills, bills-2000], key: CONGRESS_API_KEY, run: "sync-executive-business amendment --congress {n}", each: {from: 107, to: 97}, gb: 1, gaps: true}
   - {id: small-area-maps, title: "Tract, block group and place maps, 2020", group: geography, profile: full, run: load-boundaries --package small-areas --year 2020, gb: 8}
