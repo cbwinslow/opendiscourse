@@ -17,6 +17,7 @@ from db_cluster import cloned_database
 
 from opendiscourse_research.catalog import sync_inventory
 from opendiscourse_research.config import settings
+from opendiscourse_research.data_checks import load_checks
 from opendiscourse_research.db import connect
 from opendiscourse_research.ingestion.bulk import ArtifactSpec, register_local
 from opendiscourse_research.ingestion.connector import run_connector
@@ -294,3 +295,14 @@ def test_an_appendix_is_loaded_beside_its_title_and_asked_for_only_once(publishe
     again = publisher.load(2010)
     assert (again["complete"], again["files_saved"], publisher.asked, publisher.downloads) == (True, 0, 1, 2)
     assert _query("SELECT file FROM core.usc_file ORDER BY 1") == [(name,), (f"{name}-app",)]
+
+
+@pytest.mark.db
+def test_a_title_enacted_later_is_no_gap_of_the_first_year(publisher: _Publisher) -> None:
+    """1994 has no year before it, so only a title of the next two years counts as missing there, not title 51 of 2010."""
+    for year, titles in {1994: (42,), 1995: (7, 42), 2009: (42,), 2010: (7, 42, 51)}.items():
+        for title in titles:
+            publisher.put(f"USCODE-{year}-title{title}", _page("is liable"))
+        assert publisher.load(year)["complete"]
+    sql = next(check.sql for check in load_checks() if check.id == "us-code-titles-absent")
+    assert [item for item, _ in _query(sql)] == ["1994 title7", "2009 title7"]
