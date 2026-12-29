@@ -657,13 +657,16 @@ checks:
     each: SELECT DISTINCT table_key / 10000 FROM fact.acs_area_table WHERE table_id = 'B01003' ORDER BY 1  # release and span, such as 20225
     sql: |
       WITH nation AS (SELECT estimate FROM fact.acs_area_numbers('B01003_001', %(each)s / 10, '010', %(each)s %% 10)),
+      -- Totals of Census's own B01003 files, read 2026-12-29: they leave out tracts and block groups of Suffolk (and in 2023 Ulster) County, New York.
+      short (release, level, people) AS (VALUES (20235, '140', 332304340), (20235, '150', 332308259), (20245, '140', 334844920), (20245, '150', 334847130)),
       wanted AS (SELECT level FROM (VALUES ('040'), ('050'), ('140'), ('150')) l (level) WHERE level = '040' OR %(each)s %% 10 = 5),
       levels AS (
         SELECT l.level, count(*) AS places, sum(v.estimate) AS people FROM wanted l
         CROSS JOIN LATERAL fact.acs_area_numbers('B01003_001', %(each)s / 10, l.level, %(each)s %% 10) v WHERE split_part(v.geo_id, 'US', 2) NOT LIKE '72%%' GROUP BY 1)
       SELECT %(each)s / 10 || ', ' || %(each)s %% 10 || '-year, level ' || w.level AS item,
              coalesce(l.people || ' people in ' || l.places || ' places, ' || n.estimate || ' published for the nation', 'no places or no national figure held') AS detail
-      FROM wanted w LEFT JOIN levels l USING (level) LEFT JOIN nation n ON true WHERE l.people IS DISTINCT FROM n.estimate OR l.people IS NULL ORDER BY 1
+      FROM wanted w LEFT JOIN levels l USING (level) LEFT JOIN nation n ON true WHERE (l.people IS DISTINCT FROM n.estimate OR l.people IS NULL)
+        AND NOT EXISTS (SELECT 1 FROM short s WHERE s.release = %(each)s AND s.level = w.level AND s.people = l.people) ORDER BY 1
   - id: area-places-linked
     dataset: census.acs_5_bulk
     needs: "fact.acs_area"
