@@ -134,8 +134,8 @@ def read_amendment(replies: dict[str, Any], base: str, fields: Fields) -> Rows:
     bill, latest, sponsors, amended = item.get("amendedBill") or {}, item.get("latestAction") or {}, item.get("sponsors") or [], item.get("amendedAmendment")
     treaty = item.get("amendedTreaty") or {}
     treaty_congress, treaty_number = fields.take(treaty, "amendment.amendedTreaty", "congress", "treatyNumber", ignore=("url",))
-    chamber, purpose, description, submitted, proposed, updated, links = fields.take(
-        item, "amendment", "chamber", "purpose", "description", "submittedDate", "proposedDate", "updateDate", "links",
+    chamber, purpose, description, submitted, proposed, updated, links, notes = fields.take(
+        item, "amendment", "chamber", "purpose", "description", "submittedDate", "proposedDate", "updateDate", "links", "notes",
         ignore=("congress", "type", "number", "amendedBill", "amendedTreaty", "latestAction", "sponsors", "amendedAmendment", "actions", "cosponsors", "textVersions", "amendmentsToAmendment"))
     day, action = fields.take(latest, "amendment.latestAction", "actionDate", "text", ignore=("actionTime", "links"))
     metadata: dict[str, Any] = {"amended_amendment": {name: str(amended[name]) for name in ("congress", "type", "number")}} if amended else {}
@@ -145,6 +145,8 @@ def read_amendment(replies: dict[str, Any], base: str, fields: Fields) -> Rows:
         metadata["further_sponsors"] = others
     if links:
         metadata["links"] = [link["name"] for link in links]
+    if notes:
+        metadata["notes"] = notes
     rows: Rows = {
         "bill": [{"congress": str(bill.get("congress")), "type": str(bill.get("type")).lower(), "number": str(bill.get("number"))}] if bill else [],
         "bill_amendment": [{

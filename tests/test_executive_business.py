@@ -233,6 +233,13 @@ def _amendment(**more: Any) -> dict[str, Any]:
             f"{base}/text": {"textVersions": [{"type": "Submitted", "date": "2001-03-01T05:00:00Z", "formats": [{"type": "HTML", "url": "u1"}, {"type": "PDF", "url": "u2"}]}]}}
 
 
+def test_an_amendment_keeps_the_notes_of_congress_gov_as_printed() -> None:
+    fields, notes = Fields(), [{"text": "The Record prints another number."}]
+    rows = read_amendment(_amendment(notes=notes), "/amendment/107/samdt/17", fields)
+    assert rows["bill_amendment"][0]["metadata"]["notes"] == notes
+    assert fields.unknown == set()
+
+
 def test_an_amendment_keeps_its_votes_sponsors_and_every_text() -> None:
     fields = Fields()
     rows = read_amendment(_amendment(), "/amendment/107/samdt/17", fields)
