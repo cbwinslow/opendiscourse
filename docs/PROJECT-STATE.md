@@ -1,5 +1,15 @@
 # Project state and handoff
 
+**State bills of December, the U.S. Code, corrected laws and regulations, and the 2020 local maps are on live (2026-12-29).**
+- **State legislatures (`CLO-294`):** all 56 states and territories are promoted from the December copy (`data-2026-12`): 11,628 bills, 43,016 roll calls and 2,242,944 member votes written. 25 of them end as
+  `partial` for one reason: 53 politicians have two or three records each (110 in all). None of these records voted in the same roll call as its twin. In 52 cases OpenStates' own IDs link every record; Shawnna Bolick
+  (Arizona) is linked by social media accounts only. No record is merged before the operator decides.
+- **U.S. Code (`CLO-323`):** 45 editions in 2,550 files, every year from 1994 to 2025 and 13 releases; `us-code-complete` passes.
+- **Laws (`CLO-322`):** the 24 volumes with a listed law were deleted and read again. No number stands for two laws any more (`laws-one-law-per-number` passes). `laws-numbered-without-gap` and `laws-of-bills-have-text`
+  still name 119-155, 119-163 and 119-164, which GovInfo had not published.
+- **Regulations (`CLO-321`):** the eight volumes of `#413` were deleted and read again; `cfr-editions-complete` and `cfr-text-accounted` pass.
+- **2020 maps (`CLO-316`):** 211,723 towns, school districts, urban areas, tribal areas and voting districts; `local-area-maps-complete` passes.
+
 **The U.S. Code, now and in every year since 1994 (2026-12-29; migration `a7d2e9c4b1f6`; [guide](datasets/uscode.md)).** `research-db sync-us-code` loads the current
 Code, the 12 earlier releases still offered, and 32 yearly editions: 1,561 titles, 1,695 pages of text, 138 of them appendices such as the federal court rules.
 - In test databases three releases and the editions of 1994, 1995, 1996, 1998, 2001, 2010 and 2024 loaded in full, with no character unaccounted for; a second run of 2010 stored nothing twice. The newest and the oldest release were loaded again with the final code.
@@ -7,7 +17,7 @@ Code, the 12 earlier releases still offered, and 32 yearly editions: 1,561 title
   and it does not name text that its zips hold. The list inside the zip decides now, and a title without a sound whole page is taken in its chapters.
 - Still missing: 47 PDFs of 1994-2005 that the record lists without a name, mostly appendices; and titles that GovInfo leaves out of some years, such as 7, 28 and 39 of 1994.
 - 84,376 of the 93,803 sections that the Code cites are found by their address in the current release. The other 9,427 are not looked into yet.
-- Not on live yet: the load joins the `register` queue behind the CFR and the laws (`CLO-311`).
+- On live since 2026-12-29, 19:52 UTC; see the entry above.
 
 **Laws, regulations and older bills (2026-12-29).** The loaders of the Federal Register (#388), the CFR (#389) and the laws since 1789 (#390, headings corrected in #398) are on main
 and load one after the other. `link-bill-laws` recorded 2,076 laws of the 94th-97th Congress and, after #394, 51 more of the 97th-107th whose last action was a later one.
