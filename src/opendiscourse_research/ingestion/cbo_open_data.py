@@ -24,6 +24,7 @@ from ..artifact_storage import retained_path
 from ..config import settings
 from ..db import connect
 from ..providers.cbo_open_data import CATALOG_URL, RAW_BASE_URL, CboOpenDataClient
+from ..repositories.artifacts import mark_artifacts_loaded
 from ..repositories.legislation import register_artifact
 from ..spans import traced
 
@@ -316,6 +317,7 @@ def load_cbo_open_data(
                     conn=conn,
                 )
                 artifact_id = artifact["artifact_id"]
+                mark_artifacts_loaded([artifact_id], conn=conn)
                 file_id = uuid.uuid4()
                 with conn.cursor() as cur:
                     cur.execute(

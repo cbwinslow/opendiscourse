@@ -22,7 +22,7 @@ from ..config import settings
 from ..db import connect
 from ..providers.fbi_cde import OFFENSE_SLUGS, STATE_ABBRS, FbiCdeClient
 from ..repositories import fbi_crime as repo
-from ..repositories.artifacts import current_artifacts
+from ..repositories.artifacts import current_artifacts, mark_artifacts_loaded
 from ..repositories.legislation import register_artifact
 from .connector import BaseConnector, ConnectorContext
 
@@ -275,6 +275,10 @@ class FbiCrimeConnector(BaseConnector):
                         run_id=run.run_id,
                         monthly_rows=rows,
                     )
+            mark_artifacts_loaded(
+                [item["artifact_id"] for item in self._kept.values() if item.get("artifact_id")],
+                conn=conn,
+            )
             conn.commit()
         self.result = {
             "states": len(self.states),

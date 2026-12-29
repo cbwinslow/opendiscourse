@@ -67,3 +67,18 @@ def test_an_interrupted_build_is_repaired() -> None:
             conn.commit()
         command.upgrade(_alembic_config(), "head")
         assert _present("fact.business_pattern_geography_idx") == [True]
+
+
+def test_the_area_number_index_is_repaired_and_a_database_at_the_kept_merge_revision_upgrades() -> None:
+    """The live warehouse recorded d4a9e1b7c302 before the repository had it, and its index build can be interrupted."""
+    index = "fact.acs_area_level_area_no_idx"
+    with cloned_database():
+        assert _present(index) == [True]
+        command.downgrade(_alembic_config(), "d4a9e1b7c302")
+        assert _present(index) == [False]
+        with connect() as conn:
+            conn.execute("CREATE INDEX acs_area_level_area_no_idx ON fact.acs_area (release_year, window_years, sumlevel, component, area_no)")
+            conn.execute("UPDATE pg_index SET indisvalid = false WHERE indexrelid = to_regclass(%s)", (index,))
+            conn.commit()
+        command.upgrade(_alembic_config(), "head")
+        assert _present(index) == [True]

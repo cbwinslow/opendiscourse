@@ -1,7 +1,7 @@
 """Find BLS series by words: ``fact.bls_search`` reads titles, or the meaning of the codes where a survey prints no title.
 
 Revision ID: d5b9e7c1a264
-Revises: c2f8a6d4b139
+Revises: e5b2f8c9a413
 Create Date: 2026-12-26
 """
 
@@ -10,7 +10,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "d5b9e7c1a264"
-down_revision = "c2f8a6d4b139"
+down_revision = "e5b2f8c9a413"
 branch_labels = None
 depends_on = None
 
