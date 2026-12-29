@@ -67,13 +67,16 @@ The void restore test of 2026-12-25 (container `od-restore-drill-2471163` and it
 ## Decisions made without asking
 
 **Google Drive (solved):** its sign-in was refused on 26 December, so that night's backup is not on Drive. The backups of 27 and 28 December are. Raw files downloaded since 25 December 21:12 UTC still have to be uploaded.
-**State on 29 December:** all donation cycles, the Treasury tables, the Census indicators, nominations and five-year 2021 are loaded. The restore test passed on 26 December.
-Failed: `census-2010` (121 area lines without an area ID) and `census-2000` (43 areas whose figures differ between the nation's file and a state's), both under diagnosis in `~/workspace/od-trial-files/census-diag`.
-`census-voting` was refused by the Census site for asking too fast; it runs again with the pause of pull request 376. `bls-load` is queued in the `disk` lane.
+**State on 29 December, 14:00 UTC:** all donation cycles, the Treasury tables, the Census indicators, nominations, five-year 2021, all 66 labor surveys and the Federal Register are loaded. The restore test passed on 26 December.
+The `disk` lane runs `openstates-switch` (December's state data is the active copy; every state is being promoted), then `marts-after-switch` (all summary tables again). The censuses of 2010 and the 2020 voting districts reload after it.
+Waiting for a decision of the operator:
+- `census-2000`: the nation's file and the states' files print different median ages in 418 area rows, in the tables `P013` and `P013A` to `P013I`. The other figures in all 39 parts are equal. The comparison is in `~/workspace/od-trial-files/census-diag/allparts.log`.
+- People in the state data: OpenStates now gives one identity to people we hold as two or three records. The loader reports them and does not merge (`CLO-294`).
 **ADR 0015:** files may go only after a finished, verified backup or an archive copy holds their rows. `docs/adr-0015-corrections` must be rewritten to that after pull request 333 merges.
 
 | Decision | Why | Undo |
 |---|---|---|
+| December's state legislature copy is switched in and promoted after the labor load, then all summary tables are rebuilt | Approved on 25 December; the comparison found no problem (14,656 more bills, 20,489 more votes). One heavy job at a time | Rename the databases `openstates` and `openstates_previous_unattested` the other way round and promote again; the previous copy is kept |
 | From the 2020 redistricting file only areas that the census lacks are stored; the rest is proved equal and left out | It repeats five census tables for every block; a second copy would cost space and give two answers to look after. The function names the census table to use instead | Remove the comparison of areas in `decennial_areas.py` and load again; the files are kept |
 | Repeat the restore test on the night of 2026-12-26, with limits, although the server froze during the last one | Without a passed test no backup is proven and the old tables stay; the cause of the freeze is unknown. The test database gets 16 GB of memory and 6 processors, the server's state is written to `meta/drill-state.log` every 10 seconds, and each backup is tried once | `touch meta/queue/drill.hold` |
 | The 2020 census for newer districts stands in the census tables, under its own product name and its own range of numbers | The tables are the same 249, so one function and one guide serve both; without a Congress every existing question keeps its answer | `load-decennial` again without them; downgrade migration `b6e2d9c4f173` removes them |
