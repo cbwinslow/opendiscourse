@@ -86,13 +86,17 @@ checks:
   - id: cfr-text-accounted
     dataset: govinfo.cfr
     needs: "core.cfr_volume"
-    title: Every character of a volume of the Code of Federal Regulations is stored or counted as left out, and every section has a number
+    title: Every character of a volume of the Code of Federal Regulations is stored or counted as left out, and no printed section number is missed
     sql: |
       SELECT v.edition || ' title ' || v.cfr_title || ' volume ' || v.volume AS item, v.characters - v.characters_kept - coalesce(o.n, 0) || ' characters unaccounted for' AS detail
       FROM core.cfr_volume v LEFT JOIN LATERAL (SELECT sum(value::bigint) AS n FROM jsonb_each_text(v.left_out)) o ON true WHERE v.characters <> v.characters_kept + coalesce(o.n, 0)
       UNION ALL
-      SELECT edition || ' title ' || cfr_title || ' volume ' || volume, count(*) || ' sections without a number' FROM core.cfr_unit
-      WHERE kind = 'section' AND number IS NULL AND NOT reserved GROUP BY edition, cfr_title, volume ORDER BY 1
+      SELECT edition || ' title ' || cfr_title || ' volume ' || volume, count(*) || ' sections print their number in the heading only' FROM core.cfr_unit
+      WHERE kind = 'section' AND number IS NULL AND heading ~ '^§?\s*[0-9]+[A-Za-z]*\.[0-9]' GROUP BY edition, cfr_title, volume
+      UNION ALL
+      -- The publisher leaves the number of a few pieces empty (at most 21 in an edition); many more would mean that the reader no longer finds them.
+      SELECT edition::text, count(*) FILTER (WHERE number IS NULL) || ' of ' || count(*) || ' sections without a number' FROM core.cfr_unit
+      WHERE kind = 'section' GROUP BY edition HAVING count(*) FILTER (WHERE number IS NULL) * 1000 > count(*) ORDER BY 1
   - id: us-code-complete
     dataset: uscode
     needs: "core.usc_file"

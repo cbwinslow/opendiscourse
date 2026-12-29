@@ -18,6 +18,10 @@ Two public laws of the 94th are still without a bill. The Federal Register is lo
 **Rules by agency and year (2026-12-29, `CLO-318`; no schema change).** `mart.mart_agency_rulemaking_year` counts what each agency published in the Federal Register since 1994. Of 197,836 rules and proposed rules, 1,730 name a public law in title, abstract, action or dates, so rules
 will be linked to laws through the authority lines of the CFR once it is loaded.
 
+**All 31 editions of the Code of Federal Regulations, 1996 to 2026, are loaded (2026-12-29, `CLO-321`).** Each holds as many volumes as GovInfo lists (`cfr-editions-complete` passes) and every character is accounted for. 94 of 6.2 million
+sections had no number. In the publisher's files the number is empty in all of them; 8 print it in the heading (such as 38 CFR 3.1705 in 2014), and the reader now takes it from there. The others are notes on authority, tables and links to amendments, so `cfr-text-accounted`
+now fails for a number that was printed and missed, or for more than 1 in 1,000 sections of an edition without one.
+
 **The 1997 Code of Federal Regulations is whole (2026-12-29, `CLO-321`).** GovInfo's zip holds volume 7 of title 21 twice, once as `CFR-1997-title21-vol.xml` without its number. The loader called the edition incomplete. It now compares
 such a file with the others: an exact copy is reported as repeated and left out, anything else still stops the edition from being complete. Editions 1998 to 2026 are loaded.
 
