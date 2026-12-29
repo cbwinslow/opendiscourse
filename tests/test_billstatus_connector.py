@@ -377,6 +377,23 @@ def test_registry_row_with_no_recorded_origin_state_is_verified_by_download(
     assert _bills() == 3
 
 
+def test_a_file_that_changes_while_it_is_fetched_is_fetched_again(
+    origin: FakeOrigin, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    download = origin.download
+
+    def changed_on_the_way(spec: ArtifactSpec, *, overwrite: bool = False) -> Path:
+        if not origin.downloads:  # GovInfo rebuilds the zip after it stated its size
+            origin.publish({**origin.members, "README.txt": "new"}, "Tue, 01 Dec 2026 00:00:00 GMT")
+        return download(spec, overwrite=overwrite)
+
+    monkeypatch.setattr(origin, "download", changed_on_the_way)
+    connector = _sync(origin)
+    assert len(origin.downloads) == 2
+    assert _bills() == 3
+    assert connector.result["items"][0]["action"] == "download"
+
+
 def test_refetched_bytes_of_a_wrong_size_are_never_ingested(origin: FakeOrigin) -> None:
     origin.truncate = True
     with pytest.raises(RuntimeError, match="reports"):
