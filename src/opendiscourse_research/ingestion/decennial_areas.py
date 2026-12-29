@@ -665,8 +665,12 @@ class DecennialAreasConnector(BaseConnector):
         source = self._reader(paths, dict.fromkeys(_IDENTITY, "VARCHAR") | dict.fromkeys(cells, "VARCHAR"), separator=self.census.separator)
         db.execute(f"CREATE TABLE part AS SELECT k.area_no, k.twin, k.wrong, k.geoid, s.cifsn, {', '.join('s.' + c for c in cells)} "
                    f"FROM {source} s JOIN keep k USING (stusab, logrecno)")
-        shared = [column for table in group if table.table_id not in self._facts.get("national_only", ()) for column in table.columns]
-        same = f"hash({', '.join('s.' + c for c in shared)}) = hash({', '.join('n.' + c for c in shared)})"
+        known = self._facts.get("median_pairs") or {"tables": (), "pairs": ()}
+        shared = [column for table in group if table.table_id not in (*self._facts.get("national_only", ()), *known["tables"]) for column in table.columns]
+        tests = [f"hash({', '.join('s.' + c for c in shared)}) = hash({', '.join('n.' + c for c in shared)})"] if shared else []
+        pairs = ", ".join(f"('{state}', '{nation}')" for state, nation in known["pairs"])
+        tests += [f"(s.{c} IS NOT DISTINCT FROM n.{c} OR coalesce((s.{c}, n.{c}) IN ({pairs}), false))" for table in group if table.table_id in known["tables"] for c in table.columns]
+        same = " AND ".join(tests) or "true"
         totals = [f"count(*) FILTER (WHERE p.{t.columns[0]}::DOUBLE IS DISTINCT FROM k.{t.total})" for t in group if t.total]
         found = db.execute(
             f"""SELECT (SELECT count(*) FROM {source}), (SELECT count(*) FROM part), (SELECT count(DISTINCT area_no) FROM part),

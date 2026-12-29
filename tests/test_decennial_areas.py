@@ -524,9 +524,9 @@ PARTS_2000 = {("us", 1): ["30,30,18,12", "20,20,8,12", "8,8,0,8"], ("vt", 1): ["
               ("us", 2): ["35.3", "37.7", "31.0"], ("vt", 2): ["37.7", "37.7", "30.0", "50.0"]}
 
 
-def _package_2000(folder: Path, monkeypatch: pytest.MonkeyPatch, parts: dict[tuple[str, int], list[str]] | None = None) -> None:
+def _package_2000(folder: Path, monkeypatch: pytest.MonkeyPatch, parts: dict[tuple[str, int], list[str]] | None = None, medians: tuple[str, ...] = ()) -> None:
     folder.mkdir(exist_ok=True)
-    known = da.facts(2000) | {"part_sizes": [4, 1], "not_in_states": {"parts": [2], "levels": ["101"]}}
+    known = da.facts(2000) | {"median_pairs": {"tables": medians, "pairs": [["37.8", "37.7"]]}, "part_sizes": [4, 1], "not_in_states": {"parts": [2], "levels": ["101"]}}
     monkeypatch.setattr(da, "facts", lambda year: known)
     monkeypatch.setitem(da.CENSUSES, 2000, replace(da.CENSUSES[2000], zip_per_part=2))
     fields = {"PCT008": ["Median age"], "P002": ["Total", "Total!!Urban", "Total!!Rural"], "P001": ["Total"]}
@@ -612,3 +612,29 @@ def test_parts_of_consolidated_cities_have_an_id_in_2010(tmp_path: Path) -> None
     _, source = da._fixed_areas(2010, repr(str(path)))
     found = da.duckdb.connect().execute(f"SELECT geoid, odd FROM {source} ORDER BY sumlev").fetchall()
     assert [(geoid[:3], geoid.split("US")[1], odd) for geoid, odd in found] == [("463", "091016247500", False), ("465", "09101624750047515", False)]
+
+
+@pytest.mark.db
+def test_a_known_pair_of_medians_is_accepted_and_the_national_one_is_kept(database: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _package_2000(tmp_path / "older", monkeypatch, {("vt", 2): ["37.8", "37.7", "30.0", "50.0"]}, medians=("PCT008",))
+    assert _load_2000()["tables_loaded"] == 3
+    assert _rows("SELECT figures FROM fact.decennial_profile('0400000US50', 2000) WHERE table_id = 'PCT008'") == [([37.7],)]
+
+
+@pytest.mark.db
+@pytest.mark.parametrize(("parts", "medians"), [
+    ({("vt", 2): ["37.8", "37.7", "30.0", "50.0"]}, ()),  # a known pair, in a table that is not listed
+    ({("vt", 2): ["37.9", "37.7", "30.0", "50.0"]}, ("PCT008",)),  # another pair
+    ({("vt", 2): [".", "37.7", "30.0", "50.0"]}, ("PCT008",)),  # no median at all
+    ({("vt", 1): ["21,20,0,0", "5,5,0,0", "20,20,0,0", "9,9,0,0", "1,1,0,0"]}, ("PCT008",)),  # another table
+])
+def test_any_other_difference_still_stops_the_load(database: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, parts: dict[tuple[str, int], list[str]], medians: tuple[str, ...]) -> None:
+    _package_2000(tmp_path / "older", monkeypatch, parts, medians)
+    with pytest.raises(DamagedFileError, match="1 areas whose figures differ"):
+        _load_2000()
+
+
+def test_only_the_median_ages_of_2000_may_differ_and_only_in_four_pairs() -> None:
+    known = da.facts(2000)["median_pairs"]
+    assert known["tables"] == ["P013", *(f"P013{letter}" for letter in "ABCDEFGHI")] and len(known["pairs"]) == 4
+    assert "median_pairs" not in da.facts(2010)
