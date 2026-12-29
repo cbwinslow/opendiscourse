@@ -89,6 +89,7 @@ def amendments(bill: ElementTree.Element, member: str | None) -> list[dict[str, 
     """Amendments to the bill, keyed by their own congress, type (HAMDT/SAMDT) and number.
 
     The sponsor is kept by BioGuide id only (people join on BioGuide, never on the name).
+    ``actions`` and ``cosponsors`` are the lines under the amendment. The file only counts its text versions.
     """
     rows = []
     for ordinal, item in enumerate(bill.findall("./amendments/amendment"), start=1):
@@ -125,11 +126,60 @@ def amendments(bill: ElementTree.Element, member: str | None) -> list[dict[str, 
                     if amended is not None and _first(amended, "number")
                     else {}
                 ),
+                "actions": _amendment_actions(item),
+                "cosponsors": _amendment_cosponsors(item),
                 "source_ordinal": ordinal,
                 "source_member": member,
             }
         )
     return rows
+
+
+def _amendment_actions(amendment: ElementTree.Element) -> list[dict[str, Any]]:
+    """One row for each roll call of an action, or one for an action without any, as for older amendments."""
+    rows = []
+    for item in amendment.findall("./actions/actions/item"):
+        committees = [*item.findall("./committee"), *item.findall("./committees/item")]
+        codes = [code for committee in committees if (code := _first(committee, "systemCode", "name"))]
+        action = {
+            "action_date": _first(item, "actionDate"),
+            "action_time": _first(item, "actionTime"),
+            "action_code": _first(item, "actionCode"),
+            "action_type": _first(item, "type"),
+            "text": _first(item, "text"),
+            "committee_codes": codes or None,
+        }
+        votes = item.findall("./recordedVotes/recordedVote")
+        for vote in votes or [ElementTree.Element("recordedVote")]:
+            chamber = _first(vote, "chamber")
+            rows.append(
+                {
+                    **action,
+                    "vote_chamber": chamber.lower() if chamber else None,
+                    "vote_congress": _first(vote, "congress"),
+                    "vote_session": _first(vote, "sessionNumber"),
+                    "vote_roll": _first(vote, "rollNumber"),
+                    "vote_at": _first(vote, "date"),
+                }
+            )
+    return rows
+
+
+def _amendment_cosponsors(amendment: ElementTree.Element) -> list[dict[str, Any]]:
+    """Cosponsors by BioGuide id, with the name and party as printed."""
+    return [
+        {
+            "bioguide_id": _first(item, "bioguideId", "identifiers/bioguideId"),
+            "name": _first(item, "fullName"),
+            "party": _first(item, "party"),
+            "state": _first(item, "state"),
+            "district": _first(item, "district"),
+            "sponsored_on": _first(item, "sponsorshipDate"),
+            "is_original": _first(item, "isOriginalCosponsor"),
+            "withdrawn_on": _first(item, "sponsorshipWithdrawnDate"),
+        }
+        for item in amendment.findall("./cosponsors/item")
+    ]
 
 
 def cbo_cost_estimates(bill: ElementTree.Element, member: str | None) -> list[dict[str, Any]]:

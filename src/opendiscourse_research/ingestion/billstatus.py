@@ -40,7 +40,9 @@ from ..providers.govinfo import (
 )
 from ..repositories.artifacts import get_current_artifact
 from ..repositories.billstatus import (
+    amendment_members_without_lines,
     loaded_record_members,
+    replace_amendment_lines,
     supersede_bill_children,
     superseded_artifact_ids,
 )
@@ -50,6 +52,7 @@ from ..repositories.legislation import (
     register_artifact,
     save_billstatus_bill,
 )
+from . import billstatus_sections
 from .base import IngestionRun
 from .bulk import ArtifactSpec, artifact_path, download
 from .connector import ConnectorContext
@@ -552,6 +555,7 @@ class BillStatusConnector:
                             f"loading {item.label}: {min(start + self.batch_size, len(item.todo))}"
                             f"/{len(item.todo)} bills"
                         )
+            self._fill_amendment_lines(conn, item, set(malformed))
             if not malformed and (
                 artifact["status"] != "loaded"
                 or (artifact["metadata"] or {}).get("coverage") != item.coverage
@@ -573,6 +577,26 @@ class BillStatusConnector:
                 )
                 conn.commit()
         return malformed
+
+    def _fill_amendment_lines(self, conn: Any, item: _Item, skip: set[str]) -> None:
+        """Read the actions and cosponsors of amendments that were loaded before these were stored.
+
+        The kept zip has them, so a normal sync fills them in without a download, and goes on where it stopped.
+        """
+        assert item.artifact is not None
+        artifact_id = str(item.artifact["artifact_id"])
+        waiting = [name for name in amendment_members_without_lines(conn, artifact_id) if name not in skip]
+        if not waiting:
+            return
+        with zipfile.ZipFile(item.artifact["local_path"]) as bundle:
+            for start in range(0, len(waiting), self.batch_size):
+                with conn.cursor() as cur:
+                    for member in waiting[start : start + self.batch_size]:
+                        bill = ElementTree.fromstring(bundle.read(member)).find("./bill")
+                        for amendment in billstatus_sections.amendments(bill, member) if bill is not None else []:
+                            replace_amendment_lines(cur, amendment, artifact_id)
+                conn.commit()
+                self._report(f"amendments of {item.label}: {min(start + self.batch_size, len(waiting))}/{len(waiting)} bills")
 
     @staticmethod
     def _identity_problem(item: _Item, member: str, data: dict[str, Any]) -> str | None:

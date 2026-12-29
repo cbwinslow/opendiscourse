@@ -38,6 +38,18 @@ WITH actions AS (
   DELETE FROM core.bill_amendment
   WHERE bill_id = ANY(%(bill_ids)s::uuid[]) AND source_artifact_id = ANY(%(old_artifact_ids)s::uuid[])
   RETURNING 1
+), amendment_actions AS (
+  DELETE FROM core.amendment_action l USING core.bill_amendment a
+  WHERE a.bill_id = ANY(%(bill_ids)s::uuid[]) AND a.source_artifact_id = ANY(%(old_artifact_ids)s::uuid[])
+    AND l.amendment_congress = a.amendment_congress AND l.amendment_type = a.amendment_type AND l.amendment_number = a.amendment_number
+    AND l.source_artifact_id = ANY(%(old_artifact_ids)s::uuid[])
+  RETURNING 1
+), amendment_cosponsors AS (
+  DELETE FROM core.amendment_cosponsor l USING core.bill_amendment a
+  WHERE a.bill_id = ANY(%(bill_ids)s::uuid[]) AND a.source_artifact_id = ANY(%(old_artifact_ids)s::uuid[])
+    AND l.amendment_congress = a.amendment_congress AND l.amendment_type = a.amendment_type AND l.amendment_number = a.amendment_number
+    AND l.source_artifact_id = ANY(%(old_artifact_ids)s::uuid[])
+  RETURNING 1
 ), cbo_cost_estimates AS (
   DELETE FROM core.bill_cbo_cost_estimate
   WHERE bill_id = ANY(%(bill_ids)s::uuid[]) AND source_artifact_id = ANY(%(old_artifact_ids)s::uuid[])
@@ -53,4 +65,6 @@ SELECT
   (SELECT count(*) FROM laws) AS laws,
   (SELECT count(*) FROM related_bills) AS related_bills,
   (SELECT count(*) FROM amendments) AS amendments,
+  (SELECT count(*) FROM amendment_actions) AS amendment_actions,
+  (SELECT count(*) FROM amendment_cosponsors) AS amendment_cosponsors,
   (SELECT count(*) FROM cbo_cost_estimates) AS cbo_cost_estimates;

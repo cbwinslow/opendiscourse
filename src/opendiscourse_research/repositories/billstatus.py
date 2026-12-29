@@ -18,6 +18,8 @@ SUPERSEDED_TABLES = (
     "laws",
     "related_bills",
     "amendments",
+    "amendment_actions",
+    "amendment_cosponsors",
     "cbo_cost_estimates",
 )
 
@@ -71,3 +73,23 @@ def supersede_bill_children(
         row = cur.fetchone()
     assert row is not None
     return dict(row)
+
+
+def replace_amendment_lines(cur: Any, amendment: dict[str, Any], source_artifact_id: UUID | str) -> None:
+    """Write the actions and cosponsors of one parsed amendment in place of those it had."""
+    key = {name: amendment[name] for name in ("amendment_congress", "amendment_type", "amendment_number")}
+    cur.execute(_query("delete_amendment_lines"), key)
+    for lines, query in (("actions", "insert_amendment_action"), ("cosponsors", "insert_amendment_cosponsor")):
+        rows = [
+            {**key, "entry": entry, "source_artifact_id": source_artifact_id, **line}
+            for entry, line in enumerate(amendment.get(lines) or [], start=1)
+        ]
+        if rows:
+            cur.executemany(_query(query), rows)
+
+
+def amendment_members_without_lines(conn: Any, artifact_id: UUID | str) -> list[str]:
+    """Files of this zip that hold an amendment without a stored action."""
+    with conn.cursor() as cur:
+        cur.execute(_query("amendment_members_without_lines"), {"artifact_id": artifact_id})
+        return [row["source_member"] for row in cur.fetchall()]

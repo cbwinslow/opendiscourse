@@ -66,6 +66,8 @@ def _remove_rows() -> None:
         for statement in (
             f"DELETE FROM core.bill_document WHERE bill_id IN {_BILL_IDS}",
             *_PROMOTED_DELETES,
+            "DELETE FROM core.amendment_action WHERE amendment_congress = 998",
+            "DELETE FROM core.amendment_cosponsor WHERE amendment_congress = 998",
             f"DELETE FROM core.bill_action WHERE bill_id IN {_BILL_IDS}",
             f"DELETE FROM core.bill_sponsorship WHERE bill_id IN {_BILL_IDS}",
             f"DELETE FROM core.bill_committee WHERE bill_id IN {_BILL_IDS}",
@@ -160,6 +162,14 @@ def _bill_xml(
     <submittedDate>2024-01-06T05:00:00Z</submittedDate><updateDate>2024-01-07T05:00:00Z</updateDate>
     <sponsors><item><bioguideId>T998001</bioguideId><fullName>Rep. Test</fullName></item></sponsors>
     <latestAction><actionDate>2024-01-06</actionDate><text>Amendment offered</text></latestAction>
+    <actions><count>2</count><actions>
+      <item><actionDate>2024-01-06</actionDate><actionTime>10:44:04</actionTime><text>Agreed to</text><type>Floor</type><actionCode>H32111</actionCode>
+        <recordedVotes><recordedVote><rollNumber>{number}</rollNumber><chamber>House</chamber><congress>998</congress>
+          <date>2024-01-06T15:44:04Z</date><sessionNumber>1</sessionNumber></recordedVote></recordedVotes></item>
+      <item><actionDate>2024-01-06</actionDate><type>Floor</type><committees><item><systemCode>hsii00</systemCode></item></committees></item>
+    </actions></actions>
+    <cosponsors><count>1</count><item><bioguideId>T998002</bioguideId><fullName>Rep. Two</fullName><party>D</party><state>XX</state>
+      <sponsorshipDate>2024-01-06</sponsorshipDate><isOriginalCosponsor>True</isOriginalCosponsor></item></cosponsors>
   </amendment></amendments>
   <cboCostEstimates><item><title>CBO estimate {number}</title><pubDate>2024-02-01T05:00:00Z</pubDate>
     <url>https://www.cbo.gov/publication/{number}</url><description>CBO description {number}</description>
@@ -696,6 +706,50 @@ def test_a_refresh_replaces_the_record_and_the_promoted_rows(origin: FakeOrigin)
         "WHERE b.bill_number = '1' AND b.legislative_session = '998' AND s.version_code = '00'"
     ) == "<p>Revised of 1</p>"
     assert connector.result["superseded_rows_replaced"] > 0
+
+
+def _lines() -> tuple[list[tuple], list[tuple]]:
+    return _rows(
+        "SELECT amendment_number, entry, action_time, action_code, text, committee_codes, vote_chamber, vote_congress, vote_session, vote_roll "
+        "FROM core.amendment_action WHERE amendment_congress = 998 ORDER BY 1, 2"
+    ), _rows("SELECT amendment_number, bioguide_id, is_original, sponsored_on::text FROM core.amendment_cosponsor WHERE amendment_congress = 998 ORDER BY 1")
+
+
+def test_amendments_keep_their_actions_votes_and_cosponsors(origin: FakeOrigin) -> None:
+    _sync(origin)
+    actions, cosponsors = _lines()
+    assert len(actions) == 6 and actions[0] == ("501", 1, "10:44:04", "H32111", "Agreed to", None, "house", 998, 1, 1)
+    assert actions[1] == ("501", 2, None, None, None, ["hsii00"], None, None, None, None)
+    assert cosponsors[0] == ("501", "T998002", True, "2024-01-06") and len(cosponsors) == 3
+
+
+def test_amendments_loaded_before_their_lines_were_read_are_filled_without_a_download(origin: FakeOrigin) -> None:
+    _sync(origin)
+    before = _lines()
+    with connect() as conn:
+        conn.execute("DELETE FROM core.amendment_action WHERE amendment_congress = 998")
+        conn.execute("DELETE FROM core.amendment_cosponsor WHERE amendment_congress = 998")
+        conn.commit()
+
+    again = _sync(origin, batch_size=2)
+
+    assert again.result["bills_loaded"] == 0 and origin.downloads == [KEY]
+    assert _lines() == before
+
+
+def test_a_refresh_replaces_amendment_lines_and_drops_those_of_a_withdrawn_amendment(origin: FakeOrigin) -> None:
+    _sync(origin)
+    changed = _members(range(1, 4))
+    name = "BILLSTATUS-998hr1.xml"
+    head, rest = changed[name].split("<amendments>")
+    changed[name] = head + rest.split("</amendments>")[1]
+    origin.publish(changed, LATER)
+    _sync(origin)
+    actions, cosponsors = _lines()
+    assert {row[0] for row in actions} == {row[0] for row in cosponsors} == {"502", "503"}
+    assert (len(actions), len(cosponsors)) == (4, 2)
+    current = _artifact()["artifact_id"]
+    assert _one("SELECT count(*) AS n FROM core.amendment_action WHERE amendment_congress = 998 AND source_artifact_id <> %s", current) == 0
 
 
 def test_cbo_migration_backfills_existing_records_idempotently(origin: FakeOrigin) -> None:
