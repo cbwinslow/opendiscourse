@@ -10,6 +10,7 @@ from typing import Any
 import httpx
 
 from ..ingestion.base import client as http_client
+from .paced import retry_after_seconds
 
 BASE = "https://api.govinfo.gov/published"
 PAGE_SIZE = 1000
@@ -44,6 +45,7 @@ def pages(year: int, api_key: str, *, http: httpx.Client | None = None) -> Itera
 def _page(session: httpx.Client, year: int, mark: str, api_key: str) -> dict[str, Any]:
     problem = ""
     for wait in (*_WAITS, None):
+        asked: float | None = None
         try:
             response = session.get(
                 f"{BASE}/{year}-01-01/{year}-12-31", headers={"X-Api-Key": api_key}, timeout=120,
@@ -57,8 +59,10 @@ def _page(session: httpx.Client, year: int, mark: str, api_key: str) -> dict[str
             problem = f"HTTP {response.status_code}"
             if response.status_code != 429 and response.status_code < 500:
                 break
+            if response.status_code == 429:
+                asked = retry_after_seconds(response.headers.get("Retry-After", ""))
         except (httpx.HTTPError, json.JSONDecodeError) as exc:
             problem = type(exc).__name__
         if wait is not None:
-            time.sleep(wait)
+            time.sleep(asked if asked is not None else wait)
     raise CourtListError(f"court cases {year}: {problem}")

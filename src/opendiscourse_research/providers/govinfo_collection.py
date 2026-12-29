@@ -17,6 +17,7 @@ from xml.etree import ElementTree
 import httpx
 
 from ..telemetry import instrument
+from .paced import retry_after_seconds
 
 SITEMAP_URL = "https://www.govinfo.gov/sitemap/{collection}_{year}_sitemap.xml"
 MODS_URL = "https://www.govinfo.gov/metadata/pkg/{package}/mods.xml"
@@ -98,7 +99,8 @@ class GovInfoCollectionClient:
             if resp.status_code == 404 and allow_missing:
                 return None
             if resp.status_code in RETRY_STATUSES and attempt < self._retries:
-                time.sleep(self._pace * (2**attempt) * 2)
+                asked = retry_after_seconds(resp.headers.get("Retry-After", "")) if resp.status_code == 429 else None
+                time.sleep(asked if asked is not None else self._pace * (2**attempt) * 2)
                 continue
             resp.raise_for_status()
             return resp.content
