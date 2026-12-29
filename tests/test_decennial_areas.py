@@ -376,7 +376,7 @@ def _package_redistricting(folder: Path, parts: dict[int, list[str]] = VOTING_PA
 def test_the_redistricting_files_are_named_as_published() -> None:
     [folder, lists] = products()["decennial_pl"].folders_for(2020)
     names = [da.REDISTRICTING_2020.archives(code)[code] for code in da.FILES]
-    assert {"us2020.npl.zip", "de2020.pl.zip"} < set(names) and all(re.fullmatch(folder["include"][0], name) for name in names)
+    assert len(names) == len(folder["files"]) and {file.rsplit("/", 1)[-1] for file in folder["files"]} == set(names)
     assert {name.rsplit("/", 1)[-1] for name in lists["files"]} == set(da.REDISTRICTING_2020.lists)
     assert da.REDISTRICTING_2020.lines == (7_000_000, 10_000_000)
     with pytest.raises(ValueError, match="read for 2020, without a Congress"):
