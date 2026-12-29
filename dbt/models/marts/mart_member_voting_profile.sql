@@ -4,6 +4,8 @@
 --     ('Present' counts as attending; only roll calls listing the member count).
 --   - Party agreement: share of yes/no votes matching the strict majority of the
 --     member's party on that roll call (ties, elections, and lone-member parties excluded).
+--     Democrats and Republicans only: two or three independents are not a party (v2).
+--   - State: the House Clerk prints 'XX' for delegates; Voteview has the territory (v2).
 --   - Split-party agreement: same, restricted to roll calls where D and R majorities differ.
 -- Every metric carries metric_version, explicit denominators, and data-date bounds.
 {{ config(materialized='table') }}
@@ -15,7 +17,7 @@ with party_roll_tallies as (
         count(*) filter (where mv.position = 'yes') as party_yes,
         count(*) filter (where mv.position = 'no') as party_no
     from {{ ref('stg_member_votes') }} mv
-    where mv.party_at_vote is not null
+    where mv.party_at_vote in ('D', 'R')
       and mv.position in ('yes', 'no')
     group by mv.roll_call_id, mv.party_at_vote
 ),
@@ -86,6 +88,12 @@ bioguides as (
     where namespace = 'bioguide'
     order by person_id, external_id
 ),
+territories as (
+    select distinct on (person_id, congress) person_id, congress, state_abbrev
+    from {{ source('core', 'voteview_member') }}
+    where chamber = 'house' and person_id is not null and state_abbrev in ('AS', 'DC', 'GU', 'MP', 'PR', 'VI')
+    order by person_id, congress, state_abbrev
+),
 aggregated as (
     select
         person_id,
@@ -119,7 +127,7 @@ select
     a.legislative_session,
     a.chamber,
     a.primary_party,
-    a.primary_state,
+    case when a.primary_state = 'XX' then coalesce(t.state_abbrev, 'XX') else a.primary_state end as primary_state,
     a.total_recorded_votes,
     a.attended_votes,
     round(a.attended_votes::numeric / nullif(a.total_recorded_votes, 0), 4) as attendance_rate,
@@ -145,9 +153,12 @@ select
     ) as split_party_agreement_rate,
     a.earliest_vote_at,
     a.latest_vote_at,
-    'v1'::text as metric_version
+    'v2'::text as metric_version
 from aggregated a
 join {{ source('core', 'person') }} p
   on p.person_id = a.person_id
 left join bioguides bg
   on bg.person_id = a.person_id
+left join territories t
+  on t.person_id = a.person_id
+ and t.congress = a.legislative_session::int

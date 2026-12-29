@@ -732,6 +732,25 @@ models:
       - name: congress
         tests: [not_null]
 
+  - name: mart_member_report_card
+    description: >
+      The approved report card measures, one row per member, chamber, Congress and measure since the 93rd Congress, beside the middle member of the
+      same chamber and party. No total, grade or rank. `comparison` says why a figure is not compared.
+    columns:
+      - name: person_id
+        tests: [not_null]
+      - name: measure
+        tests:
+          - accepted_values:
+              arguments:
+                values: [votes_missed, voted_with_party, bills_introduced, bills_left_committee, bills_passed_a_chamber, bills_became_law, own_bills_with_other_party_cosponsor,
+                  cosponsored_bills_of_other_party, left_right_position, money_from_people, money_from_pacs, money_from_party, money_from_candidate]
+      - name: comparison
+        tests:
+          - accepted_values:
+              arguments:
+                values: [compared, too_few, part_term, delegate, independent, not_applicable, no_record]
+
   - name: mart_bill_timeline
     description: >
       Every dated step of a bill in every jurisdiction, one row per step: actions, recorded votes, amendments, texts, summaries, cost estimates.

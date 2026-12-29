@@ -1,11 +1,13 @@
 -- Federal member legislative sponsorship & enacted-law summary per member x Congress (Phase 2).
 -- Counts distinct bills sponsored and cosponsored by each BioGuide-linked person,
--- plus how many of those bills became enacted public/private laws (core.bill_law).
+-- plus how many became law, by the official action codes (mart_federal_bill_progress), not by core.bill_law, which
+-- names H.R. 766 of the 119th for the law S. 766 became and lacks bills signed days ago (v2). Includes simple and concurrent resolutions.
 {{ config(materialized='table') }}
 
 with enacted_bills as (
-    select distinct bill_id
-    from {{ source('core', 'bill_law') }}
+    select bill_id
+    from {{ ref('mart_federal_bill_progress') }}
+    where became_law_on is not null
 ),
 member_bills as (
     select distinct
@@ -55,7 +57,7 @@ select
     a.cosponsored_enacted_laws,
     a.earliest_bill_date,
     a.latest_bill_date,
-    'v1'::text as metric_version
+    'v2'::text as metric_version
 from aggregated a
 join {{ source('core', 'person') }} p
   on p.person_id = a.person_id

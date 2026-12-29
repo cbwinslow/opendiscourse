@@ -18,7 +18,7 @@ Every U.S. Senator and Representative, the bills they sponsored and how they vot
 
 Ready-made summaries: `mart.mart_member_overview` (a career), `mart.mart_member_voting_profile` and `mart.mart_member_legislative_profile` (per Congress),
 `mart.mart_member_vote_history` (every vote), `mart.mart_bill_overview`, `mart.mart_roll_call_results`.
-How far bills got, since 1973: `mart.mart_federal_bill_progress` (each bill), `mart.mart_policy_area_progress` (each topic), `mart.mart_member_bill_progress` (each sponsor). They are as fresh as the last `research-db build-marts`.
+How far bills got, since 1973: `mart.mart_federal_bill_progress` (each bill), `mart.mart_policy_area_progress` (each topic), `mart.mart_member_bill_progress` (each sponsor). `mart.mart_member_report_card` holds the approved measures of a member's Congress beside the middle member of the same party ([definitions](../research/2026-12-29-member-report-card-measures.md)); `research-db member-report` prints them. They are as fresh as the last `research-db build-marts`.
 
 Everything that happened to one bill, in order (state bills too), is `mart.mart_bill_timeline`. Name one bill; over all bills it is slow:
 
@@ -66,7 +66,7 @@ FROM core.roll_call r LEFT JOIN core.bill b USING (bill_id)
 WHERE r.jurisdiction = 'us' AND r.legislative_session = '119' AND r.vote_kind = 'passage' ORDER BY r.occurred_at DESC LIMIT 5;
 
 -- One member, Congress by Congress
-SELECT legislative_session, chamber, total_recorded_votes, attendance_rate, party_agreement_rate
+SELECT legislative_session, chamber, total_recorded_votes, attendance_rate, split_party_agreement_rate
 FROM mart.mart_member_voting_profile WHERE bioguide_id = 'P000197' ORDER BY legislative_session::int DESC;
 ```
 

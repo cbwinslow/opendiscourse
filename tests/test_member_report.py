@@ -83,3 +83,48 @@ def test_every_member_lookup_is_by_id() -> None:
     for name, statement in vars(sql).items():
         if name.isupper() and isinstance(statement, str) and name not in {"LOADED", "PERSON", "DISTRICT", "AWARDS"}:
             assert "person_id = %(person)s" in statement, name
+
+
+def test_the_card_shows_counts_beside_the_middle_member_and_says_why_not() -> None:
+    def row(measure: str, unit: str, value: Any, **more: Any) -> dict[str, Any]:
+        return {"measure": measure, "unit": unit, "value": value, "numerator": None, "denominator": None, "peer_median": None, "peer_members": None, "comparison": "compared",
+                "fec_candidate_id": None, "election_cycle": None, "reliability_tier": "established", "metric_version": "v1", **more}
+
+    conn = _conn(_seat(118), CARD=[
+        row("votes_missed", "share", Decimal("0.05"), numerator=Decimal(60), denominator=Decimal(1200), peer_median=Decimal("0.026"), peer_members=219),
+        row("bills_became_law", "count", Decimal(0), numerator=Decimal(0), peer_median=Decimal(0), peer_members=219),
+        row("voted_with_party", "share", None, comparison="not_applicable"),
+        row("own_bills_with_other_party_cosponsor", "share", Decimal("0.5"), numerator=Decimal(1), denominator=Decimal(2), comparison="too_few"),
+        row("money_from_pacs", "share", Decimal("0.4"), numerator=Decimal(400000), denominator=Decimal(1000000), peer_median=Decimal("0.35"), peer_members=200, fec_candidate_id="H1", election_cycle=2022)])
+    report = build_member_report(conn, "O000001")
+    assert (conn.asked[sql.CARD]["congress"], conn.asked[sql.CARD]["chamber"]) == (118, "house")
+    text = render_markdown(report)
+    assert "| Votes missed | 5.0% (60 of 1,200) | 2.6% (219 members) | established |" in text
+    assert "| Own bills that became law | 0 | 0 (219 members) | established |" in text
+    assert "does not apply to an independent" in text and "| 50.0% (1 of 2) | too few to compare |" in text
+    assert "Campaign money from PACs, 2022 election, H1 | 40.0% ($400,000 of $1,000,000) | 35.0% (200 members)" in text
+    assert "build-marts --select mart_member_report_card" in render_markdown(build_member_report(_conn(_seat(118)), "O000001"))
+
+
+def test_the_proxy_note_is_printed_only_where_it_applied() -> None:
+    row = {"measure": "bills_introduced", "unit": "count", "value": Decimal(3), "numerator": Decimal(3), "denominator": None, "peer_median": None, "peer_members": None,
+           "comparison": "part_term", "fec_candidate_id": None, "election_cycle": None, "reliability_tier": "established", "metric_version": "v1"}
+    shown = {(c, h): "by proxy" in render_markdown(build_member_report(_conn(_seat(c, h), CARD=[row]), "O000001")) for c in (115, 116, 117, 118) for h in ("house", "senate")}
+    assert {seat for seat, printed in shown.items() if printed} == {(116, "house"), (117, "house")}
+
+
+def test_a_view_that_is_not_built_is_named_with_the_command_that_builds_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    import contextlib
+
+    import psycopg
+    from typer.testing import CliRunner
+
+    from opendiscourse_research import cli
+
+    def missing(*_: Any) -> None:
+        raise psycopg.errors.UndefinedTable('relation "mart.mart_member_report_card" does not exist')
+
+    monkeypatch.setattr(cli, "connect", lambda: contextlib.nullcontext())
+    monkeypatch.setattr("opendiscourse_research.member_report.build_member_report", missing)
+    result = CliRunner().invoke(cli.app, ["member-report", "O000001"])
+    assert result.exit_code == 1 and "build-marts" in result.output

@@ -1605,6 +1605,9 @@ def member_report_command(
             typer.echo(f"wrote {output}")
         else:
             typer.echo(text)
+    except psycopg.errors.UndefinedTable as exc:
+        typer.secho(f"member-report failed: {exc.diag.message_primary or exc}. Build the report views with `research-db build-marts`, then retry.", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
     except (LookupError, OSError, ValueError, psycopg.Error) as exc:
         typer.secho(f"member-report failed: {exc}", err=True, fg=typer.colors.RED)
         raise typer.Exit(1) from None
