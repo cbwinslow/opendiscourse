@@ -26,7 +26,7 @@ from .connector import run_connector
 
 #: These packages are at most a few GB, so they need less headroom than the 100 GiB bulk default.
 RESERVE_GIB = 10
-BOUNDARY_PACKAGES = ("districts", "core", "small-areas")
+BOUNDARY_PACKAGES = ("districts", "core", "small-areas", "local-areas")
 Update = Callable[[str], None] | None
 
 
@@ -47,6 +47,8 @@ def _boundary_selection(package: str, year: int) -> tuple[str, str]:
         return f"tiger{year}", f"national:{year}:core-boundaries"
     if package == "small-areas":
         return f"small-areas-{year}", f"small-areas:{year}:tract-bg-puma-place"
+    if package == "local-areas":
+        return f"local-areas-{year}", f"local-areas:{year}:town-school-urban-tribal-voting"
     raise ValueError(f"unknown boundary package {package!r}; choose one of {', '.join(BOUNDARY_PACKAGES)}")
 
 

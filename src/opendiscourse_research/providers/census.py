@@ -623,4 +623,16 @@ def sync_tiger_bulk_packages() -> int:
             "base_url": "https://www2.census.gov/geo/tiger/TIGER2020",
         },
     )
-    return len(TIGER_YEARS) + 2
+    upsert_resource(
+        "census.tiger",
+        "local-areas:2020:town-school-urban-tribal-voting",
+        "Local-area boundary layers",
+        "2020 TIGER/Line — towns, school districts, urban areas, tribal areas and voting districts",
+        "Official 2020 county-subdivision, school-district, urban-area, American Indian/Alaska Native/Native Hawaiian area and voting-district archives. California, Hawaii and Oregon have no 2020 voting-district file.",
+        2020,
+        {
+            "package": "local_area_boundaries",
+            "base_url": "https://www2.census.gov/geo/tiger",
+        },
+    )
+    return len(TIGER_YEARS) + 3

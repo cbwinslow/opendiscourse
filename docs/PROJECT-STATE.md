@@ -21,6 +21,12 @@ will be linked to laws through the authority lines of the CFR once it is loaded.
 **The report card is on the explorer's member page (2026-12-29, `CLO-318`).** A Report Card tab for every Congress served, also `GET /api/report-card/{bioguide}` and the assistant tool `get_member_report_card`; labels and caveats come from `member_report.py`, so the page and
 the printed report agree. The member page now lists the newest 50 sponsored bills (it took 50 at random), finds recent votes in the last Congresses only, and names a section that ran out of time instead of failing. Still slow for long careers while loads run: sponsored bills need an index on `core.bill_sponsorship (person_id) WHERE role = 'sponsor'`.
 
+**Maps of towns, school districts, urban areas, tribal areas and voting districts, 2020 (2026-12-29, `CLO-316`; not on the live database yet).**
+- `load-boundaries --package local-areas --year 2020`: 209 files. Tried in full on a throwaway database: 211,723 areas, every shape valid, a second run changed nothing.
+- Every area that the 2020 census lists has its map, except Laplace, LA: the corrected file of Census puts it into New Orleans. `local-area-maps-complete` checks this. Voting districts
+  can be compared once the 2020 redistricting files are loaded; Census has no voting-district file of California, Hawaii and Oregon.
+- A reservation and its trust land are two shapes with one code and become one boundary with the name of the reservation. These areas now have names; `research-db resolve` shows them.
+
 **The member report card (2026-12-29, `CLO-318`; no schema change).** `mart.mart_member_report_card` holds the [eight measures the operator approved](research/2026-12-29-member-report-card-measures.md) for every member since 1973, beside the middle member of the same chamber, party
 and Congress, never ranked; `research-db member-report BIOGUIDE` prints it first. The voting profile (v2) no longer scores independents against each other and names the delegates' territories; the legislative profile (v2) counts laws by the action codes. The build itself tests the comparison rules (`dbt/tests/member_report_card_rules.sql`). Misconduct cases wait for a legal review.
 

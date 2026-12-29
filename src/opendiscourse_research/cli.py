@@ -2210,8 +2210,8 @@ def build_marts_command(
 
 @app.command("load-boundaries")
 def load_boundaries_command(
-    package: str = typer.Option("districts", "--package", help="districts (congressional, state legislative), core (state, county, metro, ZIP area) or small-areas."),
-    year: int = typer.Option(2024, "--year", help="Map year: districts 2024; core 2016-2025; small-areas 2020."),
+    package: str = typer.Option("districts", "--package", help="districts (congressional, state legislative), core (state, county, metro, ZIP area), small-areas (tract, block group, place) or local-areas (towns, school districts, urban, tribal and voting areas)."),
+    year: int = typer.Option(2024, "--year", help="Map year: districts 2024; core 2016-2025; small-areas and local-areas 2020."),
 ) -> None:
     """Download and load one package of Census maps. A rerun resumes."""
     from .ingestion.census_packages import load_boundaries

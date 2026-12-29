@@ -8,6 +8,12 @@ fields:
 - name: GEOID, NAME, STATEFP, county code and geometry
   status: typed
   where: core.geography and core.geography_boundary
+- name: AIANNHCE (tribal areas)
+  status: typed
+  where: core.geography.geoid; a reservation and its trust land (GEOID with R and T) become one boundary, the separate shapes stay in stage.tiger_feature
+- name: ELSDLEA, SCSDLEA, UNSDLEA, LOGRADE, HIGRADE, SDTYP, COUSUBNS, CLASSFP, CNECTAFP, NECTAFP, VTDI20, COMPTYP, AIANNHR
+  status: whole_record_only
+  reason: Kept in stage.tiger_feature.raw; whether a school district is elementary, secondary or unified is the layer there.
 - name: LSAD, MTFCC, FUNCSTAT, ALAND, AWATER, REGION, DIVISION, STUSPS, INTPTLAT, INTPTLON
   status: whole_record_only
   reason: Kept in stage.tiger_feature.raw.

@@ -112,6 +112,7 @@ steps:
   - {id: old-bills, title: "Bills, 1973-1998", group: congress, profile: full, needs: [members], key: CONGRESS_API_KEY, run: "sync-congress-bills --congress {n}", each: {from: 105, to: 93}, gb: 5, gaps: true}
   - {id: old-amendments, title: "Amendments, 1981-2002", group: congress, profile: full, needs: [old-bills, bills-2000], key: CONGRESS_API_KEY, run: "sync-executive-business amendment --congress {n}", each: {from: 107, to: 97}, gb: 1, gaps: true}
   - {id: small-area-maps, title: "Tract, block group and place maps, 2020", group: geography, profile: full, run: load-boundaries --package small-areas --year 2020, gb: 8}
+  - {id: local-area-maps, title: "Maps of towns, school districts, urban areas, tribal areas and voting districts, 2020", group: geography, profile: full, run: load-boundaries --package local-areas --year 2020, gb: 5}
 
   - {id: early-house-votes, title: "How House members voted, 1990-2002", group: derived, profile: core, needs: [house-votes, voteview], run: load-early-house-votes, gb: 1}
   - {id: bill-laws, title: Record which older bills became law, group: derived, profile: standard, derived: true, needs: [bills-2000], run: link-bill-laws, gaps: true}
