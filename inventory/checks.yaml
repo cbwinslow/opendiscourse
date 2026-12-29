@@ -62,6 +62,15 @@ checks:
       UNION ALL
       SELECT edition || ' title ' || cfr_title || ' volume ' || volume, count(*) || ' sections without a number' FROM core.cfr_unit
       WHERE kind = 'section' AND number IS NULL AND NOT reserved GROUP BY edition, cfr_title, volume ORDER BY 1
+  - id: laws-recorded
+    dataset: congress.congress_gov_bills
+    needs: "core.bill_law"
+    title: Every federal bill whose last action says it became law has that law recorded (else run `research-db link-bill-laws`)
+    sql: |
+      SELECT 'Congress ' || b.legislative_session AS item, count(*) || ' bills became law without a recorded law, such as ' || min(b.bill_type || ' ' || b.bill_number) AS detail
+      FROM core.bill b WHERE b.jurisdiction = 'us' AND b.latest_action ~* '^(became )?(public|private) law'
+        AND NOT EXISTS (SELECT 1 FROM core.bill_law l WHERE l.bill_id = b.bill_id)
+      GROUP BY b.legislative_session ORDER BY 1
   - id: federal-register-complete
     dataset: federalregister.documents
     needs: "core.federal_register_document"
