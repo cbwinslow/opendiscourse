@@ -46,6 +46,7 @@ fields:
 - name: 'amendments: onBehalfOfSponsor, further sponsors, sponsoring committees, notes, links'
   status: whole_record_only
   where: core.bill_source_record
+  reason: Kept in the whole record; the first sponsor with a BioGuide ID is typed. Type the others when a report needs them
 - name: CBO cost estimates
   status: typed
   where: core.bill_cbo_cost_estimate
