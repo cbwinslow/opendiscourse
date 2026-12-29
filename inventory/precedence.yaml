@@ -49,6 +49,8 @@ geography:
         - {dataset: census.tiger, field: NAME}
       cbsa:
         - {dataset: census.tiger, field: NAME}
+      aiannh:  # "Mohegan": the reservation and its trust land have one name here and two in NAMELSAD
+        - {dataset: census.tiger, field: NAME}
     full:
       # PEP has no NAME column: CTYNAME is the county name, STNAME the state name.
       county:
@@ -66,5 +68,13 @@ geography:
         - {dataset: census.tiger, field: NAMELSAD}
       sldl:
         - {dataset: census.tiger, field: NAMELSAD}
+      county_subdivision:
+        - {dataset: census.tiger, field: NAMELSAD}
+      school_district_combined:
+        - {dataset: census.tiger, field: NAME}
+      urban_area:
+        - {dataset: census.tiger, field: NAMELSAD20}
+      vtd:
+        - {dataset: census.tiger, field: NAMELSAD20}
       nation:
         - {dataset: census.population_estimates, field: NAME}

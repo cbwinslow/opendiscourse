@@ -71,6 +71,22 @@ _SMALL_AREA_EXPECTED_MEMBER_COUNTS = {
 }
 
 
+# Areas of 2020 that are not in the small-area package: (directory below tiger/, layer, name pattern, reviewed file count).
+# Counts read from the directory indexes on 2026-12-29. Elementary and secondary districts exist only where a state has them.
+# California, Hawaii and Oregon have no 2020 voting-district file. Urban areas have a corrected file that replaces the first one.
+_LOCAL_AREA_DIRECTORIES: dict[int, tuple[tuple[str, str, str, int], ...]] = {
+    2020: (
+        ("TIGER2020/COUSUB", "county_subdivision", r"tl_2020_(?P<state>[0-9]{2})_cousub", 56),
+        ("TIGER2020/UNSD", "unsd", r"tl_2020_(?P<state>[0-9]{2})_unsd", 56),
+        ("TIGER2020/ELSD", "elsd", r"tl_2020_(?P<state>[0-9]{2})_elsd", 26),
+        ("TIGER2020/SCSD", "scsd", r"tl_2020_(?P<state>[0-9]{2})_scsd", 20),
+        ("TIGER2020/UAC", "urban_area", r"tl_2020_(?P<state>us)_uac20_corrected", 1),
+        ("TIGER2020/AIANNH", "aiannh", r"tl_2020_(?P<state>us)_aiannh", 1),
+        ("TIGER2020PL/LAYER/VTD/2020", "vtd", r"tl_2020_(?P<state>[0-9]{2})_vtd20", 49),
+    )
+}
+
+
 _MISSING_LAYERS: dict[int, frozenset[str]] = {2022: frozenset({"cbsa"})}
 
 
@@ -113,6 +129,11 @@ def _selection(resource: dict[str, Any]) -> tuple[int, str] | None:
     ):
         try:
             return int(parts[1]), "small_area_boundaries"
+        except ValueError:
+            return None
+    if len(parts) == 3 and parts[0] == "local-areas" and parts[2] == "town-school-urban-tribal-voting":
+        try:
+            return int(parts[1]), "local_area_boundaries"
         except ValueError:
             return None
     return None
@@ -244,6 +265,29 @@ def discover_small_area_artifacts(year: int) -> list[dict[str, Any]]:
     return artifacts
 
 
+def discover_local_area_artifacts(year: int) -> list[dict[str, Any]]:
+    """List the files of towns, school districts, urban areas, tribal areas and voting districts of one vintage.
+
+    A folder that lists another number of files than reviewed stops the plan: part of a layer is never loaded.
+    """
+    if year not in _LOCAL_AREA_DIRECTORIES:
+        raise ValueError(f"No reviewed TIGER local-area package is defined for {year}")
+    artifacts: list[dict[str, Any]] = []
+    with client() as http:
+        for directory, kind, name, expected in _LOCAL_AREA_DIRECTORIES[year]:
+            index_url = f"https://www2.census.gov/geo/tiger/{directory}/"
+            response = http.get(index_url)
+            response.raise_for_status()
+            pattern = re.compile(name + "[.]zip")
+            links = {url.rsplit("/", 1)[-1]: url for url in census_directory_links(index_url, response.text)}
+            found = [(match.group("state"), filename, links[filename]) for filename in sorted(links) if (match := pattern.fullmatch(filename))]
+            if len(found) != expected:
+                raise ValueError(f"Census {year} {kind} manifest at {index_url} returned {len(found)} ZIP members; expected reviewed publisher count {expected}")
+            artifacts += [{"artifact_key": f"tiger-{year}-{kind}-{state}", "kind": kind, "url": url, "filename": filename, "boundary_vintage": year,
+                           **({} if state == "us" else {"state_fips": state})} for state, filename, url in found]
+    return artifacts
+
+
 def build_tiger_bulk_plan(
     basket_name: str, resources: list[dict[str, Any]]
 ) -> dict[str, Any]:
@@ -277,6 +321,11 @@ def build_tiger_bulk_plan(
         }
         base = f"https://www2.census.gov/geo/tiger/TIGER{year}"
         source_pages = [f"{base}/{d}/" for d, _, _ in _SMALL_AREA_DIRECTORIES]
+    elif package == "local_area_boundaries":
+        artifacts = discover_local_area_artifacts(year)
+        layers = _LOCAL_AREA_DIRECTORIES[year]
+        selection = {"boundary_vintage": year, "package": package, "layers": [kind for _, kind, _, _ in layers], "valid_from": f"{year}-01-01"}
+        source_pages = [f"https://www2.census.gov/geo/tiger/{directory}/" for directory, _, _, _ in layers]
     else:
         political = _POLITICAL_PACKAGES[year]
         artifacts = discover_political_tiger_artifacts(year)

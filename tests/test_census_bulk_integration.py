@@ -421,6 +421,42 @@ class TestBulkDatabaseIntegration(unittest.TestCase):
             self.assertEqual(cur.fetchone()["count"], 1)
         self._remove_artifact(key)
 
+    def test_a_reservation_and_its_trust_land_become_one_boundary_but_a_repeated_town_stops_the_load(self) -> None:
+        try:
+            import geopandas
+            from shapely.geometry import box
+        except ImportError:
+            self.skipTest("TIGER integration requires the spatial extra")
+
+        def plan(kind: str, columns: dict[str, list[str]]) -> dict:
+            key, folder = f"integration-tiger-{kind}", Path(self.temp.name) / kind
+            self._remove_artifact(key)
+            folder.mkdir()
+            geopandas.GeoDataFrame(columns, geometry=[box(0, 0, 1, 1), box(3, 0, 4, 1)], crs="EPSG:4269").to_file(folder / "a.shp", driver="ESRI Shapefile")
+            with ZipFile(folder / "a.zip", "w") as archive:
+                for member in folder.glob("a.*"):
+                    if member.suffix != ".zip":
+                        archive.write(member, member.name)
+            self._register("census.tiger", key, folder / "a.zip")
+            return {"state": "downloaded", "selection": {"boundary_vintage": 2020}, "canonical_load_scope": {"layers": [kind]}, "artifacts": [{"artifact_key": key, "kind": kind}]}
+
+        tribal = plan("aiannh", {"AIANNHCE": ["99X1", "99X1"], "GEOID": ["99X1T", "99X1R"], "NAME": ["Trust name", "Reservation name"]})
+        town = plan("county_subdivision", {"GEOID": ["9900100001"] * 2, "NAMELSAD": ["Twice town"] * 2, "STATEFP": ["99"] * 2, "COUNTYFP": ["001"] * 2})
+        for item in (tribal, town):
+            self.assertEqual(stage_tiger(item), 2)
+            item["state"] = "staged"
+        self.assertEqual(load_tiger(tribal), 1)
+        self.assertEqual(load_tiger(tribal), 1)
+        with self.assertRaisesRegex(ValueError, "2 staged rows, 1 loaded"):
+            load_tiger(town)
+        with connect() as conn, conn.cursor() as cur:
+            cur.execute("SELECT g.geoid, ST_NumGeometries(b.geom) AS parts FROM core.geography_boundary b JOIN core.geography g USING (geography_id) WHERE g.geoid IN ('99X1', '9900100001')")
+            self.assertEqual([tuple(row.values()) for row in cur.fetchall()], [("99X1", 2)])
+            cur.execute("SELECT s.name FROM core.geography_name_source s JOIN core.geography g USING (geography_id) WHERE g.geoid = '99X1'")
+            self.assertEqual([row["name"] for row in cur.fetchall()], ["Reservation name"])
+        for key in ("integration-tiger-aiannh", "integration-tiger-county_subdivision"):
+            self._remove_artifact(key)
+
     def test_tiger_political_boundaries_preserve_vintage_validity_and_evidence(
         self,
     ) -> None:

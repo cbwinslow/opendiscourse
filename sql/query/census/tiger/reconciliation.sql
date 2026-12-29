@@ -1,5 +1,5 @@
 WITH staged AS (
-    SELECT layer, count(*)::bigint AS staged_rows
+    SELECT layer, CASE WHEN layer = ANY(%(merged)s) THEN count(DISTINCT geoid) ELSE count(*) END AS staged_rows
     FROM stage.tiger_feature
     WHERE layer = ANY(%(layers)s)
       AND artifact_id = ANY(%(artifact_ids)s)
@@ -12,6 +12,7 @@ loaded AS (
       ON geography.geography_type = CASE
             WHEN feature.layer IN ('zcta510', 'zcta520') THEN 'zcta'
             WHEN feature.layer = 'cd119' THEN 'congressional_district'
+            WHEN feature.layer IN ('unsd', 'elsd', 'scsd') THEN 'school_district_combined'
             ELSE feature.layer
          END
      AND geography.geoid = feature.geoid

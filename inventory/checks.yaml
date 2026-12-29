@@ -869,6 +869,21 @@ checks:
       FROM block b FULL JOIN district d USING (state, county, vtd) WHERE (b.people, b.homes) IS DISTINCT FROM (d.pop100, d.hu100)
         AND (vtd <> '' OR d.pop100 IS NOT NULL)  -- a county can have blocks without a district; some states print a line for them
       ORDER BY 1
+  - id: local-area-maps-complete
+    dataset: census.tiger
+    needs: "stage.tiger_feature WHERE layer = 'county_subdivision'"
+    title: Every town, school district, urban area, tribal area and voting district that the 2020 census lists has its map of 2020
+    slow: true
+    sql: |
+      WITH listed AS (
+        SELECT DISTINCT CASE sumlev WHEN '060' THEN 'county_subdivision' WHEN '252' THEN 'aiannh' WHEN '400' THEN 'urban_area' WHEN '700' THEN 'vtd' ELSE 'school_district_combined' END AS geography_type,
+               CASE sumlev WHEN '060' THEN state || county || cousub WHEN '252' THEN aianhh WHEN '400' THEN ua WHEN '700' THEN state || county || vtd
+                 WHEN '950' THEN state || sdelm WHEN '960' THEN state || sdsec ELSE state || sduni END AS geoid
+        FROM fact.decennial_area WHERE census_year = 2020 AND geocomp = '00' AND sumlev IN ('060', '252', '400', '700', '950', '960', '970'))
+      SELECT l.geography_type || ' ' || l.geoid AS item, 'in the 2020 census, without a map' AS detail
+      FROM listed l WHERE l.geoid IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM core.geography g JOIN core.geography_boundary b USING (geography_id)
+        WHERE g.geography_type = l.geography_type AND g.geoid = l.geoid AND b.boundary_vintage = 2020) ORDER BY 1
   - id: census-adds-up
     dataset: census.decennial
     needs: "fact.decennial_table"

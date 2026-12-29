@@ -125,7 +125,73 @@ LAYER_INFO: dict[str, dict[str, Any]] = {
         "name_kind": "full",
         "expected": {"LSY": "2024"},
     },
+    "county_subdivision": {
+        "geography_type": "county_subdivision",
+        "geoid": "GEOID",
+        "name": "NAMELSAD",
+        "state": "STATEFP",
+        "county": "COUNTYFP",
+        "name_kind": "full",
+        "expected": {},
+    },
+    "unsd": {
+        "geography_type": "school_district_combined",
+        "geoid": "GEOID",
+        "name": "NAME",
+        "state": "STATEFP",
+        "county": None,
+        "name_kind": "full",
+        "expected": {},
+    },
+    "elsd": {
+        "geography_type": "school_district_combined",
+        "geoid": "GEOID",
+        "name": "NAME",
+        "state": "STATEFP",
+        "county": None,
+        "name_kind": "full",
+        "expected": {},
+    },
+    "scsd": {
+        "geography_type": "school_district_combined",
+        "geoid": "GEOID",
+        "name": "NAME",
+        "state": "STATEFP",
+        "county": None,
+        "name_kind": "full",
+        "expected": {},
+    },
+    "urban_area": {
+        "geography_type": "urban_area",
+        "geoid": "GEOID20",
+        "name": "NAMELSAD20",
+        "state": None,
+        "county": None,
+        "name_kind": "full",
+        "expected": {},
+    },
+    "aiannh": {
+        "geography_type": "aiannh",
+        "geoid": "AIANNHCE",
+        "name": "NAME",
+        "state": None,
+        "county": None,
+        "name_kind": "short",
+        "expected": {},
+    },
+    "vtd": {
+        "geography_type": "vtd",
+        "geoid": "GEOID20",
+        "name": "NAMELSAD20",
+        "state": "STATEFP20",
+        "county": "COUNTYFP20",
+        "name_kind": "full",
+        "expected": {},
+    },
 }
+
+#: Census draws a reservation and its trust land as two shapes under one area code; they become one boundary.
+MERGED_LAYERS = frozenset({"aiannh"})
 
 
 @cache
@@ -310,7 +376,7 @@ def load_tiger(
             cur.execute(_query("upsert_boundaries"), boundary_params)
             total = len(cur.fetchall())
 
-            cur.execute(_query("reconciliation"), boundary_params)
+            cur.execute(_query("reconciliation"), {**boundary_params, "merged": sorted(MERGED_LAYERS)})
             reconciliation = cur.fetchall()
             for row in reconciliation:
                 if int(row["staged_rows"]) != int(row["loaded_boundaries"]):

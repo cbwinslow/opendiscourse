@@ -3,6 +3,7 @@ WITH source_rows AS (
         CASE
             WHEN layer IN ('zcta510', 'zcta520') THEN 'zcta'
             WHEN layer = 'cd119' THEN 'congressional_district'
+            WHEN layer IN ('unsd', 'elsd', 'scsd') THEN 'school_district_combined'
             ELSE layer
         END AS geography_type,
         geoid,

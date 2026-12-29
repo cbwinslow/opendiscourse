@@ -10,7 +10,7 @@ from typing import Any
 
 from ..db import connect
 from ..repositories.artifacts import require_current_artifact
-from .tiger_load import LAYER_INFO, _scope, load_tiger
+from .tiger_load import LAYER_INFO, MERGED_LAYERS, _scope, load_tiger
 
 _QUERY_ROOT = Path(__file__).resolve().parents[3] / "sql" / "query" / "census" / "tiger"
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -146,8 +146,8 @@ def _snapshot(
             evidence["reconciled"] = (
                 evidence["source_features"]
                 == evidence["staged_rows"]
-                == evidence["staged_geoids"]
-                == evidence["loaded_boundaries"]
+                and evidence["staged_geoids"] == evidence["loaded_boundaries"]
+                and (layer in MERGED_LAYERS or evidence["staged_rows"] == evidence["staged_geoids"])
                 and evidence["valid_from_mismatches"] == 0
                 and evidence["valid_to_mismatches"] == 0
             )
@@ -166,12 +166,12 @@ def _snapshot(
             ):
                 summary[field] += int(evidence[field])
 
-    for summary in layer_reports.values():
+    for layer, summary in layer_reports.items():
         summary["reconciled"] = (
             summary["source_features"]
             == summary["staged_rows"]
-            == summary["staged_geoids"]
-            == summary["loaded_boundaries"]
+            and summary["staged_geoids"] == summary["loaded_boundaries"]
+            and (layer in MERGED_LAYERS or summary["staged_rows"] == summary["staged_geoids"])
             and summary["valid_from_mismatches"] == 0
             and summary["valid_to_mismatches"] == 0
         )

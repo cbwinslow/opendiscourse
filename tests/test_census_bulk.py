@@ -293,6 +293,31 @@ class TestCensusBulkPlans(unittest.TestCase):
             {"tract", "puma"},
         )
 
+    def test_local_area_files_are_listed_and_a_missing_one_stops_the_plan(self) -> None:
+        import httpx
+
+        from opendiscourse_research.ingestion import tiger_bulk
+
+        states = [f"{number:02}" for number in range(1, 57)]
+        names = {"COUSUB": [f"tl_2020_{s}_cousub" for s in states], "UNSD": [f"tl_2020_{s}_unsd" for s in states], "ELSD": [f"tl_2020_{s}_elsd" for s in states[:26]],
+                 "SCSD": [f"tl_2020_{s}_scsd" for s in states[:20]], "UAC": ["tl_2020_us_uac10", "tl_2020_us_uac20", "tl_2020_us_uac20_corrected"], "AIANNH": ["tl_2020_us_aiannh"],
+                 "2020": [f"tl_2020_{s}_vtd20" for s in states[:49]] + ["tl_2020_01001_vtd20"]}
+
+        def answer(request: httpx.Request) -> httpx.Response:
+            folder = request.url.path.rstrip("/").rsplit("/", 1)[-1]
+            return httpx.Response(200, text="".join(f'<a href="{name}.zip">{name}.zip</a>' for name in names[folder]))
+
+        with patch.object(tiger_bulk, "client", lambda: httpx.Client(transport=httpx.MockTransport(answer))):
+            found = tiger_bulk.discover_local_area_artifacts(2020)
+            self.assertEqual(len(found), 209)
+            self.assertEqual([item["filename"] for item in found if item["kind"] == "urban_area"], ["tl_2020_us_uac20_corrected.zip"])
+            self.assertEqual(len({item["artifact_key"] for item in found}), 209)
+            names["SCSD"].pop()
+            with self.assertRaisesRegex(ValueError, "scsd.*19 ZIP members; expected reviewed publisher count 20"):
+                tiger_bulk.discover_local_area_artifacts(2020)
+        with self.assertRaisesRegex(ValueError, "2019"):
+            tiger_bulk.discover_local_area_artifacts(2019)
+
     def test_tiger_small_area_discovery_fails_closed_on_partial_index(self) -> None:
         from opendiscourse_research.ingestion import tiger_bulk
 
