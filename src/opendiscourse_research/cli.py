@@ -5,7 +5,7 @@ import json
 import subprocess
 import sys
 from collections.abc import Callable
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -846,6 +846,36 @@ def sync_executive_business_command(
                 run_connector(connector)
         except (OSError, RuntimeError, ValueError, psycopg.Error, SQLAlchemyError) as exc:
             typer.secho(f"sync-executive-business failed: {exc}", err=True, fg=typer.colors.RED)
+            typer.echo("Nothing already loaded is lost: rerun the same command to resume.", err=True)
+            raise typer.Exit(1) from None
+        typer.echo(json.dumps(connector.result, sort_keys=True))
+        incomplete |= not connector.result["complete"] or bool(connector.result["unknown_fields"])
+    if incomplete:
+        raise typer.Exit(2)
+
+
+@app.command("sync-federal-register")
+def sync_federal_register_command(
+    year: list[int] = typer.Option(..., help="Year to sync (repeatable), from 1994."),
+    again: bool = typer.Option(False, "--again", help="Read every day of the year once more, to pick up late corrections."),
+) -> None:
+    """Load or refresh the rules, proposed rules, notices and presidential documents of the Federal Register. No key is needed.
+
+    Exit code 0: complete. 1: failed; a rerun goes on where it stopped. 2: finished, but a day could not be read or a new field appeared.
+    """
+    from .catalog import sync_inventory
+    from .ingestion.connector import run_connector
+    from .ingestion.federal_register import FederalRegisterConnector, years_to_read
+
+    sync_inventory()
+    incomplete = False
+    for number in years_to_read(year, datetime.now(UTC).date()):
+        try:
+            with render_spinner(f"Syncing the Federal Register of {number}") as report:
+                connector = FederalRegisterConnector(number, again=again, report=report)
+                run_connector(connector)
+        except (OSError, RuntimeError, ValueError, psycopg.Error, SQLAlchemyError) as exc:
+            typer.secho(f"sync-federal-register failed: {exc}", err=True, fg=typer.colors.RED)
             typer.echo("Nothing already loaded is lost: rerun the same command to resume.", err=True)
             raise typer.Exit(1) from None
         typer.echo(json.dumps(connector.result, sort_keys=True))

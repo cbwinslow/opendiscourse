@@ -16,7 +16,6 @@ candidates:
   - {id: opensecrets.bulk, domain: money, what: "contributions, lobbying, personal finance", key: crp id, verify: [registration, licence restricts commercial use]}
   - {id: senate.efd, domain: money, what: "Senate electronic financial disclosures and periodic transaction reports", key: filer name only, gate: person_join, verify: [identifier bridge, terms]}
   - {id: appropriations.earmarks, domain: money, what: "congressionally directed spending per member", key: member, gate: person_join, verify: [publisher format]}
-  - {id: federal_register.api, domain: executive, what: "rules, proposed rules, notices, executive orders", key: document number, verify: [endpoint, size]}
   - {id: regulations_gov.dockets, domain: executive, what: "dockets and public comments", key: docket id, verify: [api key, rate limit]}
   - {id: reginfo.oira_reviews, domain: executive, what: "OIRA regulatory reviews", key: RIN, verify: [bulk files]}
   - {id: cbo.publications, domain: executive, what: "CBO reports and cost estimates beyond bill-attached ones", key: publication id, verify: [licence]}

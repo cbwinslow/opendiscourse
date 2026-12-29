@@ -41,6 +41,24 @@ checks:
       FROM core.bill b LEFT JOIN core.bill_law l USING (bill_id)
       WHERE b.jurisdiction = 'us' AND b.legislative_session ~ '^[0-9]+$' AND b.legislative_session::int BETWEEN 98 AND 118
       GROUP BY b.legislative_session HAVING count(DISTINCT l.bill_id) < 200 AND count(DISTINCT b.bill_id) > 5000 ORDER BY 1
+  - id: federal-register-complete
+    dataset: federalregister.documents
+    needs: "core.federal_register_document"
+    title: Every year since 1994 holds as many Federal Register documents as the publisher counts, once any are loaded
+    sql: |
+      WITH held AS (SELECT extract(year FROM publication_date)::int AS y, count(*) AS n FROM core.federal_register_document GROUP BY 1),
+      listed AS (SELECT DISTINCT ON (t.coverage_key) substring(t.coverage_key FROM '^year=([0-9]+)$')::int AS y, t.rows_parsed AS n FROM ingest.run_target t JOIN ingest.run r USING (run_id)
+        WHERE r.dataset_id = 'federalregister.documents' AND t.target = 'core.federal_register_document' ORDER BY t.coverage_key, t.recorded_at DESC)
+      SELECT y::text AS item, CASE WHEN l.n IS NULL THEN 'never loaded' ELSE 'the publisher counts ' || l.n || ', held ' || coalesce(h.n, 0) END AS detail
+      FROM generate_series(1994, extract(year FROM now() - interval '14 days')::int) y LEFT JOIN held h USING (y) LEFT JOIN listed l USING (y)
+      WHERE EXISTS (SELECT 1 FROM core.federal_register_document) AND (l.n IS NULL OR coalesce(h.n, 0) < l.n) ORDER BY 1
+  - id: federal-register-agencies-listed
+    dataset: federalregister.documents
+    needs: "core.federal_register_document"
+    title: Every agency number of a Federal Register document is in the publisher's list
+    sql: |
+      SELECT a.agency_id::text AS item, count(*) || ' documents, such as ' || min(a.document_number) AS detail FROM core.federal_register_document_agency a
+      WHERE a.agency_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.federal_register_agency l WHERE l.agency_id = a.agency_id) GROUP BY 1 ORDER BY 1
   - id: nominations-complete
     dataset: congress.nominations
     needs: "core.nomination"

@@ -614,6 +614,22 @@ providers:
         cadence: daily
         priority: 2
         notes: Context only. Names in case titles are never matched to people or organizations.
+  - id: federalregister
+    name: Office of the Federal Register
+    base_url: https://www.federalregister.gov/api/v1
+    auth: none
+    datasets:
+      - id: federalregister.documents
+        title: Rules, proposed rules, notices and presidential documents of the Federal Register (1994 on)
+        access: https://www.federalregister.gov/api/v1/documents.json by publication date, no key
+        client: httpx
+        grain: document in one issue
+        identifiers: [document_number, publication_date, agency_id, cfr_title, cfr_part, regulation_id_number, docket_id]
+        cadence: daily
+        priority: 1
+        notes: >-
+          `research-db sync-federal-register --year 2026`. A few document numbers were used on two dates, so the key is number and date. Agencies join on the
+          publisher's own id. Full text (GovInfo, 2000 on) and the issues of 1936 to 1993 are later steps.
   - id: openstates
     name: Plural Open / OpenStates
     base_url: https://v3.openstates.org

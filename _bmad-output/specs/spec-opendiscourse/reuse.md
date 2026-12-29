@@ -41,7 +41,8 @@ search, or export code. Wrap behind provenance.
 | Loaders for the 2010 and 2020 census summary files | None found: four searches of GitHub on 2026-12-24 ("census dhc 2020 postgres", "decennial census summary file 1 loader" and two more) returned nothing. Own reader (`ingestion/decennial_areas.py`) on DuckDB for the text files; table names, sizes and labels come from Census's own lists. |
 | `fredapi` | Optional extra `fred`; our FRED client stays |
 | LDA.gov API (lobbying) | Candidate, gate `later`: official REST API; verify limits and licence before use |
-| USAspending, SAM.gov, Federal Register, Regulations.gov, eCFR, CourtListener | Candidates, gate `later`: use the publisher's own bulk files or API; not scheduled |
+| federalregister.gov API | ADOPTED 2026-12-29 for document records (`providers/federal_register.py`, plain httpx: one listing address, no client library needed); full text will use GovInfo bulk files |
+| USAspending, SAM.gov, Regulations.gov, eCFR, CourtListener | Candidates, gate `later`: use the publisher's own bulk files or API; not scheduled |
 | House Clerk and Senate eFD financial disclosures | Official sources are canonical; store disclosed ranges, never a midpoint. House trades link by seat and dated terms (approved 2026-12-22); Senate not started |
 | `pdfplumber` | ADOPTED for House trade reports: pure Python, found 354 of 354 trades in 27 sample reports; `pypdf` found 328 |
 | `xlrd` 2 | ADOPTED for old `.xls` workbooks (IRS migration 1993-2004): BSD licence, pure Python, reads only `.xls`; `openpyxl` cannot open that format. Also reads the FEC's election workbooks of 2002-2014; the official workbooks replace MIT Election Lab (not a government source) |
