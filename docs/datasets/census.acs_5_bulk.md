@@ -53,3 +53,6 @@ Publisher: <https://www.census.gov/programs-surveys/acs/data/summary-file.html>.
 - To the place list: `split_part(geo_id, 'US', 2)` equals `core.geography.geoid` for states (`040`), counties (`050`), county subdivisions (`060`), tracts (`140`), block groups (`150`), places (`160`)
   and ZIP areas (`860`), each with its own `geography_type`. Loading a release adds the areas the list lacks. From 2022 Connecticut uses nine planning regions instead of counties, so its codes differ from earlier years:
   `core.geography_crosswalk` with `metadata->>'family' = 'connecticut_regions'` leads from the old area (`from_geography_id`) to the new one.
+- **A gap in the published files (measured 2026-12-29):** the 2023 and 2024 five-year population files (`B01003`) leave out some tracts and block groups of Suffolk County, New York, and in 2023 also of Ulster County.
+  Tracts add up to 83,200 people fewer than the nation in 2023 and 77,579 fewer in 2024. Our totals equal the files' own. The county figures are complete: use them for those two counties.
+  Why Census left them out is not known to us.
