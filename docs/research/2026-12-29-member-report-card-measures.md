@@ -58,7 +58,7 @@ Items 1, 2, 3 and 5 are fixed in the views and the report (2026-12-29); each tex
    Counting resolutions back in, all rows of the 117th and 118th agree; 31 of the 119th differ by up to 5 bills, probably because the profile was built earlier. Laws differ in 4 rows: H.R. 766 of the 119th, and three bills signed in December 2026 that have no law number yet. Use measures 3 and 4 in both places.
 4. **People not linked.** 3 of 453 Voteview House rows of the 119th have no person. Name the gap on the card.
 5. **The party-voting line in today's report** uses all votes. Change it to measure 2.
-6. **One very large count.** One member of the 118th sponsored 606 bills by our count. They are 606 different bill numbers, but the total was not compared with Congress.gov.
+6. **One very large count.** One member of the 118th sponsored 606 bills by our count. Settled: they are 606 different bill numbers, and our count for 2023 alone, 590 House bills, equals the figure the press [reported from the Library of Congress](https://news.yahoo.com/abnormal-number-andy-biggs-introduced-130127116.html).
 
 ## Not on the first card
 
