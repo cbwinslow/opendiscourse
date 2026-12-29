@@ -15,6 +15,7 @@ from xml.etree import ElementTree
 import httpx
 
 from ..telemetry import instrument
+from .paced import retry_after_seconds
 
 SITEMAP_URL = "https://www.govinfo.gov/sitemap/CREC_{year}_sitemap.xml"
 ISSUE_URL = "https://www.govinfo.gov/content/pkg/{issue}.zip"
@@ -68,7 +69,8 @@ class GovInfoRecordClient:
                 time.sleep(self._pace * (2**attempt) * 2)
                 continue
             if resp.status_code in RETRY_STATUSES and attempt < self._retries:
-                time.sleep(self._pace * (2**attempt) * 2)
+                asked = retry_after_seconds(resp.headers.get("Retry-After", "")) if resp.status_code == 429 else None
+                time.sleep(asked if asked is not None else self._pace * (2**attempt) * 2)
                 continue
             resp.raise_for_status()
             return resp.content

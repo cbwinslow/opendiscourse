@@ -10,6 +10,7 @@ import time
 import httpx
 
 from ..ingestion.base import client
+from .paced import retry_after_seconds
 
 BASE = "https://api.census.gov/data"
 FIRST_YEAR = 2009
@@ -45,6 +46,7 @@ class AcsClient:
 
     def _get(self, url: str, what: str, **params: str) -> bytes:
         for attempt in range(5):
+            asked: float | None = None
             try:
                 response = self._http.get(url, params=params or None)
             except httpx.HTTPError as exc:
@@ -57,7 +59,9 @@ class AcsClient:
                     raise CensusApiError(f"{what}: the Census API did not return data; check CENSUS_API_KEY")
                 if response.status_code not in _RETRY:
                     break
-            time.sleep(self._wait * 2**attempt)
+                if response.status_code == 429:
+                    asked = retry_after_seconds(response.headers.get("Retry-After", ""))
+            time.sleep(asked if asked is not None else self._wait * 2**attempt)
         raise CensusApiError(f"{what}: {problem}")
 
     def groups(self, year: int) -> bytes:
