@@ -41,6 +41,27 @@ checks:
       FROM core.bill b LEFT JOIN core.bill_law l USING (bill_id)
       WHERE b.jurisdiction = 'us' AND b.legislative_session ~ '^[0-9]+$' AND b.legislative_session::int BETWEEN 98 AND 118
       GROUP BY b.legislative_session HAVING count(DISTINCT l.bill_id) < 200 AND count(DISTINCT b.bill_id) > 5000 ORDER BY 1
+  - id: cfr-editions-complete
+    dataset: govinfo.cfr
+    needs: "core.cfr_volume"
+    title: Every edition of the Code of Federal Regulations since 1996 holds as many volumes as GovInfo lists, once any are loaded
+    sql: |
+      WITH held AS (SELECT edition AS y, count(*) AS n FROM core.cfr_volume GROUP BY 1),
+      listed AS (SELECT DISTINCT ON (t.coverage_key) substring(t.coverage_key FROM '^edition=([0-9]+)$')::int AS y, t.rows_parsed AS n FROM ingest.run_target t JOIN ingest.run r USING (run_id)
+        WHERE r.dataset_id = 'govinfo.cfr' AND t.target = 'core.cfr_volume' ORDER BY t.coverage_key, t.recorded_at DESC)
+      SELECT y::text AS item, CASE WHEN l.n IS NULL THEN 'never loaded' ELSE 'GovInfo lists ' || l.n || ' volumes, held ' || coalesce(h.n, 0) END AS detail
+      FROM generate_series(1996, extract(year FROM now())::int - 1) y LEFT JOIN held h USING (y) LEFT JOIN listed l USING (y)
+      WHERE EXISTS (SELECT 1 FROM core.cfr_volume) AND (l.n IS NULL OR coalesce(h.n, 0) < l.n) ORDER BY 1
+  - id: cfr-text-accounted
+    dataset: govinfo.cfr
+    needs: "core.cfr_volume"
+    title: Every character of a volume of the Code of Federal Regulations is stored or counted as left out, and every section has a number
+    sql: |
+      SELECT v.edition || ' title ' || v.cfr_title || ' volume ' || v.volume AS item, v.characters - v.characters_kept - coalesce(o.n, 0) || ' characters unaccounted for' AS detail
+      FROM core.cfr_volume v LEFT JOIN LATERAL (SELECT sum(value::bigint) AS n FROM jsonb_each_text(v.left_out)) o ON true WHERE v.characters <> v.characters_kept + coalesce(o.n, 0)
+      UNION ALL
+      SELECT edition || ' title ' || cfr_title || ' volume ' || volume, count(*) || ' sections without a number' FROM core.cfr_unit
+      WHERE kind = 'section' AND number IS NULL AND NOT reserved GROUP BY edition, cfr_title, volume ORDER BY 1
   - id: federal-register-complete
     dataset: federalregister.documents
     needs: "core.federal_register_document"

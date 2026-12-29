@@ -42,6 +42,7 @@ search, or export code. Wrap behind provenance.
 | `fredapi` | Optional extra `fred`; our FRED client stays |
 | LDA.gov API (lobbying) | Candidate, gate `later`: official REST API; verify limits and licence before use |
 | federalregister.gov API | ADOPTED 2026-12-29 for document records (`providers/federal_register.py`, plain httpx: one listing address, no client library needed); full text will use GovInfo bulk files |
+| `pyCFR` | NOT USED 2026-12-29: the CFR loader needs only the shared download and the standard XML reader (`ingestion/cfr_text.py`); not evaluated further |
 | USAspending, SAM.gov, Regulations.gov, eCFR, CourtListener | Candidates, gate `later`: use the publisher's own bulk files or API; not scheduled |
 | House Clerk and Senate eFD financial disclosures | Official sources are canonical; store disclosed ranges, never a midpoint. House trades link by seat and dated terms (approved 2026-12-22); Senate not started |
 | `pdfplumber` | ADOPTED for House trade reports: pure Python, found 354 of 354 trades in 27 sample reports; `pypdf` found 328 |

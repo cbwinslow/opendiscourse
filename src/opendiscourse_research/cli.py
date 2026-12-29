@@ -884,6 +884,33 @@ def sync_federal_register_command(
         raise typer.Exit(2)
 
 
+@app.command("sync-cfr")
+def sync_cfr_command(year: list[int] = typer.Option(..., help="Yearly edition to sync (repeatable), from 1996.")) -> None:
+    """Load or refresh a yearly edition of the Code of Federal Regulations from GovInfo. No key is needed.
+
+    Exit code 0: complete. 1: failed; a rerun goes on where it stopped. 2: finished, but a volume is missing or could not be read.
+    """
+    from .catalog import sync_inventory
+    from .ingestion.cfr import CfrConnector
+    from .ingestion.connector import run_connector
+
+    sync_inventory()
+    incomplete = False
+    for edition in year:
+        try:
+            with render_spinner(f"Syncing the Code of Federal Regulations of {edition}") as report:
+                connector = CfrConnector(edition, report=report)
+                run_connector(connector)
+        except (OSError, RuntimeError, ValueError, psycopg.Error, SQLAlchemyError) as exc:
+            typer.secho(f"sync-cfr failed: {exc}", err=True, fg=typer.colors.RED)
+            typer.echo("Nothing already loaded is lost: rerun the same command to resume.", err=True)
+            raise typer.Exit(1) from None
+        typer.echo(json.dumps(connector.result, sort_keys=True))
+        incomplete |= not connector.result["complete"]
+    if incomplete:
+        raise typer.Exit(2)
+
+
 @app.command("recover-congress-bills")
 def recover_congress_bills_command(
     endpoint: list[str] = typer.Option(
