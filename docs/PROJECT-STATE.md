@@ -1,8 +1,5 @@
 # Project state and handoff
 
-**The Census people missing from 2023 and 2024 tracts are missing at the publisher (2026-12-29).** `area-tables-add-up` now finishes (8 s, it timed out before) and reported about 80,000 people too few. Census's own `B01003` files, downloaded again, give the same
-totals to the person: they leave out 14 tracts of Suffolk and 1 of Ulster County, New York (2023), and block groups there. The check accepts exactly those four totals; any other shortfall still fails.
-
 **One line of schema changes again, matching the live database (2026-12-29, migrations `d4a9e1b7c302` and `e5b2f8c9a413`, `CLO-311`).** #335 and #377 each added a migration after `b5d0f3a2c948`, so `main` had two heads and its checks
 failed; #384 put them in one line. Meanwhile live had been upgraded from uncommitted files and recorded `d4a9e1b7c302`, so `alembic upgrade head` from `main` stopped with "Can't locate revision". Both files are now in the repository with
 their IDs unchanged: `d4a9e1b7c302` changes nothing, `e5b2f8c9a413` adds `acs_area_level_area_no_idx` for the check `area-tables-add-up` and repairs an interrupted build. Do not upgrade the live database from files that are not on `main`.
