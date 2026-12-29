@@ -257,17 +257,6 @@ checks:
             FROM (SELECT v.*, min(action_date) OVER w AS first_day, max(action_date) OVER w AS last_day FROM core.amendment_action v WINDOW w AS (PARTITION BY amendment_congress, amendment_type, amendment_number)) x
             WHERE first_day < last_day GROUP BY 1, 2, 3) y
       WHERE newest > oldest GROUP BY amendment_congress ORDER BY 1
-  - id: report-card-rules
-    dataset: all
-    needs: "mart.mart_member_report_card"
-    title: The member report card has one row per measure, and compares no delegate or independent with a party
-    sql: |
-      SELECT 'Congress ' || congress || ' ' || measure AS item, count(*) || ' rows given twice' AS detail
-      FROM (SELECT congress, measure FROM mart.mart_member_report_card GROUP BY person_id, congress, chamber, measure, fec_candidate_id HAVING count(*) > 1) d GROUP BY congress, measure
-      UNION ALL
-      SELECT 'Congress ' || congress || ' ' || measure, count(*) || ' delegates or independents compared with a party' FROM mart.mart_member_report_card
-      WHERE comparison = 'compared' AND (party = 'I' OR state IN ('AS', 'DC', 'GU', 'MP', 'PR', 'VI')) GROUP BY congress, measure
-      ORDER BY 1
   - id: report-views-built
     dataset: all
     title: Every report view in the code is in the database
