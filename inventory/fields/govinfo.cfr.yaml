@@ -1,0 +1,27 @@
+dataset: govinfo.cfr
+audited_on: '2026-12-29'
+origin: https://www.govinfo.gov/bulkdata/CFR
+capture:
+  whole_record: null
+  notes: >-
+    The yearly zip is kept with its checksum. Every character of a volume is stored or counted as left out by element in core.cfr_volume.left_out; a volume with
+    a remainder is refused.
+fields:
+- name: 'title, volume, edition, revision and amendment date as printed'
+  status: typed
+  where: core.cfr_volume
+- name: 'section number, subject, printed part, reserved'
+  status: typed
+  where: core.cfr_unit
+- name: 'authority and source notes'
+  status: typed
+  where: core.cfr_unit.authority, core.cfr_unit.source_note (as printed)
+- name: 'text, tables, notes, examples and footnotes'
+  status: typed
+  where: core.cfr_text.body; the cells of a table row are divided by " | ", a picture is "[image name]"
+- name: 'contents pages, indexes, finding aids, lists of sections affected, front matter, running heads'
+  status: not_stored
+  reason: They repeat the headings or belong to the printed book; the kept file has them
+- name: 'italics and other type'
+  status: not_stored
+  reason: Only the look of the page

@@ -33,6 +33,8 @@ BILLS_ZIP_URL = (
     BULK_ROOT + "/BILLS/{congress}/{session}/{bill_type}/BILLS-{congress}-{session}-{bill_type}.zip"
 )
 BILLS_XML_URL = BULK_ROOT + "/BILLS/{congress}/{session}/{bill_type}/{name}"
+CFR_ROOT_MANIFEST = f"{BULK_ROOT}/json/CFR"
+CFR_ZIP_URL = BULK_ROOT + "/CFR/{edition}/CFR-{edition}.zip"
 BILL_TYPES: tuple[str, ...] = (
     "hconres",
     "hjres",
@@ -227,3 +229,26 @@ class GovInfoBills(GovInfoBulk):
         return self._manifest_xml(
             BILLS_TYPE_MANIFEST.format(congress=congress, session=session, bill_type=bill_type)
         )
+
+
+class GovInfoCfr(GovInfoBulk):
+    """The yearly editions of the Code of Federal Regulations, one zip each."""
+
+    def editions(self) -> list[int]:
+        """The years GovInfo lists, ascending."""
+        return self._congresses(CFR_ROOT_MANIFEST)
+
+    def zip_info(self, edition: int) -> RemoteZip:
+        """Size and ``Last-Modified`` of one edition; the newest one grows as volumes are printed."""
+        return self._head_zip(CFR_ZIP_URL.format(edition=edition), edition, "cfr")
+
+    def volumes(self, edition: int) -> frozenset[str]:
+        """The volume files GovInfo lists title by title, to compare with what the zip holds."""
+        try:
+            files = self._request("GET", f"{CFR_ROOT_MANIFEST}/{edition}").json()["files"]
+            titles = [item["name"] for item in files if item.get("folder") and str(item["name"]).startswith("title-")]
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            raise GovInfoError(f"CFR {edition}: unreadable manifest ({exc})") from exc
+        if not titles:
+            raise GovInfoError(f"CFR {edition}: no titles listed")
+        return frozenset().union(*(self._manifest_xml(f"{CFR_ROOT_MANIFEST}/{edition}/{title}") for title in titles))

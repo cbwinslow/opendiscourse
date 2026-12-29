@@ -605,6 +605,17 @@ providers:
         identifiers: [package_id, granule_id, congress]
         cadence: daily_or_collection_release
         priority: 1
+      - id: govinfo.cfr
+        title: Code of Federal Regulations, every yearly edition since 1996
+        access: https://www.govinfo.gov/bulkdata/CFR/{year}/CFR-{year}.zip
+        client: httpx
+        grain: section, appendix or heading of one edition
+        identifiers: [edition, cfr_title, cfr_part, section_number]
+        cadence: weekly
+        priority: 1
+        notes: >-
+          `research-db sync-cfr --year 2025`. Each distinct text is stored once and every edition points to it. The newest edition grows as its volumes are printed.
+          Rules in the Federal Register name the title and part they change. The daily eCFR is a later step.
       - id: govinfo.uscourts
         title: Federal court cases with published opinions (USCOURTS index)
         access: GovInfo API published listing, api.data.gov key

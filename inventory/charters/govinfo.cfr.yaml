@@ -1,0 +1,33 @@
+# Measured on 2026-12-29 from the publisher's own files; anything not measured says so.
+source_id: govinfo.cfr
+status: approved
+coverage:
+  vintages:
+    - "1996 to 2026: every yearly edition in GovInfo bulk data (31 zips, 4.56 GB)"
+    - "today: the electronic CFR, 49 titles, 824 MB of XML with some pictures apart (GovInfo bulk data ECFR); a later step"
+  publisher_limits: "The bulk data starts with 1996, and that edition holds only 51 volumes. The newest edition is incomplete until all its volumes are printed. Title 35 is reserved"
+grain: "one section, appendix, or heading with its notes, in one edition"
+keys:
+  person: none
+  organisation: "none in the text; the agency follows from title and chapter"
+  geography: none
+  time: "edition year; the revision date of the volume as printed"
+  legislation: "title, part and section number; the authority note names the law as printed (not taken apart yet)"
+entities: [volume, unit, text]
+size_estimate_gb: 10  # 4.6 GB of zips; 1996, 2024 and 2025 take 620 MB in the database, and a further year adds about 120 MB
+licence_terms: "U.S. government work. GovInfo quotes 17 U.S.C. 105: 'Copyright protection under this title is not available for any work of the United States Government'"
+storage_tier: hot
+ingest:
+  connector: "BaseConnector; the shared resumable download"
+  endpoint: "https://www.govinfo.gov/bulkdata/CFR"
+  resume: "each volume is saved on its own"
+  retry: "paced client; the zip continues where it stopped and must have the stated size"
+refresh: {cadence: weekly, freshness_check: "size and Last-Modified of the zip"}
+verification:
+  - "every volume GovInfo lists title by title is in the zip and stored"
+  - "every character of a volume is either stored or counted as left out, by element; otherwise the volume is refused"
+reporting_uses: [what a rule says today and said in any year since 1996, sections changed between two years, rules behind a Federal Register document]
+risks:
+  - "the markup is loose: sections stand inside sections, and Title 3 is a row of paragraphs"
+  - "Title 43 prints parts such as 3800 whose sections are numbered 3809.1, so the printed part is kept beside the number"
+  - "pictures and many formulas are images; only their file name is in the text"
