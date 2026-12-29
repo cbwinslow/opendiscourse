@@ -35,6 +35,9 @@ sources:
       - name: division_boundary
       - name: geography_boundary
       - name: voteview_member
+      - name: federal_register_agency
+      - name: federal_register_document
+      - name: federal_register_document_agency
   - name: fact
     schema: fact
     tables:
