@@ -91,7 +91,7 @@ class CfrConnector(BaseConnector):
 
     def publish(self, ctx: ConnectorContext) -> ConnectorContext:
         """Save the volumes that this copy of the zip has not given yet."""
-        run, saved, units, failed, unknown = self.start_run(), 0, 0, [], []
+        run, saved, units, failed, unknown, repeated = self.start_run(), 0, 0, [], [], []
         artifact = self.artifact["artifact_id"]
         try:
             archive = zipfile.ZipFile(self.artifact["local_path"])
@@ -105,7 +105,10 @@ class CfrConnector(BaseConnector):
             for position, (short, name) in enumerate(sorted(names.items()), start=1):
                 match = NAME.search(short)
                 if not match or int(match[1]) != self.edition:
-                    unknown.append(short)
+                    # GovInfo's edition of 1997 holds volume 7 of title 21 a second time, without its number.
+                    size, body = archive.getinfo(name).file_size, archive.read(name)
+                    twin = any(NAME.search(other) and archive.getinfo(path).file_size == size and archive.read(path) == body for other, path in names.items())
+                    (repeated if twin else unknown).append(short)
                     continue
                 place = (int(match[2]), int(match[3]))
                 kept.add(place)
@@ -132,11 +135,11 @@ class CfrConnector(BaseConnector):
             conn.commit()
             row = conn.execute("SELECT count(*) AS n FROM core.cfr_volume WHERE edition = %s", (self.edition,)).fetchone()
             stored = row["n"] if row else 0
-        complete = not (failed or unknown or missing) and stored == len(names)
+        complete = not (failed or unknown or missing) and stored == len(names) - len(repeated)
         if not complete:
             run.mark_partial()
         run.record_count = units
-        run.record_target("core.cfr_volume", f"edition={self.edition}", inserted=saved, parsed=len(self.listed), existing=stored, rejected=len(failed), status="succeeded" if complete else "partial")
-        self.result = {"edition": self.edition, "volumes_listed": len(self.listed), "volumes_stored": stored, "volumes_saved": saved, "units_saved": units, "failed": failed, "unknown_files": unknown,
+        run.record_target("core.cfr_volume", f"edition={self.edition}", inserted=saved, parsed=len(self.listed - set(repeated)), existing=stored, rejected=len(failed), status="succeeded" if complete else "partial")
+        self.result = {"edition": self.edition, "volumes_listed": len(self.listed), "volumes_stored": stored, "volumes_saved": saved, "units_saved": units, "failed": failed, "unknown_files": unknown, "repeated_files": repeated,
                        "listed_but_not_in_zip": missing, "complete": complete}
         return ctx

@@ -129,6 +129,18 @@ def test_a_damaged_or_missing_volume_is_reported_and_the_rest_is_kept(govinfo: _
     assert _query("SELECT status FROM ingest.run ORDER BY started_at DESC LIMIT 1") == [("partial",)]
 
 
+@pytest.mark.db
+@pytest.mark.parametrize(("content", "complete"), [(_volume("<P>(b) New.</P>"), True), (_volume("<P>(b) Other.</P>"), False)])
+def test_a_file_without_a_volume_number_may_only_repeat_another(govinfo: _GovInfo, content: bytes, complete: bool) -> None:
+    """GovInfo's edition of 1997 holds volume 7 of title 21 a second time as ``CFR-1997-title21-vol.xml``."""
+    nameless = "CFR-2025-title1-vol.xml"
+    govinfo.files[2025][f"title-1/{nameless}"] = content
+    result = govinfo.load(2025)
+    assert (result["complete"], result["volumes_stored"]) == (complete, 1)
+    assert (result["repeated_files"], result["unknown_files"]) == (([nameless], []) if complete else ([], [nameless]))
+    assert _query("SELECT rows_parsed FROM ingest.run_target WHERE target = 'core.cfr_volume'") == [(1 if complete else 2,)]
+
+
 def test_an_unpublished_year_is_refused(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="2024 to 2025"):
         CfrConnector(1990, client=_GovInfo(tmp_path)).discover(None)  # type: ignore[arg-type]
