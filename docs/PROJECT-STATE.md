@@ -1,5 +1,9 @@
 # Project state and handoff
 
+**One line of schema changes again, matching the live database (2026-12-29, migrations `d4a9e1b7c302` and `e5b2f8c9a413`, `CLO-311`).** #335 and #377 each added a migration after `b5d0f3a2c948`, so `main` had two heads and its checks
+failed; #384 put them in one line. Meanwhile live had been upgraded from uncommitted files and recorded `d4a9e1b7c302`, so `alembic upgrade head` from `main` stopped with "Can't locate revision". Both files are now in the repository with
+their IDs unchanged: `d4a9e1b7c302` changes nothing, `e5b2f8c9a413` adds `acs_area_level_area_no_idx` for the check `area-tables-add-up` and repairs an interrupted build. Do not upgrade the live database from files that are not on `main`.
+
 **Every BLS survey in one set of tables (2026-12-26, migration `c2f8a6d4b139`, [ADR 0016](adr/0016-bls-time-series-tables.md); not loaded live yet).** `research-db load-bls` fetches the 66 surveys of BLS's bulk files (prices, jobs, wages,
 injuries, productivity, time use), keeps them packed, and replaces a survey as a whole after comparing every stored row with the files. [Guide](datasets/bls.time_series.md).
 - Trials on the test server: national employment 8,426,063 values since 1939, consumer prices 1,780,788 since 1913, job openings 629,650. 63 of the 66 surveys load and equal their files (the six large ones: 135 million values in 1.3 GB). Eleven of the old ones

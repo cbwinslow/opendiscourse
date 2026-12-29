@@ -67,6 +67,7 @@ fact_acs_area = Table(
     _artifact(),
     UniqueConstraint("geo_id", "release_year", "window_years", name="acs_area_geo_id_key"),
     Index("acs_area_level_idx", "release_year", "window_years", "sumlevel", "component"),
+    Index("acs_area_level_area_no_idx", "release_year", "window_years", "sumlevel", "component", "area_no"),
     schema="fact",
 )
 
