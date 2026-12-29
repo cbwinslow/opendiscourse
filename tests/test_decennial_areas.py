@@ -600,3 +600,15 @@ def test_damaged_2000_files_stop_the_load(database: bool, tmp_path: Path, monkey
     _package_2000(tmp_path / "older", monkeypatch, parts)
     with pytest.raises(DamagedFileError, match=message):
         _load_2000()
+
+
+def test_parts_of_consolidated_cities_have_an_id_in_2010(tmp_path: Path) -> None:
+    """The IDs of 2020 for the same levels: state, urban area, city, place."""
+    areas = [{"sumlev": "463", "name": "Milford city (part)"}, {"sumlev": "465", "place": "47515", "name": "Milford city (balance) (part)"}]
+    lines = ["".join((area | {"geocomp": "00", "state": "09", "ua": "10162", "concit": "47500"}).get(name.lstrip("-"), "").ljust(int(width))
+                     for name, width in (item.split(":") for item in da.facts(2010)["area_list"].split())) for area in areas]
+    path = tmp_path / "ct.txt"
+    path.write_text("\n".join(lines) + "\n")
+    _, source = da._fixed_areas(2010, repr(str(path)))
+    found = da.duckdb.connect().execute(f"SELECT geoid, odd FROM {source} ORDER BY sumlev").fetchall()
+    assert [(geoid[:3], geoid.split("US")[1], odd) for geoid, odd in found] == [("463", "091016247500", False), ("465", "09101624750047515", False)]

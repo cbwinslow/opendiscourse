@@ -276,6 +276,8 @@ area_codes:
   state ua county cousub place: ['451']
   ua state concit: ['462']
   ua state concit place: ['464']
+  state ua concit: ['463']  # only in the state files: 7 parts of consolidated cities
+  state ua concit place: ['465']  # only in the state files: 114 places in them
   state cd111: ['500']
   state cd111 county: ['510']
   state cd111 county tract: ['511']
