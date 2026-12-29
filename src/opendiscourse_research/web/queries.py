@@ -22,6 +22,7 @@ import psycopg
 from psycopg.rows import dict_row
 
 from ..config import settings
+from ..member_report import CARD_LABELS, NOT_COMPARED, card_notes
 from . import cold_fec
 
 ENTITY_TYPES = frozenset({"all", "person", "organization", "bill", "clause"})
@@ -177,6 +178,17 @@ def _safe_fetchone(conn: ReadOnlyConnection, sql: str, params: tuple[Any, ...] =
 def _safe_fetchall(conn: ReadOnlyConnection, sql: str, params: tuple[Any, ...] = ()) -> list[dict[str, Any]]:
     rows = conn.execute(sql, params).fetchall()
     return serialize_rows([dict(r) for r in rows])
+
+
+def _fetch_section(conn: ReadOnlyConnection, notes: list[str], name: str, sql: str, params: tuple[Any, ...]) -> list[dict[str, Any]]:
+    """Return one section of a page; if it runs out of time, say so in ``notes`` instead of failing the whole page."""
+    try:
+        return _safe_fetchall(conn, sql, params)
+    except psycopg.errors.QueryCanceled:
+        if isinstance(conn, psycopg.Connection):
+            conn.rollback()
+        notes.insert(0, f"{name} are missing here: the database was too busy to find them in time. Reload the page to try again.")
+        return []
 
 
 def get_warehouse_stats(conn: ReadOnlyConnection) -> dict[str, Any]:
@@ -767,10 +779,19 @@ def get_person_dossier(
         """,
         (person_id,),
     )
-    sponsored_bills = _safe_fetchall(
+    sponsored_bills = _fetch_section(
         conn,
+        notes,
+        "Sponsored bills",
         """
-        SELECT DISTINCT ON (b.bill_id)
+        WITH newest AS MATERIALIZED (
+            SELECT b.bill_id
+            FROM (SELECT DISTINCT bill_id FROM core.bill_sponsorship WHERE person_id = %s AND role = 'sponsor') own
+            JOIN core.bill b ON b.bill_id = own.bill_id
+            ORDER BY b.introduced_date DESC NULLS LAST, b.bill_id
+            LIMIT %s
+        )
+        SELECT
             b.bill_id,
             b.jurisdiction,
             b.legislative_session,
@@ -780,27 +801,36 @@ def get_person_dossier(
             b.introduced_date,
             b.latest_action_date,
             b.latest_action,
-            bs.role,
+            'sponsor'::text AS role,
             'established'::text AS reliability_tier
-        FROM core.bill_sponsorship bs
-        JOIN core.bill b ON b.bill_id = bs.bill_id
-        WHERE bs.person_id = %s
-          AND bs.role = 'sponsor'
-        ORDER BY b.bill_id, b.introduced_date DESC NULLS LAST
-        LIMIT %s
+        FROM newest
+        JOIN core.bill b USING (bill_id)
+        ORDER BY b.introduced_date DESC NULLS LAST, b.bill_id
         """,
         (person_id, min(clamped, 50)),
     )
-    sponsored_bills.sort(key=lambda r: r.get("introduced_date") or "", reverse=True)
     for bill in sponsored_bills:
         if bill.get("jurisdiction") == "us":
             bill["canonical_url"] = congress_gov_bill_url(
                 bill.get("legislative_session"), bill.get("bill_type"), bill.get("bill_number")
             )
 
-    recent_votes = _safe_fetchall(
+    # A member of Congress has up to 20,000 votes; the newest 50 are in the last Congresses served (one more, in case the summary is older than the votes).
+    last = str(voting_profiles[0].get("legislative_session") or "") if voting_profiles else ""
+    sessions = [str(int(last) + step) for step in (-1, 0, 1)] if last.isdigit() else None
+    recent_votes = _fetch_section(
         conn,
+        notes,
+        "Recent votes",
         """
+        WITH newest AS MATERIALIZED (
+            SELECT mv.roll_call_id, mv.position
+            FROM fact.member_vote mv
+            JOIN core.roll_call rc ON rc.roll_call_id = mv.roll_call_id
+            WHERE mv.person_id = %s AND (%s::text[] IS NULL OR (rc.jurisdiction = 'us' AND rc.legislative_session = ANY(%s::text[])))
+            ORDER BY rc.occurred_at DESC NULLS LAST, mv.roll_call_id
+            LIMIT %s
+        )
         SELECT
             mv.roll_call_id,
             rc.jurisdiction,
@@ -815,14 +845,12 @@ def get_person_dossier(
             b.bill_type,
             b.bill_number,
             b.title AS bill_title
-        FROM fact.member_vote mv
+        FROM newest mv
         JOIN core.roll_call rc ON rc.roll_call_id = mv.roll_call_id
         LEFT JOIN core.bill b ON b.bill_id = rc.bill_id
-        WHERE mv.person_id = %s
-        ORDER BY rc.occurred_at DESC NULLS LAST
-        LIMIT %s
+        ORDER BY rc.occurred_at DESC NULLS LAST, mv.roll_call_id
         """,
-        (person_id, min(clamped, 50)),
+        (person_id, sessions, sessions, min(clamped, 50)),
     )
     for vote in recent_votes:
         if vote.get("jurisdiction") == "us" and vote.get("bill_type") and vote.get("bill_number"):
@@ -1258,6 +1286,33 @@ def get_bill_timeline(
         (key, kinds or None, kinds or None, clamped + 1),
     )
     return {"bill_id": str(key), "steps": steps[:clamped], "more": len(steps) > clamped, "notes": list(TIMELINE_NOTES)}
+
+
+def get_member_report_card(conn: ReadOnlyConnection, bioguide: str, *, congress: int | None = None) -> dict[str, Any]:
+    """Return a member's approved report card measures, one entry per Congress and chamber served, newest first. No total, grade or rank."""
+    key = (bioguide or "").strip().upper()
+    if not re.fullmatch(r"[A-Z]\d{6}", key):
+        raise ValueError("A BioGuide id is one letter and six digits, for example P000197. Names are not accepted.")
+    rows = _safe_fetchall(
+        conn,
+        """
+        SELECT c.full_name, c.congress, c.chamber, c.party, c.state, c.measure, c.unit, c.numerator, c.denominator, c.value,
+            c.peer_median, c.peer_members, c.comparison, c.fec_candidate_id, c.election_cycle, c.reliability_tier, c.metric_version
+        FROM core.person_identifier i
+        JOIN mart.mart_member_report_card c ON c.person_id = i.person_id
+        WHERE i.namespace = 'bioguide' AND i.external_id = %s AND (%s::int IS NULL OR c.congress = %s::int)
+        ORDER BY c.congress DESC, c.chamber, c.fec_candidate_id NULLS FIRST, c.measure_order
+        """,
+        (key, congress, congress),
+    )
+    seats: dict[tuple[int, str], dict[str, Any]] = {}
+    for row in rows:
+        seat = seats.setdefault((row["congress"], row["chamber"]), {
+            **{k: row[k] for k in ("congress", "chamber", "party", "state")}, "notes": card_notes(row["chamber"], row["congress"]), "measures": [],
+        })
+        measure = {k: v for k, v in row.items() if k not in ("full_name", "congress", "chamber", "party", "state")}
+        seat["measures"].append({**measure, "label": CARD_LABELS[row["measure"]], "why_not_compared": NOT_COMPARED.get(row["comparison"]) or None})
+    return {"bioguide": key, "full_name": rows[0]["full_name"] if rows else None, "seats": list(seats.values())}
 
 
 def get_state_bill_dossier(

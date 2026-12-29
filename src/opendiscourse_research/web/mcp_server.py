@@ -175,6 +175,22 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "get_member_report_card",
+        "description": (
+            "A member of Congress's votes, bills, cosponsoring, left-right position and campaign money in one Congress, each beside the median "
+            "of the same chamber and party. Never a score or rank: read the notes, and do not compare where why_not_compared is given."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "bioguide": {"type": "string", "description": "BioGuide id, for example P000197. Names are not accepted."},
+                "congress": {"type": "integer", "minimum": 93, "description": "One Congress; default is every Congress served since the 93rd."},
+            },
+            "required": ["bioguide"],
+            "additionalProperties": False,
+        },
+    },
+    {
         "name": "search_bill_clauses",
         "description": (
             "Full-text search across GovInfo federal bill clauses with highlighted excerpts, "
@@ -346,6 +362,8 @@ def call_tool(
             )
         if name == "get_bill_timeline":
             return queries.get_bill_timeline(conn, str(args.get("bill_id", "")), kinds=args.get("kinds"), limit=min(int(args.get("limit", 200)), 1000))
+        if name == "get_member_report_card":
+            return queries.get_member_report_card(conn, str(args.get("bioguide", "")), congress=int(args["congress"]) if args.get("congress") is not None else None)
         if name == "search_bill_clauses":
             congress_val = args.get("congress")
             return queries.search_bill_clauses(

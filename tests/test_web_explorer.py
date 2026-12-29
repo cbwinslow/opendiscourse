@@ -286,6 +286,7 @@ def test_mcp_server_protocol_and_tools() -> None:
         "get_bill_dossier",
         "get_state_bill_dossier",
         "get_bill_timeline",
+        "get_member_report_card",
         "search_bill_clauses",
         "find_series",
         "get_series",
@@ -458,3 +459,42 @@ def test_bill_timeline_endpoint_tool_and_built_page() -> None:
     unbuilt = TestClient(api.create_app(conn_factory=_open)).get(f"/api/bill-timeline/{bill}")
     assert unbuilt.status_code == 503 and "build-marts" in unbuilt.json()["detail"]
     assert any("/api/bill-timeline/" in f.read_text(encoding="utf-8") for f in (api.STATIC_DIR / "assets").glob("*.js")), "run `npm run build` in web/"
+
+
+@pytest.mark.unit
+def test_report_card_endpoint_and_tool_group_by_seat_and_say_why_not() -> None:
+    row = {"full_name": "Test Member", "congress": 117, "chamber": "house", "party": "I", "state": "MI", "measure": "votes_missed", "unit": "share", "numerator": 5, "denominator": 100, "value": 0.05,
+           "peer_median": None, "peer_members": None, "comparison": "independent", "fec_candidate_id": None, "election_cycle": None, "reliability_tier": "established", "metric_version": "v1"}
+    rows = [row, {**row, "measure": "bills_introduced"}, {**row, "congress": 115, "party": "R", "comparison": "compared", "peer_median": 0.02, "peer_members": 200}]
+    open_conn, conn = _factory([rows])
+    client = TestClient(api.create_app(conn_factory=open_conn))
+    body = client.get("/api/report-card/t000001").json()
+    assert conn.calls[0][1] == ("T000001", None, None)
+    assert [(s["congress"], len(s["measures"]), any("proxy" in n for n in s["notes"])) for s in body["seats"]] == [(117, 2, True), (115, 1, False)]
+    first, compared = body["seats"][0]["measures"][0], body["seats"][1]["measures"][0]
+    assert first["label"] == "Votes missed" and "no party group" in first["why_not_compared"] and compared["why_not_compared"] is None
+    assert client.get("/api/report-card/Jane Doe").status_code == 400
+    open_mcp, _ = _factory([[row]])
+    assert mcp_server.call_tool("get_member_report_card", {"bioguide": "T000001", "congress": 117}, conn_factory=open_mcp)["full_name"] == "Test Member"
+    assert any("/api/report-card/" in f.read_text(encoding="utf-8") for f in (api.STATIC_DIR / "assets").glob("*.js")), "run `npm run build` in web/"
+
+
+@pytest.mark.unit
+def test_a_slow_section_is_named_and_does_not_fail_the_member_page() -> None:
+    import psycopg
+
+    class _Slow(_FakeConn):
+        def execute(self, sql: str, params: tuple[Any, ...] = ()) -> _FakeResult:
+            self.calls.append((sql, params))
+            if "role = 'sponsor'" in sql:
+                raise psycopg.errors.QueryCanceled("canceling statement due to statement timeout")
+            if "FROM core.person_identifier" in sql or "FROM core.person\n" in sql:
+                return _FakeResult([{"person_id": "p1", "full_name": "Test Member", "namespace": "bioguide", "external_id": "T000001"}])
+            return _FakeResult([{"legislative_session": "119"}] if "mart_member_voting_profile\n" in sql else [])
+
+    conn = _Slow([])
+    page = queries.get_person_dossier(conn, "bioguide", "T000001")
+    assert page["status"] == "resolved" and page["sponsored_bills"] == []
+    assert page["coverage_notes"][0].startswith("Sponsored bills are missing here")
+    votes = next(params for sql, params in conn.calls if "FROM fact.member_vote" in sql)
+    assert votes[1] == ["118", "119", "120"]
