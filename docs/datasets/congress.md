@@ -18,6 +18,7 @@ Every U.S. Senator and Representative, the bills they sponsored and how they vot
 
 Ready-made summaries: `mart.mart_member_overview` (a career), `mart.mart_member_voting_profile` and `mart.mart_member_legislative_profile` (per Congress),
 `mart.mart_member_vote_history` (every vote), `mart.mart_bill_overview`, `mart.mart_roll_call_results`.
+How far bills got, since 1973: `mart.mart_federal_bill_progress` (each bill), `mart.mart_policy_area_progress` (each topic), `mart.mart_member_bill_progress` (each sponsor). They are as fresh as the last `research-db build-marts`.
 
 **Coverage.** Votes since 1989 (Senate) and 1990 (House). Bills with full detail since 2003, and 1999-2002 from Congress.gov; 1973-1998 is being loaded (December 2026).
 

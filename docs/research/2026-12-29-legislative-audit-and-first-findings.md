@@ -5,7 +5,7 @@ Date: 2026-12-29. All figures were read from the live database that day, read on
 ## Questions, written before the results were looked at
 
 The unit is a bill that can become law (`hr`, `s`, `hjres`, `sjres`), 93rd to 118th Congress (1973-2024). The 119th is not finished and is left out.
-"Became law" means the official action code 36000 or 41000. "Other party" compares the party printed beside each name, Democrat or Republican only.
+"Became law" means the official action code 36000 or 41000 (added after the results: or a last action that is a law number, because three laws of the 94th Congress have no code). "Other party" compares the party printed beside each name, Democrat or Republican only.
 
 1. What share of introduced bills became law in each Congress? Expectation: it falls over time.
 2. Do bills with at least one cosponsor of the other party become law more often than those without? Expectation: yes, in every Congress.
@@ -30,14 +30,18 @@ Source: `mart_federal_bill_progress`, 382,777 federal bills and resolutions, one
 | 118th (2023-24) | 16,565 | 274 | 1.7% | 3.4% | 0.5% | 339 |
 
 1. **Share that became law: the expectation was only partly right.** It rose from 3.3% to a peak of 7.9% in 1987-88 and then fell to 1.7% in 2023-24, the lowest of the 26 Congresses. More bills are introduced and fewer become law.
+   **Do not compare the 93rd-95th with later Congresses:** no House bill of those years has more than 34 cosponsors, and from the 96th on there are hundreds. As far as we know the House allowed 25 a bill until 1979 (rule not looked up),
+   so the same bill was introduced many times, which makes the count of bills larger and the share smaller.
    Fewer laws does not mean less law: many bills are now passed inside one large bill, which this count cannot see.
-2. **Cosponsors of the other party: as expected, in all 26 Congresses.** For 2003-2024 it is 5.9% against 1.4%. Without commemorations (naming post offices and the like) it is still 5.3% against 1.3%, and the direction is the same in 30 of the 31 named
-   topics with at least 200 bills; the exception is Economics and Public Finance (7.4% against 7.6%). Part of this must be timing: a bill that moves stays open longer and collects cosponsors on the way. A fair test counts only cosponsors who signed before the committee acted. The dates needed are held from the 108th Congress on.
+2. **Cosponsors of the other party: as expected, in all 26 Congresses.** For 2003-2024 it is 5.9% against 1.4%. Without commemorations (naming post offices and the like) it is still 5.3% against 1.3%, and the direction is the same in 31 of the 32 named
+   topics with at least 200 bills; the exception is Economics and Public Finance (7.4% against 7.6%). Part of this must be timing: a bill that moves stays open longer and collects cosponsors on the way. A fair test counts only cosponsors who signed before the committee acted. The dates needed are held from the 108th Congress on. Party is known for 99.3% or more of the cosponsors of every Congress.
 3. **Topics, 2003-2024.** Highest: Commemorations 36.3%, Government Operations and Politics 9.9% (it probably includes naming federal buildings, not checked), Economics and Public Finance 7.7%. Lowest: Taxation 0.5% (63 of 11,682), Foreign Trade 0.7%, Labor 0.9%,
    Housing 1.0%, Education 1.1%.
 4. **Time to law: partly as expected.** The median was 204 to 233 days in the 1970s, 132 to 215 from 1981 to 2016, and has been longer since 2017: 234, 300, 295 and 339 days.
 
-## What is complete
+## What is held
+
+These are counts of our own rows. They were not compared with the publisher's lists in this audit, so nothing here is called complete. The database audit of 2026-12-28 lists 910 bill files of the 93rd, 94th and 106th Congress marked failed.
 
 | Area | State on 2026-12-29 |
 |---|---|
@@ -45,7 +49,7 @@ Source: `mart_federal_bill_progress`, 382,777 federal bills and resolutions, one
 | Sponsors | All but 42 bills; every federal sponsor and cosponsor is linked to a person by BioGuide |
 | Topics | 379,646 of 382,777. Bills before 2003 mark it as `external_id LIKE 'policy-area:%'`, later ones as `metadata->>'kind' = 'policy_area'`. The new view reads both |
 | Committees | 65 committee codes appear on bills. Three former committees have no entry in `core.committee`: House Children, Youth and Families; House Aging; Senate Year 2000 Technology Problem |
-| Votes | House and Senate since 1989/1990, up to 2026-12-21. Senate votes on nominations and treaties: all 3,453 lead to their record. They have no bill because they are not about one |
+| Votes | House and Senate since 1989/1990, up to 2026-12-21. House: 21,334 of 22,581 votes (94.5%) lead to a bill; of the others most are quorum calls, motions to adjourn and approvals of the journal. Senate votes on nominations and treaties: all 3,453 lead to their record. They have no bill because they are not about one |
 | Speeches, hearings | Congressional Record since 1994; hearing rosters linked by BioGuide |
 | Lobbying | 282,788 links from a filing to a bill; 6,843 not linked because the text names another Congress |
 
@@ -56,7 +60,7 @@ Not measured: how many bills of each Congress have actions and subjects, compare
 | # | Gap | Size | What to do |
 |---|---|---|---|
 | 1 | Laws of 1975-1982 not recorded | 2,076 bills (94th 308, 95th 803, 96th 736, 97th 229) | **Closed the same day** with `research-db link-bill-laws`, from files already kept. The new check `laws-recorded` finds none left and watches it |
-| 2 | Laws whose bill's last action is something later | 54 bills, 53 of them since the 98th Congress, for example H.R. 1 of the 100th | `link-bill-laws` looks only at the last action, so it cannot find them. It should look at action codes 36000 and 41000 |
+| 2 | Laws whose bill's last action is something later | 51 bills of the 97th to 107th Congress, for example H.R. 1 of the 100th. Three more, signed 23 to 28 December 2026, have no law number yet | `link-bill-laws` looks only at the last action, so it cannot find them. It should look at action codes 36000 and 41000 |
 | 3 | The report `mart_bill_overview` shows no summary for federal bills | 0 of 17,828 in the 117th, although `core.bill_summary` holds them | Read the summary table |
 | 4 | Amendments before 2001, and the details of those since 2003 | Loading | Owned by the other session |
 | 5 | Summaries of the newest bills | 118th: 12,067 of 19,315; 119th: 6,711 of 21,059 | Probably not written yet by the Congressional Research Service. Not confirmed with the publisher |
@@ -65,7 +69,9 @@ Not measured: how many bills of each Congress have actions and subjects, compare
 | 8 | Bill text before 1989 | Laws only | Publisher limit as far as we know (`unverified`) |
 | 9 | Dates that cannot be right | One bill text dated 2066, one House disclosure dated 3013 | Keep as published, and leave them out of timelines |
 | 10 | Dates on which cosponsors signed, before 2003 | Not stored; only the name is | Look in the kept files first |
-| 11 | The daily refresh failed on 2026-12-29 | Bills only; members and committees were refreshed | It could not get the lock held by the amendment load. It will fail daily until that load ends |
+| 11 | The daily refresh failed on 2026-12-29 | Members and committees were refreshed; the run stopped at bills, so bill text, votes and nominations were not | It could not get the lock held by the amendment load. It will fail daily until that load ends |
+| 12 | One wrong law in the publisher's file | H.R. 766 of the 119th carries Public Law 119-120, which S. 766 became | Keep as published. The new views do not use it |
+| 13 | Report tables are rebuilt only by hand or by `research-db build` | All of them | Decide which to rebuild after the daily refresh |
 
 ## Datasets that would add most, in order
 
