@@ -43,6 +43,12 @@ PLAIN = (
 LISTS = ("docket_ids", "regulation_ids", "topics", "corrections")
 
 
+def years_to_read(years: list[int], today: date) -> list[int]:
+    """The years asked for; early in a year the current one brings the last along, whose latest days may still be corrected."""
+    early = (today - timedelta(days=RECENT_DAYS)).year < today.year
+    return [*years, today.year - 1] if early and today.year in years and today.year - 1 not in years else list(years)
+
+
 def _blank(value: Any) -> Any:
     return None if value == "" else value
 

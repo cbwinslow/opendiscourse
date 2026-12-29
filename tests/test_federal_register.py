@@ -19,6 +19,7 @@ from opendiscourse_research.ingestion.connector import run_connector
 from opendiscourse_research.ingestion.federal_register import (
     FederalRegisterConnector,
     read_document,
+    years_to_read,
 )
 from opendiscourse_research.providers.federal_register import (
     FIELDS,
@@ -90,6 +91,12 @@ def test_a_document_keeps_its_agencies_and_regulations_and_blank_text_is_empty()
 def test_a_year_without_documents_is_refused(year: int) -> None:
     with pytest.raises(ValueError, match="1994"):
         FederalRegisterConnector(year, today=TODAY)
+
+
+def test_january_also_reads_the_year_before() -> None:
+    assert years_to_read([2027], date(2027, 1, 5)) == [2027, 2026]
+    assert years_to_read([2027], date(2027, 6, 1)) == [2027]
+    assert years_to_read([1995], date(2027, 1, 5)) == [1995]
 
 
 @pytest.mark.db

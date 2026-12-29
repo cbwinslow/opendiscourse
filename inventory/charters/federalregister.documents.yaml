@@ -15,7 +15,7 @@ keys:
   time: "publication date, effective date, comment deadline, signing date"
   legislation: "CFR title and part, RIN and docket number; links to laws only where the text cites them (later)"
 entities: [document, agency, cfr_reference, docket, regulation_id]
-size_estimate_gb: 5  # records only: four days between 1995 and 2025 averaged 2.5 KB a document, so 2.5 GB as sent and about 0.5 GB kept compressed. Full text (3.63 GB of zips, 2000-2026) is a later step
+size_estimate_gb: 3  # measured 2026-12-29: 1995 and 2025 (55,484 documents) took 17 MB kept and 89 MB in the database, so about 0.3 GB and 1.6 GB for all. Full text (3.63 GB of zips, 2000-2026) is a later step
 licence_terms: "U.S. government work. GovInfo quotes 17 U.S.C. 105: 'Copyright protection under this title is not available for any work of the United States Government'. The pages that describe the federalregister.gov API could not be read, so any limit it states is unverified; one request at a time, half a second apart"
 storage_tier: hot
 ingest:

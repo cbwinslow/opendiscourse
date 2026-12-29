@@ -12,7 +12,7 @@ from ..telemetry import instrument
 from .paced import PacedClient
 
 API = "https://www.federalregister.gov/api/v1"
-PACE_SECONDS = 0.5  # the publisher states no limit that we could read; robots.txt gives no delay
+PACE_SECONDS = 0.5  # robots.txt (read 2026-12-29) gives no delay and leaves /api open; the page that would state a limit came back empty
 PAGE = 1000
 
 #: Everything stored, plus what identifies the document. Asked for by name so that a day's reply is the same until the publisher changes a document.

@@ -5,7 +5,7 @@ import json
 import subprocess
 import sys
 from collections.abc import Callable
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -865,11 +865,11 @@ def sync_federal_register_command(
     """
     from .catalog import sync_inventory
     from .ingestion.connector import run_connector
-    from .ingestion.federal_register import FederalRegisterConnector
+    from .ingestion.federal_register import FederalRegisterConnector, years_to_read
 
     sync_inventory()
     incomplete = False
-    for number in year:
+    for number in years_to_read(year, datetime.now(UTC).date()):
         try:
             with render_spinner(f"Syncing the Federal Register of {number}") as report:
                 connector = FederalRegisterConnector(number, again=again, report=report)
