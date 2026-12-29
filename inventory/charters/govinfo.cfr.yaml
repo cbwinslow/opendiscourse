@@ -14,7 +14,7 @@ keys:
   time: "edition year; the revision date of the volume as printed"
   legislation: "title, part and section number; the authority note names the law as printed (not taken apart yet)"
 entities: [volume, unit, text]
-size_estimate_gb: 10  # 4.6 GB of zips. SIZE_MEASURED
+size_estimate_gb: 10  # 4.6 GB of zips; 1996, 2024 and 2025 take 620 MB in the database, and a further year adds about 120 MB
 licence_terms: "U.S. government work. GovInfo quotes 17 U.S.C. 105: 'Copyright protection under this title is not available for any work of the United States Government'"
 storage_tier: hot
 ingest:
