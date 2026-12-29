@@ -54,6 +54,8 @@ class Document:
     meta: dict[str, list[str]] = field(default_factory=dict)
     pieces: list[Piece] = field(default_factory=list)
     page: str | None = None
+    #: The true number where the publisher's is wrong (``inventory/law_numbers.yaml``).
+    corrected_number: str | None = None
 
     def first(self, name: str) -> str | None:
         return next(iter(self.meta.get(name, ())), None)
@@ -61,6 +63,8 @@ class Document:
     @property
     def law_number(self) -> str | None:
         """``98-186`` for a public or private law since 1957, the form ``core.bill_law`` uses."""
+        if self.corrected_number:
+            return self.corrected_number
         number, congress = self.first("docNumber"), self.first("congress")
         return f"{congress}-{number}" if number and congress and _LAW.match(self.first("type") or "") else None
 

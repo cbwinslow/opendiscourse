@@ -1,0 +1,45 @@
+# Laws whose number is wrong in the publisher's files (GovInfo, Statutes at Large). Read by `ingestion/laws.py` when a volume is loaded.
+# The number the publisher gives stays in `core.law_document.printed_number` and `meta`. Add an entry only with evidence; never by a rule: a title can be wrong as well.
+# evidence: `bill` is the bill printed in the margin of the law, which became the law `number` in `core.bill_law`;
+#           `place` is a law that stands between number - 1 and number + 1 in the volume, where that number is otherwise missing and the published one belongs to another law;
+#           `title` is the number printed in the law's own title, where the metadata has none.
+version: 1
+corrections:
+  - {file: STATUTE-66, type: Public Law, published: 82-554, number: 82-564, title_has: "bridges over navigable waters", evidence: place}
+  - {file: STATUTE-70, type: Public Law, published: 84-274, number: 84-663, title_has: "Saint Mary River, Michigan", evidence: place}
+  - {file: STATUTE-71, type: Public Law, published: 85-822, number: 85-222, title_has: "Klamath River Basin Compact", evidence: place}
+  - {file: STATUTE-72, type: Public Law, published: 85-177, number: 85-443, title_has: "rice acreage allotments", evidence: place}
+  - {file: STATUTE-72, type: Public Law, published: 85-412, number: 85-551, title_has: "Commissioners of the District of Columbia to promulgate special", evidence: place}
+  - {file: STATUTE-72, type: Public Law, published: 85-605, number: 85-649, title_has: "city of Alamogordo", evidence: place}
+  - {file: STATUTE-74, type: Public Law, published: 86-462, number: 86-463, title_has: "mergers and consolidations of insured banks", evidence: place}
+  - {file: STATUTE-74, type: Public Law, published: 86-360, number: 86-605, title_has: "United States and Mexico of a major interna", evidence: place}
+  - {file: STATUTE-77, type: Public Law, published: 88-181, number: 88-182, title_has: "settlement agreement of the Navajo Tribe", evidence: place}
+  - {file: STATUTE-90, type: Public Law, published: 94-536, number: 94-526, title_has: "unauthorized use of a motor vehi", evidence: bill, bill: H.R. 10826}
+  - {file: STATUTE-96, type: Public Law, published: 97-258, number: 97-253, title_has: "reconciliation pursuant to the first concurrent resolution", evidence: bill, bill: H.R. 6955}
+  - {file: STATUTE-100, type: Public Law, published: 99-866, number: 99-366, title_has: "February 1, 1986, sequestration order", evidence: bill, bill: H.J. Res. 672}
+  - {file: STATUTE-100, type: Public Law, published: 100-499, number: 99-499, title_has: "Comprehensive Environmental Response", evidence: bill, bill: H.R. 2005}
+  - {file: STATUTE-100, type: Public Law, published: 100-500, number: 99-500, title_has: "continuing appropriations for the fiscal year 1987", evidence: bill, bill: H.J. Res. 738}
+  - {file: STATUTE-101, type: Public Law, published: 100-51, number: 100-61, title_has: "National Outward Bound Week", evidence: bill, bill: H.J. Res. 284}
+  - {file: STATUTE-102, type: Public Law, published: 100-629, number: 100-644, title_has: "Designating February 5 through 11, 1989", evidence: bill, bill: H.J. Res. 604}
+  - {file: STATUTE-103, type: Public Law, published: null, number: 101-61, title_has: "National Week of Recognition and Remembrance", evidence: title}
+  - {file: STATUTE-104, type: Public Law, published: 101-451, number: 101-452, title_has: "Chehalis River", evidence: bill, bill: H.R. 3787}
+  - {file: STATUTE-105, type: Public Law, published: 102-238, number: 102-233, title_has: "resolution of failed savings associations", evidence: bill, bill: H.R. 3435}
+  - {file: STATUTE-106, type: Public Law, published: 102-450, number: 102-451, title_has: "Library of Congress Special Facilities Center", evidence: bill, bill: H.R. 5575}
+  - {file: STATUTE-107, type: Public Law, published: 103-58, number: 103-53, title_has: "National Veterans Golden Age Games Week", evidence: bill, bill: H.J. Res. 190}
+  - {file: STATUTE-108, type: Public Law, published: 103-800, number: 103-300, title_has: "Thomas F. Eagleton", evidence: bill, bill: H.R. 4790}
+  - {file: STATUTE-123, type: Public Law, published: 110-78, number: 111-78, title_has: "301 Simonton Street", evidence: bill, bill: H.R. 2913}
+  - {file: STATUTE-67, type: Private Law, published: 83-111, number: 83-141, title_has: "Rocco Fierro", evidence: place}
+  - {file: STATUTE-68, type: Private Law, published: 83-233, number: 83-232, title_has: "Setsuko Motohara Kibler", evidence: place}
+  - {file: STATUTE-68, type: Private Law, published: 83-45, number: 83-259, title_has: "Hannelore Netz", evidence: place}
+  - {file: STATUTE-68, type: Private Law, published: 83-3665, number: 83-808, title_has: "Marko Ribic", evidence: place}
+  - {file: STATUTE-68, type: Private Law, published: 83-233, number: 83-874, title_has: "Basilios Xarhoulacos", evidence: place}
+  - {file: STATUTE-68, type: Private Law, published: 83-278, number: 83-965, title_has: "Ursula Wilke", evidence: place}
+  - {file: STATUTE-71, type: Private Law, published: 85-126, number: 85-127, title_has: "Marion Huggins", evidence: place}
+  - {file: STATUTE-71, type: Private Law, published: 85-269, number: 85-270, title_has: "W. C. Shepherd", evidence: place}
+  - {file: STATUTE-74, type: Private Law, published: 86-334, number: 86-344, title_has: "Josef Enzinger", evidence: place}
+  - {file: STATUTE-74, type: Private Law, published: 86-378, number: 86-379, title_has: "Pietro Mela", evidence: place}
+  - {file: STATUTE-79, type: Private Law, published: 89-146, number: 89-147, title_has: "Joseph Durante", evidence: place}
+  - {file: STATUTE-80, type: Private Law, published: 89-234, number: 89-235, title_has: "Przemyslaw Nowakowski", evidence: place}
+  - {file: STATUTE-80, type: Private Law, published: 89-417, number: 89-418, title_has: "Mario P. Navarro", evidence: place}
+  - {file: STATUTE-82, type: Private Law, published: 90-231, number: 90-321, title_has: "George S. Ioanndes", evidence: place}
+  - {file: STATUTE-88, type: Private Law, published: 93-104, number: 93-105, title_has: "Jan Sejna", evidence: bill, bill: S. 2594}
