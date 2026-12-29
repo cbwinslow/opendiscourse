@@ -1,7 +1,7 @@
 """Every BLS time series: surveys, codes, series, values and what BLS adds to a value (ADR 0016).
 
 Revision ID: c2f8a6d4b139
-Revises: b5d0f3a2c948
+Revises: c6e1a4f8b295
 """
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "c2f8a6d4b139"
-down_revision = "b5d0f3a2c948"
+down_revision = "c6e1a4f8b295"
 branch_labels = None
 depends_on = None
 
