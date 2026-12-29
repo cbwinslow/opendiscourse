@@ -38,6 +38,9 @@ It replaces the old lists of actions, which stopped at 100. A missing report vie
 **The 2020 redistricting files are named one by one (2026-12-29).** `download-census decennial_pl` stopped twice at the folder page of Iowa, the second time with 20 seconds between requests, so the pace was not the cause: Census's site refuses that
 one page and gives the file in it. The catalog names the 53 files as the parent folder and the folder pages show them, and the refused page is no longer asked for. If Census ever refuses a file, the download still stops and says so.
 
+**An index for the bills a member sponsored (2026-12-29, `CLO-325`, migration `f4c8b1d6e903`).** The member page read every cosponsored bill to find a member's own. Before: 151 ms and 27,476 pages with the
+data in memory for N000147, 6 to 15 seconds from disk while loads run. The index holds sponsors only, with the bill, and is built beside running loads.
+
 **Legislative audit, and views of how far each bill got (2026-12-29; branch `feat/research-views`, no migration).** `mart_federal_bill_progress` (one row for each of 382,777 federal bills since 1973), `mart_policy_area_progress` and
 `mart_member_bill_progress` read the official action codes. Audit, gaps, first findings and next tasks: [legislative audit](research/2026-12-29-legislative-audit-and-first-findings.md).
 - 2,076 laws of 1975-1982 were not in `core.bill_law`; `link-bill-laws` added them the same day, and the new check `laws-recorded` finds none left. Another 51 (97th-107th) are out of reach of `link-bill-laws`, which reads only a bill's last action.

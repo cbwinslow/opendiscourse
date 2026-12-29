@@ -515,6 +515,7 @@ core_bill_sponsorship = Table(
         postgresql_nulls_not_distinct=True,
     ),
     Index("bill_sponsorship_person_idx", "person_id"),
+    Index("bill_sponsorship_sponsor_idx", "person_id", "bill_id", postgresql_where=text("role = 'sponsor'")),
     schema="core",
 )
 

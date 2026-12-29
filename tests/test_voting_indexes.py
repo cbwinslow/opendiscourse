@@ -82,3 +82,22 @@ def test_the_area_number_index_is_repaired_and_a_database_at_the_kept_merge_revi
             conn.commit()
         command.upgrade(_alembic_config(), "head")
         assert _present(index) == [True]
+
+
+def test_the_index_of_sponsored_bills_is_repaired_and_answers_the_list_alone() -> None:
+    index = "core.bill_sponsorship_sponsor_idx"
+    with cloned_database():
+        assert _present(index) == [True]
+        command.downgrade(_alembic_config(), "a7d2e9c4b1f6")
+        assert _present(index) == [False]
+        with connect() as conn:
+            conn.execute("CREATE INDEX bill_sponsorship_sponsor_idx ON core.bill_sponsorship (person_id, bill_id) WHERE role = 'sponsor'")
+            conn.execute("UPDATE pg_index SET indisvalid = false WHERE indexrelid = to_regclass(%s)", (index,))
+            conn.commit()
+        command.upgrade(_alembic_config(), "head")
+        assert _present(index) == [True]
+        with connect() as conn:
+            conn.execute("SET enable_seqscan = off")
+            conn.execute("SET enable_bitmapscan = off")
+            plan = conn.execute("EXPLAIN SELECT bill_id FROM core.bill_sponsorship WHERE person_id = gen_random_uuid() AND role = 'sponsor'").fetchall()
+        assert "Index Only Scan using bill_sponsorship_sponsor_idx" in " ".join(row["QUERY PLAN"] for row in plan)
