@@ -23,6 +23,7 @@ the printed report agree. The member page now lists the newest 50 sponsored bill
 
 **The member report card (2026-12-29, `CLO-318`; no schema change).** `mart.mart_member_report_card` holds the [eight measures the operator approved](research/2026-12-29-member-report-card-measures.md) for every member since 1973, beside the middle member of the same chamber, party
 and Congress, never ranked; `research-db member-report BIOGUIDE` prints it first. The voting profile (v2) no longer scores independents against each other and names the delegates' territories; the legislative profile (v2) counts laws by the action codes. The build itself tests the comparison rules (`dbt/tests/member_report_card_rules.sql`). Misconduct cases wait for a legal review.
+Delegates and resident commissioners have a card for every Congress they served since 1973 (141), read from their published terms where Voteview does not list them.
 
 **The timeline is on the explorer's bill pages (2026-12-29, `CLO-318`).** It is the first tab for federal and state bills, with a filter per kind of step and a CSV download; also `GET /api/bill-timeline/{bill_id}` and the AI tool `get_bill_timeline`.
 It replaces the old lists of actions, which stopped at 100. A missing report view now answers with the command that builds it.
