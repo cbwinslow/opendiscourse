@@ -1,0 +1,34 @@
+# Measured on 2026-12-29 from the publishers' own lists and files; anything not measured says so.
+source_id: uscode
+status: approved
+coverage:
+  vintages:
+    - "the current Code and the 12 earlier releases the Law Revision Counsel still offers (Public Law 119-102 to 119-162, July to December 2026)"
+    - "every yearly edition on GovInfo, 1994 to 2025: 1,561 titles; their 1,695 pages of text, 138 of them appendices, take 11.55 GB"
+  publisher_limits: "47 PDFs of 1994-2005, mostly appendices, have no text and no name in the record. Some titles are missing from some years (check us-code-titles-absent). The edition of 2025 has 9 titles so far. Editions before 1994 are not offered as text by either publisher's lists read here"
+grain: "a section, or a heading above sections, in one edition; its notes; what it cites"
+keys:
+  person: none
+  organisation: none
+  geography: none
+  time: "edition; the day each file is current through"
+  legislation: "address of the section as in core.law_reference.target; laws, Statutes pages and other sections as references in the releases"
+entities: [edition, file, unit, note, text, reference]
+size_estimate_gb: 17  # 13 GB of files. Two releases and four editions take 1.1 GB in the database; the total for all is an estimate
+licence_terms: "U.S. government work, not subject to copyright (17 U.S.C. 105)"
+storage_tier: hot
+ingest:
+  connector: "BaseConnector; the shared resumable download"
+  endpoint: "https://uscode.house.gov/download.html; https://www.govinfo.gov/sitemap/USCODE_{year}_sitemap.xml and the title pages it names"
+  resume: "each title is saved on its own"
+  retry: "paced client; a download continues where it stopped and must have the stated size, and for yearly editions the stated checksum"
+refresh: {cadence: weekly, freshness_check: "a new release on the download page; the date of change of each title in GovInfo's sitemap"}
+verification:
+  - "titles held against the publisher's list for every edition"
+  - "every character of a file is stored or counted as left out; otherwise the title is refused"
+  - "SHA-256 of every yearly title against the publisher's preservation record; that record is wrong for all 138 appendices, which are checked against the size and CRC-32 in the publisher's zip"
+reporting_uses: [what the law says now, when a section changed, sections that a law changed, sections that cite another]
+risks:
+  - "the zips of GovInfo's yearly editions also hold a PDF of every section and would exceed 100 GB together; only the text pages are taken"
+  - "a section that was renumbered starts a new history under its new number"
+  - "releases disappear from the publisher's page after some months; those loaded stay"

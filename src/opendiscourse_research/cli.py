@@ -952,6 +952,56 @@ def sync_laws_command(
         raise typer.Exit(2)
 
 
+@app.command("sync-us-code")
+def sync_us_code_command(
+    year: list[int] = typer.Option([], help="Only this yearly edition (repeatable), from 1994."),
+    current: bool = typer.Option(False, "--current", help="Only the releases of the Law Revision Counsel: the Code as it stands now and after recent laws."),
+) -> None:
+    """Load or refresh the U.S. Code: what the law says now, and every yearly edition since 1994. Without options: everything, newest first. No key is needed.
+
+    Exit code 0: complete. 1: the publisher's list could not be read. 2: finished, but a title or an edition failed; a rerun asks only for what is missing or new.
+    """
+    from datetime import UTC, datetime
+
+    from .catalog import sync_inventory
+    from .ingestion.connector import run_connector
+    from .ingestion.usc import UscConnector
+    from .providers.govinfo import GovInfoNotFound
+    from .providers.uscode import FIRST_YEAR, UsCode
+
+    sync_inventory()
+    client, this_year = UsCode(), datetime.now(UTC).year
+    try:
+        releases = client.releases() if current or not year else []
+    except (OSError, RuntimeError, ValueError) as exc:
+        typer.secho(f"sync-us-code failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    editions = [*releases, *(year or ([] if current else range(this_year, FIRST_YEAR - 1, -1)))]
+    failed: list[str] = []
+    for number, edition in enumerate(editions, start=1):
+        name = edition if isinstance(edition, int) else edition.name
+        try:
+            with render_spinner(f"U.S. Code {name}, edition {number} of {len(editions)}") as report:
+                connector = UscConnector(edition, client=client, report=report)
+                run_connector(connector)
+            typer.echo(json.dumps(connector.result, sort_keys=True))
+            if not connector.result["complete"]:
+                failed.append(f"{name}: not complete")
+        except GovInfoNotFound as exc:
+            if not year and isinstance(edition, int) and edition >= this_year - 1:
+                typer.echo(f"{name}: not published yet")
+                continue
+            failed.append(f"{name}: {exc}")
+            typer.secho(failed[-1], err=True, fg=typer.colors.RED)
+        except (OSError, RuntimeError, ValueError, psycopg.Error, SQLAlchemyError) as exc:
+            failed.append(f"{name}: {exc}")
+            typer.secho(failed[-1], err=True, fg=typer.colors.RED)
+    typer.echo(json.dumps({"editions": len(editions), "failed": failed}, sort_keys=True))
+    if failed:
+        typer.echo("What is loaded stays: rerun the same command for the rest.", err=True)
+        raise typer.Exit(2)
+
+
 @app.command("recover-congress-bills")
 def recover_congress_bills_command(
     endpoint: list[str] = typer.Option(

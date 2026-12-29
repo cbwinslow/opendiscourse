@@ -93,6 +93,34 @@ checks:
       UNION ALL
       SELECT edition || ' title ' || cfr_title || ' volume ' || volume, count(*) || ' sections without a number' FROM core.cfr_unit
       WHERE kind = 'section' AND number IS NULL AND NOT reserved GROUP BY edition, cfr_title, volume ORDER BY 1
+  - id: us-code-complete
+    dataset: uscode
+    needs: "core.usc_file"
+    title: Every yearly edition of the U.S. Code since 1994 holds every file of text GovInfo has, titles and appendices; a current release is loaded; every character is accounted for
+    sql: |
+      SELECT y::text AS item, CASE WHEN e.edition IS NULL THEN 'not loaded' ELSE 'the publisher has ' || e.files_listed || ' files of text, held ' || f.n END AS detail
+      FROM generate_series(1994, extract(year FROM now())::int) y LEFT JOIN core.usc_edition e ON e.edition = y::text
+      LEFT JOIN LATERAL (SELECT count(*) AS n FROM core.usc_file f WHERE f.edition = e.edition) f ON true
+      WHERE EXISTS (SELECT 1 FROM core.usc_file) AND (f.n < e.files_listed OR (y <= extract(year FROM now())::int - 3 AND (e.edition IS NULL OR f.n < 45)))
+      UNION ALL
+      SELECT 'release ' || e.edition, 'lists ' || e.files_listed || ' titles, held ' || (SELECT count(*) FROM core.usc_file f WHERE f.edition = e.edition) FROM core.usc_edition e
+      WHERE e.kind = 'release' AND (SELECT count(*) FROM core.usc_file f WHERE f.edition = e.edition) < greatest(e.files_listed, 54)
+      UNION ALL
+      SELECT 'current Code', 'no release of the last six months is loaded' WHERE EXISTS (SELECT 1 FROM core.usc_file)
+        AND NOT EXISTS (SELECT 1 FROM core.usc_edition WHERE kind = 'release' AND as_of > now() - interval '6 months')
+      UNION ALL
+      SELECT f.edition || ' ' || f.file, f.characters - f.characters_kept - coalesce(o.n, 0) || ' characters unaccounted for'
+      FROM core.usc_file f LEFT JOIN LATERAL (SELECT sum(value::bigint) AS n FROM jsonb_each_text(f.left_out)) o ON true WHERE f.characters <> f.characters_kept + coalesce(o.n, 0)
+  - id: us-code-titles-absent
+    dataset: uscode
+    needs: "core.usc_file"
+    title: No title or appendix is missing from one yearly edition of the U.S. Code while the editions around it have it (a gap at the publisher)
+    severity: warning
+    sql: |
+      WITH f AS (SELECT f.edition::int AS y, substring(f.file FROM '(title[0-9]+[A-Za-z]?(?:-app(?![a-z]))?)') AS part FROM core.usc_file f JOIN core.usc_edition e USING (edition) WHERE e.kind = 'annual')
+      SELECT y.y || ' ' || p.part AS item, 'the publisher has no text of it for this year' AS detail FROM (SELECT DISTINCT y FROM f) y CROSS JOIN (SELECT DISTINCT part FROM f) p
+      WHERE NOT EXISTS (SELECT 1 FROM f WHERE f.y = y.y AND f.part = p.part) AND EXISTS (SELECT 1 FROM f WHERE f.part = p.part AND f.y > y.y)
+        AND EXISTS (SELECT 1 FROM f WHERE f.part = p.part AND (f.y < y.y OR (y.y = 1994 AND f.y <= 1996))) ORDER BY 1
   - id: laws-recorded
     dataset: congress.congress_gov_bills
     needs: "core.bill_law"
