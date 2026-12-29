@@ -65,3 +65,13 @@ def test_format_report_json_and_exit_code() -> None:
     assert len(payload["checks"]) == 2
     assert doctor.doctor_exit_code(checks) == 1
     assert doctor.doctor_exit_code([checks[0]]) == 0
+
+
+def test_check_alembic_revision_states() -> None:
+    assert doctor.check_alembic_revision(("b5d0f3a2c948",), ("b5d0f3a2c948",)).status == "ok"
+    behind = doctor.check_alembic_revision(("a4c9e2f1b837",), ("b5d0f3a2c948",))
+    assert behind.status == "warn"
+    assert "alembic upgrade head" in behind.hint
+    empty = doctor.check_alembic_revision((), ("b5d0f3a2c948",))
+    assert empty.status == "warn"
+    assert doctor.check_alembic_revision(("abc",), None).status in {"ok", "warn", "skip"}
