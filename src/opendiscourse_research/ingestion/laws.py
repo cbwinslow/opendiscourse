@@ -15,6 +15,7 @@ from typing import Any
 from uuid import UUID
 from xml.etree.ElementTree import ParseError
 
+import yaml
 from psycopg import Connection
 from psycopg.types.json import Jsonb
 
@@ -29,6 +30,7 @@ from .law_text import Document, LawFile, read_date, read_laws
 
 SOURCE_ID = "govinfo.laws"
 _NUMBER = re.compile(r"(\d+)")
+CORRECTIONS_PATH = Path(__file__).resolve().parents[3] / "inventory" / "law_numbers.yaml"
 
 
 def every_package(client: GovInfoLaws) -> Iterator[LawPackage]:
@@ -51,10 +53,22 @@ def read_package(package: LawPackage, path: Path) -> list[tuple[str | None, LawF
         raise DamagedFileError(f"{path.name}: {exc}") from exc
 
 
+def correct_numbers(file: str, parts: list[tuple[str | None, LawFile]], path: Path | None = None) -> list[str]:
+    """Give the laws of a file their reviewed numbers. Returns the corrections that fit no law or several, for example since the publisher mended the file."""
+    entries = [one for one in yaml.safe_load((path or CORRECTIONS_PATH).read_text(encoding="utf-8"))["corrections"] if one["file"] == file]
+    documents = [document for _member, content in parts for document in content.documents]
+    # Chosen before any number is changed: one law's true number can be the wrong one of another.
+    chosen = [(one, [document for document in documents if document.first("type") == one["type"] and document.law_number == one["published"] and one["title_has"] in (document.first("title") or "")]) for one in entries]
+    for one, fitting in chosen:
+        if len(fitting) == 1:
+            fitting[0].corrected_number = one["number"]
+    return [f"{one['type']} {one['number']}" for one, fitting in chosen if len(fitting) != 1]
+
+
 def _row(package: LawPackage, member: str | None, number: int, document: Document) -> tuple[Any, ...]:
     printed = document.first("approvedDate") or document.first("date")
     day = read_date(document.first("approvedDate")) or read_date(document.first("date"))
-    congress = document.first("congress")
+    congress = document.corrected_number.split("-")[0] if document.corrected_number else document.first("congress")
     citation = document.citation or (f"{package.volume} Stat. {document.page}" if package.volume is not None and document.page else None)
     return (package.name, number, member, document.kind, document.first("type"), document.law_number, document.first("docNumber"), int(congress) if congress and congress.isdigit() else None,
             document.first("session"), document.first("title"), citation, document.page, day, None if day else printed, Jsonb(document.meta))
@@ -128,7 +142,7 @@ class LawsConnector(BaseConnector):
         run, name, artifact = self.start_run(), self.package.name, self.artifact["artifact_id"]
         with connect() as conn:
             row = conn.execute("SELECT documents FROM core.law_file WHERE file = %s AND source_artifact_id = %s", (name, artifact)).fetchone()
-            saved = 0
+            saved, unused = 0, []
             if row is None:
                 self.report(f"reading {name}")
                 try:
@@ -139,11 +153,12 @@ class LawsConnector(BaseConnector):
                 rest = sum(one.characters - one.kept - sum(one.left_out.values()) for _member, one in parts)
                 if rest:
                     raise ValueError(f"{name}: {rest} characters are not accounted for; nothing was changed")
+                unused = correct_numbers(name, parts)
                 saved = save_package(conn, self.package, parts, artifact)
                 if not saved:
                     raise ValueError(f"{name}: no law was found in the file; nothing was changed")
                 conn.commit()
         run.record_count = saved
         run.record_target("core.law_file", f"file={name}", inserted=saved, parsed=saved, existing=row["documents"] if row else 0, status="succeeded")
-        self.result = {"file": name, "documents": saved or (row["documents"] if row else 0), "saved": bool(saved)}
+        self.result = {"file": name, "documents": saved or (row["documents"] if row else 0), "saved": bool(saved), "corrections_not_used": unused}
         return ctx

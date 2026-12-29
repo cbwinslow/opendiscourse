@@ -11,6 +11,7 @@ from typing import Any
 
 import httpx
 import pytest
+import yaml
 from db_cluster import cloned_database
 
 from opendiscourse_research.catalog import sync_inventory
@@ -19,7 +20,7 @@ from opendiscourse_research.db import connect
 from opendiscourse_research.ingestion.bulk import register_local
 from opendiscourse_research.ingestion.connector import run_connector
 from opendiscourse_research.ingestion.law_text import read_date, read_laws
-from opendiscourse_research.ingestion.laws import LawsConnector
+from opendiscourse_research.ingestion.laws import CORRECTIONS_PATH, LawsConnector, correct_numbers
 from opendiscourse_research.providers.govinfo import (
     GovInfoError,
     GovInfoLaws,
@@ -78,6 +79,27 @@ def test_the_listing_names_file_and_pictures() -> None:
     assert client.volume(61) == LawPackage("STATUTE-61", "x", 5, "22-Sep-2025 21:29", volume=61, pictures=("p", 7))
     with pytest.raises(GovInfoError, match="STATUTE-62.xml is not listed"):
         client.volume(62)
+
+
+def test_a_reviewed_number_replaces_a_wrong_one(tmp_path: Path) -> None:
+    """GovInfo prints Public Law 103-300 as 103-800, and one volume can hold several such laws."""
+    laws = [_law(1), _law(3).replace("An act", "A bridge"), _law(3).replace("An act", "A road")]
+    content = read_laws(_volume(*laws))
+    listed = tmp_path / "numbers.yaml"
+    listed.write_text("""corrections:
+  - {file: STATUTE-97, type: Public Law, published: 98-3, number: 98-2, title_has: bridge}
+  - {file: STATUTE-97, type: Public Law, published: 98-9, number: 98-8, title_has: bridge}
+  - {file: STATUTE-98, type: Public Law, published: 98-1, number: 98-7, title_has: act}
+""")
+    assert correct_numbers("STATUTE-97", [(None, content)], listed) == ["Public Law 98-8"]
+    found = [(one.law_number, one.first("docNumber")) for one in content.documents if one.kind == "law"]
+    assert found == [("98-1", "1"), ("98-2", "3"), ("98-3", "3")]
+
+
+def test_the_reviewed_numbers_are_complete() -> None:
+    entries = yaml.safe_load(CORRECTIONS_PATH.read_text(encoding="utf-8"))["corrections"]
+    assert len({(one["type"], one["number"]) for one in entries}) == len(entries)
+    assert all(one["evidence"] in ("bill", "place", "title") and ("bill" in one) == (one["evidence"] == "bill") and one["published"] != one["number"] for one in entries)
 
 
 class _Files:

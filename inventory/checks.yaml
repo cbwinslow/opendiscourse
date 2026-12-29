@@ -57,13 +57,23 @@ checks:
   - id: laws-numbered-without-gap
     dataset: govinfo.laws
     needs: "core.law_file"
-    title: The numbers of the public laws of each Congress run from 1 without a gap (a law can be published late)
+    title: The numbers of the public and private laws of each Congress since the 82nd run from 1 without a gap (a law can be published late)
     severity: warning
+    # Before 1951 the publisher numbers laws by chapter. GovInfo's volume 69 lacks Public Law 84-120, and volume 70 holds pages 84 to 86 twice instead of Public Laws 84-468 to 84-484.
     sql: |
-      WITH n AS (SELECT congress, split_part(law_number, '-', 2)::int AS number FROM core.public_law WHERE law_type = 'Public Law')
-      SELECT 'Public Law ' || t.congress || '-' || g AS item, 'missing between 1 and ' || t.last AS detail
-      FROM (SELECT congress, max(number) AS last FROM n GROUP BY 1) t CROSS JOIN LATERAL generate_series(1, t.last) g
-      WHERE NOT EXISTS (SELECT 1 FROM n WHERE n.congress = t.congress AND n.number = g) ORDER BY t.congress, g
+      WITH n AS (SELECT law_type, congress, split_part(law_number, '-', 2)::int AS number FROM core.public_law WHERE congress >= 82)
+      SELECT t.law_type || ' ' || t.congress || '-' || g AS item, 'missing between 1 and ' || t.last AS detail
+      FROM (SELECT law_type, congress, max(number) AS last FROM n GROUP BY 1, 2) t CROSS JOIN LATERAL generate_series(1, t.last) g
+      WHERE NOT EXISTS (SELECT 1 FROM n WHERE (n.law_type, n.congress, n.number) = (t.law_type, t.congress, g))
+        AND NOT (t.law_type = 'Public Law' AND t.congress = 84 AND (g = 120 OR g BETWEEN 468 AND 484)) ORDER BY t.law_type, t.congress, g
+  - id: laws-one-law-per-number
+    dataset: govinfo.laws
+    needs: "core.law_file"
+    title: No number stands for two different laws in the Statutes at Large (the publisher misprints some; the true ones are in inventory/law_numbers.yaml)
+    sql: |
+      SELECT law_type || ' ' || law_number AS item, 'the number of ' || string_agg(DISTINCT coalesce(citation, file), ' and ') AS detail FROM core.law_document
+      WHERE law_number IS NOT NULL AND file LIKE 'STATUTE-%'
+      GROUP BY law_type, law_number HAVING count(DISTINCT left(lower(regexp_replace(regexp_replace(title, '^[^:]*:', ''), '[^A-Za-z]', '', 'g')), 60)) > 1 ORDER BY 1
   - id: laws-of-bills-have-text
     dataset: govinfo.laws
     needs: "core.law_file"

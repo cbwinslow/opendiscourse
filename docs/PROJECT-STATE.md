@@ -18,6 +18,10 @@ Two public laws of the 94th are still without a bill. The Federal Register is lo
 **Rules by agency and year (2026-12-29, `CLO-318`; no schema change).** `mart.mart_agency_rulemaking_year` counts what each agency published in the Federal Register since 1994. Of 197,836 rules and proposed rules, 1,730 name a public law in title, abstract, action or dates, so rules
 will be linked to laws through the authority lines of the CFR once it is loaded.
 
+**All laws since 1789 are loaded, and 38 wrong numbers are put right (2026-12-29, `CLO-322`).** 148 of 148 files (`laws-complete` passes). GovInfo gives 23 public and 15 private laws a wrong number, such as 103-800 for 103-300, so 33 numbers stood for two laws and
+`core.public_law` could show the wrong one (100-499, 102-238, 103-58). The true numbers are a reviewed list with evidence (`inventory/law_numbers.yaml`): 14 by the bill printed in the margin, 23 by their place between two laws, 1 by its title. The publisher's number stays in `printed_number`.
+Really missing at the publisher: 84-120 and 84-468 to 84-484. After the merge the 24 volumes with a listed law, and the eight volumes of regulations of `#413`, are deleted and read again from the kept files. Laws of 1901 to 1950 print their number in the margin; using it is separate work.
+
 **All 31 editions of the Code of Federal Regulations, 1996 to 2026, are loaded (2026-12-29, `CLO-321`).** Each holds as many volumes as GovInfo lists (`cfr-editions-complete` passes) and every character is accounted for. 94 of 6.2 million
 sections had no number. In the publisher's files the number is empty in all of them; 8 print it in the heading (such as 38 CFR 3.1705 in 2014), and the reader now takes it from there. The others are notes on authority, tables and links to amendments, so `cfr-text-accounted`
 now fails for a number that was printed and missed, or for more than 1 in 1,000 sections of an edition without one.

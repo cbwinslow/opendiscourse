@@ -8,7 +8,9 @@ Every volume of the Statutes at Large, and the single laws of recent Congresses 
 - **Join:** `law_type` and `law_number` to `core.bill_law`. Laws before 1957 have a chapter number (`printed_number`) and a citation such as `49 Stat. 1984`.
 - **Also in the database:** the plain text of each public law since 1995 for text search (`govinfo.collection`, `core.document`). Use the tables here for sections, references and older laws.
 - **Not here:** what the law says today (that is the U.S. Code), and the scanned pictures, which are kept but not read. Old volumes have reading errors, and few references are marked before about 1950.
-- **Checks:** `laws-complete`, `laws-numbered-without-gap`, `laws-of-bills-have-text`.
+- **Wrong numbers:** GovInfo gives 38 laws a wrong number, such as 103-800 for 103-300. `law_number` holds the true one, `printed_number` the publisher's; the list with evidence is `inventory/law_numbers.yaml`.
+- **Missing at the publisher:** the file of volume 69 lacks Public Law 84-120, and that of volume 70 lacks 84-468 to 84-484 (it holds pages 84 to 86 twice instead).
+- **Checks:** `laws-complete`, `laws-numbered-without-gap`, `laws-one-law-per-number`, `laws-of-bills-have-text`.
 
 ```sql
 -- Laws that name section 1395 of title 42 of the U.S. Code

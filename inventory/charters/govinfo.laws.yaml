@@ -5,7 +5,7 @@ coverage:
   vintages:
     - "Statutes at Large, volumes 1 to 138 (1789 to 2024): 138 XML files, 2.47 GB, and 103 zips of scanned pictures, 1.94 GB"
     - "single public and private laws of the 113th to 119th Congress (2013 to today), for laws whose volume is not bound yet"
-  publisher_limits: "Public Law 119-155 was not published on 2026-12-29 although 119-156 to 119-162 were. Laws after the last volume come only from the single files"
+  publisher_limits: "Public Law 119-155 was not published on 2026-12-29 although 119-156 to 119-162 were. Laws after the last volume come only from the single files. The file of volume 69 lacks Public Law 84-120 and that of volume 70 Public Laws 84-468 to 84-484; 38 laws have a wrong number (inventory/law_numbers.yaml)"
 grain: "a law, resolution, proclamation or treaty; its sections; the references it makes"
 keys:
   person: none
