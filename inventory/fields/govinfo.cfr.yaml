@@ -15,7 +15,7 @@ fields:
   where: core.cfr_unit
 - name: 'authority and source notes'
   status: typed
-  where: core.cfr_unit.authority, core.cfr_unit.source_note (as printed)
+  where: core.cfr_unit.authority, core.cfr_unit.source_note (as printed); the laws an authority note cites are in mart.mart_authority_citation
 - name: 'text, tables, notes, examples and footnotes'
   status: typed
   where: core.cfr_text.body; the cells of a table row are divided by " | ", a picture is "[image name]"

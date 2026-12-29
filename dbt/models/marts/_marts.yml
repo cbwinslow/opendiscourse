@@ -745,6 +745,64 @@ models:
       - name: year
         tests: [not_null]
 
+  - name: mart_regulation_authority
+    description: >
+      The authority lines of the Code of Federal Regulations in every edition since 1996: which law a part, subpart or section says it rests on, as printed.
+      `authority_id` leads to its citations in mart_authority_citation.
+    columns:
+      - name: authority_id
+        tests: [not_null]
+
+  - name: mart_authority_citation
+    description: >
+      Each section of the U.S. Code, public law and executive order cited by an authority line, one row each; a range has one row for each section in it.
+      `status` says whether the Code or the laws held have it. Nothing is guessed: what cannot be found keeps its printed words.
+    columns:
+      - name: authority_id
+        tests: [not_null]
+      - name: citation_type
+        tests:
+          - accepted_values:
+              arguments:
+                values: [code_section, code_appendix, code_chapter, public_law, executive_order]
+      - name: form
+        tests:
+          - accepted_values:
+              arguments:
+                values: [single, range, act, note]
+      - name: status
+        tests:
+          - accepted_values:
+              arguments:
+                values: [found, not_found, range_not_resolved, not_checked]
+
+  - name: mart_rule_authority_edition
+    description: >
+      For each rule and proposed rule since 1994 and each part of the regulations it names, the yearly edition whose authority line is read, and why that one (`basis`).
+    columns:
+      - name: document_number
+        tests: [not_null]
+      - name: basis
+        tests:
+          - accepted_values:
+              arguments:
+                values: [next_edition, later_edition, earlier_edition, none]
+
+  - name: mart_rule_legal_basis
+    description: >
+      Rules and proposed rules since 1994 with each law that the authority line of the changed part cites, and the bill of a cited public law. It says what the
+      whole part rests on, not which law one change rests on. One rule has many rows: count distinct documents.
+
+  - name: mart_code_section_law
+    description: >
+      The public laws since 1957 that made or amended each section of the current U.S. Code, from its source credit, with the bill where held. Joined to
+      mart_rule_legal_basis on `usc_identifier`, it leads from a law to the rules that rest on the sections it wrote.
+    columns:
+      - name: usc_identifier
+        tests: [not_null]
+      - name: public_law
+        tests: [not_null]
+
   - name: mart_member_report_card
     description: >
       The approved report card measures, one row per member, chamber, Congress and measure since the 93rd Congress, beside the middle member of the
