@@ -29,7 +29,7 @@ from ..artifact_storage import retained_path
 from ..capacity import GiB, RemoteObject, storage_preview
 from ..config import settings
 from ..db import connect
-from ..providers.govinfo_record import GovInfoRecordClient
+from ..providers.govinfo_record import GovInfoRecordClient, issues_in
 from ..repositories.legislation import register_artifact
 from .base import IngestionRun
 from .bill_chunks import _split_text, estimate_tokens
@@ -311,7 +311,7 @@ class GovInfoRecordConnector:
             SOURCE_ID, mode="backfill", parameters={"year": self.year, "limit": self.limit}
         )
         self._run.__enter__()
-        inserted = updated = chunks_written = 0
+        inserted = updated = repeated = chunks_written = 0
         with connect() as conn:
             with conn.cursor() as cur:
                 for g in self._granules:
@@ -332,6 +332,9 @@ class GovInfoRecordConnector:
                         "checksum_sha256 = EXCLUDED.checksum_sha256, "
                         "artifact_id = EXCLUDED.artifact_id, congress = EXCLUDED.congress, "
                         "source_member = EXCLUDED.source_member, metadata = EXCLUDED.metadata "
+                        # Two issues of one day can print the same page, apart from the issue number above it; the fuller one stays.
+                        "WHERE core.document.metadata->>'issue' IS NOT DISTINCT FROM EXCLUDED.metadata->>'issue' "
+                        "OR (EXCLUDED.metadata->>'html_bytes')::int > coalesce((core.document.metadata->>'html_bytes')::int, 0) "
                         "RETURNING (xmax = 0) AS inserted, document_id",
                         (
                             DOCUMENT_TYPE,
@@ -363,6 +366,9 @@ class GovInfoRecordConnector:
                             ),
                         ),
                     ).fetchone()
+                    if row is None:
+                        repeated += 1
+                        continue
                     if row["inserted"]:
                         inserted += 1
                     else:
@@ -391,6 +397,7 @@ class GovInfoRecordConnector:
             "bill_references": sum(len(g.bills) for g in self._granules),
             "documents_inserted": inserted,
             "documents_updated": updated,
+            "pages_of_the_other_issue_kept": repeated,
             "chunks_written": chunks_written,
             "artifact_ids": dict(self._artifact_ids),
         }
@@ -426,6 +433,20 @@ class GovInfoRecordConnector:
         return ctx
 
 
+def _retain_list(client: GovInfoRecordClient, year: int, retain_dir: Path) -> list[str]:
+    """Keep the publisher's list of the year, so that a check can compare it with what is loaded, and return its issues."""
+    listing = client.sitemap(year)
+    issues, checksum = issues_in(listing), hashlib.sha256(listing).hexdigest()
+    path = retained_path(retain_dir / str(year) / f"CREC_{year}_sitemap.xml", checksum)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not path.exists():
+        path.write_bytes(listing)
+    register_artifact(
+        SOURCE_ID, client.sitemap_url(year), str(path), f"govinfo-crec-list/{year}", status="loaded", checksum_sha256=checksum,
+        bytes_downloaded=len(listing), content_type="application/xml", metadata={"year": year, "issues": issues})
+    return issues
+
+
 def backfill(
     from_year: int,
     to_year: int,
@@ -447,7 +468,7 @@ def backfill(
     try:
         for year in range(from_year, to_year + 1):
             todo = []
-            for issue in shared.list_issues(year):
+            for issue in _retain_list(shared, year, retain_dir or Path(settings.data_root) / "congressional_record" / "govinfo"):
                 art = get_current_artifact(f"govinfo-crec/{issue}", dataset_id=SOURCE_ID)
                 if art and art.get("status") == "loaded":
                     totals["issues_skipped"] += 1

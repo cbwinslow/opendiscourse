@@ -260,3 +260,62 @@ def test_access_id_shape_allows_late_dated_granules_but_rejects_junk() -> None:
     assert _ACCESS_ID.match("CREC-1996-01-03-pt2-PgD1534")  # carried in package CREC-1995-12-30
     assert not _ACCESS_ID.match("BILLS-118hr1ih")
     assert not _ACCESS_ID.match("")
+
+
+def _sitemap(*names: str) -> bytes:
+    return ("<urlset>" + "".join(f"<url><loc>https://www.govinfo.gov/app/details/{name}</loc></url>" for name in names) + "</urlset>").encode()
+
+
+def test_the_list_keeps_both_issues_of_a_day_and_refuses_unknown_names() -> None:
+    from opendiscourse_research.providers.govinfo_record import GovInfoRecordClient, issues_in
+
+    assert issues_in(_sitemap("CREC-2018-01-03-v164", "CREC-2018-01-03-v163", "CREC-2022-05-11-i79", ISSUE)) == [
+        "CREC-2018-01-03-v163", "CREC-2018-01-03-v164", "CREC-2022-05-11-i79", ISSUE]
+    assert issues_in(_sitemap("CREC-2025-03-11", "CREC-2025-03-11-i45", "CREC-2025-03-11-i46")) == ["CREC-2025-03-11"], "listed twice"
+    with pytest.raises(ValueError, match="CREC-2030-01-03-x1"):
+        issues_in(_sitemap(ISSUE, "CREC-2030-01-03-x1"))
+    assert GovInfoRecordClient().issue_url("CREC-2022-05-11-i79").endswith("/CREC-2022-05-11-i79.zip")
+
+
+class _TwoIssues(_FakeClient):
+    """A day with two issues that print the same Daily Digest page; the pages of the second issue are its own otherwise."""
+
+    names = (ISSUE, f"{ISSUE}-i2")
+
+    def __init__(self, second: bytes) -> None:
+        self.second, self.fetched = second, []
+
+    def sitemap(self, year: int) -> bytes:
+        return _sitemap(*self.names)
+
+    def fetch_issue(self, issue: str) -> bytes:
+        self.fetched.append(issue)
+        if issue == ISSUE:
+            return make_zip()
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("mods.xml", MODS.replace(b"PgD7", b"PgS9"))
+            z.writestr(f"html/{ISSUE}-pt1-PgE1-2.htm", self.second)
+        return buf.getvalue()
+
+
+@pytest.mark.db
+@pytest.mark.usefixtures("_fresh")
+@pytest.mark.parametrize("longer", [False, True])
+def test_both_issues_of_a_day_are_loaded_and_the_fuller_page_stays(tmp_path: Path, longer: bool) -> None:
+    from opendiscourse_research.data_checks import load_checks
+    from opendiscourse_research.ingestion.govinfo_record import backfill
+
+    [check] = [c for c in load_checks() if c.id == "congressional-record-complete"]
+    client = _TwoIssues(HTML.replace(b"today", b"today again") if longer else HTML.replace(b"today", b"TODAY"))
+    first = backfill(2024, 2024, client=client, retain_dir=tmp_path)  # type: ignore[arg-type]
+    assert first["issues_loaded"] == 2
+    assert backfill(2024, 2024, client=client, retain_dir=tmp_path)["issues_skipped"] == 2 and client.fetched == list(client.names)  # type: ignore[arg-type]
+    with connect() as conn:
+        pages = {r["source_key"]: r["issue"] for r in conn.execute("SELECT source_key, metadata->>'issue' AS issue FROM core.document WHERE document_type = %s", (DOCUMENT_TYPE,))}
+        assert pages == {f"{ISSUE}-pt1-PgD7": ISSUE, f"{ISSUE}-pt1-PgS9": f"{ISSUE}-i2", f"{ISSUE}-pt1-PgE1-2": f"{ISSUE}-i2" if longer else ISSUE}
+        problems = [tuple(r.values()) for r in conn.execute(check.sql)]
+        assert ("2024", "the list of this year is not held") not in problems and ("2023", "the list of this year is not held") in problems
+        conn.execute("UPDATE ingest.artifact SET status = 'failed' WHERE artifact_key = %s", (f"govinfo-crec/{ISSUE}-i2",))
+        assert (f"{ISSUE}-i2", "listed by GovInfo, not loaded") in [tuple(r.values()) for r in conn.execute(check.sql)]
+        conn.rollback()

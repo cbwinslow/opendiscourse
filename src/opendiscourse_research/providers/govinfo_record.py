@@ -20,11 +20,25 @@ from .paced import retry_after_seconds
 SITEMAP_URL = "https://www.govinfo.gov/sitemap/CREC_{year}_sitemap.xml"
 ISSUE_URL = "https://www.govinfo.gov/content/pkg/{issue}.zip"
 DEFAULT_USER_AGENT = "opendiscourse-research/0.1 (public-policy research warehouse)"
-ISSUE_ID = re.compile(r"^CREC-\d{4}-\d{2}-\d{2}$")
-_DETAILS = re.compile(r"/app/details/(CREC-\d{4}-\d{2}-\d{2})$")
+#: On a day with two issues the name goes on with the number of the issue or the volume: CREC-2022-05-11-i79, CREC-2018-01-03-v164.
+ISSUE_ID = re.compile(r"^CREC-\d{4}-\d{2}-\d{2}(?:-[iv]\d+)?$")
+_DETAILS = re.compile(r"/app/details/(CREC-[^/]+)$")
+#: Listed a second time: CREC-2025-03-11 holds both issues of that day, and every page of these two (compared text by text, 2026-12-30).
+REPEATED = frozenset({"CREC-2025-03-11-i45", "CREC-2025-03-11-i46"})
 RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
 PACE_SECONDS = 1.0
 ESTIMATED_ISSUE_BYTES = 16 * 1024 * 1024
+
+
+def issues_in(sitemap: bytes) -> list[str]:
+    """The issues a sitemap lists. A name of an unknown form is an error: skipping such names hid 41 issues until 2026-12-30."""
+    ids = set()
+    for el in ElementTree.fromstring(sitemap).iter():
+        if (el.tag.endswith("}loc") or el.tag == "loc") and (match := _DETAILS.search((el.text or "").strip())):
+            if not ISSUE_ID.match(match[1]):
+                raise ValueError(f"GovInfo lists an issue of the Congressional Record under a name this reader does not know: {match[1]}")
+            ids.add(match[1])
+    return sorted(ids - REPEATED)
 
 
 class GovInfoRecordClient:
@@ -76,16 +90,13 @@ class GovInfoRecordClient:
             return resp.content
         raise RuntimeError(f"unreachable: {url}")  # pragma: no cover
 
+    def sitemap(self, year: int) -> bytes:
+        """The publisher's list of the year's issues, as sent."""
+        return self._get(self.sitemap_url(year))
+
     def list_issues(self, year: int) -> list[str]:
-        """Sorted issue ids (CREC-YYYY-MM-DD) listed in the year's sitemap."""
-        root = ElementTree.fromstring(self._get(self.sitemap_url(year)))
-        ids = set()
-        for el in root.iter():
-            if el.tag.endswith("}loc") or el.tag == "loc":
-                match = _DETAILS.search((el.text or "").strip())
-                if match:
-                    ids.add(match.group(1))
-        return sorted(ids)
+        """Sorted ids of the issues listed in the year's sitemap."""
+        return issues_in(self.sitemap(year))
 
     def fetch_issue(self, issue: str) -> bytes:
         """Download one issue zip and check that it really is a zip."""

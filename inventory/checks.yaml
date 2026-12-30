@@ -221,6 +221,19 @@ checks:
       SELECT 'Congress ' || c AS item, CASE WHEN l.congress IS NULL THEN 'never asked' ELSE 'Congress.gov listed ' || l.listed || ' amendments, asked for the texts of ' || l.asked END AS detail
       FROM generate_series(108, (extract(year FROM now() - interval '14 days')::int - 1789) / 2 + 1) c LEFT JOIN last l ON l.congress = c
       WHERE EXISTS (SELECT 1 FROM last) AND (l.congress IS NULL OR l.asked < l.listed) ORDER BY c
+  - id: congressional-record-complete
+    dataset: govinfo.congressional_record
+    needs: "ingest.artifact WHERE dataset_id = 'govinfo.congressional_record' AND status = 'loaded'"
+    title: Every issue of the Congressional Record that GovInfo lists is loaded, for every year since 1994 (else run `research-db backfill-govinfo-record --from-year YEAR --to-year YEAR`)
+    sql: |
+      WITH kept AS (SELECT artifact_key, metadata FROM ingest.current_artifact WHERE dataset_id = 'govinfo.congressional_record' AND status = 'loaded'),
+      listed AS (SELECT metadata->>'year' AS year, jsonb_array_elements_text(metadata->'issues') AS issue FROM kept WHERE artifact_key LIKE 'govinfo-crec-list/%'),
+      loaded AS (SELECT substring(artifact_key FROM '^govinfo-crec/(.+)$') AS issue FROM kept)
+      SELECT issue AS item, 'listed by GovInfo, not loaded' AS detail FROM listed l WHERE NOT EXISTS (SELECT 1 FROM loaded WHERE loaded.issue = l.issue)
+      UNION ALL SELECT y::text, 'the list of this year is not held'
+      FROM generate_series(1994, extract(year FROM current_date - 14)::int) y
+      WHERE EXISTS (SELECT 1 FROM loaded WHERE issue IS NOT NULL) AND NOT EXISTS (SELECT 1 FROM listed WHERE year = y::text)
+      ORDER BY 1
   - id: amendment-words-complete
     dataset: govinfo.congressional_record
     needs: "core.amendment_words"
