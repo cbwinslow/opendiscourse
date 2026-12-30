@@ -7,6 +7,7 @@ from collections.abc import Iterator
 from io import BytesIO
 from pathlib import Path
 
+import httpx
 import pytest
 from db_cluster import cloned_database
 
@@ -17,8 +18,14 @@ from opendiscourse_research.ingestion.connector import run_connector
 from opendiscourse_research.ingestion.govinfo_hearings import (
     DOCUMENT_TYPE,
     GovInfoHearingsConnector,
+    backfill_year,
     build_bundle,
     parse_mods,
+)
+from opendiscourse_research.providers.govinfo_hearings import (
+    HEARINGS,
+    GovInfoHearingsClient,
+    PackageUnavailable,
 )
 
 MODS = b"""<?xml version="1.0"?>
@@ -171,8 +178,45 @@ def test_limit_bounds_are_enforced() -> None:
         GovInfoHearingsConnector(limit=10_000, client=_FakeClient())
 
 
-def test_full_year_lifts_the_pilot_cap_and_keys_the_bundle_separately() -> None:
-    full = GovInfoHearingsConnector(year=2024, full_year=True, client=_FakeClient())
-    pilot = GovInfoHearingsConnector(year=2024, limit=25, client=_FakeClient())
-    assert full.limit > 200 and full._key.endswith("-full")
-    assert full._path != pilot._path and pilot._key.endswith("limit-25")
+class _YearClient(_FakeClient):
+    """A year with a scan (error page instead of a text), a hearing GovInfo lists but does not serve, and ordinary ones."""
+
+    collection = HEARINGS
+    names = ("CHRG-998hhrg1", "CHRG-998hhrg2", "CHRG-998hhrg3", "CHRG-998jhrg")
+
+    def sitemap(self, year: int) -> bytes | None:
+        if year == 1959:
+            return None
+        return ("<urlset>" + "".join(f"<url><loc>https://www.govinfo.gov/app/details/{name}</loc></url>" for name in self.names) + "</urlset>").encode()
+
+    def fetch_package(self, package: str) -> tuple[bytes, bytes | None]:
+        if package == "CHRG-998jhrg":
+            raise PackageUnavailable(package)
+        return super().fetch_package(package)
+
+
+@pytest.mark.db
+@pytest.mark.usefixtures("_fresh")
+def test_a_full_year_loads_what_is_missing_and_one_bad_hearing_does_not_stop_it(tmp_path: Path) -> None:
+    client = _YearClient()
+    first = backfill_year(1961, batch=2, client=client, retain_dir=tmp_path)  # type: ignore[arg-type]
+    assert (first["listed"], first["loaded"], first["without_text"], first["unavailable"]) == (4, 3, 2, ["CHRG-998jhrg"])
+    client.calls.clear()
+    again = backfill_year(1961, batch=2, client=client, retain_dir=tmp_path)  # type: ignore[arg-type]
+    assert again["held_before"] == 3 and again["loaded"] == 0 and client.calls == []
+    assert backfill_year(1959, client=client, retain_dir=tmp_path)["listed"] == 0, "a year GovInfo has no list for"  # type: ignore[arg-type]
+    with connect() as conn:
+        kept = conn.execute("SELECT metadata->'packages' AS packages FROM ingest.artifact WHERE artifact_key = 'govinfo-list/CHRG/1961'").fetchone()
+    assert kept["packages"] == list(client.names)
+
+
+def test_an_error_page_is_not_a_text() -> None:
+    error = b"<!DOCTYPE html><html><body>The page you requested cannot be found.</body></html>"
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, content=MODS if "mods" in request.url.path else error))
+    client = GovInfoHearingsClient(client=httpx.Client(transport=transport), pace_seconds=0)
+    assert client.fetch_package("CHRG-998hhrg1") == (MODS, None)
+
+
+def test_years_before_the_publisher_starts_are_refused() -> None:
+    with pytest.raises(ValueError, match="1957"):
+        GovInfoHearingsConnector(year=1956, client=_FakeClient())

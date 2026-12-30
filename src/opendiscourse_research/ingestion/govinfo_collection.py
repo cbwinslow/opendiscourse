@@ -36,6 +36,7 @@ from ..providers.govinfo_collection import (
     COLLECTIONS,
     GovInfoCollectionClient,
     PackageUnavailable,
+    packages_in,
 )
 from ..repositories.legislation import register_artifact
 from .base import IngestionRun
@@ -455,6 +456,32 @@ class GovInfoCollectionConnector:
         return ctx
 
 
+def retain_list(client: GovInfoCollectionClient, source_id: str, year: int, retain_dir: Path) -> list[str]:
+    """Keep the publisher's list of the year, which a check compares with what is loaded, and return its packages."""
+    listing = client.sitemap(year)
+    if listing is None:
+        return []
+    code, checksum = client.collection.code, hashlib.sha256(listing).hexdigest()
+    packages = packages_in(code, listing)
+    path = retained_path(retain_dir / "lists" / f"{code}_{year}_sitemap.xml", checksum)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not path.exists():
+        path.write_bytes(listing)
+    register_artifact(
+        source_id, client.sitemap_url(year), str(path), f"govinfo-list/{code}/{year}", status="loaded", checksum_sha256=checksum,
+        bytes_downloaded=len(listing), content_type="application/xml",
+        metadata={"year": year, "document_type": client.collection.document_type, "packages": packages})
+    return packages
+
+
+def missing(document_type: str, packages: list[str]) -> list[str]:
+    """The packages that are not in ``core.document`` yet."""
+    with connect() as conn:
+        held = {row["source_key"] for row in conn.execute(
+            "SELECT source_key FROM core.document WHERE document_type = %s AND source_key = ANY(%s)", (document_type, packages))}
+    return [package for package in packages if package not in held]
+
+
 def backfill(
     collection: str,
     from_year: int,
@@ -479,17 +506,9 @@ def backfill(
     }
     try:
         for year in range(max(from_year, spec.first_year), min(to_year, spec.last_year or to_year) + 1):
-            listed = shared.list_packages(year)
-            with connect() as conn:
-                have = {
-                    r["source_key"]
-                    for r in conn.execute(
-                        "SELECT source_key FROM core.document WHERE document_type = %s AND source_key = ANY(%s)",
-                        (spec.document_type, listed),
-                    ).fetchall()
-                }
-            todo = [p for p in listed if p not in have]
-            totals["packages_skipped"] += len(have)
+            listed = retain_list(shared, SOURCE_ID, year, retain_dir or Path(settings.data_root) / "govinfo" / collection.lower())
+            todo = missing(spec.document_type, listed)
+            totals["packages_skipped"] += len(listed) - len(todo)
             unavailable: list[str] = []
             for i in range(0, len(todo), batch):
                 part = todo[i : i + batch]

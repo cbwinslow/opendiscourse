@@ -52,6 +52,9 @@ fields:
   - name: hearing text rendition
     status: whole_record_only
     reason: kept verbatim in the retained bundle member <package>/<package>.htm (checksum in core.document.checksum_sha256); not yet chunked or typed
+  - name: PDF of the hearing
+    status: not_stored
+    reason: only its address is kept (core.document.metadata.pdf_url); for 1957-1987 it is a scan and the only copy of the words, estimated at 2 TB
   - name: classification / ILS id / other MODS elements
     status: whole_record_only
     reason: kept verbatim in the retained bundle member <package>/mods.xml; not typed in core

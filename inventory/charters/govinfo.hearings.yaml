@@ -1,0 +1,21 @@
+source_id: govinfo.hearings
+status: loading
+coverage:
+  vintages: ["1957 through the current year (46,719 hearings listed on 2026-12-30)"]
+  publisher_limits: >-
+    GovInfo has no list for 1959, 1983-1985, 1988-1990 and 1992, and nearly nothing for 1982, 1986, 1987 and 1991. Hearings of
+    1957-1987 (10,799) are scans: MODS record and PDF, no text, apart from a few. CHRG-105jhrg (1997) is listed, but GovInfo serves nothing under that name.
+  not_held: >-
+    The PDFs. For 1957-1987 they are the only copy of the words: 206 MB on average in a random sample of 30, so about 2.2 TB in all.
+    That is over the 100 GB per source and more than the disk holds: the operator decides. metadata.pdf_url holds the address of each.
+grain: hearing (one package); a hearing printed in parts is one package per part
+keys: {person: "BioGuide id of the members listed (no name matching)", organisation: "committee authority id", geography: "", time: "held date, date issued, congress, session", legislation: "in the retained MODS record"}
+entities: [hearing, committee, member listed, witness as printed]
+size_estimate_gb: "about 6 (records and text; no PDFs)"
+licence_terms: "U.S. government work; GovInfo terms. Unverified wording, cite the publisher."
+storage_tier: hot
+ingest: {connector: govinfo_hearings.GovInfoHearingsConnector, endpoint: "https://www.govinfo.gov/sitemap/CHRG_{year}_sitemap.xml, /metadata/pkg/{id}/mods.xml, /content/pkg/{id}/html/", resume: "hearings already in core.document are skipped", retry: "client retries 429/5xx and dropped connections, 0.5 s pace"}
+refresh: {cadence: "weekly, every year, because old hearings are still being added", freshness_check: "new package ids in the kept list of each year"}
+verification: ["every hearing of the kept lists is loaded (inventory/checks.yaml: govinfo-packages-complete)"]
+reporting_uses: ["which members sat on a hearing's roster", "hearings of a committee over time"]
+risks: ["a missing text is sent as an HTTP 200 error page; 20 of them were stored as texts until 2026-12-30", "being listed on a hearing is not proof of attendance", "witnesses are printed strings"]

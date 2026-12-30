@@ -4,6 +4,7 @@
 #   each     one command per value of {n}, newest first; this_year / this_congress / this_cycle never go stale
 #   needs    steps that must have loaded first
 #   derived  recomputed whenever a step it needs (or, with no needs, any step) has loaded something newer
+#   refresh_all  with refresh_days: every value of each is due again, not only the newest (cheap where only the list is read again)
 #   gaps     exit code 2 of this command means "loaded, but the publisher's set was incomplete"
 #   key      API key that must be in .env; faster_with is optional and only raises the request rate
 #   gb       rough download plus database size for the whole step; hours only where a full run was measured
@@ -20,9 +21,9 @@ steps:
 
   - {id: bill-text, title: Bill text since 2013, group: congress, profile: standard, needs: [bills], run: "sync-bill-text --congress {n}", each: {from: this_congress, to: 113}, refresh_days: 7, gb: 5, gaps: true}
   - {id: bills-2000, title: "Bills, 1999-2002", group: congress, profile: standard, needs: [members], key: CONGRESS_API_KEY, run: "sync-congress-bills --congress {n}", each: {from: 107, to: 106}, gb: 1, gaps: true}
-  - {id: laws, title: Public laws, group: congress, profile: standard, run: "backfill-govinfo-collection --collection PLAW --from-year {n} --to-year {n}", each: {from: this_year, to: 1995}, refresh_days: 7, gb: 1, hours: 2}
-  - {id: committee-reports, title: Committee reports, group: congress, profile: standard, run: "backfill-govinfo-collection --collection CRPT --from-year {n} --to-year {n}", each: {from: this_year, to: 1995}, refresh_days: 7, gb: 3, hours: 7.5}
-  - {id: congressional-documents, title: House and Senate documents, group: congress, profile: standard, run: "backfill-govinfo-collection --collection CDOC --from-year {n} --to-year {n}", each: {from: this_year, to: 1995}, refresh_days: 7, gb: 1, hours: 1.5}
+  - {id: laws, title: Public laws, group: congress, profile: standard, run: "backfill-govinfo-collection --collection PLAW --from-year {n} --to-year {n}", each: {from: this_year, to: 1995}, refresh_days: 7, refresh_all: true, gb: 1, hours: 2}
+  - {id: committee-reports, title: Committee reports, group: congress, profile: standard, run: "backfill-govinfo-collection --collection CRPT --from-year {n} --to-year {n}", each: {from: this_year, to: 1995}, refresh_days: 7, refresh_all: true, gb: 3, hours: 7.5}
+  - {id: congressional-documents, title: House and Senate documents, group: congress, profile: standard, run: "backfill-govinfo-collection --collection CDOC --from-year {n} --to-year {n}", each: {from: this_year, to: 1862}, refresh_days: 7, refresh_all: true, gb: 1, hours: 1.5}
   - {id: nyc-laws, title: "New York City Council bills and local laws since 1998", group: congress, profile: standard, run: load-local-nyc, refresh_days: 7, gb: 0.1}
   - {id: historical-district-maps, title: "District maps for every Congress, 1789-2024", group: geography, profile: standard, run: load-historical-districts, gb: 6}
   - {id: core-maps, title: "State, county, metro and ZIP-area maps, 2016-2025", group: geography, profile: standard, run: "load-boundaries --package core --year {n}", each: {from: 2025, to: 2016}, gb: 25}
@@ -100,7 +101,7 @@ steps:
 
   - {id: lobbying, title: Federal lobbying filings since 1999, group: money, profile: full, faster_with: LDA_API_KEY, run: "load-senate-lda --year {n} --full-year", each: {from: this_year, to: 1999}, refresh_days: 7, gb: 25, gaps: true}
   - {id: jobs-by-district, title: "Where people live and work by district, 2002-2024", group: economy, profile: full, needs: [district-maps], run: load-lodes --all, gb: 21, gaps: true}
-  - {id: hearings, title: Committee hearings since 1993, group: congress, profile: full, run: "load-govinfo-hearings --year {n} --full-year", each: {from: this_year, to: 1993}, refresh_days: 7, gb: 5, hours: 12.5}
+  - {id: hearings, title: Committee hearings since 1957, group: congress, profile: full, run: "load-govinfo-hearings --year {n} --full-year", each: {from: this_year, to: 1957}, refresh_days: 7, refresh_all: true, gb: 6, hours: 18}
   - {id: floor-debates, title: Congressional Record since 1994, group: congress, profile: full, run: "backfill-govinfo-record --from-year {n} --to-year {n}", each: {from: this_year, to: 1994}, refresh_days: 7, gb: 15, hours: 18}
   - {id: old-bill-text, title: "Bill text, 1993-2012", group: congress, profile: full, needs: [bills], run: "backfill-govinfo-collection --collection BILLS --from-year {n} --to-year {n}", each: {from: 2012, to: 1993}, gb: 8}
   - {id: nominations, title: "Nominations to the Senate since 1981", group: congress, profile: standard, key: CONGRESS_API_KEY, run: "sync-executive-business nomination --congress {n}", each: {from: this_congress, to: 97}, refresh_days: 1, gb: 1, gaps: true}
