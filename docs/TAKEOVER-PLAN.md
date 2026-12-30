@@ -37,6 +37,7 @@ exact state, and the ordered work. Read this file and `AGENTS.md`; that is enoug
 `docs/PROJECT-STATE.md` before the drop. The nightly backup leaves out the rows of the replacement tables, so the test restore does
 not cover them: also require that every original file they were loaded from is present with its registered checksum (`meta/pums-files-proof.log` for the survey records).
 The drop of `stage.acs_pums_record` also waits until `meta/raw-to-drive.log` ends in COMPLETE, because part of `census/acs_housing_archive` has no copy off this server yet. If any check fails or cannot be run, keep the table and tell the operator.
+Both are done: the survey records on 2026-12-26, `fact.acs_bulk_estimate` on 2026-12-30 (results in `docs/PROJECT-STATE.md`).
 
 **Still needs a yes from the operator, each time:** restarting PostgreSQL or installing TimescaleDB on the live server; deleting the
 JSON stage tables or the Parquet folder; deleting their files; spending money;
@@ -113,7 +114,7 @@ script source `meta/quiet.sh` and call `wait_calm` first.
 3. Live award marts still hold an old 200-award sample.
 4. `pillow` 13.0.0 (through `pdfplumber`) has one open security alert, about `ImageMath`, which neither our code nor `pdfplumber` was seen to call; no fixed
    version exists yet. `orjson` is gone: `dlt` and `prefect` brought it in, no code used them, and both were removed on 2026-12-24.
-5. Large indexes with no recorded use (`acs_bulk_estimate_lookup_idx` 24 GB, `business_pattern_lookup_idx` 4 GB): the counters restarted on 2026-12-25; look again from 2027-01-01 before removing any.
+5. Large indexes with no recorded use (`business_pattern_lookup_idx` 4 GB): the counters restarted on 2026-12-25; look again from 2027-01-01 before removing any.
 
 ## 5. Work, in order
 
@@ -140,8 +141,8 @@ script source `meta/quiet.sh` and call `wait_calm` first.
 - Pass a restore drill with compressed tables before dropping anything.
 
 ### 5.4 Replace the other JSON tables
-`stage.fec_row` (76 GB) and `stage.cbp_row` (34 GB; needs a year column), then retire `fact.acs_bulk_estimate` (105 GB) once
-`fact.acs_area_value` (ADR 0010) holds 2021-2024 and every old value is found in it. `fact.acs_table_row` holds only chosen tables, so it cannot be the proof. It also stores markers such as
+`stage.fec_row` (76 GB) and `stage.cbp_row` (34 GB; needs a year column), `fact.acs_bulk_estimate` (105 GB) is retired: `fact.acs_area_value`
+(ADR 0010) holds each of its values (2026-12-30). `fact.acs_table_row` holds only chosen tables, so it cannot be the proof. It also stores markers such as
 `-666666666` as NULL where `fact.acs_area_value` keeps them as published: count those as equal, and report them.
 
 ### 5.5 Finish what the loads feed

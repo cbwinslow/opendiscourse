@@ -50,7 +50,7 @@ The same steps restore a new machine. A dump with compressed tables needs Timesc
 | Step | Gives back | Waits for |
 |---|---|---|
 | Drop `stage.acs_pums_record` | 286 GB in the database | the restore test, the checksums of the original files, and their copy on Drive |
-| Drop `fact.acs_bulk_estimate` | 105 GB in the database | the area releases of 2021, 2023 and 2024, then proof of every value |
+| Drop `fact.acs_bulk_estimate` | 105 GB in the database | proven on 2026-12-30; goes with migration `f3b8d6a1e924` |
 | Leave the federal award tables and the housing survey out of the dump | most of its growth; 120 GB in the database | equal checksums on Drive and a restore test that reloads one year of each ([conditions](north-star.md)) |
 
 Kept files are evidence and are not deleted to save space. A second copy of the same bytes may go after a byte-for-byte proof and the operator's yes.
