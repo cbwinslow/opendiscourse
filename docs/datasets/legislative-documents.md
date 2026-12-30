@@ -5,7 +5,7 @@ Published documents of Congress and lists of court cases. One row in `core.docum
 | `document_type` | What | Years | Load with |
 |---|---|---|---|
 | `govinfo_bill_text` | text of a version of a bill | 2013 on | `sync-bill-text` |
-| `govinfo_bill_html` | the same, older format | 1993-2012, being loaded | `backfill-govinfo-collection --collection BILLS` |
+| `govinfo_bill_html` | the same as plain text, where GovInfo has no XML | 1993-2012, and about 150 later ones | `backfill-govinfo-collection --collection BILLS` |
 | `govinfo_plaw`, `govinfo_crpt`, `govinfo_cdoc` | public laws, committee reports, House and Senate documents | 1995 on; documents 1862 on | `backfill-govinfo-collection` |
 | `govinfo_hearing` | a committee hearing | 1957 on; its text since about 1993 | `load-govinfo-hearings` |
 | `govinfo_crec_granule` | one item of the Congressional Record | 1994 on | `backfill-govinfo-record` |

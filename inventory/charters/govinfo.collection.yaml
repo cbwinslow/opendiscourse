@@ -1,7 +1,7 @@
 source_id: govinfo.collection
 status: loading
 coverage:
-  vintages: ["CRPT 1995 through current year", "PLAW 1995 through current year", "CDOC 1862 through current year (text only for the digital era)", "BILLS 1993-2012 (103rd-112th Congress); 2013 on comes as XML through sync-bill-text"]
+  vintages: ["CRPT 1995 through current year", "PLAW 1995 through current year", "CDOC 1862 through current year (text only for the digital era)", "BILLS 1993-2012 (103rd-112th Congress), and the later texts that GovInfo has only as plain text (about 100 in 2013-2026, compared 2026-12-30); all others from 2013 on come as XML through sync-bill-text"]
   publisher_limits: "Sitemaps verified 2026-12-20: CRPT and PLAW start 1995 (earlier years not listed by GovInfo). CDOC lists from 1862; most pre-1990s packages have no HTML text rendition and are stored as metadata only."
 grain: package (one report, one public law, one document); text split into ~350-word chunks
 keys: {person: "BioGuide id from MODS congMember (no name matching)", organisation: "", geography: "", time: "dateIssued, congress, session", legislation: "congress+type+number from MODS bill elements; public law number; statute at large volume and pages"}

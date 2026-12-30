@@ -224,18 +224,21 @@ checks:
   - id: govinfo-packages-complete
     dataset: govinfo.collection
     needs: "ingest.artifact WHERE dataset_id IN ('govinfo.collection', 'govinfo.hearings') AND status = 'loaded'"
-    title: Every law, report, document, old bill text and hearing that GovInfo lists is loaded (this year's after two weeks, because GovInfo lists some before it serves them)
+    title: Every law, report, document, bill text and hearing that GovInfo lists is loaded (this year's after two weeks, because GovInfo lists some before it serves them)
     sql: |
       WITH listed AS (
         SELECT dataset_id, artifact_key, metadata->>'document_type' AS document_type, metadata->>'year' AS year, jsonb_array_elements_text(metadata->'packages') AS package
         FROM ingest.current_artifact WHERE dataset_id IN ('govinfo.collection', 'govinfo.hearings') AND status = 'loaded' AND artifact_key LIKE 'govinfo-list/%'),
       missing AS (
         SELECT * FROM listed l WHERE package <> 'CHRG-105jhrg' -- listed, but GovInfo serves nothing under this name
-          AND NOT EXISTS (SELECT 1 FROM core.document d WHERE d.document_type = l.document_type AND d.source_key = l.package))
+          AND NOT EXISTS (SELECT 1 FROM core.document d WHERE d.document_type = l.document_type AND d.source_key = l.package)
+          AND NOT (l.document_type = 'govinfo_bill_html' AND EXISTS ( -- since the 113th Congress most bill texts come as XML, through sync-bill-text
+            SELECT 1 FROM core.document d WHERE d.document_type = 'govinfo_bill_text' AND d.source_key IN ('1/' || l.package || '.xml', '2/' || l.package || '.xml'))))
       SELECT package AS item, 'listed by GovInfo for ' || year || ', not loaded' AS detail FROM missing m
-      WHERE year::int < extract(year FROM current_date) OR EXISTS (
+      WHERE year::int < extract(year FROM current_date - 30) OR EXISTS (
         SELECT 1 FROM ingest.artifact a WHERE a.dataset_id = m.dataset_id AND a.artifact_key = m.artifact_key AND a.metadata->'packages' ? m.package AND a.discovered_at < now() - interval '14 days')
-      UNION ALL SELECT DISTINCT 'list of ' || code || ' ' || year, 'packages of this year are loaded, but the list is not held: run the load of the year again'
+      UNION ALL SELECT DISTINCT 'list of ' || code || ' ' || year, 'packages of this year are loaded, but the list is not held: run `research-db ' || CASE code WHEN 'CHRG' THEN 'load-govinfo-hearings --year ' || year || ' --full-year`'
+        ELSE 'backfill-govinfo-collection --collection ' || code || ' --from-year ' || year || ' --to-year ' || year || '`' END
       FROM (SELECT CASE split_part(artifact_key, '/', 1) WHEN 'govinfo-hearings' THEN 'CHRG' ELSE upper(substring(split_part(artifact_key, '/', 1) FROM 9)) END AS code, metadata->>'year' AS year
             FROM ingest.current_artifact WHERE dataset_id IN ('govinfo.collection', 'govinfo.hearings') AND status = 'loaded' AND artifact_key NOT LIKE 'govinfo-list/%') loads
       WHERE NOT EXISTS (SELECT 1 FROM ingest.current_artifact l WHERE l.dataset_id IN ('govinfo.collection', 'govinfo.hearings') AND l.artifact_key = 'govinfo-list/' || code || '/' || year)
