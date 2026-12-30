@@ -177,13 +177,13 @@ checks:
     sql: |
       SELECT 'Congress ' || c AS item, 'no nominations' AS detail FROM generate_series(97, (SELECT max(congress) FROM core.nomination)) c
       WHERE NOT EXISTS (SELECT 1 FROM core.nomination WHERE congress = c)
-      UNION ALL SELECT n.citation || ' of ' || p.congress, 'counted ' || p.nominee_count || ', held ' || count(m.entry)
+      UNION ALL SELECT n.citation || ' of ' || p.congress, 'counted ' || p.nominee_count || ', held ' || coalesce(m.held, 0)
       FROM core.nomination_position p JOIN core.nomination n USING (congress, number, part)
-      LEFT JOIN core.nominee m ON (m.congress, m.number, m.part, m.position_entry) = (p.congress, p.number, p.part, p.entry)
-      GROUP BY n.citation, p.congress, p.number, p.part, p.entry, p.nominee_count HAVING count(m.entry) <> p.nominee_count
+      LEFT JOIN (SELECT congress, number, part, position_entry AS entry, count(*) AS held FROM core.nominee GROUP BY 1, 2, 3, 4) m USING (congress, number, part, entry)
+      WHERE coalesce(m.held, 0) <> p.nominee_count
         -- Congress.gov gives several positions of these the same list of people, so its count beside a position is not the length of its list. Every list is held in full:
         -- compared with the kept replies, 2026-12-29.
-        AND (p.congress, p.number, p.part, p.entry::int, p.nominee_count::int, count(m.entry)::int) NOT IN (VALUES (97, 1047, 0, 1, 29, 30), (97, 1047, 0, 2, 5, 6), (97, 1047, 0, 3, 8, 7),
+        AND (p.congress, p.number, p.part, p.entry::int, p.nominee_count::int, coalesce(m.held, 0)::int) NOT IN (VALUES (97, 1047, 0, 1, 29, 30), (97, 1047, 0, 2, 5, 6), (97, 1047, 0, 3, 8, 7),
           (97, 33, 0, 6, 4, 2), (97, 33, 0, 7, 16, 22), (97, 33, 0, 8, 3, 5), (97, 33, 0, 23, 2, 4), (97, 33, 0, 26, 4, 3), (97, 33, 0, 41, 6, 7), (97, 33, 0, 46, 2, 1), (97, 33, 0, 47, 1, 3),
           (97, 33, 0, 48, 19, 4), (97, 33, 0, 57, 8, 4), (97, 33, 0, 58, 3, 4), (97, 910, 0, 1, 6, 3), (97, 910, 0, 2, 16, 9), (107, 166, 0, 1, 1, 11))
       ORDER BY 1
@@ -326,18 +326,21 @@ checks:
     dataset: congress.congress_gov_bills
     needs: "core.amendment_action"
     title: The actions of federal bills and amendments are stored newest first, as `mart.mart_bill_timeline` reads them
+    slow: true  # reads the actions of every federal bill: 4 minutes while loads run
     sql: |
+      WITH days AS (
+        SELECT a.bill_id, a.action_date, min(a.source_ordinal) AS lowest, max(a.source_ordinal) AS highest
+        FROM core.bill_action a JOIN core.bill b USING (bill_id) WHERE b.jurisdiction = 'us' AND a.action_date IS NOT NULL GROUP BY 1, 2),
+      ends AS (
+        SELECT bill_id, (array_agg(lowest ORDER BY action_date DESC))[1] AS newest, (array_agg(highest ORDER BY action_date))[1] AS oldest FROM days GROUP BY 1 HAVING count(*) > 1)
       SELECT 'Bills of Congress ' || b.legislative_session AS item, count(*) || ' list their oldest action first, such as ' || min(b.bill_type || ' ' || b.bill_number) AS detail
-      FROM core.bill b
-      CROSS JOIN LATERAL (SELECT min(a.action_date) AS first_day, max(a.action_date) AS last_day FROM core.bill_action a WHERE a.bill_id = b.bill_id) d
-      WHERE b.jurisdiction = 'us' AND d.first_day < d.last_day
-        AND (SELECT min(a.source_ordinal) FROM core.bill_action a WHERE a.bill_id = b.bill_id AND a.action_date = d.last_day)
-          > (SELECT max(a.source_ordinal) FROM core.bill_action a WHERE a.bill_id = b.bill_id AND a.action_date = d.first_day)
-      GROUP BY b.legislative_session
+      FROM ends JOIN core.bill b USING (bill_id) WHERE newest > oldest GROUP BY b.legislative_session
       UNION ALL
       SELECT 'Amendments of Congress ' || amendment_congress, count(*) || ' list their oldest action first, such as ' || min(amendment_type || ' ' || amendment_number)
       FROM (SELECT amendment_congress, amendment_type, amendment_number, min(entry) FILTER (WHERE action_date = last_day) AS newest, max(entry) FILTER (WHERE action_date = first_day) AS oldest
-            FROM (SELECT v.*, min(action_date) OVER w AS first_day, max(action_date) OVER w AS last_day FROM core.amendment_action v WINDOW w AS (PARTITION BY amendment_congress, amendment_type, amendment_number)) x
+            FROM (SELECT v.*, min(action_date) OVER w AS first_day, max(action_date) OVER w AS last_day FROM core.amendment_action v
+                  -- 71000 is a summary line ("House amendment offered") that Congress.gov puts last. On three amendments it carries the next day's date; the rest of their list is newest first.
+                  WHERE action_code IS DISTINCT FROM '71000' WINDOW w AS (PARTITION BY amendment_congress, amendment_type, amendment_number)) x
             WHERE first_day < last_day GROUP BY 1, 2, 3) y
       WHERE newest > oldest GROUP BY amendment_congress ORDER BY 1
   - id: report-views-built

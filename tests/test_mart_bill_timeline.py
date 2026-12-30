@@ -65,14 +65,19 @@ def test_steps_of_a_bill_are_dated_ordered_and_marked(zone: str) -> None:
         conn.execute(f"CREATE VIEW mart.mart_bill_timeline AS {_select()}")  # type: ignore[arg-type]
         page = get_bill_timeline(conn, str(ids["us"]))  # type: ignore[arg-type]
         votes = get_bill_timeline(conn, str(ids["us"]), kinds=["vote"], limit=1)  # type: ignore[arg-type]
+        # Newest first, but for the summary line that Congress.gov puts last with the next day's date
+        for entry, day, code in ((1, "1982-09-09", "H32111"), (2, "1982-09-08", "H3A100"), (3, "1982-09-10", "71000")):
+            conn.execute("INSERT INTO core.amendment_action (amendment_congress, amendment_type, amendment_number, entry, action_date, action_code, text, source_artifact_id) "
+                         "VALUES (97, 'HAMDT', '824', %s, %s, %s, 'x', gen_random_uuid())", (entry, day, code))
         in_order = conn.execute(check["sql"]).fetchall()
+        conn.execute("UPDATE core.amendment_action SET entry = 10 - entry WHERE amendment_number = '824'")
         conn.execute("UPDATE core.bill_action SET source_ordinal = 100 - source_ordinal WHERE bill_id = %s", (ids["us"],))
         for entry, day in ((1, "2022-08-01"), (2, "2022-08-02")):
             conn.execute("INSERT INTO core.amendment_action (amendment_congress, amendment_type, amendment_number, entry, action_date, text, source_artifact_id) "
                          "VALUES (117, 'HAMDT', '5', %s, %s, 'x', gen_random_uuid())", (entry, day))
         reversed_order = conn.execute(check["sql"]).fetchall()
         conn.rollback()
-    assert (in_order, [p["item"] for p in reversed_order]) == ([], ["Amendments of Congress 117", "Bills of Congress 117"]), "a loader that turned the order round is noticed"
+    assert (in_order, [p["item"] for p in reversed_order]) == ([], ["Amendments of Congress 117", "Amendments of Congress 97", "Bills of Congress 117"]), "a loader that turned the order round is noticed"
     assert [s["description"] for s in page["steps"]] == [r["description"] for r in rows if r["jurisdiction"] == "us" and not r["is_repeat"]], "the page shows the same order, without repeats"
     assert ([s["kind"] for s in votes["steps"]], votes["more"]) == (["vote"], False)
     federal = [r for r in rows if r["jurisdiction"] == "us"]

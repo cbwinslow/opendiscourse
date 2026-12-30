@@ -58,6 +58,9 @@ Code, the 12 earlier releases still offered, and 32 yearly editions: 1,561 title
 and load one after the other. `link-bill-laws` recorded 2,076 laws of the 94th-97th Congress and, after #394, 51 more of the 97th-107th whose last action was a later one.
 Two public laws of the 94th are still without a bill. The Federal Register is loaded: 1,015,744 documents, the publisher's own total. The census of 2010 (#399) and the voting districts of 2020 (#393) load again when the `disk` queue is free.
 
+**Two data checks ran out of time instead of answering (2026-12-30).** `nominations-complete` now counts the nominees once (11 seconds before, under 1 now). `newest-action-first` reads the actions of 170,704 federal bills once and is marked slow, so it runs weekly;
+before, it did not finish in 4 minutes. Both pass on live. It first named three amendments (97 HAMDT 824 and 825, 114 HAMDT 480): their order is right, but Congress.gov dates a summary line (code 71000) a day late, so the check leaves that line out.
+
 **72 report cards were missing (2026-12-30, `CLO-318`; no schema change).** Voteview gives a member who changes party a second number, and the loader leaves such rows without a person: 98 rows of 37 members since 1973, all with a BioGuide ID we know.
 `stg_voteview_members` finds the person by that ID (on the 50,806 linked rows that print one, it never names someone else). The card gains 72 seats, among them Van Drew 117-119 and Kiley 118-119, loses none, and six members move to the party
 of most of their votes. `also_listed_as` names the other party, and the report and the explorer say so. The five delegate rows with state `XX` get their territory. Three listings of one or two votes stay without a card. `core.voteview_member.person_id` is still empty for these rows: the loader's rule is separate work.
