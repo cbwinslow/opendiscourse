@@ -226,9 +226,10 @@ checks:
     needs: "ingest.artifact WHERE dataset_id IN ('govinfo.collection', 'govinfo.hearings') AND status = 'loaded'"
     title: Every law, report, document, bill text and hearing that GovInfo lists is loaded (this year's after two weeks, because GovInfo lists some before it serves them)
     sql: |
-      WITH listed AS (
-        SELECT dataset_id, artifact_key, metadata->>'document_type' AS document_type, metadata->>'year' AS year, jsonb_array_elements_text(metadata->'packages') AS package
+      WITH lists AS MATERIALIZED ( -- once per list: read beside its names, the year would unpack the whole list again for each of them
+        SELECT dataset_id, artifact_key, metadata->>'document_type' AS document_type, metadata->>'year' AS year, metadata->'packages' AS packages
         FROM ingest.current_artifact WHERE dataset_id IN ('govinfo.collection', 'govinfo.hearings') AND status = 'loaded' AND artifact_key LIKE 'govinfo-list/%'),
+      listed AS (SELECT dataset_id, artifact_key, document_type, year, package FROM lists, jsonb_array_elements_text(packages) AS package),
       missing AS (
         SELECT * FROM listed l WHERE package <> 'CHRG-105jhrg' -- listed, but GovInfo serves nothing under this name
           AND NOT EXISTS (SELECT 1 FROM core.document d WHERE d.document_type = l.document_type AND d.source_key = l.package)
