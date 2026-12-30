@@ -280,6 +280,9 @@ part_sizes: [222, 238, 236, 149, 245, 241, 234, 247, 244, 229, 180, 235, 45, 209
 national_only: [P002, H002]
 # A state file has no detailed (PCT) figures for these levels; the national file has every part for every area.
 not_in_states: {parts: [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36], levels: ['091', '101', '150']}
+# Median ages that a state file prints otherwise than the national file, as [state, national]. Compared for all 39 parts on 2026-12-29: 454 figures of 418 area rows, all in these
+# tables and all one of these four pairs. The national figure is stored (accepted by the operator, 2026-12-30). Any other pair, table or part still stops the load.
+median_pairs: {tables: [P013, P013A, P013B, P013C, P013D, P013E, P013F, P013G, P013H, P013I], pairs: [['32.1', '32.0'], ['32.6', '32.5'], ['16.2', '16.1'], ['0.5', '1.0']]}
 # Attributes settled or revised in the national file; its version is kept. Of the names, one Minnesota township was respelled.
 # Five OH rows (sumlev 060/070 in 3914316308, 3915331664, 3911315644, 3911367468) and one SD row (sumlev 060 in 4604132140)
 # updated cousubcc (C5->Z1) or lsadc (47->25, 25->43) in the later national file.
