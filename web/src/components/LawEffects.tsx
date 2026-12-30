@@ -22,7 +22,7 @@ function Heading({ text, onDownload }: { text: string; onDownload?: () => void }
   );
 }
 
-/** What one public law did: the sections of the U.S. Code it wrote, the regulations that name it as their authority, and the rules that change those. */
+/** What one public law did: the sections of the U.S. Code whose credit names it, the regulations that name it as their authority, and the rules that change those. */
 export function LawEffectsPanel({ law }: { law: string }) {
   const [effects, setEffects] = useState<LawEffects | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -52,7 +52,7 @@ export function LawEffectsPanel({ law }: { law: string }) {
     <div className="space-y-4">
       <section className={card}>
         <Heading
-          text={`Sections of the U.S. Code that Public Law ${law} wrote or amended (${fmtNum(sections.length)})`}
+          text={`Sections of the U.S. Code whose source credit names Public Law ${law} (${fmtNum(sections.length)})`}
           onDownload={sections.length ? () => saveCsv(`law-${law}-code-sections`, sections) : undefined}
         />
         {!sections.length && <p className={empty}>No section of the current U.S. Code names this law in its source credit.</p>}

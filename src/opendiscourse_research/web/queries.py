@@ -1113,6 +1113,9 @@ def get_bill_dossier(
             (SELECT count(*) FROM core.bill_law bl WHERE bl.bill_id = b.bill_id AND split_part(bl.law_number, '-', 1) = b.legislative_session) AS enacted_law_count,
             (SELECT string_agg(DISTINCT bl.law_number, ', ' ORDER BY bl.law_number) FROM core.bill_law bl
               WHERE bl.bill_id = b.bill_id AND split_part(bl.law_number, '-', 1) = b.legislative_session) AS enacted_law_number,
+            -- a private law may bear the number of a public one
+            ARRAY(SELECT DISTINCT bl.law_number FROM core.bill_law bl WHERE bl.bill_id = b.bill_id AND bl.law_type = 'Public Law'
+              AND split_part(bl.law_number, '-', 1) = b.legislative_session ORDER BY 1) AS public_law_numbers,
             EXISTS (SELECT 1 FROM core.bill_law bl WHERE bl.bill_id = b.bill_id AND split_part(bl.law_number, '-', 1) = b.legislative_session) AS is_enacted_law,
             (SELECT count(*) FROM core.bill_sponsorship sp
               WHERE sp.bill_id = b.bill_id AND sp.role = 'sponsor') AS sponsor_count,
@@ -1296,7 +1299,7 @@ LAW_NOTES = (
 
 
 def get_law_effects(conn: ReadOnlyConnection, law_number: str, *, limit: int = 50) -> dict[str, Any]:
-    """Return what one public law did: the sections of the U.S. Code it wrote, and the regulations and rules that name it as their authority."""
+    """Return what one public law did: the sections of the U.S. Code whose credit names it, and the regulations and rules that name it as their authority."""
     law = (law_number or "").strip()
     if not re.fullmatch(r"[1-9]\d{0,2}-[1-9]\d{0,3}", law):
         raise ValueError("A public law is its Congress and number, for example 111-148.")

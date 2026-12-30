@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -471,6 +472,8 @@ def test_law_effects_endpoint_tool_and_built_page() -> None:
     assert body["rule_totals"] == {"documents": 9, "final_rules": 4} and "total" not in body["rules"][0], "the totals count every rule, not only those listed"
     assert conn.calls[2][1] == ("111-148", 1) and any("only through a section" in note for note in body["notes"])
     assert client.get("/api/law/Affordable Care Act").status_code == 400
+    page = (Path(__file__).resolve().parents[1] / "web" / "src" / "components" / "BillDossier.tsx").read_text(encoding="utf-8")
+    assert "bill.public_law_numbers" in page, "a private law bears the number of another, public law"
     open_mcp, _ = _factory([[], [], []])
     assert mcp_server.call_tool("get_law_effects", {"law_number": "117-169"}, conn_factory=open_mcp)["rule_totals"] == {"documents": 0, "final_rules": 0}
     assert any("/api/law/" in f.read_text(encoding="utf-8") for f in (api.STATIC_DIR / "assets").glob("*.js")), "run `npm run build` in web/"

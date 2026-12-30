@@ -6,7 +6,8 @@ import pytest
 from db_cluster import cloned_database
 
 from opendiscourse_research.db import connect
-from opendiscourse_research.web.queries import get_law_effects
+from opendiscourse_research.web import queries
+from opendiscourse_research.web.queries import get_bill_dossier, get_law_effects
 
 
 @pytest.mark.db
@@ -36,3 +37,17 @@ def test_a_law_leads_to_its_sections_regulations_and_rules() -> None:
     assert [(r["document_number"], r["title"], r["parts"]) for r in full["rules"]] == [("a", "Two parts", ["45 CFR 147", "45 CFR 160"]), ("b", None, ["45 CFR 160"]), ("d", None, ["45 CFR 160"])]
     assert full["rule_totals"] == short["rule_totals"] == {"documents": 3, "final_rules": 2} and len(short["rules"]) == 1
     assert none["rule_totals"] == {"documents": 0, "final_rules": 0} and none["sections"] == []
+
+
+@pytest.mark.db
+def test_a_private_law_is_not_taken_for_the_public_law_of_that_number(monkeypatch: pytest.MonkeyPatch) -> None:
+    read = queries._safe_fetchall
+    monkeypatch.setattr(queries, "_safe_fetchall", lambda conn, sql, params=(): [] if "FROM mart." in sql else read(conn, sql, params))  # no report tables here
+    with cloned_database(), connect() as conn:
+        conn.execute("SET session_replication_role = replica")
+        for bill_type, kind in (("hr", "Public Law"), ("s", "Private Law")):
+            bill = conn.execute("INSERT INTO core.bill (jurisdiction, legislative_session, bill_type, bill_number, title) VALUES ('us', '108', %s, '7', 'A bill') RETURNING bill_id", (bill_type,)).fetchone()["bill_id"]  # type: ignore[index]
+            conn.execute("INSERT INTO core.bill_law (bill_id, source_artifact_id, source_member, source_ordinal, law_type, law_number) VALUES (%s, gen_random_uuid(), 'm', 1, %s, '108-5')", (bill, kind))
+        found = {t: get_bill_dossier(conn, 108, t, "7")["bill"] for t in ("hr", "s")}  # type: ignore[arg-type]
+        conn.rollback()
+    assert [(t, b["enacted_law_number"], b["public_law_numbers"]) for t, b in found.items()] == [("hr", "108-5", ["108-5"]), ("s", "108-5", [])]

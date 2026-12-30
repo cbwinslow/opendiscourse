@@ -56,7 +56,7 @@ export function BillDossier({
   }
 
   const bill = data.bill || {};
-  const laws: string[] = bill.is_enacted_law ? String(bill.enacted_law_number || "").split(", ").filter((law) => /^\d+-\d+$/.test(law)) : [];
+  const laws: string[] = bill.public_law_numbers || [];
   const allCitations = data.citations || [];
   const filteredCitations =
     citeFilter === "all"
