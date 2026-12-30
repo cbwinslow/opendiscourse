@@ -365,6 +365,8 @@ def test_later_bill_texts_are_loaded_only_where_there_is_no_xml(tmp_path: Path, 
         artifact = conn.execute("SELECT artifact_id FROM ingest.artifact WHERE artifact_key = 'govinfo-list/BILLS/2013'").fetchone()["artifact_id"]
         conn.execute("INSERT INTO core.bill_text_source_record (source_artifact_id, source_member, congress, session, bill_type, bill_number, version_code, record, record_sha256) "
                      "VALUES (%s, 'BILLS-113hr99902ih.xml', 113, 1, 'hr', '99902', 'ih', '{}', 'x')", (artifact,))
+        conn.commit()
+        assert govinfo_collection.without_xml(["BILLS-113hr99902ih", "BILLS-113hr99902eh"]) == ["BILLS-113hr99902eh"], "XML of a bill we do not know yet has no document"
         conn.execute("INSERT INTO core.document (document_type, source_key, title, artifact_id) VALUES ('govinfo_bill_text', '1/BILLS-113hr99902ih.xml', 'x', %s)", (artifact,))
         conn.commit()
     try:
