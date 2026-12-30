@@ -19,9 +19,9 @@ def upgrade() -> None:
     op.execute(
         """
         CREATE TABLE IF NOT EXISTS core.amendment_words ( amendment_congress INTEGER NOT NULL, amendment_type TEXT NOT NULL, amendment_number TEXT
-        NOT NULL, entry INTEGER NOT NULL, page_key TEXT NOT NULL, on_linked_page BOOLEAN NOT NULL, layout TEXT, shared_with SMALLINT, words TEXT,
-        source_artifact_id UUID, PRIMARY KEY (amendment_congress, amendment_type, amendment_number, entry), CONSTRAINT amendment_words_source CHECK
-        ((words IS NULL) = (layout IS NULL) AND (words IS NULL) = (source_artifact_id IS NULL)), FOREIGN KEY(source_artifact_id) REFERENCES
+        NOT NULL, entry INTEGER NOT NULL, page_key TEXT NOT NULL, on_linked_page BOOLEAN NOT NULL, layout TEXT, shared_with SMALLINT,
+        doubtful BOOLEAN, words TEXT, source_artifact_id UUID, PRIMARY KEY (amendment_congress, amendment_type, amendment_number, entry), CONSTRAINT amendment_words_source CHECK
+        ((words IS NULL) = (layout IS NULL) AND (words IS NULL) = (doubtful IS NULL) AND (words IS NULL) = (source_artifact_id IS NULL)), FOREIGN KEY(source_artifact_id) REFERENCES
         ingest.artifact (artifact_id) )
         """
     )

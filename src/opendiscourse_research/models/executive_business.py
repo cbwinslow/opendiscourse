@@ -177,10 +177,11 @@ core_amendment_words = Table(
     Column("on_linked_page", Boolean, nullable=False),
     Column("layout", Text),
     Column("shared_with", SmallInteger),
+    Column("doubtful", Boolean),
     Column("words", Text),
     Column("source_artifact_id", PostgreSQLUUID(as_uuid=True), ForeignKey("ingest.artifact.artifact_id")),
     PrimaryKeyConstraint(*AMENDMENT, "entry"),
-    CheckConstraint("(words IS NULL) = (layout IS NULL) AND (words IS NULL) = (source_artifact_id IS NULL)", name="amendment_words_source"),
+    CheckConstraint("(words IS NULL) = (layout IS NULL) AND (words IS NULL) = (doubtful IS NULL) AND (words IS NULL) = (source_artifact_id IS NULL)", name="amendment_words_source"),
     Index("amendment_words_page_idx", "page_key"),
     schema="core",
 )

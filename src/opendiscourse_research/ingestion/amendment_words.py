@@ -10,7 +10,7 @@ Congress.gov says on which page an amendment is printed (``core.amendment_text``
 ``read``     ``... proposes an amendment numbered 1165. The amendment is as follows:``, read only where the page has none of the others
 
 Nothing is matched by name, and nothing is guessed: an amendment printed in two versions keeps both, a text printed once for a
-group says so (``shared_with``), and an amendment whose words are not found keeps a row without words. House amendments are left out,
+group says so (``shared_with``), a text that may run on into the next one is marked ``doubtful``, and an amendment whose words are not found keeps a row without words. House amendments are left out,
 because the Record prints another number for them than the official one.
 """
 
@@ -30,9 +30,13 @@ from .connector import BaseConnector, ConnectorContext
 from .govinfo_record import html_to_text
 
 _NUMBERS = r"(?P<numbers>\d[\d,]*(?:(?:\s*,\s*|\s*,?\s+and\s+|\s*-\s*|\s+through\s+|\s+to\s+)\d+)*)"
-_SA = re.compile(r"^ {1,8}S[Aa]\.? (?P<numbers>\d+)\.? (?=[MS(])", re.MULTILINE)
-_HEADING = re.compile(r"^ {3,}[A-Z(][^\n_]*?(?:\n {3,}[^\n_]*?)?(?:[ ]+|[ ]*\n {3,})AMENDMENTS?\s+NOS?\.?\s+(?i:" + _NUMBERS + r")[^\n]*$", re.MULTILINE)
-_FLOOR = re.compile(r"^ {8,}amendments?\s+nos?\.?\s+" + _NUMBERS + r"[^\n]*$", re.MULTILINE | re.IGNORECASE)
+#: The Record misprints the word: AMEMDMENT, AMENDMDNT, AMENDEMENT, anendment.
+_WORD = r"(?i:a[mn][a-z]{2,4}d[a-z]{2,6})\.?"
+_SA = re.compile(r"^ {1,8}S[Aa][.,]? (?P<numbers>\d+)[.,]?[ ]+(?=[MS(])", re.MULTILINE)
+_HEADING = re.compile(
+    r"^ {3,}[A-Z(][^\n_]*?(?:\n {3,}[^\n_]*?)?(?:(?:[ ]+|[ ]*\n {3,})A[MN][A-Z]{2,4}D[A-Z]{2,6}\.?|\(AND [A-Z][^\n)]*\))\s+N[Oo][Ss]?\.?\s+(?i:" + _NUMBERS + r")[^\n]*$", re.MULTILINE)
+_FLOOR = re.compile(
+    r"^ {8,}(?:\[\[Page [^\]]*\]\] ?)?" + _WORD + r"\s+(?:(?i:nos?)\.?\s+" + _NUMBERS + r"[^\n]*|(?P<alone>\d+)[ ]*)$", re.MULTILINE)
 _READ = re.compile(
     r"\b(?:amendment\s+numbered|propos\w+\s+an\s+amendment\s+No\.)\s+(?P<numbers>\d+)(?!\d)(?:(?!amendments?\s+numbered|\bpropos)[^\0]){0,1700}?(?<!\bread)\s+as\s+follows:[ ]*\n"
     r"(?!\s*\[Roll)", re.IGNORECASE)
@@ -47,6 +51,8 @@ _PURPOSE = re.compile(r"^\s*\(Purpose:.*?\)\s*$", re.DOTALL | re.MULTILINE)
 #: A heading above something else than the amendment's words.
 _OTHER = re.compile(r"\s*(?:At the request of|\(?The text of the amendment)")
 _RULE = re.compile(r"\n {10,}_{3,}[ ]*(?=\n|$)")
+#: The heading of an amendment, wherever it stands; used only to notice that one was missed.
+_ANY_HEADING = re.compile(r"^(?:[ ]{1,8}S\.?[ ]?A[.,]? ?(\d+)[.,]? +[MS(]|[ ]{10,}[^\n]{0,60}?" + _WORD + r"\s+(?i:n[o0]s?|numbered)?\.?\s*(\d+)[^\n]{0,40}$)", re.MULTILINE)
 _SENATE_PAGE = re.compile(r"-PgS\d[^/]*\.html?$")
 _ORDER = {"SA": 0, "heading": 1, "floor": 2, "read": 3}
 
@@ -59,6 +65,14 @@ class Piece:
     layout: str
     shared_with: int
     words: str
+
+    @property
+    def doubtful(self) -> bool:
+        """Whether it may run on into the next amendment: another number's heading stands in it, or a rule that is not just the end of a printed page."""
+        first = 0 if self.layout == "read" else self.words.find("\n") + 1
+        if not self.shared_with and any((found[1] or found[2]) != self.number for found in _ANY_HEADING.finditer(self.words, first)):
+            return True
+        return any(not self.words[rule.end():].lstrip().startswith("[[Page") for rule in _RULE.finditer(self.words))
 
 
 def _numbers(printed: str) -> list[str]:
@@ -96,7 +110,7 @@ def cut(page: str) -> list[Piece]:
     marks = [(m.start(), "SA", _numbers(m["numbers"])) for m in _SA.finditer(page)]
     marks += [(m.start(), "heading", _numbers(m["numbers"])) for m in _HEADING.finditer(page)]
     taken = {start for start, _, _ in marks}
-    marks = sorted(marks + [(m.start(), "floor", _numbers(m["numbers"])) for m in _FLOOR.finditer(page) if m.start() not in taken])
+    marks = sorted(marks + [(m.start(), "floor", _numbers(m["numbers"] or m["alone"])) for m in _FLOOR.finditer(page) if m.start() not in taken])
     # "LEAHY AMENDMENT NO. 3803 / Mr. LEAHY proposed ... as follows: / Amendment No. 3803" is one amendment under two headings.
     marks = [mark for before, mark in zip([None, *marks], marks, strict=False)
              if not (before and before[1] != "floor" and mark[1] == "floor" and mark[2] == before[2])]
@@ -206,16 +220,16 @@ class AmendmentWordsConnector(BaseConnector):
                     issues[self.held[name]][number].add(name)
         with connect() as conn:
             conn.execute(
-                "CREATE TEMP TABLE found (number text, on_linked_page boolean, place int, page_key text, layout text, shared_with int, words text, digest text, artifact uuid) ON COMMIT DROP")
+                "CREATE TEMP TABLE found (number text, on_linked_page boolean, place int, page_key text, layout text, shared_with int, doubtful boolean, words text, digest text, artifact uuid) ON COMMIT DROP")
             for done, ((artifact, path), wanted) in enumerate(sorted(issues.items(), key=lambda item: str(item[0][1])), start=1):
                 issue, rows = _Issue(path), []
                 for number, pages in wanted.items():
                     pieces = _best((page, piece) for page in sorted(pages) for piece in issue.page(page).get(number, []))
                     linked = bool(pieces)
-                    rows += [(number, linked, _ORDER[piece.layout], page, piece.layout, piece.shared_with, piece.words, _bare(piece.words), artifact)
+                    rows += [(number, linked, _ORDER[piece.layout], page, piece.layout, piece.shared_with, piece.doubtful, piece.words, _bare(piece.words), artifact)
                              for page, piece in (pieces or issue.anywhere(number))]
                 with conn.cursor() as cur:
-                    cur.executemany("INSERT INTO found VALUES (%s, %s, %s, %s, %s, %s, %s, md5(%s), %s)", rows)
+                    cur.executemany("INSERT INTO found VALUES (%s, %s, %s, %s, %s, %s, %s, %s, md5(%s), %s)", rows)
                 if done % 20 == 0:
                     self.report(f"{self.congress}: {done:,} of {len(issues):,} issues of the Record")
             conn.execute("DELETE FROM core.amendment_words WHERE amendment_congress = %s", (self.congress,))
@@ -223,8 +237,8 @@ class AmendmentWordsConnector(BaseConnector):
             conn.execute(
                 "WITH usable AS (SELECT *, rank() OVER (PARTITION BY number ORDER BY on_linked_page DESC, shared_with > 0) AS standing FROM found), "
                 "once AS (SELECT DISTINCT ON (number, digest) * FROM usable WHERE standing = 1 ORDER BY number, digest, place, page_key) "
-                "INSERT INTO core.amendment_words (amendment_congress, amendment_type, amendment_number, entry, page_key, on_linked_page, layout, shared_with, words, source_artifact_id) "
-                "SELECT %s::int, 'SAMDT', number, row_number() OVER (PARTITION BY number ORDER BY place, page_key, digest), page_key, on_linked_page, layout, shared_with, words, artifact FROM once",
+                "INSERT INTO core.amendment_words (amendment_congress, amendment_type, amendment_number, entry, page_key, on_linked_page, layout, shared_with, doubtful, words, source_artifact_id) "
+                "SELECT %s::int, 'SAMDT', number, row_number() OVER (PARTITION BY number ORDER BY place, page_key, digest), page_key, on_linked_page, layout, shared_with, doubtful, words, artifact FROM once",
                 (self.congress,))
             stored = {row["amendment_number"] for row in conn.execute("SELECT DISTINCT amendment_number FROM core.amendment_words WHERE amendment_congress = %s", (self.congress,))}
             without = sorted(set(self.links) - stored, key=int)

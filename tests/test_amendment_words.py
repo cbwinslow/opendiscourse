@@ -132,6 +132,22 @@ def test_the_shortest_amendment_counts() -> None:
     assert [piece.words.split("\n")[-1].strip() for piece in cut("\n                 Amendment No. 3628\n\n       Strike title 15.\n")] == ["Strike title 15."]
 
 
+@pytest.mark.parametrize("heading", [
+    "                NICKLES (AND INHOFE) AMEMDMENT NO. 3239", "                       KOHL (AND OTHERS) NO. 3239", "                WARNER AMENDMENT. No. 3239",
+    "                    [[Page S5239]] Amendment No. 3239", "                             amendment 3239", "  SA 3239.  Mr. REED submitted an amendment; as follows:"])
+def test_a_misprinted_heading_still_ends_the_amendment_before(heading: str) -> None:
+    first, second = cut(f"\n                 GRAMS AMENDMENT NO. 3238\n\n  Mr. GRAMS proposed an amendment; as follows:\n\n       Strike section 4.\n{RULE}\n{heading}\n\n  It was proposed as follows:\n\n       Strike section 5.\n")
+    assert (first.number, second.number) == ("3238", "3239")
+    assert first.words.endswith("Strike section 4.") and not first.doubtful
+
+
+def test_words_that_may_run_on_are_marked() -> None:
+    page = "\n                 GRAMS AMENDMENT NO. 5\n\n  Mr. GRAMS proposed an amendment; as follows:\n\n       In amendment No. 3, strike line 2.\n"
+    assert [piece.doubtful for piece in cut(page)] == [False], "naming another amendment is not running into it"
+    assert [piece.doubtful for piece in cut(page + RULE + "\n[[Page S9]]\n\n       Strike line 3.\n")] == [False], "a rule at the end of a printed page"
+    assert [piece.doubtful for piece in cut(page + "\n                 Byrd amendment no. 6\n\n       Strike line 4.\n")] == [True]
+
+
 def test_a_group_printed_once_says_how_many_share_it() -> None:
     pieces = cut("\n            LOTT AMENDMENTS NOS. 5 THROUGH 7\n\n  Mr. LOTT proposed three amendments to the bill S. 1, supra; as follows:\n\n       Strike section 4 wherever it stands.\n")
     assert [(piece.number, piece.shared_with) for piece in pieces] == [("5", 2), ("6", 2), ("7", 2)]

@@ -40,7 +40,7 @@ ORDER BY occurred_on, kind_order, step_order;
 
 ## Traps
 - **`core.amendment_words` can hold more than one text of an amendment.** Entry 1 is the best one: the Senate's own list ("SA 396") stands before a copy in the debate. A further entry is a copy that differs, or a second version.
-  `shared_with` above 0 means the text was printed once for that many other amendments too. A row without words was looked for and not found (about 1% for 1995-2002). House amendments are not in the table: the Record prints another number for them.
+  `doubtful` marks a text that may run on into the next amendment (41 of 12,743 for 1995-2002, most of them harmless). `shared_with` above 0 means the text was printed once for that many other amendments too. A row without words was looked for and not found (about 1% for 1995-2002). House amendments are not in the table: the Record prints another number for them.
 - **`core.bill`, `core.roll_call` and `fact.member_vote` also hold the state legislatures** ([OpenStates guide](openstates.md)). Always filter `jurisdiction = 'us'`.
 - **`chamber`** is `house` or `senate` for Congress, `lower` or `upper` for states.
 - **A Speaker seldom votes**, so a Speaker's vote count and attendance do not compare with other members'.
