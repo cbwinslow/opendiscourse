@@ -1,6 +1,6 @@
 # Project state and handoff
 
-**`fact.acs_bulk_estimate` (105 GB) proven and removed from the code (2026-12-30, approved 2026-12-23).** The first table of ACS figures: 2021-2024, five-year, states and counties, one row per number. The three conditions, checked before the drop:
+**`fact.acs_bulk_estimate` (105 GB) proven and removed from the code (2026-12-30, approved 2026-12-23 and again 2026-12-30).** The first table of ACS figures: 2021-2024, five-year, states and counties, one row per number. The three conditions, checked before the drop:
 - Replacement loaded and every value found: all 315,530,186 rows of 1,840 source files compared with `fact.acs_area_value`. 314,429,940 are equal; 1,100,246 are empty in the old table where the new one keeps the publisher's code (such as -666666666). None missing, none different (`meta/acs-old-proof.log`: `PROVEN`, one line per file in `acs-old-proof.jsonl`). Rows were matched by their line in the published file and by area code; in 116 table releases with shifted lines, by the n-th row of the same area code.
 - A test restore works: `meta/restore-drill.log`, 2026-12-26 `DRILL PASSED`. The backup leaves out the rows of the replacement, so its original files were checked as well: all 21 match their registered checksums (`meta/acs-files-proof.log`).
 - Fault found in the old table: 41.2 million rows for parts of a state (urban, rural, in a metropolitan area) stood under the plain code of the state, so one state had many values for one field. The new tables keep them apart by `component`.
