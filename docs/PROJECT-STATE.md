@@ -32,6 +32,9 @@ Code, the 12 earlier releases still offered, and 32 yearly editions: 1,561 title
 and load one after the other. `link-bill-laws` recorded 2,076 laws of the 94th-97th Congress and, after #394, 51 more of the 97th-107th whose last action was a later one.
 Two public laws of the 94th are still without a bill. The Federal Register is loaded: 1,015,744 documents, the publisher's own total. The census of 2010 (#399) and the voting districts of 2020 (#393) load again when the `disk` queue is free.
 
+**Rules are linked to the laws they rest on (2026-12-29, `CLO-318`; no schema change).** Five new views take apart the authority lines of the CFR, 1996 to 2026: 20,918 different lines, 117,480 rules and 74,134 proposed rules since 1994 lead to a section of the U.S. Code,
+a public law or an executive order. `mart_code_section_law` leads from a law and its bill to the sections it wrote, and so to the rules. Method, checks and limits: [Federal Register guide](datasets/federalregister.documents.md).
+
 **Research: early cosponsors of the other party (2026-12-29).** [Bills with one within 30 days became law 4.4% of the time, the others 0.9%](research/2026-12-29-early-cosponsors-and-passage.md), 2003-2024, in every Congress and chamber; timing does not explain the gap. Not shown to be a cause.
 
 **Rules by agency and year (2026-12-29, `CLO-318`; no schema change).** `mart.mart_agency_rulemaking_year` counts what each agency published in the Federal Register since 1994. Of 197,836 rules and proposed rules, 1,730 name a public law in title, abstract, action or dates, so rules

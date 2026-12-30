@@ -38,6 +38,13 @@ sources:
       - name: federal_register_agency
       - name: federal_register_document
       - name: federal_register_document_agency
+      - name: federal_register_document_cfr
+      - name: cfr_unit
+      - name: usc_edition
+      - name: usc_unit
+      - name: usc_text_reference
+      - name: us_code_section
+      - name: public_law
   - name: fact
     schema: fact
     tables:
