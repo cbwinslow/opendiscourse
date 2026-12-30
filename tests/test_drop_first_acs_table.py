@@ -49,7 +49,7 @@ def test_the_table_goes_only_when_every_table_it_holds_is_in_the_area_tables() -
                     (place, table, f"{table}_E001", _artifact(conn, f"test-{table}")),
                 )
             _area_table(conn, _artifact(conn, "test-release"), 202450001, "B25001")
-        with pytest.raises(Exception, match="lack: 2024 B25002. Run `research-db load-area-tables`"):
+        with pytest.raises(Exception, match="lack: 2024 B25002. Load them first with the code from before this change"):
             command.upgrade(_alembic_config(), "head")
         assert _exists()
         with connect() as conn:
