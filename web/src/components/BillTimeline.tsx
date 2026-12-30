@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownUp, Download, ExternalLink } from "lucide-react";
 import { apiClient, fmtNum, saveCsv, type AmendmentWords, type BillTimelineSteps, type TimelineStep } from "../api";
 
@@ -39,14 +39,19 @@ function Words({ congress, number }: { congress: string; number: string }) {
   const [open, setOpen] = useState(false);
   const [found, setFound] = useState<AmendmentWords | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const asking = useRef(false);
   const toggle = () => {
     setOpen(!open);
-    if (open || found) return;
+    if (open || found || asking.current) return;
+    asking.current = true;
     setError(null);
     apiClient
       .getAmendmentWords(congress, number)
       .then(setFound)
-      .catch((err) => setError(err instanceof Error ? err.message : "The words could not be loaded"));
+      .catch((err) => setError(err instanceof Error ? err.message : "The words could not be loaded"))
+      .finally(() => {
+        asking.current = false;
+      });
   };
   return (
     <div className="mt-1">
@@ -57,14 +62,14 @@ function Words({ congress, number }: { congress: string; number: string }) {
       {open && !error && !found && <p className="text-[var(--ink-muted)]">Loading the words...</p>}
       {open && found?.status === "not_loaded" && <p className="text-[var(--ink-muted)]">The words of this amendment are not in the database.</p>}
       {open && found?.status === "not_found" && (
-        <p className="text-[var(--ink-muted)]">The words were looked for in the Congressional Record of the day Congress.gov names, and not found.</p>
+        <p className="text-[var(--ink-muted)]">No words are held: the Congressional Record of the day Congress.gov names does not show them, or that issue was not available.</p>
       )}
       {open &&
         found?.versions.map((version) => (
           <div key={version.entry} className="mt-2 space-y-1">
             {found.versions.length > 1 && <p className="font-semibold">Printed version {version.entry} of {found.versions.length}</p>}
             {version.words !== null && (
-              <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] p-3 text-[11px] leading-5">{version.words}</pre>
+              <pre className="max-h-96 overflow-auto print:max-h-none print:overflow-visible whitespace-pre-wrap rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] p-3 text-[11px] leading-5">{version.words}</pre>
             )}
             {version.notes.map((note) => (
               <p key={note} className="text-[var(--ink-muted)]">{note}</p>
@@ -143,6 +148,9 @@ export function BillTimeline({ billId, name, congress }: { billId: string; name:
     return found;
   }, [data]);
 
+  // a step keeps its key when others are hidden or the order turns, so opened words stay open
+  const place = useMemo(() => new Map((data?.steps ?? []).map((step, index) => [step, index])), [data]);
+
   const shown = useMemo(() => (data?.steps ?? []).filter((s) => !hidden.has(s.kind)), [data, hidden]);
 
   const days = useMemo(() => {
@@ -213,8 +221,8 @@ export function BillTimeline({ billId, name, congress }: { billId: string; name:
               {day ?? "No date published"}
             </h3>
             <ul className="divide-y divide-[var(--border)]">
-              {steps.map((step, index) => (
-                <Step key={`${step.kind}-${step.amendment_number ?? ""}-${index}`} step={step} congress={congress} />
+              {steps.map((step) => (
+                <Step key={place.get(step)} step={step} congress={congress} />
               ))}
             </ul>
           </li>

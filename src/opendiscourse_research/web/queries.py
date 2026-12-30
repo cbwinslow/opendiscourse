@@ -1314,7 +1314,7 @@ def get_amendment_words(conn: ReadOnlyConnection, congress: int, number: str, *,
             (f"Only the first {clamped:,} of {row['characters'] or 0:,} characters are shown. The Record has the rest.", (row["characters"] or 0) > clamped),
         ) if holds]
     held = [row for row in rows if row["words"] is not None]
-    # an amendment without a row was not looked for; one with an empty row was looked for and not found
+    # an amendment without a row was not looked for; for one with an empty row the issue of that day does not show the words, or was not held
     return {"congress": congress, "amendment_number": clean, "status": "held" if held else "not_found" if rows else "not_loaded", "versions": held or rows}
 
 

@@ -177,7 +177,7 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "get_amendment_words",
         "description": (
-            "The words of one Senate amendment as the Congressional Record prints them, with the page. Status not_found: looked for and not found; "
+            "The words of one Senate amendment as the Congressional Record prints them, with the page. Status not_found: the Record of that day does not show them, or that issue was not held; "
             "not_loaded: not looked for. House amendments are not held. Read the notes of each version before quoting."
         ),
         "inputSchema": {
