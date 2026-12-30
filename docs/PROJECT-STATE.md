@@ -50,6 +50,10 @@ Code, the 12 earlier releases still offered, and 32 yearly editions: 1,561 title
 and load one after the other. `link-bill-laws` recorded 2,076 laws of the 94th-97th Congress and, after #394, 51 more of the 97th-107th whose last action was a later one.
 Two public laws of the 94th are still without a bill. The Federal Register is loaded: 1,015,744 documents, the publisher's own total. The census of 2010 (#399) and the voting districts of 2020 (#393) load again when the `disk` queue is free.
 
+**72 report cards were missing (2026-12-30, `CLO-318`; no schema change).** Voteview gives a member who changes party a second number, and the loader leaves such rows without a person: 98 rows of 37 members since 1973, all with a BioGuide ID we know.
+`stg_voteview_members` finds the person by that ID (on the 50,806 linked rows that print one, it never names someone else). The card gains 72 seats, among them Van Drew 117-119 and Kiley 118-119, loses none, and six members move to the party
+of most of their votes. `also_listed_as` names the other party, and the report and the explorer say so. The five delegate rows with state `XX` get their territory. Three listings of one or two votes stay without a card. `core.voteview_member.person_id` is still empty for these rows: the loader's rule is separate work.
+
 **The U.S. Code's sections lead to their laws before 1957 too (2026-12-30, `CLO-318`; no schema change).** Credits name these laws by date and chapter, so `mart_code_section_law` left them out; it now finds them in `core.law_document`.
 - On live data in session-only tables: 2,542 of 2,567 cited acts found, 18,107 new links, 13,478 sections with an older law, 4,286 of which had no law before. The page printed in the credit lies in the matched law's volume for all 13,374 links that print one.
 - New column `role`: `parent_act` marks an act to which a later law added the section, such as the Social Security Act of 1935 for Medicare's drug benefit. `public_law` may now be empty.

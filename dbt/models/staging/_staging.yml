@@ -18,6 +18,11 @@ models:
           - accepted_values:
               arguments:
                 values: ["yes", "no", "not voting", "other"]
+  - name: stg_voteview_members
+    description: Voteview's list of members with the person of each row, found by BioGuide ID where the loader left it empty (a second number after a change of party).
+    columns:
+      - name: icpsr
+        tests: [not_null]
   - name: stg_geography
     columns:
       - name: geography_id

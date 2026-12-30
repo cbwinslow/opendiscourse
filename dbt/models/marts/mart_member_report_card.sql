@@ -5,13 +5,16 @@
 {{ config(materialized='table', indexes=[{'columns': ['person_id', 'congress']}, {'columns': ['congress', 'chamber', 'measure']}]) }}
 
 with listed as (
-    -- a member who changed party within a Congress has two rows: the one with more votes stands for both
+    -- a member who changed party within a Congress has two rows: the one with more votes stands for both, and `also_listed_as` names the other party
     select distinct on (v.person_id, v.congress, v.chamber)
         v.person_id, v.congress, v.chamber, v.state_abbrev as state, case v.party_code when 100 then 'D' when 200 then 'R' else 'I' end as party,
-        v.state_abbrev in ('AS', 'DC', 'GU', 'MP', 'PR', 'VI') as is_delegate, v.nominate_dim1, v.nominate_number_of_votes
-    from {{ source('core', 'voteview_member') }} v
+        v.state_abbrev in ('AS', 'DC', 'GU', 'MP', 'PR', 'VI') as is_delegate, v.nominate_dim1, v.nominate_number_of_votes,
+        concat(case when bool_or(v.party_code = 100) over seat then 'D' end, case when bool_or(v.party_code = 200) over seat then 'R' end,
+            case when bool_or(v.party_code not in (100, 200)) over seat then 'I' end) as parties
+    from {{ ref('stg_voteview_members') }} v
     where v.congress >= 93 and v.chamber in ('house', 'senate') and v.person_id is not null
-    order by v.person_id, v.congress, v.chamber, v.nominate_number_of_votes desc nulls last
+    window seat as (partition by v.person_id, v.congress, v.chamber)
+    order by v.person_id, v.congress, v.chamber, v.nominate_number_of_votes desc nulls last, v.icpsr desc
 ),
 seats as (
     select * from listed
@@ -19,7 +22,7 @@ seats as (
     -- Voteview lists a delegate or resident commissioner only for a Congress in which they voted in the Committee of the Whole; the published terms give the others.
     -- A term counts for a Congress it overlaps by more than ten days. The parties of Puerto Rico count as neither Democratic nor Republican.
     (select distinct on (m.person_id, g.congress)
-        m.person_id, g.congress, 'house', m.metadata->>'state', case m.metadata->>'party' when 'Democrat' then 'D' when 'Republican' then 'R' else 'I' end, true, null, null
+        m.person_id, g.congress, 'house', m.metadata->>'state', case m.metadata->>'party' when 'Democrat' then 'D' when 'Republican' then 'R' else 'I' end, true, null, null, null
     from {{ source('core', 'membership') }} m
     join {{ source('core', 'organization_identifier') }} o on o.organization_id = m.organization_id and o.namespace = 'ocd'
         and o.external_id = 'ocd-organization/24af4233-d9b5-5933-91b2-51d29f721037'  -- the U.S. House
@@ -64,7 +67,7 @@ members as (
     left join cosponsored c using (person_id, congress, chamber)
 ),
 measured as (
-    select m.person_id, m.congress, m.chamber, m.party, m.state, m.is_delegate, m.is_full_term, x.measure, x.measure_order, x.unit, x.numerator, x.denominator, x.position, x.minimum, x.needs_party,
+    select m.person_id, m.congress, m.chamber, m.party, m.parties, m.state, m.is_delegate, m.is_full_term, x.measure, x.measure_order, x.unit, x.numerator, x.denominator, x.position, x.minimum, x.needs_party,
         x.reliability_tier, null::text as fec_candidate_id, null::int as election_cycle
     from members m
     cross join lateral (values
@@ -80,7 +83,7 @@ measured as (
     ) as x (measure, measure_order, unit, numerator, denominator, position, minimum, needs_party, reliability_tier)
     union all
     -- money of the election that filled the House in this Congress; that cycle is closed. A member with two candidate numbers has two sets of rows.
-    select s.person_id, s.congress, s.chamber, s.party, s.state, s.is_delegate, true, y.measure, y.measure_order, 'share', y.amount, f.total_receipts, null, 1, false,
+    select s.person_id, s.congress, s.chamber, s.party, s.parties, s.state, s.is_delegate, true, y.measure, y.measure_order, 'share', y.amount, f.total_receipts, null, 1, false,
         'established', f.fec_candidate_id, f.cycle::int
     from seats s
     join {{ ref('mart_member_campaign_finance') }} f
@@ -109,7 +112,7 @@ peers as (
     from judged where comparison = 'compared' group by 1, 2, 3, 4
 )
 select
-    j.person_id, p.full_name, j.congress, j.chamber, j.party, j.state, j.measure, j.measure_order, j.unit,
+    j.person_id, p.full_name, j.congress, j.chamber, j.party, nullif(translate(j.parties, j.party, ''), '') as also_listed_as, j.state, j.measure, j.measure_order, j.unit,
     case when j.comparison <> 'not_applicable' then j.numerator end as numerator, case when j.comparison <> 'not_applicable' then j.denominator end as denominator,
     case when j.comparison <> 'not_applicable' then round(j.raw_value, 4) end as value,
     case when j.comparison = 'compared' then round(r.peer_median::numeric, 4) end as peer_median, case when j.comparison = 'compared' then r.peer_members end as peer_members,

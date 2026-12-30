@@ -463,9 +463,9 @@ def test_bill_timeline_endpoint_tool_and_built_page() -> None:
 
 @pytest.mark.unit
 def test_report_card_endpoint_and_tool_group_by_seat_and_say_why_not() -> None:
-    row = {"full_name": "Test Member", "congress": 117, "chamber": "house", "party": "I", "state": "MI", "measure": "votes_missed", "unit": "share", "numerator": 5, "denominator": 100, "value": 0.05,
+    row = {"full_name": "Test Member", "congress": 117, "chamber": "house", "party": "I", "also_listed_as": "R", "state": "MI", "measure": "votes_missed", "unit": "share", "numerator": 5, "denominator": 100, "value": 0.05,
            "peer_median": None, "peer_members": None, "comparison": "independent", "fec_candidate_id": None, "election_cycle": None, "reliability_tier": "established", "metric_version": "v1"}
-    rows = [row, {**row, "measure": "bills_introduced"}, {**row, "congress": 115, "party": "R", "comparison": "compared", "peer_median": 0.02, "peer_members": 200}]
+    rows = [row, {**row, "measure": "bills_introduced"}, {**row, "congress": 115, "party": "R", "also_listed_as": None, "comparison": "compared", "peer_median": 0.02, "peer_members": 200}]
     open_conn, conn = _factory([rows])
     client = TestClient(api.create_app(conn_factory=open_conn))
     body = client.get("/api/report-card/t000001").json()

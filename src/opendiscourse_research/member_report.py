@@ -138,10 +138,15 @@ CARD_NOTES = [
 ]
 
 
-def card_notes(chamber: str, congress: int) -> list[str]:
-    """What a reader must know beside the card of one chamber and Congress."""
+PARTY_NAMES = {"D": "the Democrats", "R": "the Republicans", "I": "neither party"}
+
+
+def card_notes(chamber: str, congress: int, party: str = "", also_listed_as: str | None = None) -> list[str]:
+    """What a reader must know beside the card of one chamber and Congress; first of all, a change of party."""
+    changed = [(f"This member changed party in this Congress: also listed with {' and '.join(PARTY_NAMES[p] for p in also_listed_as)}. The card places them with {PARTY_NAMES.get(party, PARTY_NAMES['I'])}, "
+               "as in most of their votes. Each vote is held against the party they had that day; votes cast as an independent are in no party figure.")] if also_listed_as else []
     proxy = ["House members could vote by proxy from 15 May 2020 until the 118th Congress adopted its rules, which may lower absences."] if chamber == "house" and congress in (116, 117) else []
-    return [*CARD_NOTES, *proxy]
+    return [*changed, *CARD_NOTES, *proxy]
 
 
 def _card(rows: list[dict[str, Any]], party: str, chamber: str, congress: int) -> list[str]:
@@ -169,7 +174,7 @@ def _card(rows: list[dict[str, Any]], party: str, chamber: str, congress: int) -
         label = CARD_LABELS[row["measure"]] + (f", {row['election_cycle']} election, {row['fec_candidate_id']}" if money else "")
         lines.append({"label": label, "own": own, "middle": middle, "tier": row["reliability_tier"]})
     out += _table(lines, [("label", "Measure", ""), ("own", "This member", ""), ("middle", f"Middle member, party {party}", ""), ("tier", "Reliability", "")])
-    return [*out, *[f"- {note}" for note in card_notes(chamber, congress)], ""]
+    return [*out, *[f"- {note}" for note in card_notes(chamber, congress, party, rows[0].get('also_listed_as'))], ""]
 
 
 def render_markdown(report: dict[str, Any]) -> str:

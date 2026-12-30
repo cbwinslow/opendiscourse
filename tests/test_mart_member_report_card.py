@@ -53,15 +53,34 @@ def test_each_member_is_compared_only_with_fitting_peers() -> None:
                                                       ("PR", "PR", "New Progressive", "2019-06-01", "2019-06-06")):  # five days: too short to count
             conn.execute("INSERT INTO core.membership (person_id, organization_id, role, start_date, end_date, source_artifact_id, metadata) "
                          "VALUES (%s, %s, 'representative', %s, %s, gen_random_uuid(), jsonb_build_object('state', %s::text, 'party', %s::text))", (who[name], house, start, end, state, term_party))
+        # A changed party: Voteview gives a second number, and the loader leaves that row without a person. A keeps D (more votes), Moved goes from R to D, New has only such rows.
+        # The last row prints A's BioGuide ID with a number that belongs to B: the two disagree, so it counts for nobody.
+        for name in ("New", "Moved"):
+            who[name] = conn.execute("INSERT INTO core.person (full_name) VALUES (%s) RETURNING person_id", (name,)).fetchone()["person_id"]  # type: ignore[index]
+        conn.execute("INSERT INTO core.voteview_member (bioname, congress, chamber, icpsr, state_abbrev, party_code, person_id, nominate_number_of_votes, record, source_artifact_id, run_id) "
+                     "VALUES ('x', 117, 'house', 50, 'TX', 200, %s, 20, '{}', gen_random_uuid(), gen_random_uuid())", (who["Moved"],))
+        for name, bioguide in (("A", "A000001"), ("Moved", "M000001"), ("New", "N000001")):
+            conn.execute("INSERT INTO core.person_identifier (person_id, namespace, external_id) VALUES (%s, 'bioguide', %s)", (who[name], bioguide))
+        conn.execute("INSERT INTO core.person_identifier (person_id, namespace, external_id) VALUES (%s, 'icpsr', '90009')", (who["B"],))
+        for icpsr, party, bioguide, scored, congress in ((90001, 200, "A000001", 40, 118), (90002, 200, "A000001", 30, 118), (90003, 100, "M000001", 600, 117), (90004, 328, "N000001", 10, 117),
+                                                         (90005, 200, "N000001", 700, 117), (90009, 328, "A000001", 9000, 118)):
+            conn.execute("INSERT INTO core.voteview_member (bioname, congress, chamber, icpsr, state_abbrev, party_code, bioguide, nominate_dim1, nominate_number_of_votes, record, source_artifact_id, run_id) "
+                         "VALUES ('x', %s, 'house', %s, 'CA', %s, %s, 0.3, %s, '{}', gen_random_uuid(), gen_random_uuid())", (congress, icpsr, party, bioguide, scored))
+        conn.execute(f"CREATE TEMP VIEW stg_voteview_members AS {_model('stg_voteview_members')}")  # type: ignore[arg-type]
         everyone = conn.execute(text).fetchall()  # type: ignore[arg-type]
         conn.execute("CREATE TABLE mart.mart_member_report_card AS " + text)  # type: ignore[arg-type]
         served = [(r["congress"], r["chamber"], r["state"], r["district"], r["party"]) for r in conn.execute(SERVICE, {"person": who["PR"]}).fetchall()]
+        changed = {n: [(r["congress"], r["party"]) for r in conn.execute(SERVICE, {"person": who[n]}).fetchall()] for n in ("A", "Moved", "New")}
         listed = [r["congress"] for r in conn.execute(SERVICE, {"person": who["Del"]}).fetchall()]
         conn.rollback()
     assert served == [(118, "house", "PR", 0, "I"), (117, "house", "PR", 0, "I")], "the report opens a card that only the published terms give"
     assert listed == [118], "a delegate in both sources is listed once"
+    assert changed == {"A": [(118, "D")], "Moved": [(117, "D")], "New": [(117, "R")]}, "one seat, with the party of most votes"
+    assert {(r["full_name"], r["congress"], r["party"], r["also_listed_as"]) for r in everyone if r["also_listed_as"]} == {("A", 118, "D", "R"), ("Moved", 117, "D", "R"), ("New", 117, "R", "I")}
+    assert member_report.card_notes("house", 118, "329", "R"), "a party without a letter does not stop the report"
+    assert "changed party" in member_report.card_notes("house", 118, "D", "R")[0] and "changed party" not in member_report.card_notes("house", 118, "D")[0]
     termed = [r for r in everyone if r["full_name"] == "PR"]
-    rows = [r for r in everyone if r["full_name"] != "PR"]
+    rows = [r for r in everyone if r["full_name"] not in ("PR", "New", "Moved")]
     assert {(r["congress"], r["party"], r["state"]) for r in termed} == {(117, "I", "PR"), (118, "I", "PR")}
     assert {r["comparison"] for r in termed} == {"delegate", "no_record", "not_applicable"}, "shown from the published terms, compared with nobody"
     card = {(r["full_name"], r["measure"]): r for r in rows}
@@ -96,8 +115,9 @@ def test_profiles_leave_independents_unscored_and_count_laws_by_the_action_codes
     with cloned_database(), connect() as conn:
         conn.execute("SET session_replication_role = replica")
         who = {n: conn.execute("INSERT INTO core.person (full_name) VALUES (%s) RETURNING person_id", (n,)).fetchone()["person_id"] for n in ("D1", "D2", "D3", "R1", "R2", "I1", "I2", "Del")}  # type: ignore[index]
-        conn.execute("INSERT INTO core.voteview_member (bioname, congress, chamber, icpsr, state_abbrev, party_code, person_id, record, source_artifact_id, run_id) "
-                     "VALUES ('x', 118, 'house', 1, 'GU', 200, %s, '{}', gen_random_uuid(), gen_random_uuid())", (who["Del"],))
+        conn.execute("INSERT INTO core.voteview_member (bioname, congress, chamber, icpsr, state_abbrev, party_code, bioguide, record, source_artifact_id, run_id) "
+                     "VALUES ('x', 118, 'house', 1, 'GU', 200, 'D000001', '{}', gen_random_uuid(), gen_random_uuid())")
+        conn.execute("INSERT INTO core.person_identifier (person_id, namespace, external_id) VALUES (%s, 'bioguide', 'D000001')", (who["Del"],))
         for number, dissent in (("1", False), ("2", True)):
             vote = conn.execute("INSERT INTO core.roll_call (jurisdiction, legislative_session, chamber, external_id, occurred_at, vote_kind) VALUES ('us', '118', 'house', %s, '2023-02-01', 'passage') "
                                 "RETURNING roll_call_id", (number,)).fetchone()["roll_call_id"]  # type: ignore[index]

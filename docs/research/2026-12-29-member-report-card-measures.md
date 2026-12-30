@@ -33,6 +33,9 @@ Committees, latest votes, sponsored bills, PAC givers, lobbying and district fig
 
 Built as `mart.mart_member_report_card`. Two details the build settled: a member who served in both chambers is credited with each chamber's bills on that chamber's card, and measure 8 counts the candidate's own loans with the candidate's gifts. A member who changed party within a Congress is placed with the party of most of their votes.
 
+**Correction, 2026-12-30 (definitions unchanged, still version 1).** The first build missed 72 cards and placed six members with the wrong party. Voteview gives a member who changes party a second number, and those rows were not linked to the
+person. They are now found by the BioGuide ID printed on them. Medians moved by at most 0.03 in the shares, 0.01 on the left-right scale and 2 bills in the counts. The card now says when a member changed party in that Congress.
+
 ## What the data showed
 
 Read from the live database on 2026-12-29, as totals only.

@@ -1296,7 +1296,7 @@ def get_member_report_card(conn: ReadOnlyConnection, bioguide: str, *, congress:
     rows = _safe_fetchall(
         conn,
         """
-        SELECT c.full_name, c.congress, c.chamber, c.party, c.state, c.measure, c.unit, c.numerator, c.denominator, c.value,
+        SELECT c.full_name, c.congress, c.chamber, c.party, to_jsonb(c)->>'also_listed_as' AS also_listed_as, c.state, c.measure, c.unit, c.numerator, c.denominator, c.value,
             c.peer_median, c.peer_members, c.comparison, c.fec_candidate_id, c.election_cycle, c.reliability_tier, c.metric_version
         FROM core.person_identifier i
         JOIN mart.mart_member_report_card c ON c.person_id = i.person_id
@@ -1308,9 +1308,9 @@ def get_member_report_card(conn: ReadOnlyConnection, bioguide: str, *, congress:
     seats: dict[tuple[int, str], dict[str, Any]] = {}
     for row in rows:
         seat = seats.setdefault((row["congress"], row["chamber"]), {
-            **{k: row[k] for k in ("congress", "chamber", "party", "state")}, "notes": card_notes(row["chamber"], row["congress"]), "measures": [],
+            **{k: row[k] for k in ("congress", "chamber", "party", "state")}, "notes": card_notes(row["chamber"], row["congress"], row["party"], row["also_listed_as"]), "measures": [],
         })
-        measure = {k: v for k, v in row.items() if k not in ("full_name", "congress", "chamber", "party", "state")}
+        measure = {k: v for k, v in row.items() if k not in ("full_name", "congress", "chamber", "party", "also_listed_as", "state")}
         seat["measures"].append({**measure, "label": CARD_LABELS[row["measure"]], "why_not_compared": NOT_COMPARED.get(row["comparison"]) or None})
     return {"bioguide": key, "full_name": rows[0]["full_name"] if rows else None, "seats": list(seats.values())}
 
