@@ -52,10 +52,10 @@ def test_regulations_that_cite_a_section_the_law_created() -> None:
                      "('s2', 'x', '111-148', 'wrote', NULL, '2010-03-23', NULL), ('s3', 'x', '111-148', 'wrote', NULL, '2010-03-23', NULL), ('s3', 'x', NULL, 'wrote', NULL, NULL, '1954-08-16'), "
                      "('s4', 'x', '111-148', 'parent_act', NULL, '2010-03-23', NULL)")
         conn.execute("INSERT INTO mart.mart_authority_citation VALUES (1, NULL, 's1', '26', '36B', 'single'), (1, NULL, 's2', '26', '5000A', 'act'), (2, NULL, 's1', '26', '36B', 'range'), "
-                     "(3, NULL, 's3', '26', '61', 'single'), (4, NULL, 's2', '26', '5000A', 'single'), (5, NULL, 's4', '42', '1', 'single')")
-        # part 1 cites both; 2 only by a range; 3 an amended section; 4 cited the number before the law too; 5 a section of a later law
+                     "(3, NULL, 's3', '26', '61', 'single'), (4, NULL, 's2', '26', '5000A', 'single'), (5, NULL, 's4', '42', '1', 'single'), (6, NULL, 's1', '26', '36B', 'note')")
+        # part 1 cites both; 2 only by a range; 3 an amended section; 4 cited the number before the law too; 5 a section of a later law; 6 only a note under the section
         conn.execute("INSERT INTO mart.mart_regulation_authority VALUES (2013, 26, '1', 'part', 'TAX', 1, '2013-04-01'), (2014, 26, '1', 'part', 'INCOME TAX', 1, '2014-04-01'), (2013, 26, '2', 'part', 'B', 2, '2013-04-01'), "
-                     "(2013, 26, '3', 'part', 'C', 3, '2013-04-01'), (2009, 26, '4', 'part', 'D', 4, '2009-04-01'), (2013, 26, '4', 'part', 'D', 4, '2013-04-01'), (2013, 42, '5', 'part', 'E', 5, '2013-10-01')")
+                     "(2013, 26, '3', 'part', 'C', 3, '2013-04-01'), (2009, 26, '4', 'part', 'D', 4, '2009-04-01'), (2013, 26, '4', 'part', 'D', 4, '2013-04-01'), (2013, 42, '5', 'part', 'E', 5, '2013-10-01'), (2013, 42, '6', 'part', 'F', 6, '2013-10-01')")
         law, later = get_law_effects(conn, "111-148"), get_law_effects(conn, "115-97")  # type: ignore[arg-type]
         conn.rollback()
     assert law["regulations_by_section"] == [{"cfr_title": 26, "cfr_part": "1", "first_edition": 2013, "last_edition": 2014, "sections": ["26 U.S.C. 36B", "26 U.S.C. 5000A"], "heading": "INCOME TAX"}]

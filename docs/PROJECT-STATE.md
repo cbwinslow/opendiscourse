@@ -99,7 +99,7 @@ Two public laws of the 94th are still without a bill. The Federal Register is lo
 
 **The law tab lists regulations that cite a section the law created (2026-12-30, `CLO-318`; no schema change).** Few regulations name a law; most cite its sections of the Code. The Inflation Reduction Act had none and now has 2, the Affordable Care Act 22 by name and 20 by section.
 - Their rules are deliberately not counted. Of 258 rules reached this way for the Inflation Reduction Act, 254 change 26 CFR part 1, and most of a sample read for five laws had nothing to do with the law.
-- Left out: sections the law only amended, ranges ("42 U.S.C. 7401-7521" takes in sections made decades later), and parts that cited the number before the law ("26 U.S.C. 6056" in 27 CFR 22 is an older section). All 39 regulations listed for 107-204, 111-148 and 117-169 were read.
+- Left out: sections the law only amended, ranges ("42 U.S.C. 7401-7521" takes in sections made decades later), notes under a section, which can come from another law, and parts that cited the number before the law ("26 U.S.C. 6056" in 27 CFR 22 is an older section). All 39 regulations listed for 107-204, 111-148 and 117-169 were read.
 
 **The bill page shows the words of Senate amendments (2026-12-30, `CLO-311`).** On the timeline, an offered Senate amendment since the 104th Congress opens to its words from `core.amendment_words`, asked for one at a time and cut at 20,000 characters, with a link to the page of the Record.
 It says when no words were found (the issue of that day does not show them, or was not held), are not in the database, stand for a group, or may run on. The same from `/api/senate-amendment/{congress}/{number}/words` and the tool `get_amendment_words`.

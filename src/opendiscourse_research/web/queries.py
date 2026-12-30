@@ -1322,7 +1322,7 @@ LAW_NOTES = (
     "Sections are those of the current U.S. Code whose source credit names this law, however small its change. A section that was later repealed or left out of the Code is not listed.",
     "Rules are those since 1994 that change a part of the federal regulations whose authority line names this law. The line covers the whole part, so a rule may rest on another law it names.",
     "Most authority lines name sections of the Code and not the law. Regulations that cite a section this law created are listed apart. Their rules are not counted: one part, such as the income tax regulations, can hold hundreds of rules that have nothing to do with the law.",
-    "A law created a section if it is the oldest law in the section's source credit. A law that wrote a whole title of the Code anew counts as the creator of its sections. Sections it only amended, and citations of a whole range of sections, are left out.",
+    "A law created a section if it is the oldest law in the section's source credit. A law that wrote a whole title of the Code anew counts as the creator of its sections. Sections it only amended, citations of a whole range of sections, and citations of a note under a section, which can come from another law, are left out.",
     "A part that cited the same section number before the law is left out, because an older section had that number. Editions before 1996 are not held, so this cannot be checked for older laws.",
 )
 
@@ -1359,7 +1359,7 @@ def get_law_effects(conn: ReadOnlyConnection, law_number: str, *, limit: int = 5
         """,
         (law,),
     )
-    # Parts that cite a section the law created. A range such as "42 U.S.C. 7401-7521" takes in later sections by accident, and a part that cited the number before the law means an older section.
+    # Parts that cite a section the law created. A range such as "42 U.S.C. 7401-7521" takes in later sections by accident, a note under a section can come from another law, and a part that cited the number before the law means an older section.
     by_section = _safe_fetchall(
         conn,
         """
@@ -1373,7 +1373,7 @@ def get_law_effects(conn: ReadOnlyConnection, law_number: str, *, limit: int = 5
         cited AS (
             SELECT a.cfr_title, a.cfr_part, m.usc_identifier, min(c.usc_title || ' U.S.C. ' || c.usc_section) AS section, min(a.edition) AS first_edition, max(a.edition) AS last_edition
             FROM made m
-            JOIN mart.mart_authority_citation c ON c.usc_identifier = m.usc_identifier AND c.form <> 'range'
+            JOIN mart.mart_authority_citation c ON c.usc_identifier = m.usc_identifier AND c.form IN ('single', 'act')
             JOIN mart.mart_regulation_authority a USING (authority_id)
             WHERE a.cfr_part IS NOT NULL
             GROUP BY 1, 2, 3 HAVING min(a.revised_on) >= min(m.made_on)
