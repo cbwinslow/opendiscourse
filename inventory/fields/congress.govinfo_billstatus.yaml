@@ -42,7 +42,9 @@ fields:
     (108 SAMDT 3574, 108 HAMDT 12) Congress.gov lists as many as the file does, so the count is wrong and nothing is missing.
 - name: 'amendments: text versions'
   status: not_stored
-  reason: The file gives only their number (9,718 since the 108th Congress). Their addresses must come from Congress.gov; not loaded yet.
+  reason: >-
+    The file gives only their number, and says 0 where Congress.gov has one: of 60 random amendments of the 108th and 113th Congress marked 0, Congress.gov had a text for 59 (2026-12-30).
+    The addresses come from Congress.gov with `sync-executive-business amendment-text`.
 - name: 'amendments: onBehalfOfSponsor, further sponsors, sponsoring committees, notes, links'
   status: whole_record_only
   where: core.bill_source_record

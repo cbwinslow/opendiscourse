@@ -11,8 +11,8 @@ dependency order:
 6. ``senate_votes`` — Senate.gov official roll-call XML
 7. ``link_bills`` — link House + Senate (direct & amendment) roll calls to bills
 8. ``classify_votes`` — versioned ``vote_kind`` classification
-9. ``nominations`` and ``treaties`` — Senate executive business from Congress.gov; last, and left out without a
-   ``CONGRESS_API_KEY``, because nothing else needs them
+9. ``nominations``, ``treaties`` and ``amendment_texts`` — Senate executive business, and the addresses of the amendments'
+   texts, from Congress.gov; last, and left out without a ``CONGRESS_API_KEY``, because nothing else needs them
 
 Designed to run identically on any citizen's checkout (using ``sys.executable -m
 opendiscourse_research.cli`` so no machine-specific paths are embedded). Each
@@ -43,8 +43,9 @@ STEP_ORDER: tuple[str, ...] = (
     "classify_votes",
     "nominations",
     "treaties",
+    "amendment_texts",
 )
-NEEDS_KEY = frozenset({"nominations", "treaties"})
+NEEDS_KEY = frozenset({"nominations", "treaties", "amendment_texts"})
 
 
 @dataclass(frozen=True)
@@ -97,6 +98,7 @@ def build_refresh_plan(
         RefreshStep("classify_votes", (*base, "classify-votes"), network=False),
         RefreshStep("nominations", (*base, "sync-executive-business", "nomination", *cflags), network=True),
         RefreshStep("treaties", (*base, "sync-executive-business", "treaty", *cflags), network=True),
+        RefreshStep("amendment_texts", (*base, "sync-executive-business", "amendment-text", *cflags), network=True),
     ]
     skip_set = set(skip)
     if not (bool(settings.congress_api_key) if has_key is None else has_key):
