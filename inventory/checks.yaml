@@ -220,7 +220,7 @@ checks:
         ORDER BY t.coverage_key, t.recorded_at DESC)
       SELECT 'Congress ' || c AS item, CASE WHEN l.congress IS NULL THEN 'never asked' ELSE 'Congress.gov listed ' || l.listed || ' amendments, asked for the texts of ' || l.asked END AS detail
       FROM generate_series(108, (extract(year FROM now() - interval '14 days')::int - 1789) / 2 + 1) c LEFT JOIN last l ON l.congress = c
-      WHERE l.congress IS NULL OR l.asked < l.listed ORDER BY c
+      WHERE EXISTS (SELECT 1 FROM last) AND (l.congress IS NULL OR l.asked < l.listed) ORDER BY c
   - id: amendments-every-congress
     dataset: congress.congress_gov_amendments
     needs: "core.bill_amendment"
