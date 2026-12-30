@@ -322,6 +322,10 @@ def test_the_check_names_what_the_kept_list_has_and_the_database_has_not(tmp_pat
     assert problems() == [("PLAW-998publ2", "listed by GovInfo for 2024, not loaded")]
     backfill("PLAW", 2024, 2024, client=_FakeClient(), retain_dir=tmp_path)  # type: ignore[arg-type]
     assert problems() == []
+    with connect() as conn:  # a year loaded before lists were kept
+        conn.execute("DELETE FROM ingest.artifact WHERE artifact_key = 'govinfo-list/PLAW/2024'")
+        assert [next(iter(row.values())) for row in conn.execute(check.sql)] == ["list of PLAW 2024"]
+        conn.rollback()
     this_year = datetime.now(UTC).year
     backfill("PLAW", this_year, this_year, client=_LaggingClient({"PLAW-998publ3"}, listed=3), retain_dir=tmp_path)  # type: ignore[arg-type]
     assert problems() == [], "GovInfo lists some packages before it serves them"

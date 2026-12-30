@@ -223,7 +223,7 @@ checks:
       WHERE EXISTS (SELECT 1 FROM last) AND (l.congress IS NULL OR l.asked < l.listed) ORDER BY c
   - id: govinfo-packages-complete
     dataset: govinfo.collection
-    needs: "ingest.artifact WHERE dataset_id IN ('govinfo.collection', 'govinfo.hearings') AND artifact_key LIKE 'govinfo-list/%'"
+    needs: "ingest.artifact WHERE dataset_id IN ('govinfo.collection', 'govinfo.hearings') AND status = 'loaded'"
     title: Every law, report, document, old bill text and hearing that GovInfo lists is loaded (this year's after two weeks, because GovInfo lists some before it serves them)
     sql: |
       WITH listed AS (
@@ -235,6 +235,10 @@ checks:
       SELECT package AS item, 'listed by GovInfo for ' || year || ', not loaded' AS detail FROM missing m
       WHERE year::int < extract(year FROM current_date) OR EXISTS (
         SELECT 1 FROM ingest.artifact a WHERE a.dataset_id = m.dataset_id AND a.artifact_key = m.artifact_key AND a.metadata->'packages' ? m.package AND a.discovered_at < now() - interval '14 days')
+      UNION ALL SELECT DISTINCT 'list of ' || code || ' ' || year, 'packages of this year are loaded, but the list is not held: run the load of the year again'
+      FROM (SELECT CASE split_part(artifact_key, '/', 1) WHEN 'govinfo-hearings' THEN 'CHRG' ELSE upper(substring(split_part(artifact_key, '/', 1) FROM 9)) END AS code, metadata->>'year' AS year
+            FROM ingest.current_artifact WHERE dataset_id IN ('govinfo.collection', 'govinfo.hearings') AND status = 'loaded' AND artifact_key NOT LIKE 'govinfo-list/%') loads
+      WHERE NOT EXISTS (SELECT 1 FROM ingest.current_artifact l WHERE l.dataset_id IN ('govinfo.collection', 'govinfo.hearings') AND l.artifact_key = 'govinfo-list/' || code || '/' || year)
       ORDER BY 1
   - id: congressional-record-complete
     dataset: govinfo.congressional_record
