@@ -9,9 +9,11 @@ with listed as (
     select distinct on (v.person_id, v.congress, v.chamber)
         v.person_id, v.congress, v.chamber, v.state_abbrev as state, case v.party_code when 100 then 'D' when 200 then 'R' else 'I' end as party,
         v.state_abbrev in ('AS', 'DC', 'GU', 'MP', 'PR', 'VI') as is_delegate, v.nominate_dim1, v.nominate_number_of_votes,
-        nullif(string_agg(case v.party_code when 100 then 'D' when 200 then 'R' else 'I' end, '') over (partition by v.person_id, v.congress, v.chamber), '') as parties
+        concat(case when bool_or(v.party_code = 100) over seat then 'D' end, case when bool_or(v.party_code = 200) over seat then 'R' end,
+            case when bool_or(v.party_code not in (100, 200)) over seat then 'I' end) as parties
     from {{ ref('stg_voteview_members') }} v
     where v.congress >= 93 and v.chamber in ('house', 'senate') and v.person_id is not null
+    window seat as (partition by v.person_id, v.congress, v.chamber)
     order by v.person_id, v.congress, v.chamber, v.nominate_number_of_votes desc nulls last, v.icpsr desc
 ),
 seats as (
