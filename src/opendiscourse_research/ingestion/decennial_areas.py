@@ -523,7 +523,7 @@ class DecennialAreasConnector(BaseConnector):
         described = ", ".join(c for c in columns if c not in _IDENTITY and c not in self._facts.get("revised", ()))
         counts = db.execute(
             f"""SELECT (SELECT count(*) FROM {source}), (SELECT count(*) FROM area), (SELECT count(DISTINCT area_no) FROM area),
-                       (SELECT count(DISTINCT file_no) FROM area), (SELECT count(*) FROM area WHERE geoid IS NULL OR strpos(concat_ws('|', {described}), '\\') > 0),
+                       (SELECT count(DISTINCT file_no) FROM area), (SELECT count(*) FROM area WHERE geoid IS NULL),
                        (SELECT count(*) FROM area s JOIN area n ON n.geoid = s.geoid AND n.file_no = 0 WHERE s.file_no > 0 AND NOT {wrong} AND hash({', '.join('s.' + c for c in described.split(', '))})
                           <> hash({', '.join('n.' + c for c in described.split(', '))}))""").fetchone()
         assert counts is not None
@@ -552,7 +552,9 @@ class DecennialAreasConnector(BaseConnector):
         if stored and stored["n"] != kept:
             self._report(f"{self.year}: storing {kept:,} areas")
             conn.execute(f"DELETE FROM fact.decennial_area WHERE {self._own}")  # type: ignore[arg-type]
-            chosen = f"SELECT a.area_no, a.artifact, {', '.join('a.' + c for c in columns)} FROM area a JOIN keep k USING (area_no) WHERE k.twin IS NULL ORDER BY 1"
+            # COPY takes a backslash for a control character, and Missouri has voting districts such as "JOPLIN 1 \ JOPLIN 8". Written double, it comes back double, so the proof below holds.
+            cells = ", ".join(f"a.{c}" if c in AREA_NUMBERS else f"replace(a.{c}, '\\', '\\\\')" for c in columns)
+            chosen = f"SELECT a.area_no, a.artifact, {cells} FROM area a JOIN keep k USING (area_no) WHERE k.twin IS NULL ORDER BY 1"
             path = work / "areas.txt"
             db.execute(f"COPY ({chosen}) TO '{path}' (FORMAT csv, HEADER false, DELIMITER '|', QUOTE '', ESCAPE '', NULLSTR '')")
             names = ["area_no", "source_artifact_id", *columns]
