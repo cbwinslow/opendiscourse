@@ -2,7 +2,7 @@
 
 Covers the document collections that explain what Congress did with a bill: committee
 reports (``CRPT``), public laws (``PLAW``) and congressional documents (``CDOC``), plus bill text
-(``BILLS``) for 1993-2012, before GovInfo's bulk XML starts. Package
+(``BILLS``) where GovInfo has no bulk XML: 1993-2012, and some later texts. Package
 ids come from GovInfo's public per-year sitemap; each package contributes its MODS record
 and one HTML text rendition (a pre-formatted GPO text block).
 """
@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 import time
 from dataclasses import dataclass
+from datetime import datetime
 from xml.etree import ElementTree
 
 import httpx
@@ -41,26 +42,28 @@ class Collection:
     text_name: str  # member name inside the retained bundle
     first_year: int  # first year the sitemap lists packages (verified 2026-12-20)
     title: str
-    last_year: int | None = None  # set when another source covers later years
+    xml_since: int | None = None  # from this year on another source brings most packages as XML; only the others are loaded here
 
 
 COLLECTIONS: dict[str, Collection] = {
     "CRPT": Collection("CRPT", "govinfo_crpt", "html/{package}.htm", "{package}.htm", 1995, "Congressional committee reports"),
     "PLAW": Collection("PLAW", "govinfo_plaw", "html/{package}.htm", "{package}.htm", 1995, "Public laws"),
     "CDOC": Collection("CDOC", "govinfo_cdoc", "html/{package}.htm", "{package}.htm", 1862, "Congressional documents"),
-    # The 113th Congress (2013) onward comes as XML through ``sync-bill-text``.
-    "BILLS": Collection("BILLS", "govinfo_bill_html", "html/{package}.htm", "{package}.htm", 1993, "Bill text, 103rd-112th Congress", 2012),
+    # The 113th Congress (2013) onward comes as XML through ``sync-bill-text``, apart from about a hundred texts without XML.
+    "BILLS": Collection("BILLS", "govinfo_bill_html", "html/{package}.htm", "{package}.htm", 1993, "Bill text without XML", 2013),
 }
 
 
-def packages_in(code: str, sitemap: bytes) -> list[str]:
-    """The packages a sitemap lists. A name of an unknown form is an error: skipping such names once hid 41 issues of the Congressional Record."""
+def packages_in(code: str, sitemap: bytes, *, changed_before: datetime | None = None) -> list[str]:
+    """The packages a sitemap lists, or only those last changed before a moment. A name of an unknown form is an error: skipping such names once hid 41 issues of the Congressional Record."""
     ids = set()
-    for el in ElementTree.fromstring(sitemap).iter():
-        if (el.tag.endswith("}loc") or el.tag == "loc") and (match := re.search(r"/app/details/([^/]+)$", (el.text or "").strip())):
+    for url in ElementTree.fromstring(sitemap):
+        fields = {el.tag.rsplit("}", 1)[-1]: (el.text or "").strip() for el in url}
+        if match := re.search(r"/app/details/([^/]+)$", fields.get("loc", "")):
             if not re.fullmatch(rf"{code}-[0-9A-Za-z]+", match[1]):
                 raise ValueError(f"GovInfo lists a {code} package under a name this reader does not know: {match[1]}")
-            ids.add(match[1])
+            if changed_before is None or not fields.get("lastmod") or datetime.fromisoformat(fields["lastmod"]) < changed_before:
+                ids.add(match[1])
     return sorted(ids)
 
 

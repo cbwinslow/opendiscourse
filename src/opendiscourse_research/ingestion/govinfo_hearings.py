@@ -250,7 +250,7 @@ class GovInfoHearingsConnector:
             if self._owns_client:
                 self._client.close()
         if not self._items:
-            raise PackageUnavailable(f"GovInfo serves no MODS record for any of {self.unavailable[:5]}")
+            raise PackageUnavailable(f"GovInfo serves no MODS record for any of {self.unavailable}")
         self._bundle = build_bundle(self._items)
         self._checksum = hashlib.sha256(self._bundle).hexdigest()
         ctx.checksums = (self._checksum,)

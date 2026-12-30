@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import zipfile
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from pathlib import Path
 
@@ -273,8 +273,6 @@ def test_bill_text_needs_its_identity_and_stops_where_bulk_xml_starts() -> None:
     assert (rec.package_id, rec.congress, rec.bill_type, rec.bill_number, rec.version_code) == ("BILLS-108hr10v1rh", 108, "hr", "10", "rh")
     with pytest.raises(ValueError, match="lacks the congress"):
         parse_mods(bare.replace(b"103hr99901ih", b"103unknown"), TEXT, "BILLS")
-    with pytest.raises(ValueError, match="sync-bill-text"):
-        GovInfoCollectionConnector(collection="BILLS", year=2013)
 
 
 @pytest.mark.db
@@ -284,7 +282,7 @@ def test_bill_text_links_to_its_bill_by_congress_type_and_number(tmp_path: Path)
         conn.execute("INSERT INTO core.bill (jurisdiction, legislative_session, bill_type, bill_number) VALUES ('us', '103', 'hr', '99901'), ('us', '104', 'hr', '99901')")
         conn.commit()
     try:
-        result = backfill("BILLS", 2012, 2030, client=_BillClient(), retain_dir=tmp_path / "keep")  # type: ignore[arg-type]
+        result = backfill("BILLS", 2012, 2012, client=_BillClient(), retain_dir=tmp_path / "keep")  # type: ignore[arg-type]
         assert list(result["years"]) == [2012] and result["packages_loaded"] == 1
         with connect() as conn:
             linked = conn.execute(
@@ -333,3 +331,47 @@ def test_the_check_names_what_the_kept_list_has_and_the_database_has_not(tmp_pat
         conn.execute("UPDATE ingest.artifact SET discovered_at = now() - interval '20 days' WHERE artifact_key = %s", (f"govinfo-list/PLAW/{this_year}",))
         assert [tuple(row.values())[0] for row in conn.execute(check.sql)] == ["PLAW-998publ3"]
         conn.rollback()
+
+
+class _LateBills(_BillClient):
+    """2013: one text of an older Congress, one that also comes as XML, one without XML, and one listed yesterday."""
+
+    names = (("BILLS-103hr99901ih", 400), ("BILLS-113hr99902ih", 400), ("BILLS-113hr99902eh", 400), ("BILLS-113hr99903ih", 1))
+
+    def sitemap(self, year: int) -> bytes:
+        return ("<urlset>" + "".join(
+            f"<url><loc>https://www.govinfo.gov/app/details/{name}</loc><lastmod>{(datetime.now(UTC) - timedelta(days=days)).isoformat()}</lastmod></url>"
+            for name, days in self.names) + "</urlset>").encode()
+
+    def fetch_package(self, package: str) -> tuple[bytes, bytes | None]:
+        self.fetched.append(package)
+        congress, number, version = re.fullmatch(r"BILLS-(\d+)hr(\d+)(\w+)", package).groups()
+        return BILL_MODS.replace(b"103hr99901ih", package[6:].encode()).replace(b">103<", f">{congress}<".encode()).replace(
+            b">99901<", f">{number}<".encode()).replace(b">ih<", f">{version}<".encode()), TEXT
+
+
+@pytest.mark.db
+@pytest.mark.usefixtures("_fresh")
+def test_later_bill_texts_are_loaded_only_where_there_is_no_xml(tmp_path: Path) -> None:
+    client = _LateBills()
+    with pytest.raises(ValueError, match="sync-bill-text --congress 113"):
+        backfill("BILLS", 2013, 2013, client=client, retain_dir=tmp_path)  # type: ignore[arg-type]
+    assert client.fetched == []
+    [check] = [c for c in load_checks() if c.id == "govinfo-packages-complete"]
+    with connect() as conn:
+        artifact = conn.execute("SELECT artifact_id FROM ingest.artifact WHERE artifact_key = 'govinfo-list/BILLS/2013'").fetchone()["artifact_id"]
+        conn.execute("INSERT INTO core.bill_text_source_record (source_artifact_id, source_member, congress, session, bill_type, bill_number, version_code, record, record_sha256) "
+                     "VALUES (%s, 'BILLS-113hr99902ih.xml', 113, 1, 'hr', '99902', 'ih', '{}', 'x')", (artifact,))
+        conn.execute("INSERT INTO core.document (document_type, source_key, title, artifact_id) VALUES ('govinfo_bill_text', '1/BILLS-113hr99902ih.xml', 'x', %s)", (artifact,))
+        conn.commit()
+    try:
+        backfill("BILLS", 2013, 2013, client=client, retain_dir=tmp_path)  # type: ignore[arg-type]
+        assert client.fetched == ["BILLS-103hr99901ih", "BILLS-113hr99902eh"]
+        with connect() as conn:
+            assert [next(iter(row.values())) for row in conn.execute(check.sql)] == ["BILLS-113hr99903ih"], "the check of a past year does not wait"
+    finally:
+        with connect() as conn:
+            conn.execute("DELETE FROM core.bill_text_source_record WHERE bill_number = '99902'")
+            conn.execute("DELETE FROM core.document_chunk WHERE document_id IN (SELECT document_id FROM core.document WHERE document_type = 'govinfo_bill_html')")
+            conn.execute("DELETE FROM core.document WHERE document_type = 'govinfo_bill_html' OR source_key = '1/BILLS-113hr99902ih.xml'")
+            conn.commit()

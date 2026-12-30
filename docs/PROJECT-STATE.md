@@ -20,6 +20,10 @@ Until 2002 one page holds up to 245 amendments; the printed number separates the
 - Seven numbers were not found under any name we know: 143/138 (1997-10-07), 146/40 (2000-04-04), 163/22, 171/206, 172/6, 172/18, 172/59. Named in the charter and in the check.
 - Each issue now keeps its volume and number, and the new check `congressional-record-numbers` reports a break in the sequence. A backfill reads the numbers of older issues from our own files.
 
+**153 bill texts were in neither of our two sources (2026-12-30).** Compared with GovInfo's lists. 47 belong to the 105th-112th Congress but are listed under 2013, where the text loader stopped. 106 of the 113th-119th belong to 52 bills; of one version of each, 46 have no XML at GovInfo, for example the bills that rewrite a title of the U.S. Code.
+- `backfill-govinfo-collection --collection BILLS` now reads every year. From 2013 on it loads only what `sync-bill-text` has not brought as XML, and waits 14 days, because a new text may still get its XML. It refuses when the XML of a Congress is not loaded.
+- `govinfo-packages-complete` covers the bill texts of all years, from either source.
+
 **Days with two issues of the Congressional Record were never loaded (2026-12-30, `CLO-311`).** GovInfo names the issues of such a day `CREC-2018-01-03-v164` or `CREC-2022-05-11-i79`. The reader skipped every name it did not know, without a word.
 Found while looking for the pages of missing Senate amendments: 20 session days were not held at all (most opening days since 2012, and days such as 2022-05-11 and 2023-05-31), and one of the two issues of 2023-01-04 and 2023-11-14.
 - The reader takes these names, and an unknown form is now an error. 41 issues are to be loaded; `CREC-2025-03-11-i45` and `-i46` are left out, because `CREC-2025-03-11` holds both (compared page by page).

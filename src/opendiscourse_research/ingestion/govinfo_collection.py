@@ -1,7 +1,7 @@
 """Portable GovInfo package-collection Connector (``govinfo.collection``).
 
 Loads committee reports (CRPT), public laws (PLAW) and congressional documents (CDOC):
-the records that show what Congress did with a bill; and bill text (BILLS) for 1993-2012. Listing comes from GovInfo's public
+the records that show what Congress did with a bill; and bill text (BILLS) that GovInfo has not as bulk XML. Listing comes from GovInfo's public
 per-year sitemap; each package contributes its MODS record and text rendition (no API key).
 Both are retained verbatim in a deterministic zip bundle in ``DATA_ROOT`` with SHA-256, one
 ``core.document`` is stored per package (``document_type`` ``govinfo_crpt`` / ``govinfo_plaw``
@@ -21,7 +21,7 @@ import io
 import re
 import zipfile
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
@@ -47,6 +47,8 @@ from .govinfo_record import html_to_text
 SOURCE_ID = "govinfo.collection"
 CAPACITY_RESERVE_BYTES = 1 * GiB
 OUTAGE_THRESHOLD = 10
+XML_CONGRESS = 113  # GovInfo's bulk XML of bill texts starts here
+XML_LAG = timedelta(days=14)  # a text younger than this may still get its XML
 MAX_PACKAGES_PER_RUN = 400  # one batch; a whole year is loaded as several batches by backfill()
 MODS_NS = {"m": "http://www.loc.gov/mods/v3"}
 _WS = re.compile(r"\s+")
@@ -214,8 +216,6 @@ class GovInfoCollectionConnector:
         self.spec = COLLECTIONS[collection]
         if year < self.spec.first_year or year > 2100:
             raise ValueError(f"{collection} year out of range: {year} (publisher starts {self.spec.first_year})")
-        if self.spec.last_year is not None and year > self.spec.last_year:
-            raise ValueError(f"{collection} year out of range: {year}; from {self.spec.last_year + 1} use sync-bill-text")
         if limit < 1 or limit > MAX_PACKAGES_PER_RUN:
             raise ValueError(f"limit must be between 1 and {MAX_PACKAGES_PER_RUN}, got {limit}")
         self.collection = collection
@@ -456,8 +456,8 @@ class GovInfoCollectionConnector:
         return ctx
 
 
-def retain_list(client: GovInfoCollectionClient, source_id: str, year: int, retain_dir: Path) -> list[str]:
-    """Keep the publisher's list of the year, which a check compares with what is loaded, and return its packages."""
+def retain_list(client: GovInfoCollectionClient, source_id: str, year: int, retain_dir: Path, *, changed_before: datetime | None = None) -> list[str]:
+    """Keep the publisher's list of the year, which a check compares with what is loaded, and return its packages (or those changed before a moment)."""
     listing = client.sitemap(year)
     if listing is None:
         return []
@@ -471,7 +471,7 @@ def retain_list(client: GovInfoCollectionClient, source_id: str, year: int, reta
         source_id, client.sitemap_url(year), str(path), f"govinfo-list/{code}/{year}", status="loaded", checksum_sha256=checksum,
         bytes_downloaded=len(listing), content_type="application/xml",
         metadata={"year": year, "document_type": client.collection.document_type, "packages": packages})
-    return packages
+    return packages if changed_before is None else packages_in(code, listing, changed_before=changed_before)
 
 
 def missing(document_type: str, packages: list[str]) -> list[str]:
@@ -479,6 +479,19 @@ def missing(document_type: str, packages: list[str]) -> list[str]:
     with connect() as conn:
         held = {row["source_key"] for row in conn.execute(
             "SELECT source_key FROM core.document WHERE document_type = %s AND source_key = ANY(%s)", (document_type, packages))}
+    return [package for package in packages if package not in held]
+
+
+def without_xml(packages: list[str]) -> list[str]:
+    """The bill texts that ``sync-bill-text`` has not brought as XML. Refuses when it has not run for a Congress: every bill would be loaded twice."""
+    since = {package: int(match[1]) for package in packages if (match := re.match(r"BILLS-(\d+)", package)) and int(match[1]) >= XML_CONGRESS}
+    with connect() as conn:
+        ready = {row["congress"] for row in conn.execute("SELECT DISTINCT congress FROM core.bill_text_source_record WHERE congress = ANY(%s)", (sorted(set(since.values())),))}
+        if absent := sorted(set(since.values()) - ready):
+            raise ValueError(f"no XML bill text is loaded for Congress {absent}; run `research-db sync-bill-text --congress {absent[0]}` first")
+        names = [f"{session}/{package}.xml" for package in since for session in (1, 2)]
+        held = {row["source_key"][2:-4] for row in conn.execute(
+            "SELECT source_key FROM core.document WHERE document_type = 'govinfo_bill_text' AND source_key = ANY(%s)", (names,))}
     return [package for package in packages if package not in held]
 
 
@@ -505,9 +518,11 @@ def backfill(
         "packages_loaded": 0, "packages_skipped": 0, "packages_unavailable": [], "chunks": 0, "years": {}
     }
     try:
-        for year in range(max(from_year, spec.first_year), min(to_year, spec.last_year or to_year) + 1):
-            listed = retain_list(shared, SOURCE_ID, year, retain_dir or Path(settings.data_root) / "govinfo" / collection.lower())
-            todo = missing(spec.document_type, listed)
+        for year in range(max(from_year, spec.first_year), to_year + 1):
+            mixed = spec.xml_since is not None and year >= spec.xml_since  # a new text may still get its XML
+            listed = retain_list(shared, SOURCE_ID, year, retain_dir or Path(settings.data_root) / "govinfo" / collection.lower(),
+                                 changed_before=datetime.now(UTC) - XML_LAG if mixed else None)
+            todo = missing(spec.document_type, without_xml(listed) if mixed else listed)
             totals["packages_skipped"] += len(listed) - len(todo)
             unavailable: list[str] = []
             for i in range(0, len(todo), batch):
