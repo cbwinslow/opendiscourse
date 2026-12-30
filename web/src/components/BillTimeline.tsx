@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownUp, Download, ExternalLink } from "lucide-react";
-import { apiClient, fmtNum, saveCsv, type BillTimelineSteps, type TimelineStep } from "../api";
+import { apiClient, fmtNum, saveCsv, type AmendmentWords, type BillTimelineSteps, type TimelineStep } from "../api";
 
 /** Kind of step, its name on the filter, and its name beside one step. */
 const KINDS: Array<[string, string, string]> = [
@@ -31,8 +31,63 @@ function washingtonTime(at: string): string {
   return new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
 }
 
-function Step({ step }: { step: TimelineStep }) {
+/** Congress.gov links Senate amendments to the page that prints them since the 104th Congress. */
+const WORDS_FROM = 104;
+
+/** The words of one Senate amendment, asked for only when a reader opens them: some fill hundreds of pages. */
+function Words({ congress, number }: { congress: string; number: string }) {
+  const [open, setOpen] = useState(false);
+  const [found, setFound] = useState<AmendmentWords | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const asking = useRef(false);
+  const toggle = () => {
+    setOpen(!open);
+    if (open || found || asking.current) return;
+    asking.current = true;
+    setError(null);
+    apiClient
+      .getAmendmentWords(congress, number)
+      .then(setFound)
+      .catch((err) => setError(err instanceof Error ? err.message : "The words could not be loaded"))
+      .finally(() => {
+        asking.current = false;
+      });
+  };
+  return (
+    <div className="mt-1">
+      <button type="button" aria-expanded={open} onClick={toggle} className="no-print text-[var(--link)] hover:underline cursor-pointer">
+        {open ? "Hide the words" : "Show the words"}
+      </button>
+      {open && error && <p className="text-[var(--oppose)]">{error}</p>}
+      {open && !error && !found && <p className="text-[var(--ink-muted)]">Loading the words...</p>}
+      {open && found?.status === "not_loaded" && <p className="text-[var(--ink-muted)]">The words of this amendment are not in the database.</p>}
+      {open && found?.status === "not_found" && (
+        <p className="text-[var(--ink-muted)]">No words are held: the Congressional Record of the day Congress.gov names does not show them, or that issue was not available.</p>
+      )}
+      {open &&
+        found?.versions.map((version) => (
+          <div key={version.entry} className="mt-2 space-y-1">
+            {found.versions.length > 1 && <p className="font-semibold">Printed version {version.entry} of {found.versions.length}</p>}
+            {version.words !== null && (
+              <pre className="max-h-96 overflow-auto print:max-h-none print:overflow-visible whitespace-pre-wrap rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] p-3 text-[11px] leading-5">{version.words}</pre>
+            )}
+            {version.notes.map((note) => (
+              <p key={note} className="text-[var(--ink-muted)]">{note}</p>
+            ))}
+            {version.url && (
+              <a href={version.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[var(--link)] hover:underline">
+                Congressional Record <ExternalLink className="h-3 w-3" />
+              </a>
+            )}
+          </div>
+        ))}
+    </div>
+  );
+}
+
+function Step({ step, congress }: { step: TimelineStep; congress?: string }) {
   const amendment = amendmentName(step);
+  const hasWords = step.kind === "amendment_submitted" && step.amendment_type === "SAMDT" && step.amendment_number && Number(congress) >= WORDS_FROM;
   return (
     <li className="flex gap-3 px-4 py-2 text-xs">
       <span className="w-24 shrink-0 text-[10px] uppercase leading-4 tracking-wide text-[var(--ink-muted)]">
@@ -50,6 +105,7 @@ function Step({ step }: { step: TimelineStep }) {
             {step.chamber && <span className="text-[var(--ink-muted)]"> · {step.chamber}</span>}
           </div>
         )}
+        {hasWords && <Words congress={congress!} number={step.amendment_number!} />}
       </div>
       {step.occurred_at && <span className="font-mono-id shrink-0 text-[var(--ink-muted)]">{washingtonTime(step.occurred_at)}</span>}
       {step.url && (
@@ -62,7 +118,7 @@ function Step({ step }: { step: TimelineStep }) {
 }
 
 /** Everything that happened to one bill, by day, with a switch for each kind of step. */
-export function BillTimeline({ billId, name }: { billId: string; name: string }) {
+export function BillTimeline({ billId, name, congress }: { billId: string; name: string; congress?: string }) {
   const [data, setData] = useState<BillTimelineSteps | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
@@ -91,6 +147,9 @@ export function BillTimeline({ billId, name }: { billId: string; name: string })
     for (const step of data?.steps ?? []) found[step.kind] = (found[step.kind] ?? 0) + 1;
     return found;
   }, [data]);
+
+  // a step keeps its key when others are hidden or the order turns, so opened words stay open
+  const place = useMemo(() => new Map((data?.steps ?? []).map((step, index) => [step, index])), [data]);
 
   const shown = useMemo(() => (data?.steps ?? []).filter((s) => !hidden.has(s.kind)), [data, hidden]);
 
@@ -162,8 +221,8 @@ export function BillTimeline({ billId, name }: { billId: string; name: string })
               {day ?? "No date published"}
             </h3>
             <ul className="divide-y divide-[var(--border)]">
-              {steps.map((step, index) => (
-                <Step key={index} step={step} />
+              {steps.map((step) => (
+                <Step key={place.get(step)} step={step} congress={congress} />
               ))}
             </ul>
           </li>

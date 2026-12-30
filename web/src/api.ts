@@ -118,6 +118,11 @@ export interface CardMeasure {
   reliability_tier: string;
 }
 
+export interface AmendmentWords {
+  status: "held" | "not_found" | "not_loaded";
+  versions: Array<{ entry: number; page_key: string; words: string | null; characters: number | null; url: string | null; notes: string[] }>;
+}
+
 export interface LawEffects {
   law_number: string;
   sections: Array<{ usc_identifier: string; usc_title: string | null; usc_section: string | null; heading: string | null; role: string; statute_page: string | null }>;
@@ -242,6 +247,8 @@ export const apiClient = {
     fetchJson<any>(
       `/api/state-bills/${encodeURIComponent(jurisdiction)}/${encodeURIComponent(session)}/${encodeURIComponent(billType)}/${encodeURIComponent(billNumber)}`
     ),
+  getAmendmentWords: (congress: string, number: string) =>
+    fetchJson<AmendmentWords>(`/api/senate-amendment/${encodeURIComponent(congress)}/${encodeURIComponent(number)}/words`),
   getLawEffects: (law: string) => fetchJson<LawEffects>(`/api/law/${encodeURIComponent(law)}`),
   getBillTimeline: (billId: string) => fetchJson<BillTimelineSteps>(`/api/bill-timeline/${encodeURIComponent(billId)}`),
   getReportCard: (bioguide: string) =>

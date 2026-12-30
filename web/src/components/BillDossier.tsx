@@ -183,7 +183,7 @@ export function BillDossier({
         ))}
       </div>
 
-      {tab === "timeline" && <BillTimeline billId={bill.bill_id} name={`${bill.legislative_session}-${bill.bill_type}-${bill.bill_number}`} />}
+      {tab === "timeline" && <BillTimeline billId={bill.bill_id} congress={String(bill.legislative_session)} name={`${bill.legislative_session}-${bill.bill_type}-${bill.bill_number}`} />}
 
       {tab === "law" && laws.map((law) => <LawEffectsPanel key={law} law={law} />)}
 

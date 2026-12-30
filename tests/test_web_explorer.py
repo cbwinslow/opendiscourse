@@ -287,6 +287,7 @@ def test_mcp_server_protocol_and_tools() -> None:
         "get_bill_dossier",
         "get_state_bill_dossier",
         "get_bill_timeline",
+        "get_amendment_words",
         "get_law_effects",
         "get_member_report_card",
         "search_bill_clauses",
@@ -461,6 +462,23 @@ def test_bill_timeline_endpoint_tool_and_built_page() -> None:
     unbuilt = TestClient(api.create_app(conn_factory=_open)).get(f"/api/bill-timeline/{bill}")
     assert unbuilt.status_code == 503 and "build-marts" in unbuilt.json()["detail"]
     assert any("/api/bill-timeline/" in f.read_text(encoding="utf-8") for f in (api.STATIC_DIR / "assets").glob("*.js")), "run `npm run build` in web/"
+
+
+@pytest.mark.unit
+def test_amendment_words_say_what_is_missing_cut_or_uncertain() -> None:
+    row = {"entry": 1, "page_key": "CREC-2021-03-04-pt1-PgS1216-7", "layout": "SA", "shared_with": 0, "doubtful": False, "words": "SA 1000.", "characters": 8}  # gitleaks:allow (a Congressional Record page number)
+    lost = {**row, "words": None, "layout": None, "shared_with": None, "doubtful": None, "characters": None}
+    open_conn, conn = _factory([[row, {**row, "entry": 2, "doubtful": True, "shared_with": 4, "characters": 90}], [lost], []])
+    client = TestClient(api.create_app(conn_factory=open_conn))
+    held = client.get("/api/senate-amendment/117/1000/words", params={"limit": 8}).json()
+    assert conn.calls[0][1] == (8, 117, "1000") and held["status"] == "held"
+    assert held["versions"][0]["url"] == "https://www.govinfo.gov/content/pkg/CREC-2021-03-04/html/CREC-2021-03-04-pt1-PgS1216-7.htm"
+    assert (held["versions"][0]["notes"], [n.split()[0] for n in held["versions"][1]["notes"]]) == ([], ["The", "The", "Only"])
+    assert [client.get("/api/senate-amendment/117/1/words").json()["status"] for _ in range(2)] == ["not_found", "not_loaded"]
+    assert client.get("/api/senate-amendment/117/x/words").status_code == 400
+    open_mcp, _ = _factory([[row]])
+    assert mcp_server.call_tool("get_amendment_words", {"congress": 117, "number": "1000"}, conn_factory=open_mcp)["status"] == "held"
+    assert any("/api/senate-amendment/" in f.read_text(encoding="utf-8") for f in (api.STATIC_DIR / "assets").glob("*.js")), "run `npm run build` in web/"
 
 
 @pytest.mark.unit
