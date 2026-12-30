@@ -208,6 +208,19 @@ checks:
       FROM kinds k CROSS JOIN generate_series(k.first, least(k.last, (extract(year FROM now() - interval '14 days')::int - 1789) / 2 + 1)) c
       LEFT JOIN held h ON h.target = k.target AND h.congress = c LEFT JOIN listed l ON l.target = k.target AND l.congress = c
       WHERE EXISTS (SELECT 1 FROM listed x WHERE x.target = k.target) AND (l.n IS NULL OR coalesce(h.n, 0) < l.n) ORDER BY k.kind, c
+  - id: amendment-texts-asked
+    dataset: congress.congress_gov_amendments
+    needs: "core.amendment_text WHERE amendment_congress >= 108"
+    title: Congress.gov was asked for the printed texts of every amendment since the 108th Congress (else run `research-db sync-executive-business amendment-text`)
+    sql: |
+      WITH last AS (
+        SELECT DISTINCT ON (t.coverage_key) substring(t.coverage_key FROM '^congress=([0-9]+)$')::int AS congress, t.rows_parsed AS listed, t.rows_inserted + t.rows_skipped AS asked
+        FROM ingest.run_target t JOIN ingest.run r USING (run_id)
+        WHERE r.dataset_id = 'congress.congress_gov_amendments' AND t.target = 'core.amendment_text' AND t.coverage_key ~ '^congress=[0-9]+$' AND t.status <> 'failed'
+        ORDER BY t.coverage_key, t.recorded_at DESC)
+      SELECT 'Congress ' || c AS item, CASE WHEN l.congress IS NULL THEN 'never asked' ELSE 'Congress.gov listed ' || l.listed || ' amendments, asked for the texts of ' || l.asked END AS detail
+      FROM generate_series(108, (extract(year FROM now() - interval '14 days')::int - 1789) / 2 + 1) c LEFT JOIN last l ON l.congress = c
+      WHERE EXISTS (SELECT 1 FROM last) AND (l.congress IS NULL OR l.asked < l.listed) ORDER BY c
   - id: amendments-every-congress
     dataset: congress.congress_gov_amendments
     needs: "core.bill_amendment"

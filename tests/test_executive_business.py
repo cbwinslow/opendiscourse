@@ -297,7 +297,64 @@ def test_an_amendment_to_a_treaty_names_the_treaty(congress: _Congress) -> None:
     assert fields.unknown == set()
 
 
-@pytest.mark.parametrize(("kind", "number"), [("nomination", 96), ("treaty", 80), ("amendment", 96), ("amendment", 108), ("bill", 119)])
+class _Texts:
+    """Congress.gov's amendments of the 113th Congress: one with two formats of a text, one without any text."""
+
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+        self.updated = {"1": "2026-01-01T00:00:00Z", "2": "2026-01-01T00:00:00Z"}
+        self.published = 2
+        self.versions: dict[str, list[dict[str, Any]]] = {"1": [{"type": "Submitted", "date": "2013-03-01T05:00:00Z", "formats": [{"type": "HTML", "url": "u1"}, {"type": "PDF", "url": "u2"}]}], "2": []}
+
+    def answer(self, request: httpx.Request) -> httpx.Response:
+        path = request.url.path.removeprefix("/v3")
+        self.calls.append(path)
+        if path == "/amendment/113":
+            items = [{"congress": 113, "type": "SAMDT", "number": n, "updateDate": day, "url": f"{V3}{path}/samdt/{n}?format=json"} for n, day in self.updated.items()]
+            return httpx.Response(200, json={"amendments": items, "pagination": {"count": self.published}})
+        return httpx.Response(200, json={"textVersions": self.versions[path.split("/")[4]], "pagination": {"count": 1}})
+
+    def load(self) -> dict[str, Any]:
+        self.calls.clear()
+        connector = ExecutiveBusinessConnector("amendment-text", 113, client=CongressBillClient(http=httpx.Client(transport=httpx.MockTransport(self.answer)), api_key="test"))
+        run_connector(connector)
+        return connector.result
+
+
+@pytest.mark.db
+def test_later_amendments_get_only_their_texts_and_an_empty_answer_is_remembered(congress: _Congress) -> None:
+    texts = _Texts()
+    result = texts.load()
+    assert (result["kind"], result["saved"], result["complete"], result["unknown_fields"]) == ("amendment-text", 2, True, [])
+    assert set(texts.calls) == {"/amendment/113", "/amendment/113/samdt/1/text", "/amendment/113/samdt/2/text"}
+    assert _query("SELECT amendment_number, entry, format, url FROM core.amendment_text ORDER BY 1, 2") == [("1", 1, "HTML", "u1"), ("1", 2, "PDF", "u2")]
+    assert _query("SELECT count(*) FROM core.bill_amendment") == [(0,)], "the amendment itself comes from GovInfo's bill files"
+    assert texts.load()["saved"] == 0
+    assert texts.calls == ["/amendment/113"], "neither the known text nor the known absence is asked for again"
+    texts.updated["2"], texts.versions["2"] = "2026-02-01T00:00:00Z", [{"type": "Proposed", "date": None, "formats": [{"type": "PDF", "url": "u3"}]}]
+    assert texts.load()["saved"] == 1
+    assert _query("SELECT url FROM core.amendment_text WHERE amendment_number = '2'") == [("u3",)]
+
+
+@pytest.mark.db
+def test_lost_texts_are_loaded_again_and_a_congress_never_asked_is_noticed(congress: _Congress) -> None:
+    texts = _Texts()
+    texts.load()
+    [check] = [c for c in load_checks() if c.id == "amendment-texts-asked"]
+    missing = [row[0] for row in _query(check.sql)]
+    assert "Congress 113" not in missing and "Congress 108" in missing
+    texts.published = 3
+    assert texts.load()["complete"] is False
+    assert ("Congress 113", "Congress.gov listed 3 amendments, asked for the texts of 2") in _query(check.sql)
+    with connect() as conn:
+        conn.execute("DELETE FROM core.amendment_text")
+        conn.commit()
+    texts.published = 2
+    assert texts.load()["saved"] == 1, "only the amendment that had a text"
+    assert _query("SELECT count(*) FROM core.amendment_text") == [(2,)]
+
+
+@pytest.mark.parametrize(("kind", "number"), [("nomination", 96), ("treaty", 80), ("amendment", 96), ("amendment", 108), ("amendment-text", 107), ("bill", 119)])
 def test_a_congress_without_records_is_refused(kind: str, number: int) -> None:
     with pytest.raises(ValueError, match="97th"):
         ExecutiveBusinessConnector(kind, number)

@@ -11,6 +11,11 @@ On live data the query gives 2,891,594 links, 2,844,002 of them to a bill we hol
 of each of these laws names another bill (107 S. 1214, 106 H.R. 4425, 108 H.R. 1, 119 S. 766). The loader now leaves out what `inventory/bill_law_errors.yaml` lists; the publisher's words stay in `core.bill_source_record`.
 `laws-one-bill-per-law` finds exactly these four on live before the fix. After the merge their four rows in `core.bill_law` are deleted.
 
+**The texts of amendments since 2003 are nearly all missing, not 9,718 (2026-12-30, `CLO-311`; no schema change).** GovInfo's bill files count an amendment's texts, but for older Congresses the count is 0 where there is a text: of 60 random
+amendments of the 108th and 113th Congress marked 0, Congress.gov had one for 59; for the 119th the count was right (34 of 34). `sync-executive-business amendment-text --congress N` asks Congress.gov for the text addresses of every amendment since the
+108th and stores them in `core.amendment_text`; the other rows still come from the bill files. An amendment without a text is remembered and asked again only after an update. `refresh-congress` runs it for the current Congress; check `amendment-texts-asked`.
+The addresses name pages of the Congressional Record: of the 1,172 pages named for 1995-2002, 1,167 are held. One page can hold many amendments; cutting out one amendment's words is not done. Not loaded yet.
+
 **State bills of December, the U.S. Code, corrected laws and regulations, and the 2020 local maps are on live (2026-12-29).**
 - **State legislatures (`CLO-294`):** all 56 states and territories are promoted from the December copy (`data-2026-12`): 1,504,682 bills and 1,213,044 roll calls read. New since
   the last copy: 11,628 bills, 43,016 roll calls and 2,242,944 member votes (the report calls these `upserted`, but they count new rows only). 25 states end as

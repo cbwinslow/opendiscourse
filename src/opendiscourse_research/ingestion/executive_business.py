@@ -28,8 +28,8 @@ from ..repositories.artifacts import current_artifacts
 from ..repositories.legislation import register_artifact
 from .connector import BaseConnector, ConnectorContext
 
-CONGRESSES = {"nomination": range(97, 1000), "treaty": range(81, 1000), "amendment": range(97, 108)}  # later amendments come with GovInfo's bill files
-SOURCES = {"nomination": "congress.nominations", "treaty": "congress.treaties", "amendment": "congress.congress_gov_amendments"}
+CONGRESSES = {"nomination": range(97, 1000), "treaty": range(81, 1000), "amendment": range(97, 108), "amendment-text": range(108, 1000)}  # later amendments come with GovInfo's bill files, without the addresses of their texts
+SOURCES = {"nomination": "congress.nominations", "treaty": "congress.treaties", "amendment": "congress.congress_gov_amendments", "amendment-text": "congress.congress_gov_amendments"}
 LISTS = {"nomination": "nominations", "treaty": "treaties", "amendment": "amendments"}
 #: Lists under a record. A treaty's committees are asked for always, because its reply does not say whether there are any.
 PARTS = {"nomination": ("actions", "committees", "hearings"), "treaty": ("actions", "committees"), "amendment": ("actions", "cosponsors", "textVersions")}
@@ -171,11 +171,18 @@ def read_amendment(replies: dict[str, Any], base: str, fields: Fields) -> Rows:
             ignore=("firstName", "middleName", "lastName", "url"))
         rows["amendment_cosponsor"].append({
             "bioguide_id": bioguide, "name": name, "party": party, "state": state, "district": district, "sponsored_on": _day(since), "is_original": original, "withdrawn_on": _day(withdrawn)})
+    rows["amendment_text"] = read_amendment_texts(replies, base, fields)
+    return rows
+
+
+def read_amendment_texts(replies: dict[str, Any], base: str, fields: Fields) -> list[dict[str, Any]]:
+    """The addresses of an amendment's printed texts: one line for each version and format."""
+    rows = []
     for version in _list(replies, f"{base}/text", "textVersions"):
         kind, at, formats = fields.take(version, "amendment.text", "type", "date", "formats")
         for form in formats or [{}]:
             shape, url = fields.take(form, "amendment.text.formats", "type", "url")
-            rows["amendment_text"].append({"version_type": kind, "published_at": at, "format": shape, "url": url})
+            rows.append({"version_type": kind, "published_at": at, "format": shape, "url": url})
     return rows
 
 
@@ -247,14 +254,33 @@ def save(conn: Connection[Any], kind: str, key: dict[str, Any], rows: Rows, arti
     return True
 
 
+def fetch_texts(client: CongressBillClient, base: str) -> tuple[bytes, dict[str, Any]]:
+    """Only the list of an amendment's texts. It is asked for always: GovInfo's bill files say 0 for the 108th and 113th Congress, where there are texts."""
+    bodies = client.pages(f"{base}/text")
+    return json.dumps({f"{base}/text": [body.decode() for body in bodies]}, indent=0).encode(), {f"{base}/text": _merged(bodies)}
+
+
+def save_texts(conn: Connection[Any], key: dict[str, Any], lines: list[dict[str, Any]], artifact_id: str) -> None:
+    """Replace the text addresses of one amendment and nothing else: its other rows come from GovInfo's bill files."""
+    conn.execute("DELETE FROM core.amendment_text WHERE amendment_congress = %(amendment_congress)s AND amendment_type = %(amendment_type)s AND amendment_number = %(amendment_number)s", key)
+    with conn.cursor() as cursor:
+        cursor.executemany(
+            "INSERT INTO core.amendment_text (amendment_congress, amendment_type, amendment_number, entry, version_type, published_at, format, url, source_artifact_id) VALUES "
+            "(%(amendment_congress)s, %(amendment_type)s, %(amendment_number)s, %(entry)s, %(version_type)s, %(published_at)s, %(format)s, %(url)s, %(source_artifact_id)s)",
+            [{**key, "entry": entry, "source_artifact_id": artifact_id, **line} for entry, line in enumerate(lines, start=1)])
+
+
 class ExecutiveBusinessConnector(BaseConnector):
-    """Nominations, treaties or amendments of one Congress."""
+    """Nominations, treaties or amendments of one Congress, or only the text addresses of its amendments (``amendment-text``)."""
 
     def __init__(self, kind: str, congress: int, *, client: CongressBillClient | None = None, report: Callable[[str], None] | None = None) -> None:
         super().__init__()
         if congress not in CONGRESSES.get(kind, ()):
             raise ValueError("Congress.gov has nominations from the 97th Congress and treaties from the 81st; amendments are read here for the 97th to 107th, "
-                             f"because GovInfo's bill files hold the later ones; not {kind} {congress}")
+                             f"because GovInfo's bill files hold the later ones, and from the 108th on only their texts (amendment-text); not {kind} {congress}")
+        self.texts = kind == "amendment-text"
+        kind = "amendment" if self.texts else kind
+        self.target = "core.amendment_text" if self.texts else f"core.{'bill_amendment' if kind == 'amendment' else kind}"
         self.kind, self.congress, self.source_id = kind, congress, SOURCES[kind]
         self.client, self._owned, self.report = client or CongressBillClient(), client is None, report or (lambda _text: None)
         self.fields, self.published, self.entries, self.items = Fields(), 0, 0, {}
@@ -283,6 +309,14 @@ class ExecutiveBusinessConnector(BaseConnector):
 
     def select(self, ctx: ConnectorContext) -> ConnectorContext:
         """Only what is new, was updated since it was loaded, or has lost its row (a wiped table is filled again)."""
+        if self.texts:
+            with connect() as conn:
+                filled = {str(row["source_artifact_id"]) for row in conn.execute(
+                    "SELECT DISTINCT source_artifact_id FROM core.amendment_text WHERE amendment_congress = %s", (self.congress,)).fetchall()}
+            asked = {key: row["metadata"].get("update_date") for key, row in current_artifacts(self.source_id).items()
+                     if row["status"] == "loaded" and key.endswith("/text") and (not row["metadata"].get("lines") or str(row["artifact_id"]) in filled)}
+            ctx.selected_ids = tuple(base for base, item in self.items.items() if asked.get(f"{base.strip('/')}/text", "") != item.get("updateDate"))
+            return ctx
         table, column = ("bill_amendment", "amendment_congress") if self.kind == "amendment" else (self.kind, "congress_received" if self.kind == "treaty" else "congress")
         with connect() as conn:
             stored = {str(row["source_artifact_id"]) for row in conn.execute(sql.SQL("SELECT source_artifact_id FROM core.{} WHERE {} = %s").format(
@@ -299,7 +333,7 @@ class ExecutiveBusinessConnector(BaseConnector):
             try:
                 while True:
                     for base in islice(waiting, WINDOW - len(running)):
-                        running[pool.submit(fetch, self.client, self.kind, base)] = base
+                        running[pool.submit(fetch_texts, self.client, base) if self.texts else pool.submit(fetch, self.client, self.kind, base)] = base
                     if not running:
                         return
                     for done in wait(running, return_when=FIRST_COMPLETED).done:
@@ -340,20 +374,27 @@ class ExecutiveBusinessConnector(BaseConnector):
         if failed or unknown or missing:
             run.mark_partial()
         run.record_count = saved
-        run.record_target(f"core.{'bill_amendment' if self.kind == 'amendment' else self.kind}", f"congress={self.congress}", inserted=saved, skipped=len(self.items) - len(ctx.selected_ids),
+        run.record_target(self.target, f"congress={self.congress}", inserted=saved, skipped=len(self.items) - len(ctx.selected_ids),
                           parsed=max(self.published, len(self.items)), rejected=len(failed), status="partial" if failed or missing else "succeeded")
-        self.result = {"congress": self.congress, "kind": self.kind, "published": self.published, "listed": len(self.items), "saved": saved,
+        self.result = {"congress": self.congress, "kind": "amendment-text" if self.texts else self.kind, "published": self.published, "listed": len(self.items), "saved": saved,
                        "unchanged": len(self.items) - len(ctx.selected_ids), "failed": failed, "unknown_fields": unknown, "complete": not (failed or missing)}
         return ctx
 
     def _save(self, conn: Connection[Any], base: str, content: bytes, replies: dict[str, Any], folder: Path) -> bool:
         item, checksum = self.items[base], hashlib.sha256(content).hexdigest()
-        rows = {"nomination": read_nomination, "treaty": read_treaty, "amendment": read_amendment}[self.kind](replies, base, self.fields)
-        path = retained_path(folder / f"{base.strip('/').replace('/', '-')}.json", checksum)
+        metadata = {"congress": self.congress, "update_date": item.get("updateDate")}
+        if self.texts:
+            lines = read_amendment_texts(replies, base, self.fields)
+            address, metadata["lines"] = f"{base}/text", len(lines)
+        else:
+            rows, address = {"nomination": read_nomination, "treaty": read_treaty, "amendment": read_amendment}[self.kind](replies, base, self.fields), base
+        path = retained_path(folder / f"{address.strip('/').replace('/', '-')}.json", checksum)
         retain_downloaded_bytes(content, checksum, path)
-        artifact = register_artifact(self.source_id, f"{ORIGIN}{base}", str(path), base.strip("/"), status="loaded", checksum_sha256=checksum, bytes_downloaded=len(content),
-                                     content_type="application/json", metadata={"congress": self.congress, "update_date": item.get("updateDate")}, conn=conn)
-        if not save(conn, self.kind, self._key(item), rows, str(artifact["artifact_id"])):
+        artifact = register_artifact(self.source_id, f"{ORIGIN}{address}", str(path), address.strip("/"), status="loaded", checksum_sha256=checksum, bytes_downloaded=len(content),
+                                     content_type="application/json", metadata=metadata, conn=conn)
+        if self.texts:
+            save_texts(conn, self._key(item), lines, str(artifact["artifact_id"]))
+        elif not save(conn, self.kind, self._key(item), rows, str(artifact["artifact_id"])):
             conn.rollback()
             return False
         conn.commit()

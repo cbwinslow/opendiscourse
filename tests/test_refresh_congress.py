@@ -31,7 +31,8 @@ def test_build_refresh_plan_orders_dependencies_and_validates_inputs() -> None:
     assert plan[0].argv == ("/usr/bin/python3", "-m", "opendiscourse_research.cli", "load-legislators")
     assert "--congress" in plan[2].argv and "119" in plan[2].argv
     assert [step.name for step in plan if not step.network] == ["link_bills", "classify_votes"]
-    assert plan[-1].argv[3:] == ("sync-executive-business", "treaty", "--congress", "119")
+    assert plan[-2].argv[3:] == ("sync-executive-business", "treaty", "--congress", "119")
+    assert plan[-1].argv[3:] == ("sync-executive-business", "amendment-text", "--congress", "119")
 
     with pytest.raises(ValueError, match="unknown refresh step"):
         build_refresh_plan([119], skip=["not_a_step"])
