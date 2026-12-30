@@ -31,7 +31,7 @@ known as materialized (
 lines as materialized (
     select md5(authority) as authority_id,
         regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(
-            translate(authority, '–—‑−', '----'),
+            translate(authority, U&'\2013\2014\2011\2212', '----'),
             '\m[Cc]hs\.?\s*(?=\d)', 'chapters ', 'g'),
             '\m[Cc]h\.\s*(?=\d)', 'chapter ', 'g'),
             '\m(\d+)\s+App\.?\s+U\.?\s*S\.?\s*C\.?', '\1 U.S.C. App. ', 'gi'),

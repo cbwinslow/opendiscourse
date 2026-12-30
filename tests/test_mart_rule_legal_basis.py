@@ -15,7 +15,7 @@ RUN = "00000000-0000-0000-0000-000000000001"
 
 def _build(conn) -> None:
     for name in MODELS:
-        sql = re.sub(r"\{\{ config\(.*?\) \}\}", "", (Path("dbt/models/marts") / f"{name}.sql").read_text(), flags=re.DOTALL)
+        sql = re.sub(r"\{\{ config\(.*?\) \}\}", "", (Path("dbt/models/marts") / f"{name}.sql").read_text(encoding="utf-8"), flags=re.DOTALL)
         sql = re.sub(r"\{\{ source\('(\w+)', '(\w+)'\) \}\}", r"\1.\2", sql)
         sql = re.sub(r"\{\{ ref\('(\w+)'\) \}\}", r"\1", sql)
         conn.execute(f"CREATE TEMP TABLE {name} AS {sql}")
