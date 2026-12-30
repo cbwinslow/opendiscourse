@@ -175,6 +175,23 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "get_amendment_words",
+        "description": (
+            "The words of one Senate amendment as the Congressional Record prints them, with the page. Status not_found: looked for and not found; "
+            "not_loaded: not looked for. House amendments are not held. Read the notes of each version before quoting."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "congress": {"type": "integer", "minimum": 104, "description": "For example 117."},
+                "number": {"type": "string", "description": "The Senate amendment number, for example 5194."},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 200000, "default": 20000, "description": "Characters of each version."},
+            },
+            "required": ["congress", "number"],
+            "additionalProperties": False,
+        },
+    },
+    {
         "name": "get_law_effects",
         "description": (
             "What a public law did: the sections of the current U.S. Code whose source credit names it (role parent_act: a later law added the section to it), the federal regulations whose authority line names it, "
@@ -378,6 +395,8 @@ def call_tool(
             )
         if name == "get_bill_timeline":
             return queries.get_bill_timeline(conn, str(args.get("bill_id", "")), kinds=args.get("kinds"), limit=min(int(args.get("limit", 200)), 1000))
+        if name == "get_amendment_words":
+            return queries.get_amendment_words(conn, int(args.get("congress", 0)), str(args.get("number", "")), limit=int(args.get("limit", 20000)))
         if name == "get_law_effects":
             return queries.get_law_effects(conn, str(args.get("law_number", "")), limit=int(args.get("limit", 50)))
         if name == "get_member_report_card":

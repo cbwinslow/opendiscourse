@@ -1291,6 +1291,33 @@ def get_bill_timeline(
     return {"bill_id": str(key), "steps": steps[:clamped], "more": len(steps) > clamped, "notes": list(TIMELINE_NOTES)}
 
 
+def get_amendment_words(conn: ReadOnlyConnection, congress: int, number: str, *, limit: int = 20000) -> dict[str, Any]:
+    """Return the words of one Senate amendment as the Congressional Record prints them: one entry per printed version, each cut at ``limit`` characters."""
+    clean = (number or "").strip()
+    if not re.fullmatch(r"[1-9]\d{0,4}", clean):
+        raise ValueError("A Senate amendment is named by its number, for example 5194.")
+    clamped = _clamp_limit(limit, default=20000, maximum=200000)
+    rows = _safe_fetchall(
+        conn,
+        """
+        SELECT entry, page_key, layout, shared_with, doubtful, left(words, %s) AS words, length(words) AS characters
+        FROM core.amendment_words WHERE amendment_congress = %s AND amendment_type = 'SAMDT' AND amendment_number = %s ORDER BY entry
+        """,
+        (clamped, congress, clean),
+    )
+    for row in rows:
+        page = re.fullmatch(r"(CREC-\d{4}-\d\d-\d\d)-[\w-]+", row["page_key"])
+        row["url"] = f"https://www.govinfo.gov/content/pkg/{page[1]}/html/{page[0]}.htm" if page else None
+        row["notes"] = [text for text, holds in (
+            ("The Record prints this text once for a group of amendments.", bool(row["shared_with"])),
+            ("The end is uncertain: this text may run on into the next amendment.", bool(row["doubtful"])),
+            (f"Only the first {clamped:,} of {row['characters'] or 0:,} characters are shown. The Record has the rest.", (row["characters"] or 0) > clamped),
+        ) if holds]
+    held = [row for row in rows if row["words"] is not None]
+    # an amendment without a row was not looked for; one with an empty row was looked for and not found
+    return {"congress": congress, "amendment_number": clean, "status": "held" if held else "not_found" if rows else "not_loaded", "versions": held or rows}
+
+
 LAW_NOTES = (
     "Sections are those of the current U.S. Code whose source credit names this law, however small its change. A section that was later repealed or left out of the Code is not listed.",
     "Rules are those since 1994 that change a part of the federal regulations whose authority line names this law. The line covers the whole part, so a rule may rest on another law it names.",
