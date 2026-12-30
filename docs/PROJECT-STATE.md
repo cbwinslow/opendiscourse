@@ -15,6 +15,11 @@ Until 2002 one page holds up to 245 amendments; the printed number separates the
 - Kept visible: a second text that differs is a further entry, a text shared by a group says so, and an amendment without words keeps an empty row. House amendments are left out, because the Record prints another number for them.
 - Check `amendment-words-complete`; the weekly refresh runs the loader after the addresses.
 
+**GovInfo's own list of the Congressional Record leaves issues out (2026-12-30).** Seven Senate amendments of 31 May 2023 had no text: that day's first issue (volume 169, number 93, 177 items) is served by GovInfo but is on none of its lists, so `congressional-record-complete` could not see it.
+- All 6,064 held issues were read for the number printed in them. Three missing ones are served and now loaded: 2023-05-31 (169/93), 2025-01-03 (171/1), 2026-01-03 (172/1). They are named in `UNLISTED`, so a rebuild loads them too.
+- Seven numbers were not found under any name we know: 143/138 (1997-10-07), 146/40 (2000-04-04), 163/22, 171/206, 172/6, 172/18, 172/59. Named in the charter and in the check.
+- Each issue now keeps its volume and number, and the new check `congressional-record-numbers` reports a break in the sequence. A backfill reads the numbers of older issues from our own files.
+
 **Days with two issues of the Congressional Record were never loaded (2026-12-30, `CLO-311`).** GovInfo names the issues of such a day `CREC-2018-01-03-v164` or `CREC-2022-05-11-i79`. The reader skipped every name it did not know, without a word.
 Found while looking for the pages of missing Senate amendments: 20 session days were not held at all (most opening days since 2012, and days such as 2022-05-11 and 2023-05-31), and one of the two issues of 2023-01-04 and 2023-11-14.
 - The reader takes these names, and an unknown form is now an error. 41 issues are to be loaded; `CREC-2025-03-11-i45` and `-i46` are left out, because `CREC-2025-03-11` holds both (compared page by page).

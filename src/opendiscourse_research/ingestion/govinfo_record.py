@@ -20,7 +20,7 @@ import zipfile
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, BinaryIO
 from xml.etree import ElementTree
 
 from psycopg.types.json import Jsonb
@@ -29,7 +29,7 @@ from ..artifact_storage import retained_path
 from ..capacity import GiB, RemoteObject, storage_preview
 from ..config import settings
 from ..db import connect
-from ..providers.govinfo_record import GovInfoRecordClient, issues_in
+from ..providers.govinfo_record import UNLISTED, GovInfoRecordClient, issues_in
 from ..repositories.legislation import register_artifact
 from .base import IngestionRun
 from .bill_chunks import _split_text, estimate_tokens
@@ -41,6 +41,7 @@ CAPACITY_RESERVE_BYTES = 2 * GiB
 MAX_PILOT_ISSUES = 5
 NS = "{http://www.loc.gov/mods/v3}"
 _WS = re.compile(r"\s+")
+_NUMBER = re.compile(rb"Volume (\d+),? (?:Number|Issue) (\d+)")
 _ACCESS_ID = re.compile(r"^CREC-\d{4}-\d{2}-\d{2}-")
 
 
@@ -81,6 +82,15 @@ def html_to_text(raw: bytes) -> str:
     """Plain text of a GovInfo granule page (a ``<pre>`` block); keeps line breaks and page markers."""
     text = html.unescape(_TAGS.sub("", raw.decode("utf-8", errors="replace"))).replace("\x00", "")
     return "\n".join(line.rstrip() for line in text.splitlines()).strip()
+
+
+def printed_number(package: Path | BinaryIO) -> dict[str, int]:
+    """Volume and number that GPO prints above each text of an issue; empty when no text has them."""
+    with zipfile.ZipFile(package) as z:
+        for name in z.namelist():
+            if name.endswith(".htm") and (match := _NUMBER.search(z.open(name).read(3000))):
+                return {"volume": int(match[1]), "number": int(match[2])}
+    return {}
 
 
 def slim_zip(content: bytes) -> bytes:
@@ -214,7 +224,7 @@ class GovInfoRecordConnector:
         return self.retain_dir / str(self.year) / f"{issue}.zip"
 
     def _artifact_meta(self, issue: str) -> dict[str, Any]:
-        meta: dict[str, Any] = {"issue": issue, "year": self.year}
+        meta: dict[str, Any] = {"issue": issue, "year": self.year, **printed_number(io.BytesIO(self._retained[issue]))}
         if self.slim:  # PDFs omitted; the publisher's original bytes are identified, not kept
             meta.update(retention="text_only_no_pdf", original_sha256=self._original[issue][0], original_bytes=self._original[issue][1])
         return meta
@@ -450,6 +460,18 @@ def _retain_list(client: GovInfoRecordClient, year: int, retain_dir: Path) -> li
     return issues
 
 
+def _number_held_issues(year: int) -> None:
+    """Note the printed volume and number of the year's issues that were loaded before these were kept. Reads our own files only."""
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT artifact_id, local_path FROM ingest.current_artifact WHERE dataset_id = %s AND status = 'loaded' "
+            "AND artifact_key LIKE 'govinfo-crec/%%' AND metadata->>'year' = %s AND NOT metadata ? 'number'", (SOURCE_ID, str(year))).fetchall()
+        for row in rows:
+            if found := printed_number(Path(row["local_path"])):
+                conn.execute("UPDATE ingest.artifact SET metadata = metadata || %s WHERE artifact_id = %s", (Jsonb(found), row["artifact_id"]))
+        conn.commit()
+
+
 def backfill(
     from_year: int,
     to_year: int,
@@ -471,7 +493,8 @@ def backfill(
     try:
         for year in range(from_year, to_year + 1):
             todo = []
-            for issue in _retain_list(shared, year, retain_dir or Path(settings.data_root) / "congressional_record" / "govinfo"):
+            listed = _retain_list(shared, year, retain_dir or Path(settings.data_root) / "congressional_record" / "govinfo")
+            for issue in sorted({*listed, *(name for name in UNLISTED if name.startswith(f"CREC-{year}-"))}):
                 art = get_current_artifact(f"govinfo-crec/{issue}", dataset_id=SOURCE_ID)
                 if art and art.get("status") == "loaded":
                     totals["issues_skipped"] += 1
@@ -488,6 +511,7 @@ def backfill(
                 done += len(part)
                 totals["granules"] += connector.result["granules_parsed"]
                 totals["chunks"] += connector.result["chunks_written"]
+            _number_held_issues(year)
             totals["issues_loaded"] += done
             totals["years"][year] = done
     finally:

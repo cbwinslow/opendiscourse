@@ -2,7 +2,7 @@ source_id: govinfo.congressional_record
 status: loading
 coverage:
   vintages: ["1994 through current year, one package per issue (GovInfo sitemap per year); 23 days have two issues, named CREC-DATE-iNUMBER or -vNUMBER"]
-  publisher_limits: "GovInfo digital Congressional Record starts 1994 (sitemap CREC_1994 exists; 1997-10-07 and 2000-04-04 are on no list although both chambers voted or met on them; earlier bound volumes are page scans, not in this source). Verified 2026-12-19: 1995 and 2024 sitemaps return 200."
+  publisher_limits: "GovInfo digital Congressional Record starts 1994 (sitemap CREC_1994 exists; 1997-10-07 and 2000-04-04 are on no list although both chambers voted or met on them; five more numbers are not served under any name we know: volume 163 no. 22, 171 no. 206, 172 no. 6, 18 and 59; earlier bound volumes are page scans, not in this source). Verified 2026-12-19: 1995 and 2024 sitemaps return 200."
 grain: granule (a speech, section, extension of remarks, Daily Digest part); text split into ~350-word chunks
 keys: {person: "BioGuide id from MODS congMember (no name matching)", organisation: "", geography: "", time: "granule_date, issue date, congress", legislation: "congress+type+number from MODS bill elements"}
 entities: [granule, speaker, bill reference, chunk]

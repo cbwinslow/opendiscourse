@@ -25,6 +25,8 @@ ISSUE_ID = re.compile(r"^CREC-\d{4}-\d{2}-\d{2}(?:-[iv]\d+)?$")
 _DETAILS = re.compile(r"/app/details/(CREC-[^/]+)$")
 #: Listed a second time: CREC-2025-03-11 holds both issues of that day, and every page of these two (compared text by text, 2026-12-30).
 REPEATED = frozenset({"CREC-2025-03-11-i45", "CREC-2025-03-11-i46"})
+#: Served by GovInfo, but on none of its lists. Found by a break in the issue numbers (check ``congressional-record-numbers``, 2026-12-30).
+UNLISTED = ("CREC-2023-05-31-i93", "CREC-2025-01-03-v171", "CREC-2026-01-03-v172")
 RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
 PACE_SECONDS = 1.0
 ESTIMATED_ISSUE_BYTES = 16 * 1024 * 1024
@@ -95,7 +97,7 @@ class GovInfoRecordClient:
         return self._get(self.sitemap_url(year))
 
     def list_issues(self, year: int) -> list[str]:
-        """Sorted ids of the issues listed in the year's sitemap."""
+        """Sorted ids of the issues listed in the year's sitemap (``UNLISTED`` ones are not on it)."""
         return issues_in(self.sitemap(year))
 
     def fetch_issue(self, issue: str) -> bytes:

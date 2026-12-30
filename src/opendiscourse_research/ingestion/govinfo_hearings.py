@@ -368,6 +368,7 @@ class GovInfoHearingsConnector:
             "year": self.year,
             "hearings_parsed": len(self._records),
             "without_text": sum(1 for r in self._records if not r.text_available),
+            "unavailable": self.unavailable,
             "roster_members": sum(len(r.members) for r in self._records),
             "documents_inserted": inserted,
             "documents_updated": updated,
