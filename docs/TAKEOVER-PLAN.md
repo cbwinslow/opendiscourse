@@ -79,7 +79,7 @@ The steps are in `meta/queue/LANE.list` (`name|GB that must be free|command`), w
 4. **Census status & fixes (2026-12-27/28):**
    - **DONE:** `census-2020`, `census-118`, `census-119`, `area-2024`. **RUNNING:** `area-2023` in `od-queue@disk` (started 2026-12-27 17:34Z; `area-2021` and `donations` queued next).
    - **`census-2000`:** not loaded. Median ages differ between the nation's file and a state's; see [night work](NIGHT-WORK.md). Needs a decision of the operator.
-   - **`census-2010`:** fixed in #348 and #399 (levels `463` and `465`). Loaded 2026-12-30: 333 of 333 tables, and every level adds up.
+   - **`census-2010`:** fixed in #348 and #399 (levels `463` and `465`). Loaded 2026-12-30: all 333 tables of Summary File 1, and every level adds up.
    - **`census-voting` (`decennial_pl 2020`):** Census refuses the folder page of Iowa at any pace but gives the file in it; the 53 files are named in `inventory/census_files.yaml` (#393). Loaded 2026-12-30.
 5. **Validation audit (`ingest.data_check`, 2026-12-28):** **62 passed**, **8 failed** (`area-tables-complete`, `area-tables-add-up`, `donations-complete`, `executive-business-complete`, `nominations-complete`, `statistics-years-complete` 1997/2006/2008, `trades-after-filing`, `unemployment-adds-up`), **0 `could_not_run`** (`federal-reserve-complete` fixed in #353; `kept-files` fixed in #354), **2 not yet loaded** (`amendment-votes-exist`, `census-voting-districts-add-up`).
 6. **Tooling & tracking (2026-12-28):** `scripts/status.sh` and `scripts/new_connector.py` merged (#352); `AGENTS.md` updated with free/OSS, proactivity, and Linear rules; Linear project `opendiscourse.com` (`P-CLO-1`) active (CLO-291 Done, CLO-292..295 open).
@@ -100,7 +100,7 @@ script source `meta/quiet.sh` and call `wait_calm` first.
 - A new migration on the live database must also reach any other checkout that runs loads, or its loads refuse to start.
 
 ### Data
-- **Census:** survey records 1996-2024; the American Housing Survey; area tables of five-year 2022 and one-year 2021-2024. Queued: one-year 2009-2019, the census of 2000, five-year 2021, 2023 and 2024.
+- **Census:** survey records 1996-2024; the American Housing Survey; area tables of five-year 2022 and one-year 2021-2024. Queued: one-year 2009-2019, the census of 2000, the detailed DHC-A and DHC-B and the island areas of 2020, five-year 2021, 2023 and 2024.
   What is missing and why: `docs/research/2026-12-25-census-completeness.md`.
 - **National series from their publishers:** national accounts (17,364 series) and the Federal Reserve. Do not load them from FRED; its terms are in the plan of 2026-12-25.
 - **Congress:** votes from 1989/1990, nominations from 2017 (older ones are loading), older bills and bill text are loading. House trades 2014-2026.
@@ -121,7 +121,7 @@ script source `meta/quiet.sh` and call `wait_calm` first.
 - Design: `docs/superpowers/specs/2026-12-23-census-overhaul-design.md`. The whole country and every record, never a part or a sample.
 - Survey records: loaded and proven; guide `docs/datasets/census.acs_housing_archive.md`. The five-year survey files (about 770 GB as CSV) are kept and not loaded: they repeat the one-year records, except Puerto Rico's
   2020 records, which the loader takes from them. Ask before loading more.
-- Area tables (ADR 0010) and the older formats: section 0, steps 2 and 5. The censuses of 2010 and 2020 are loaded in full; 2000 waits for a decision on four median ages.
+- Area tables (ADR 0010) and the older formats: section 0, steps 2 and 5. Loaded in full: Summary File 1 of 2010, and of 2020 the Demographic and Housing Characteristics, the redistricting file and the files for the 118th and 119th Congress. Summary File 1 of 2000 waits for a decision on four median ages. Not loaded: detailed DHC-A and DHC-B and the island areas of 2020, Summary Files 2 to 4 and the other products in `docs/research/2026-12-25-census-completeness.md`.
 
 ### 5.2 FEC individual donations in PostgreSQL
 - `load-fec-indiv --cycle N` (ADR 0011); guide `docs/datasets/fec.individual_contributions.md`. The operator approved all cycles; those of 1982-2014 are the last step of the `disk` lane.
