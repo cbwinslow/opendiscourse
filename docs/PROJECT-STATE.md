@@ -8,6 +8,12 @@ Until 2002 one page holds up to 245 amendments; the printed number separates the
 - Kept visible: a second text that differs is a further entry, a text shared by a group says so, and an amendment without words keeps an empty row. House amendments are left out, because the Record prints another number for them.
 - Check `amendment-words-complete`; the weekly refresh runs the loader after the addresses.
 
+**Days with two issues of the Congressional Record were never loaded (2026-12-30, `CLO-311`).** GovInfo names the issues of such a day `CREC-2018-01-03-v164` or `CREC-2022-05-11-i79`. The reader skipped every name it did not know, without a word.
+Found while looking for the pages of missing Senate amendments: 20 session days were not held at all (most opening days since 2012, and days such as 2022-05-11 and 2023-05-31), and one of the two issues of 2023-01-04 and 2023-11-14.
+- The reader takes these names, and an unknown form is now an error. 41 issues are to be loaded; `CREC-2025-03-11-i45` and `-i46` are left out, because `CREC-2025-03-11` holds both (compared page by page).
+- Two issues of a day can print the same page (the Daily Digest); the first stays unless the other is fuller, so a rerun changes nothing.
+- GovInfo's list of each year is kept as evidence, and the check `congressional-record-complete` compares it with what is loaded. 2000-04-04 is not on GovInfo's list, although both chambers met: a publisher gap.
+
 **Voting districts with a backslash in their name (2026-12-30, `CLO-316`).** The first load of the 2020 voting districts stopped on 40 areas of Missouri, joined districts such as `JOPLIN 1 \ JOPLIN 8`.
 The loader refused every backslash, because PostgreSQL's bulk load takes it for a control character. It now writes such names safely and keeps them as printed.
 - `mart_law_margin_number` (#422) is on the live database since 2026-12-30, 04:23 UTC, and its tests pass.
