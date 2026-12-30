@@ -12,6 +12,13 @@ The general and permanent laws in force, arranged by subject in titles and secti
 - **Titles in pieces:** titles 12, 13, 14 and 51 of 2010 have no whole page, and the page of the title 28 appendix of 1998 and 1999 is broken. Their chapters or sets of rules are loaded one by one, so `file` ends in a piece such as `-chap7`. In 1998 and 1999 GovInfo gives two slightly different copies of the Rules of Civil Procedure and of the Court of Federal Claims (`-app-dup3`/`-dup4`, `-dup7`/`-dup8`); both are here.
 - **Not here:** pictures; titles GovInfo leaves out of some years, such as 7, 28 and 39 of 1994 (check `us-code-titles-absent`); and 47 PDFs of 1994-2005 that its record lists without a name (`core.usc_edition.only_pdf`, ending in `-unnamed`). Four of the five that were opened are the appendix of the title, one a second copy of the title. The newest year is incomplete until all titles are printed.
 - **Not every title is itself the law.** Where a title was not enacted as such, the Statutes at Large (`core.law_document`) are the legal evidence.
+- **Cited sections that have no row of their own.** Release `119-162not155` cites 64,606 different sections; 8,550 (13%) have no `identifier` of their own in it. Measured 2026-12-30:
+  - 2,739 stand in an entry for several sections, all of them no longer in force, such as `/us/usc/t42/s7831...7835` (repealed). Read both ends of such an `identifier`; some name two addresses with a blank between them.
+  - 2,737 are in a yearly edition we hold and have since left the Code or moved, such as `/us/usc/t41/s251`. Look in `core.us_code_section_history`.
+  - 2,489 are in no edition since 1994. Most looked at are old numbers in notes, such as 31 U.S.C. 529 from before title 31 was renumbered in 1982; they were not traced one by one.
+  - 585 are written with a long dash. Many are ranges such as `/us/usc/t16/s1–4`; the others are single sections with a dash in their number.
+- **Links the publisher cut short.** In that release some 600 of the 324,221 links to sections end too early: `5 U.S.C. 5701–5707` leads to `s5701–570`, and `42 U.S.C. 1395l`, with its l in italics, leads to `s1395`.
+  About 280 of the links before an italic letter lead to another section that exists. The printed words in `core.usc_text.body` are whole; `target` and `printed` are kept as published. So do not count citations of sections such as 42 U.S.C. 1395 or 15 U.S.C. 78 by `target` alone.
 - **Checks:** `us-code-complete`, `us-code-titles-absent`.
 
 ```sql

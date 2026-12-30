@@ -28,7 +28,7 @@ Code, the 12 earlier releases still offered, and 32 yearly editions: 1,561 title
 - A first version missed every appendix, and took titles 12, 13, 14 and 51 of 2010 for PDF only. GovInfo's own record misleads twice: its checksums are wrong for all 138 appendices,
   and it does not name text that its zips hold. The list inside the zip decides now, and a title without a sound whole page is taken in its chapters.
 - Still missing: 47 PDFs of 1994-2005 that the record lists without a name, mostly appendices; and titles that GovInfo leaves out of some years, such as 7, 28 and 39 of 1994.
-- 84,376 of the 93,803 sections that the Code cites are found by their address in the current release. The other 9,427 are not looked into yet.
+- 84,376 of the 93,803 sections that the Code cites are found by their address in the current release. The others were looked into on 2026-12-30, counted anew by section (8,550 of 64,606): about two thirds are repealed, moved or left out since, and some 600 links are cut short by the publisher; see the [guide](datasets/uscode.md).
 - On live since 2026-12-29, 19:52 UTC; see the entry above.
 
 **Laws, regulations and older bills (2026-12-29).** The loaders of the Federal Register (#388), the CFR (#389) and the laws since 1789 (#390, headings corrected in #398) are on main
