@@ -1,5 +1,9 @@
 # Project state and handoff
 
+**Voting districts with a backslash in their name (2026-12-30, `CLO-316`).** The first load of the 2020 voting districts stopped on 40 areas of Missouri, joined districts such as `JOPLIN 1 \ JOPLIN 8`.
+The loader refused every backslash, because PostgreSQL's bulk load takes it for a control character. It now writes such names safely and keeps them as printed.
+- `mart_law_margin_number` (#422) is on the live database since 2026-12-30, 04:23 UTC, and its tests pass.
+
 **Numbers of the laws of 1901-1950 (2026-12-30, `CLO-322`).** GovInfo gives these laws no number; the volumes print it in the margin. `mart_law_margin_number` reads it from the scanned text.
 - 39,509 of the 39,676 laws without a number have a readable one: 38,283 are marked `fits`, 507 `out_of_order` and 719 `used_twice`. The Social Security Act is 74-271, the National Labor Relations Act 74-198.
 - Tested against 304 laws that later laws cite by number, Congress and date: of the 295 marked `fits`, 294 have that number on that date. The other, 79-301, is cited for February 16 and printed for February 18, 1946.

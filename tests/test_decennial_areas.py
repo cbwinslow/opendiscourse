@@ -341,8 +341,8 @@ CENSUS_PL = [(name, universe, name, part, order, [f"{name[0]}{int(name[1:]):03d}
 CENSUS_PL_PARTS = {
     ("us", 1): ["30|11|30|4|21|21|12|10|2", "20|9|20|3|15|15|7|6|1", "20|9|20|3|15|15|7|6|1"], ("vt", 1): ["20|9|20|3|15|15|7|6|1", "20|9|20|3|15|15|7|6|1", "5|2|5|1|4|4|0|0|0"],
     ("us", 2): ["|".join(QUARTERS)] * 3, ("vt", 2): ["|".join(QUARTERS), "|".join(QUARTERS), "|".join(NONE)]}
-#: State, block (with a level of its own), voting district.
-VOTING = [("0000001", "0400000US50", "040", "Vermont", 20, 7), ("0000002", "7500000US500010001001000", "750", "Block 1000", 5, 0), ("0000003", "7000000US500010001-1", "700", "District 1", 20, 7)]
+#: State, block (with a level of its own), voting district. Missouri names 40 joined districts with a backslash.
+VOTING = [("0000001", "0400000US50", "040", "Vermont", 20, 7), ("0000002", "7500000US500010001001000", "750", "Block 1000", 5, 0), ("0000003", "7000000US500010001-1", "700", "JOPLIN 1 \\ JOPLIN 8", 20, 7)]
 P5 = "9|3|3|0|0|0|6|3|3|0"
 VOTING_PARTS = {1: ["20|9|20|3", "5|2|5|1", "20|9|20|3"], 2: ["15|15|7|6|1", "4|4|0|0|0", "15|15|7|6|1"], 3: [P5, "|".join(["0"] * 10), P5]}
 NATION_PARTS = {1: ["30|11|30|4", "20|9|20|3"], 2: ["21|21|12|10|2", "15|15|7|6|1"], 3: [P5, P5]}
@@ -394,8 +394,8 @@ def test_voting_districts_are_added_to_the_census(database: bool, tmp_path: Path
     result = _load(redistricting=True)
     assert (result["product"], result["tables_held"], result["tables_published"], result["areas"], result["areas_printed_twice_and_equal"], result["rows_loaded"]) == ("decennial_pl", 6, 6, 1, 4, 6)
     assert _rows("SELECT area_no, geoid FROM fact.decennial_area WHERE area_no % 10000000 >= 7000000") == [(507000003, "7000000US500010001-1")]
-    assert _rows("SELECT * FROM fact.decennial_numbers('P1_002N', 2020, '700')") == [("7000000US500010001-1", "District 1", 9)]
-    assert _rows("SELECT * FROM fact.decennial_numbers('P5_003N', 2020, '700', '50')") == [("7000000US500010001-1", "District 1", 3)]
+    assert _rows("SELECT * FROM fact.decennial_numbers('P1_002N', 2020, '700')") == [("7000000US500010001-1", "JOPLIN 1 \\ JOPLIN 8", 9)]
+    assert _rows("SELECT * FROM fact.decennial_numbers('P5_003N', 2020, '700', '50')") == [("7000000US500010001-1", "JOPLIN 1 \\ JOPLIN 8", 3)]
     assert _rows("SELECT * FROM fact.decennial_numbers('P0080002', 2020, '040')") == [("0400000US50", "Vermont", 9)]
     assert _rows("SELECT label FROM fact.decennial_field WHERE field_id = 'P1_002N'") == [("Total:!!2",)]
     with connect() as conn, pytest.raises(Exception, match="the redistricting file adds no areas of level 040"):
