@@ -53,13 +53,22 @@ def test_each_member_is_compared_only_with_fitting_peers() -> None:
                                                       ("PR", "PR", "New Progressive", "2019-06-01", "2019-06-06")):  # five days: too short to count
             conn.execute("INSERT INTO core.membership (person_id, organization_id, role, start_date, end_date, source_artifact_id, metadata) "
                          "VALUES (%s, %s, 'representative', %s, %s, gen_random_uuid(), jsonb_build_object('state', %s::text, 'party', %s::text))", (who[name], house, start, end, state, term_party))
+        # A changed party: Voteview gives a second number, and the loader leaves that row without a person
+        conn.execute("INSERT INTO core.person_identifier (person_id, namespace, external_id) VALUES (%s, 'bioguide', 'A000001')", (who["A"],))
+        conn.execute("INSERT INTO core.voteview_member (bioname, congress, chamber, icpsr, state_abbrev, party_code, bioguide, nominate_dim1, nominate_number_of_votes, record, source_artifact_id, run_id) "
+                     "VALUES ('x', 118, 'house', 90001, 'CA', 200, 'A000001', 0.3, 40, '{}', gen_random_uuid(), gen_random_uuid())")
+        conn.execute(f"CREATE TEMP VIEW stg_voteview_members AS {_model('stg_voteview_members')}")  # type: ignore[arg-type]
         everyone = conn.execute(text).fetchall()  # type: ignore[arg-type]
         conn.execute("CREATE TABLE mart.mart_member_report_card AS " + text)  # type: ignore[arg-type]
         served = [(r["congress"], r["chamber"], r["state"], r["district"], r["party"]) for r in conn.execute(SERVICE, {"person": who["PR"]}).fetchall()]
+        changed = [(r["congress"], r["party"]) for r in conn.execute(SERVICE, {"person": who["A"]}).fetchall()]
         listed = [r["congress"] for r in conn.execute(SERVICE, {"person": who["Del"]}).fetchall()]
         conn.rollback()
     assert served == [(118, "house", "PR", 0, "I"), (117, "house", "PR", 0, "I")], "the report opens a card that only the published terms give"
     assert listed == [118], "a delegate in both sources is listed once"
+    assert changed == [(118, "D")], "one seat, with the party of most votes"
+    assert {(r["full_name"], r["party"], r["also_listed_as"]) for r in everyone if r["also_listed_as"]} == {("A", "D", "R")}
+    assert "changed party" in member_report.card_notes("house", 118, "D", "R")[0] and "changed party" not in member_report.card_notes("house", 118, "D")[0]
     termed = [r for r in everyone if r["full_name"] == "PR"]
     rows = [r for r in everyone if r["full_name"] != "PR"]
     assert {(r["congress"], r["party"], r["state"]) for r in termed} == {(117, "I", "PR"), (118, "I", "PR")}
@@ -96,8 +105,9 @@ def test_profiles_leave_independents_unscored_and_count_laws_by_the_action_codes
     with cloned_database(), connect() as conn:
         conn.execute("SET session_replication_role = replica")
         who = {n: conn.execute("INSERT INTO core.person (full_name) VALUES (%s) RETURNING person_id", (n,)).fetchone()["person_id"] for n in ("D1", "D2", "D3", "R1", "R2", "I1", "I2", "Del")}  # type: ignore[index]
-        conn.execute("INSERT INTO core.voteview_member (bioname, congress, chamber, icpsr, state_abbrev, party_code, person_id, record, source_artifact_id, run_id) "
-                     "VALUES ('x', 118, 'house', 1, 'GU', 200, %s, '{}', gen_random_uuid(), gen_random_uuid())", (who["Del"],))
+        conn.execute("INSERT INTO core.voteview_member (bioname, congress, chamber, icpsr, state_abbrev, party_code, bioguide, record, source_artifact_id, run_id) "
+                     "VALUES ('x', 118, 'house', 1, 'GU', 200, 'D000001', '{}', gen_random_uuid(), gen_random_uuid())")
+        conn.execute("INSERT INTO core.person_identifier (person_id, namespace, external_id) VALUES (%s, 'bioguide', 'D000001')", (who["Del"],))
         for number, dissent in (("1", False), ("2", True)):
             vote = conn.execute("INSERT INTO core.roll_call (jurisdiction, legislative_session, chamber, external_id, occurred_at, vote_kind) VALUES ('us', '118', 'house', %s, '2023-02-01', 'passage') "
                                 "RETURNING roll_call_id", (number,)).fetchone()["roll_call_id"]  # type: ignore[index]

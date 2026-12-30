@@ -830,6 +830,8 @@ models:
       The approved report card measures, one row per member, chamber, Congress and measure since the 93rd Congress, beside the middle member of the
       same chamber and party. No total, grade or rank. `comparison` says why a figure is not compared.
     columns:
+      - name: also_listed_as
+        description: The other party (D, R or I) of a member who changed party in this Congress; `party` is the one with more votes.
       - name: person_id
         tests: [not_null]
       - name: measure

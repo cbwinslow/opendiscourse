@@ -90,7 +90,7 @@ bioguides as (
 ),
 territories as (
     select distinct on (person_id, congress) person_id, congress, state_abbrev
-    from {{ source('core', 'voteview_member') }}
+    from {{ ref('stg_voteview_members') }}
     where chamber = 'house' and person_id is not null and state_abbrev in ('AS', 'DC', 'GU', 'MP', 'PR', 'VI')
     order by person_id, congress, state_abbrev
 ),

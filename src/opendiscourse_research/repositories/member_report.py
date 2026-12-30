@@ -4,12 +4,15 @@ PERSON = (
     "SELECT p.person_id, p.full_name, i.external_id AS bioguide_id FROM core.person_identifier i "
     "JOIN core.person p USING (person_id) WHERE i.namespace = 'bioguide' AND i.external_id = %s"
 )
+# A member who changed party has two Voteview rows in that Congress, the second without a person: the BioGuide ID finds it, and the row with more votes counts.
 # Voteview leaves out delegates in most Congresses; their report card, built from the published terms, has the others. A delegate has no numbered district.
 SERVICE = (
     "WITH listed AS ("
-    "SELECT congress, chamber, state_abbrev AS state, district_code AS district, "
+    "SELECT DISTINCT ON (congress, chamber) congress, chamber, state_abbrev AS state, district_code AS district, "
     "CASE party_code WHEN 100 THEN 'D' WHEN 200 THEN 'R' WHEN 328 THEN 'I' ELSE party_code::text END AS party "
-    "FROM core.voteview_member WHERE person_id = %(person)s AND chamber IN ('house', 'senate')) "
+    "FROM core.voteview_member v WHERE chamber IN ('house', 'senate') AND (person_id = %(person)s OR person_id IS NULL AND bioguide IN "
+    "(SELECT external_id FROM core.person_identifier WHERE namespace = 'bioguide' AND person_id = %(person)s)) "
+    "ORDER BY congress, chamber, nominate_number_of_votes DESC NULLS LAST, icpsr DESC) "
     "SELECT * FROM listed UNION ALL SELECT DISTINCT c.congress, c.chamber, c.state, 0, c.party FROM mart.mart_member_report_card c "
     "WHERE c.person_id = %(person)s AND NOT EXISTS (SELECT 1 FROM listed l WHERE l.congress = c.congress AND l.chamber = c.chamber) ORDER BY congress DESC, chamber"
 )
@@ -19,8 +22,8 @@ VOTING = (
     "ORDER BY legislative_session::int DESC, chamber"
 )
 CARD = (
-    "SELECT measure, unit, numerator, denominator, value, peer_median, peer_members, comparison, fec_candidate_id, election_cycle, reliability_tier, metric_version "
-    "FROM mart.mart_member_report_card WHERE person_id = %(person)s AND congress = %(congress)s AND chamber = %(chamber)s ORDER BY fec_candidate_id NULLS FIRST, measure_order"
+    "SELECT to_jsonb(c)->>'also_listed_as' AS also_listed_as, measure, unit, numerator, denominator, value, peer_median, peer_members, comparison, fec_candidate_id, election_cycle, reliability_tier, metric_version "
+    "FROM mart.mart_member_report_card c WHERE person_id = %(person)s AND congress = %(congress)s AND chamber = %(chamber)s ORDER BY fec_candidate_id NULLS FIRST, measure_order"
 )
 KEY_VOTES = (
     "SELECT v.occurred_at::date AS voted_on, v.chamber, b.bill_type, b.bill_number, b.title AS bill_title, v.question, m.position, "
