@@ -12,9 +12,9 @@ from sqlalchemy import func, select
 
 from .config import settings
 from .db import session
+from .models.acs_area import fact_acs_area_table
 from .models.catalog import Resource
 from .models.core import (
-    acs_bulk_estimate_table,
     business_pattern_table,
     decennial_dhc_value_table,
     geography_boundary_table,
@@ -25,7 +25,7 @@ from .repositories.artifacts import report_artifacts
 FAMILIES = {
     "census.acs_5_bulk": {
         "name": "ACS 5-year bulk",
-        "fact_table": "fact.acs_bulk_estimate",
+        "fact_table": "fact.acs_area_table",
     },
     "census.business_patterns": {
         "name": "County Business Patterns",
@@ -43,7 +43,7 @@ FAMILIES = {
 }
 
 FACT_TABLES = {
-    "census.acs_5_bulk": acs_bulk_estimate_table(),
+    "census.acs_5_bulk": fact_acs_area_table,
     "census.business_patterns": business_pattern_table(),
     "census.population_estimates": population_estimate_table(),
     "census.decennial": decennial_dhc_value_table(),
@@ -94,11 +94,19 @@ def _artifacts(keys: list[str]) -> list[dict[str, Any]]:
     return report_artifacts(keys)
 
 
-def _fact_count(dataset_id: str, artifact_ids: list[str]) -> int:
-    """Count artifact-linked canonical rows through the mapped fact contract."""
+def _fact_count(plan: dict[str, Any], artifact_ids: list[str]) -> int:
+    """Count the plan's canonical rows: by source file, or for ACS the loaded tables of its releases."""
     if not artifact_ids:
         return 0
+    dataset_id = plan["dataset"]
     table = FACT_TABLES[dataset_id]
+    if dataset_id == "census.acs_5_bulk":  # load-area-tables reads one file per release, not the plan's file per table
+        wanted = {(int(item["release_year"]), str(item["table_id"])) for item in plan["artifacts"] if item.get("kind") == "detailed_table"}
+        with session() as active_session:
+            held = active_session.execute(
+                select(table.c.release_year, table.c.table_id).where(table.c.window_years == 5, table.c.release_year.in_({year for year, _ in wanted}))
+            ).all()
+        return len(wanted & {(int(year), str(name)) for year, name in held})
     with session() as active_session:
         return int(
             active_session.execute(
@@ -129,9 +137,7 @@ def census_health() -> dict[str, Any]:
             if item.get("artifact_key")
         ]
         artifacts = _artifacts(keys)
-        facts = _fact_count(
-            plan["dataset"], [str(row["artifact_id"]) for row in artifacts]
-        )
+        facts = _fact_count(plan, [str(row["artifact_id"]) for row in artifacts])
         status, issues = classify_plan(plan, artifacts, facts)
         groups[plan["dataset"]].append(
             {

@@ -211,7 +211,7 @@ datasets:
     gate: v1_spine
     status: downloaded
     verified: true   # geography counts measured in retained 2021-2024 files, 2026-10-05
-    connector: acs_load; widen SUMMARY_LEVELS beyond 040/050; packed facts per district spec CAP-2
+    connector: acs_areas (load-area-tables); every published area level, packed facts
     period: {survey_window_years: 5, release_years: [2021, 2022, 2023, 2024]}
     geography_calendar: inventory/geography-vintages.yaml
     first_load: {release_year: 2024, congress: 119}

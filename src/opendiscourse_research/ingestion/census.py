@@ -329,7 +329,7 @@ def load_acs_field_catalog(year: int) -> int:
     documentation by hand. The shells file lists every table's every
     variable with a human-readable label/title/universe; one shell line
     becomes two dataset_field rows (the _E estimate and _M margin-of-error
-    variants actually used in fact.acs_bulk_estimate.field_id).
+    variants of the published files).
     """
     base = f"https://www2.census.gov/programs-surveys/acs/summary_file/{year}/table-based-SF"
     url = f"{base}/documentation/ACS{year}5YR_Table_Shells.txt"
@@ -472,7 +472,7 @@ _ACS_EXCLUDE_PREFIX = ("B98", "B99")
 # Separately (not covered by this dict, since it isn't a per-year/per-table
 # constant): a scan of every downloaded 2021-2024 file found 13 that are
 # an HTML "Request Rejected" WAF page instead of real data, staged to zero
-# rows so no bad data reached fact.acs_bulk_estimate -- but 12 of the 13
+# rows so no bad data reached the database -- but 12 of the 13
 # ARE genuinely 5-year-available tables (only B18121 is explained by the
 # 1-year-only issue above) and are missing from the loaded dataset purely
 # because of a download-layer reliability gap (likely rate-limiting from

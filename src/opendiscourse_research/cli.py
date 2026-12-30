@@ -71,12 +71,6 @@ from .govplan import plan_billstatus_backfill
 from .identityexceptions import unresolved_congressional_identities
 from .identitygate import status as person_join_status
 from .ingestion.acs_bulk import preview_acs5_bulk_plan, write_acs5_bulk_plan
-from .ingestion.acs_load import (
-    load_acs_bulk,
-    load_acs_bulk_parallel,
-    stage_acs_bulk,
-    stage_acs_bulk_parallel,
-)
 from .ingestion.bill_chunks import chunk_bills
 from .ingestion.bill_text import BillTextConnector
 from .ingestion.billstatus import BillStatusConnector
@@ -2973,46 +2967,6 @@ def acs_bulk_download(
     ) as update:
         result = download_plan(plan, update, workers=workers)
     typer.echo(json.dumps(result, indent=2, sort_keys=True))
-
-
-@ingest_app.command("acs-bulk-stage")
-def acs_bulk_stage(
-    plan: Path = typer.Option(..., exists=True, dir_okay=False),
-    workers: int = typer.Option(
-        1, min=1, help="Concurrent worker processes, partitioned by Detailed Table."
-    ),
-) -> None:
-    """Stage selected ACS Detailed Table rows without altering canonical facts."""
-    apply_migrations()
-    payload = yaml.safe_load(plan.read_text()) or {}
-    with render_spinner("Staging ACS Detailed Table rows") as update:
-        count = (
-            stage_acs_bulk(payload, update)
-            if workers <= 1
-            else stage_acs_bulk_parallel(payload, workers, update)
-        )
-    advance_plan(plan, "downloaded", "staged", "staging", {"row_count": count})
-    typer.echo(f"Staged {count} ACS source rows.")
-
-
-@ingest_app.command("acs-bulk-load")
-def acs_bulk_load(
-    plan: Path = typer.Option(..., exists=True, dir_okay=False),
-    workers: int = typer.Option(
-        1, min=1, help="Concurrent worker processes, partitioned by Detailed Table."
-    ),
-) -> None:
-    """Load staged ACS rows into artifact-linked estimates and margins of error."""
-    apply_migrations()
-    payload = yaml.safe_load(plan.read_text()) or {}
-    with render_spinner("Loading ACS estimates and margins of error") as update:
-        count = (
-            load_acs_bulk(payload, update)
-            if workers <= 1
-            else load_acs_bulk_parallel(payload, workers, update)
-        )
-    advance_plan(plan, "staged", "loaded", "load", {"fact_count": count})
-    typer.echo(f"Loaded {count} ACS estimates and margins of error.")
 
 
 @ingest_app.command("cbp-bulk-plan")

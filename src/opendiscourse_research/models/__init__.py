@@ -16,7 +16,6 @@ from .catalog import (
     name_display_table,
 )
 from .core import (
-    acs_bulk_estimate_table,
     bill_action_table,
     bill_committee_table,
     bill_document_table,
@@ -77,7 +76,6 @@ __all__ = [
     "Resource",
     "ResourceField",
     "SnapshotResource",
-    "acs_bulk_estimate_table",
     "attribute_precedence_table",
     "bill_action_table",
     "bill_committee_table",

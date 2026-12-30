@@ -17,10 +17,6 @@ from opendiscourse_research.ingestion.acs_bulk import (
     build_acs5_bulk_plan,
     preview_acs5_bulk_plan,
 )
-from opendiscourse_research.ingestion.acs_load import _geo_id as acs_geo_id
-from opendiscourse_research.ingestion.acs_load import _numeric as acs_numeric
-from opendiscourse_research.ingestion.acs_load import _scope as acs_scope
-from opendiscourse_research.ingestion.acs_load import _table_id_partitions
 from opendiscourse_research.ingestion.bulk import advance_plan, approve_plan
 from opendiscourse_research.ingestion.cbp_bulk import build_cbp_bulk_plan
 from opendiscourse_research.ingestion.census import relevant_acs_tables
@@ -576,50 +572,6 @@ class TestCensusScopesAndMatrix(unittest.TestCase):
             pep_scope({"canonical_load_scope": {"geography_levels": ["zip"]}})
         with self.assertRaisesRegex(ValueError, "supported TIGER"):
             tiger_scope({"canonical_load_scope": {"layers": ["block"]}})
-        with self.assertRaisesRegex(ValueError, "supported ACS"):
-            acs_scope({"canonical_load_scope": {"geography_types": ["tract"]}})
-
-    def test_acs_geo_ids_only_admit_state_and_county(self) -> None:
-        self.assertEqual(acs_geo_id("0400000US06"), ("state", "06"))
-        self.assertEqual(acs_geo_id("0500000US06037"), ("county", "06037"))
-        self.assertIsNone(acs_geo_id("0100000US"))
-        self.assertIsNone(acs_geo_id("1400000US06037101100"))
-        self.assertIsNone(acs_geo_id("0500000US0603"))
-
-    def test_acs_table_partitions_are_disjoint_and_cover_every_table(self) -> None:
-        plan = {
-            "artifacts": [
-                {"kind": "detailed_table", "table_id": table_id}
-                for table_id in ("B01001", "B02001", "B08128", "B19013", "B25001")
-            ]
-        }
-        partitions = _table_id_partitions(plan, workers=3)
-        self.assertEqual(len(partitions), 3)
-        covered = set().union(*partitions)
-        self.assertEqual(covered, {"B01001", "B02001", "B08128", "B19013", "B25001"})
-        for left in partitions:
-            for right in partitions:
-                if left is not right:
-                    self.assertFalse(left & right)
-
-    def test_acs_table_partitions_never_exceed_the_table_count(self) -> None:
-        plan = {
-            "artifacts": [
-                {"kind": "detailed_table", "table_id": table_id}
-                for table_id in ("B01001", "B02001")
-            ]
-        }
-        partitions = _table_id_partitions(plan, workers=8)
-        self.assertEqual(len(partitions), 2)
-
-    def test_acs_numeric_cells_preserve_values_and_null_unavailable_markers(
-        self,
-    ) -> None:
-        self.assertEqual(acs_numeric("123.45"), __import__("decimal").Decimal("123.45"))
-        for value in (None, "", "N", ".", "-666666666", "-999999999"):
-            self.assertIsNone(acs_numeric(value))
-        with self.assertRaisesRegex(ValueError, "Invalid ACS numeric"):
-            acs_numeric("not-a-number")
 
     def test_dhc_matrix_preserves_column_offsets_for_skipped_tables(self) -> None:
         try:

@@ -24,7 +24,7 @@ PACE_SECONDS = 1.0
 # response, so there is no resumability benefit to committing more often
 # than this -- a failure mid-series is re-run from scratch either way
 # (idempotent via ON CONFLICT), matching the batch size already used by the
-# Census bulk loaders (acs_load.py, cbp_load.py).
+# Census bulk loaders (cbp_load.py).
 _COMMIT_BATCH = 2000
 
 
