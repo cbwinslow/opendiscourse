@@ -319,3 +319,17 @@ def test_both_issues_of_a_day_are_loaded_and_the_fuller_page_stays(tmp_path: Pat
         conn.execute("UPDATE ingest.artifact SET status = 'failed' WHERE artifact_key = %s", (f"govinfo-crec/{ISSUE}-i2",))
         assert (f"{ISSUE}-i2", "listed by GovInfo, not loaded") in [tuple(r.values()) for r in conn.execute(check.sql)]
         conn.rollback()
+
+
+@pytest.mark.db
+@pytest.mark.usefixtures("_fresh")
+def test_a_fuller_page_without_its_text_does_not_stand_above_the_other_text(tmp_path: Path) -> None:
+    from opendiscourse_research.ingestion.govinfo_record import backfill
+
+    client = _TwoIssues(HTML.replace(b"today", b"today again"))
+    client.names = (ISSUE,)
+    backfill(2024, 2024, client=client, retain_dir=tmp_path)  # type: ignore[arg-type]
+    run_connector(GovInfoRecordConnector(year=2024, limit=1, client=client, issues=[f"{ISSUE}-i2"]))
+    with connect() as conn:
+        page = conn.execute("SELECT metadata->>'issue' AS issue FROM core.document WHERE source_key = %s", (f"{ISSUE}-pt1-PgE1-2",)).fetchone()
+    assert page == {"issue": ISSUE}

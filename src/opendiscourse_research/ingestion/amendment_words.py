@@ -10,7 +10,7 @@ Congress.gov says on which page an amendment is printed (``core.amendment_text``
 ``read``     ``... proposes an amendment numbered 1165. The amendment is as follows:``, read only where the page has none of the others
 
 Nothing is matched by name, and nothing is guessed: an amendment printed in two versions keeps both, a text printed once for a
-group says so (``shared_with``), a text that may run on into the next one is marked ``doubtful``, and an amendment whose words are not found keeps a row without words. House amendments are left out,
+group says so (``shared_with``), an amendment whose page is not in the issue is looked up by its number in the issues of that day (``on_linked_page`` is false), a text that may run on into the next one is marked ``doubtful``, and an amendment whose words are not found keeps a row without words. House amendments are left out,
 because the Record prints another number for them than the official one.
 """
 
@@ -32,7 +32,8 @@ from .govinfo_record import html_to_text
 _NUMBERS = r"(?P<numbers>\d[\d,]*(?:(?:\s*,\s*|\s*,?\s+and\s+|\s*-\s*|\s+through\s+|\s+to\s+)\d+)*)"
 #: The Record misprints the word: AMEMDMENT, AMENDMDNT, AMENDEMENT, anendment.
 _WORD = r"(?i:a[mn][a-z]{2,4}d[a-z]{2,6})\.?"
-_SA = re.compile(r"^ {1,8}S[Aa][.,]? (?P<numbers>\d+)[.,]?[ ]+(?=[MS(])", re.MULTILINE)
+#: Not in a note on a correction, which quotes the heading and ends it with ". . .".
+_SA = re.compile(r"^ {0,8}S[Aa][.,]? (?P<numbers>\d+)[.,]?[ ]+(?=[MS(])(?![^\n]*\. \. \.)", re.MULTILINE)
 _HEADING = re.compile(
     r"^ {3,}[A-Z(][^\n_]*?(?:\n {3,}[^\n_]*?)?(?:(?:[ ]+|[ ]*\n {3,})A[MN][A-Z]{2,4}D[A-Z]{2,6}\.?|\(AND [A-Z][^\n)]*\))\s+N[Oo][Ss]?\.?\s+(?i:" + _NUMBERS + r")[^\n]*$", re.MULTILINE)
 _FLOOR = re.compile(
@@ -52,7 +53,7 @@ _PURPOSE = re.compile(r"^\s*\(Purpose:.*?\)\s*$", re.DOTALL | re.MULTILINE)
 _OTHER = re.compile(r"\s*(?:At the request of|\(?The text of the amendment)")
 _RULE = re.compile(r"\n {10,}_{3,}[ ]*(?=\n|$)")
 #: The heading of an amendment, wherever it stands; used only to notice that one was missed.
-_ANY_HEADING = re.compile(r"^(?:[ ]{1,8}S\.?[ ]?A[.,]? ?(\d+)[.,]? +[MS(]|[ ]{10,}[^\n]{0,60}?" + _WORD + r"\s+(?i:n[o0]s?|numbered)?\.?\s*(\d+)[^\n]{0,40}$)", re.MULTILINE)
+_ANY_HEADING = re.compile(r"^(?:[ ]{0,8}S\.?[ ]?A[.,]? ?(\d+)[.,]? +[MS(]|[ ]{10,}[^\n]{0,60}?" + _WORD + r"\s+(?i:n[o0]s?|numbered)?\.?\s*(\d+)[^\n]{0,40}$)", re.MULTILINE)
 _SENATE_PAGE = re.compile(r"-PgS\d[^/]*\.html?$")
 _ORDER = {"SA": 0, "heading": 1, "floor": 2, "read": 3}
 
@@ -102,7 +103,8 @@ def _has_words(piece: str, layout: str) -> bool:
     if introduced:
         return len(re.sub(r"[\s_]+", "", piece[introduced.end():])) >= 8
     # Without "as follows" it can be a line of the day's list: "SA 68. Mr. KOHL submitted an amendment ...; which was ordered to lie on the table."
-    return "\n\n" in _trimmed(piece).strip() and len(re.sub(r"[\s_]+", "", body)) >= 60
+    # The mark of a new printed page inside that line is no paragraph.
+    return "\n\n" in re.sub(r"\s*\[\[Page [^\]]*\]\]\s*", "\n", _trimmed(piece)).strip() and len(re.sub(r"[\s_]+", "", body)) >= 60
 
 
 def cut(page: str) -> list[Piece]:
@@ -183,6 +185,7 @@ class AmendmentWordsConnector(BaseConnector):
         self.congress, self.report = congress, report or (lambda _text: None)
         self.links: dict[str, set[str]] = defaultdict(set)
         self.held: dict[str, tuple[str, Path]] = {}
+        self.of_day: dict[str, list[tuple[str, Path]]] = defaultdict(list)
 
     def run_parameters(self) -> dict[str, Any]:
         return {"congress": self.congress, "part": "amendment words"}
@@ -205,6 +208,11 @@ class AmendmentWordsConnector(BaseConnector):
                     "SELECT d.source_key, a.artifact_id, a.local_path FROM core.document d JOIN ingest.artifact a USING (artifact_id) "
                     "WHERE d.document_type = 'govinfo_crec_granule' AND d.source_key = ANY(%s)", (wanted[at:at + 1000],)):
                     self.held[row["source_key"]] = (str(row["artifact_id"]), Path(row["local_path"]))
+            for row in conn.execute(
+                "SELECT substring(artifact_key FROM '^govinfo-crec/(CREC-[0-9]{4}-[0-9]{2}-[0-9]{2})') AS day, artifact_id, local_path "
+                "FROM ingest.current_artifact WHERE dataset_id = %s AND status = 'loaded'", (self.source_id,)):
+                if row["day"]:
+                    self.of_day[row["day"]].append((str(row["artifact_id"]), Path(row["local_path"])))
         return ctx
 
     def _held_name(self, page: str) -> str | None:
@@ -218,6 +226,9 @@ class AmendmentWordsConnector(BaseConnector):
             for page in pages:
                 if name := self._held_name(page):
                     issues[self.held[name]][number].add(name)
+            if not any(map(self._held_name, pages)):  # Congress.gov names a page that the issue does not have
+                for issue_of_day in {found for page in pages for found in self.of_day.get(page[:15], [])}:
+                    issues[issue_of_day].setdefault(number, set())
         with connect() as conn:
             conn.execute(
                 "CREATE TEMP TABLE found (number text, on_linked_page boolean, place int, page_key text, layout text, shared_with int, doubtful boolean, words text, digest text, artifact uuid) ON COMMIT DROP")

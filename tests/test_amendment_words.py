@@ -119,6 +119,20 @@ def test_a_line_of_the_days_list_is_not_the_text() -> None:
     assert cut("\n       SA 68. Mr. KOHL submitted an amendment intended to be\n     proposed by him to the bill S. 420, supra; which was\n     ordered to lie on the table.\n") == []
 
 
+def test_a_line_of_the_days_list_across_two_printed_pages_is_not_the_text() -> None:
+    line = "       SA 762. Mr. BROWN submitted an amendment intended to be\n     proposed by him to the\n\n[[Page S2476]]\n\n     bill S. 2226, supra; which was ordered to lie on the table.\n"
+    assert cut(line) == []
+
+
+def test_a_heading_at_the_left_edge_counts_but_not_one_quoted_in_a_correction() -> None:
+    first = "  SA 2413. Ms. ERNST submitted an amendment; as follows:\n\n       Strike section 1.\n\n"
+    second = "SA 2414. Ms. WARREN (for herself and Mr. Reed) submitted an amendment; as follows:\n\n       Strike section 30001.\n"
+    assert [(p.number, "30001" in p.words) for p in cut(first + second)] == [("2413", False), ("2414", True)]
+    note = "SA 2413. Ms. ERNST . . .\n\n ===== END NOTE =====\n\n       Insert section 2.\n"
+    [whole] = cut(first + note)
+    assert "Insert section 2." in whole.words
+
+
 def test_an_older_heading_names_one_amendment_or_a_group() -> None:
     words = _words(GROUP)
     assert set(words) == {"170", "171", "172", "173"}
@@ -183,7 +197,7 @@ def record(tmp_path: Path) -> Iterator[None]:
     path.rename(kept)
     with cloned_database():
         sync_inventory()
-        artifact = register_artifact("govinfo.congressional_record", "https://example.test/issue.zip", str(kept), issue, status="loaded",
+        artifact = register_artifact("govinfo.congressional_record", "https://example.test/issue.zip", str(kept), f"govinfo-crec/{issue}", status="loaded",
                                      checksum_sha256=digest, bytes_downloaded=kept.stat().st_size)
         with connect() as conn:
             for key in pages:
@@ -227,6 +241,18 @@ def test_a_rerun_replaces_the_congress_and_the_check_names_what_is_missing(recor
         conn.execute("DELETE FROM core.amendment_words WHERE amendment_number = '401'")
         conn.commit()
     assert _query(check.sql) == [("Congress 107", "5 amendments with a page, 1 not looked for, 2 not found")]
+
+
+@pytest.mark.db
+def test_an_amendment_whose_page_the_issue_does_not_have_is_found_elsewhere_that_day(record: None) -> None:
+    with connect() as conn:
+        conn.execute("UPDATE core.amendment_text SET url = replace(url, 'pt1-PgS1', 'pt1-PgS777') WHERE amendment_number = '396'")
+        conn.execute("UPDATE core.amendment_text SET url = replace(url, '2001-05-09-pt1-PgS1', '2001-05-10-pt1-PgS1') WHERE amendment_number = '401'")
+        conn.commit()
+    result = _load()
+    assert result["pages_not_held"] == ["CREC-2001-05-09-pt1-PgS777", "CREC-2001-05-10-pt1-PgS1"]
+    stored = _query("SELECT amendment_number, on_linked_page, page_key, words IS NOT NULL FROM core.amendment_words WHERE amendment_number IN ('396', '401') ORDER BY 1")
+    assert stored == [("396", False, "CREC-2001-05-09-pt1-PgS2", True), ("401", True, "CREC-2001-05-10-pt1-PgS1", False)], "another day is not searched"
 
 
 def test_congresses_without_linked_pages_are_refused() -> None:

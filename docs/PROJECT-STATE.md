@@ -14,6 +14,11 @@ Found while looking for the pages of missing Senate amendments: 20 session days 
 - Two issues of a day can print the same page (the Daily Digest); the first stays unless the other is fuller, so a rerun changes nothing.
 - GovInfo's list of each year is kept as evidence, and the check `congressional-record-complete` compares it with what is loaded. 2000-04-04 is not on GovInfo's list, although both chambers met: a publisher gap.
 
+**Amendments that Congress.gov links to a page the Record does not have (2026-12-30, `CLO-311`).** On ten days between 2000 and 2026 the linked page name is not in GovInfo's issue; the amendment stands on another page of that day.
+- `load-amendment-words` now looks for the number in the issues of that day (`on_linked_page` is false then). Read-only trial on the live files: 42 more amendments, 34 of them of the 118th and 119th Congress.
+- "SA 2414." at the left edge of the page is read as a heading, but not one quoted in a note on a correction; a line of the day's list that crosses two printed pages is no longer taken for a text.
+- A page of the Record loaded without its text no longer replaces the stored page of the other issue of that day.
+
 **Voting districts with a backslash in their name (2026-12-30, `CLO-316`).** The first load of the 2020 voting districts stopped on 40 areas of Missouri, joined districts such as `JOPLIN 1 \ JOPLIN 8`.
 The loader refused every backslash, because PostgreSQL's bulk load takes it for a control character. It now writes such names safely and keeps them as printed.
 - `mart_law_margin_number` (#422) is on the live database since 2026-12-30, 04:23 UTC, and its tests pass.
