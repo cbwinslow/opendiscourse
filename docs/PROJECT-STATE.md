@@ -1,5 +1,8 @@
 # Project state and handoff
 
+**The 2020 voting-district counts stopped on an address that does not exist (2026-12-29).** The list of files put the API's two table lists under the file server (`www2.census.gov/api.census.gov/...`), so `download-census decennial_pl` ended with a 404
+after 18 minutes of downloading. `decennial_pl` now names the server in each path, as the 2000 and 2010 lists do, and a test reads every address in `inventory/census_files.yaml`. The counts are not loaded yet.
+
 **The table of lobbying reports and bills builds in 22 minutes and reaches back to 1999 (2026-12-29).** `mart_lobbying_bill_links` was last built when only the reports of 2024-2026 were loaded, and held 289,805 links. With all 1.9 million
 reports its query did not finish in 2 hours 12 minutes: to save a sort, PostgreSQL walked all 12.5 million documents in the order of their IDs. The citations are now taken out first (`materialized`), so only the lobbying reports are read.
 On live data the query gives 2,891,594 links, 2,844,002 of them to a bill we hold.

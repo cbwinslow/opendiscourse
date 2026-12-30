@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import os
+import re
 import shutil
 import tarfile
 from dataclasses import replace
@@ -58,6 +59,18 @@ def test_every_product_rule_applies_to_each_of_its_years() -> None:
             assert not any("{" in f["path"] for f in folders)
             assert any(f["expect"] or f["state_pattern"] or f["files"] for f in folders)
             assert not any("{year}" in p or "{yy}" in p for f in folders for p in [*f["include"], *f["expect"], f["state_pattern"] or ""])
+
+
+def test_every_address_names_one_server() -> None:
+    """The base of a product and the path of a file make one address: not two servers in a row, and not none."""
+    server = re.compile(r"[a-z0-9.]+\.gov")
+    for product in cf.products().values():
+        for folder in product.folders:
+            paths = [folder["path"]] if folder.get("path") else []
+            paths += [file if isinstance(file, str) else file["path"] for file in folder.get("files", [])]
+            for path in [*paths, *folder.get("bundles", [])]:
+                address = product.host + path
+                assert len(server.findall(address)) == 1 and server.fullmatch(address.split("/")[2]), f"{product.name}: {address}"
 
 
 def test_years_the_publisher_left_out_are_not_requested() -> None:
