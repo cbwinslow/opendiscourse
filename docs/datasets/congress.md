@@ -11,6 +11,7 @@ Every U.S. Senator and Representative, the bills they sponsored and how they vot
 | `core.roll_call` | a recorded vote with its question, result and totals | `sync-votes` |
 | `fact.member_vote` | how one person voted in it | `sync-votes`, `load-early-house-votes` (1990-2002) |
 | `core.bill_amendment`, with `amendment_action`, `amendment_cosponsor`, `amendment_text` (where it is printed in the Congressional Record) | an amendment offered to a bill, 1981 on | `sync-executive-business amendment` through 2002; bill files since, and `sync-executive-business amendment-text` for the texts |
+| `core.amendment_words` | the words of a Senate amendment, 1995 on | `load-amendment-words` |
 | `core.nomination`, with `nomination_position`, `nominee`, `nomination_action`, `nomination_committee`, `nomination_hearing` | a nomination by the President, or one part of a divided one, 1981 on | `sync-executive-business nomination` |
 | `core.treaty`, with `treaty_title`, `treaty_action`, `treaty_committee` | a treaty, or one lettered part, 1949 on | `sync-executive-business treaty` |
 | `core.committee`, `core.committee_assignment` | a committee; a current seat on it | `sync-committee-membership` |
@@ -38,6 +39,8 @@ ORDER BY occurred_on, kind_order, step_order;
 - Person: `core.person_identifier` with `namespace = 'bioguide'`. **Never join people by name.**
 
 ## Traps
+- **`core.amendment_words` can hold more than one text of an amendment.** Entry 1 is the best one: the Senate's own list ("SA 396") stands before a copy in the debate. A further entry is a copy that differs, or a second version.
+  `doubtful` marks a text that may run on into the next amendment (41 of 12,743 for 1995-2002, most of them harmless). `shared_with` above 0 means the text was printed once for that many other amendments too. A row without words was looked for and not found (about 1% for 1995-2002). House amendments are not in the table: the Record prints another number for them.
 - **`core.bill`, `core.roll_call` and `fact.member_vote` also hold the state legislatures** ([OpenStates guide](openstates.md)). Always filter `jurisdiction = 'us'`.
 - **`chamber`** is `house` or `senate` for Congress, `lower` or `upper` for states.
 - **A Speaker seldom votes**, so a Speaker's vote count and attendance do not compare with other members'.

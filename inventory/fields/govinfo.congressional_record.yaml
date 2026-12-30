@@ -39,7 +39,12 @@ fields:
   - name: location/url
     status: typed
     where: core.document.canonical_url, metadata.html_url, metadata.pdf_url
-  - name: granule HTML text
+  - name: granule HTML text of Senate amendments
+    status: typed
+    where: >-
+      core.amendment_words, cut out by the printed number (`load-amendment-words`). House amendments are not cut out: the Record prints another number for them
+      than the official one.
+  - name: granule HTML text, everything else
     status: whole_record_only
     reason: kept verbatim in the retained issue zip (member path in core.document.source_member, checksum in core.document.checksum_sha256); not yet chunked
   - name: dip.xml, premis.xml, speaker affiliation text and other MODS elements

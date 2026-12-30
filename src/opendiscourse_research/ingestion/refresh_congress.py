@@ -12,7 +12,8 @@ dependency order:
 7. ``link_bills`` — link House + Senate (direct & amendment) roll calls to bills
 8. ``classify_votes`` — versioned ``vote_kind`` classification
 9. ``nominations``, ``treaties`` and ``amendment_texts`` — Senate executive business, and the addresses of the amendments'
-   texts, from Congress.gov; last, and left out without a ``CONGRESS_API_KEY``, because nothing else needs them
+   texts, from Congress.gov; late, and left out without a ``CONGRESS_API_KEY``, because nothing else needs them
+10. ``amendment_words`` — the words of the Senate amendments, cut out of the Congressional Record issues already held
 
 Designed to run identically on any citizen's checkout (using ``sys.executable -m
 opendiscourse_research.cli`` so no machine-specific paths are embedded). Each
@@ -44,6 +45,7 @@ STEP_ORDER: tuple[str, ...] = (
     "nominations",
     "treaties",
     "amendment_texts",
+    "amendment_words",
 )
 NEEDS_KEY = frozenset({"nominations", "treaties", "amendment_texts"})
 
@@ -99,6 +101,7 @@ def build_refresh_plan(
         RefreshStep("nominations", (*base, "sync-executive-business", "nomination", *cflags), network=True),
         RefreshStep("treaties", (*base, "sync-executive-business", "treaty", *cflags), network=True),
         RefreshStep("amendment_texts", (*base, "sync-executive-business", "amendment-text", *cflags), network=True),
+        RefreshStep("amendment_words", (*base, "load-amendment-words", *cflags), network=False),
     ]
     skip_set = set(skip)
     if not (bool(settings.congress_api_key) if has_key is None else has_key):
