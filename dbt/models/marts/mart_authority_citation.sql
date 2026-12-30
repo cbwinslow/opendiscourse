@@ -117,6 +117,11 @@ members as materialized (
     ) w
     where sections <= 500
 ),
+older_law as materialized (
+    select m.law_number, f.volume
+    from {{ ref('mart_law_margin_number') }} m join {{ source('core', 'law_file') }} f using (file)
+    where m.series = 'Public Law' and m.reading = 'fits' and m.law_number is not null
+),
 rows as (
     select authority_id, position, place, 'code_section' as citation_type, case when act then 'act' when note then 'note' else 'single' end as form,
         case when found then 'found' when number like '%-%' then 'range_not_resolved' else 'not_found' end as status,
@@ -134,9 +139,13 @@ rows as (
         'not_checked', usc_title, case when appendix and not chapter then number end, null, null, null, null, null, null, printed
     from cited where head = 'usc' and (appendix or chapter)
     union all
-    select c.authority_id, c.position, c.place, 'public_law', case when c.note then 'note' else 'single' end, case when l.law_number is null then 'not_found' else 'found' end,
+    select c.authority_id, c.position, c.place, 'public_law', case when c.note then 'note' else 'single' end, case when coalesce(l.law_number, m.law_number) is null then 'not_found' else 'found' end,
         null, null, null, null, null, null, c.number, null, c.printed
-    from cited c left join {{ source('core', 'public_law') }} l on l.law_type = 'Public Law' and l.law_number = c.number
+    from cited c
+    left join {{ source('core', 'public_law') }} l on l.law_type = 'Public Law' and l.law_number = c.number
+    -- laws of 1908-1950 by the number in the margin, unless the line prints a page of another volume beside it: "Pub. L. 74-210, 50 Stat. 525" is a misprint for 75-210
+    left join older_law m on m.law_number = c.number
+        and not exists (select 1 from lines n where n.authority_id = c.authority_id and substring(n.line from '\m' || c.number || '(?: note)?,?\s+(\d+)A? Stat') <> m.volume::text)
     where c.head = 'law'
     union all
     select authority_id, position, place, 'executive_order', 'single', 'not_checked', null, null, null, null, null, null, null, number, printed
