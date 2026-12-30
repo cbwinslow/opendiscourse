@@ -118,6 +118,15 @@ export interface CardMeasure {
   reliability_tier: string;
 }
 
+export interface LawEffects {
+  law_number: string;
+  sections: Array<{ usc_identifier: string; usc_title: string | null; usc_section: string | null; heading: string | null; role: string; statute_page: string | null }>;
+  regulations: Array<{ cfr_title: number; cfr_part: string; first_edition: number; last_edition: number; heading: string | null }>;
+  rules: Array<{ publication_date: string; document_number: string; document_type: string; parts: string[]; title: string | null; html_url: string | null }>;
+  rule_totals: { documents: number; final_rules: number };
+  notes: string[];
+}
+
 export interface CardSeat {
   congress: number;
   chamber: string;
@@ -233,6 +242,7 @@ export const apiClient = {
     fetchJson<any>(
       `/api/state-bills/${encodeURIComponent(jurisdiction)}/${encodeURIComponent(session)}/${encodeURIComponent(billType)}/${encodeURIComponent(billNumber)}`
     ),
+  getLawEffects: (law: string) => fetchJson<LawEffects>(`/api/law/${encodeURIComponent(law)}`),
   getBillTimeline: (billId: string) => fetchJson<BillTimelineSteps>(`/api/bill-timeline/${encodeURIComponent(billId)}`),
   getReportCard: (bioguide: string) =>
     fetchJson<{ bioguide: string; full_name: string | null; seats: CardSeat[] }>(`/api/report-card/${encodeURIComponent(bioguide)}`),

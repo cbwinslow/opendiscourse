@@ -264,6 +264,14 @@ def create_app(
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from None
 
+    @app.get("/api/law/{law_number}")
+    def law_effects(law_number: str, limit: int = Query(50, ge=1, le=200)) -> dict[str, Any]:
+        try:
+            with open_conn() as conn:
+                return queries.get_law_effects(conn, law_number, limit=limit)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+
     @app.get("/api/report-card/{bioguide}")
     def member_report_card(bioguide: str, congress: int | None = Query(None, ge=1, le=200)) -> dict[str, Any]:
         try:

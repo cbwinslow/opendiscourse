@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, ExternalLink, Printer, ShieldCheck } from "lucide-react";
 import { apiClient, fmtDate, fmtNum, fmtUsd, plainText } from "../api";
 import { BillTimeline } from "./BillTimeline";
+import { LawEffectsPanel } from "./LawEffects";
 import { BriefPanel } from "./BriefPanel";
 
 interface BillDossierProps {
@@ -12,7 +13,7 @@ interface BillDossierProps {
   onOpenPerson: (ns: string, id: string) => void;
 }
 
-type BillTab = "timeline" | "citations" | "clauses" | "sponsors" | "votes";
+type BillTab = "timeline" | "law" | "citations" | "clauses" | "sponsors" | "votes";
 
 export function BillDossier({
   congress,
@@ -32,7 +33,10 @@ export function BillDossier({
     setError(null);
     apiClient
       .getBill(congress, billType, billNumber)
-      .then(setData)
+      .then((found) => {
+        setData(found);
+        setTab("timeline");
+      })
       .catch((err) => setError(err instanceof Error ? err.message : "Failed to load bill"))
       .finally(() => setLoading(false));
   }, [congress, billType, billNumber]);
@@ -52,6 +56,7 @@ export function BillDossier({
   }
 
   const bill = data.bill || {};
+  const laws: string[] = bill.is_enacted_law ? String(bill.enacted_law_number || "").split(", ").filter((law) => /^\d+-\d+$/.test(law)) : [];
   const allCitations = data.citations || [];
   const filteredCitations =
     citeFilter === "all"
@@ -156,6 +161,7 @@ export function BillDossier({
         {(
           [
             ["timeline", "Timeline"],
+            ...(laws.length ? [["law", "What the law changed"]] : []),
             ["citations", `Citations & Appropriations (${allCitations.length})`],
             ["clauses", `Bill Clauses (${(data.clauses || []).length})`],
             ["sponsors", `Sponsors (${(data.sponsors || []).length})`],
@@ -178,6 +184,8 @@ export function BillDossier({
       </div>
 
       {tab === "timeline" && <BillTimeline billId={bill.bill_id} name={`${bill.legislative_session}-${bill.bill_type}-${bill.bill_number}`} />}
+
+      {tab === "law" && laws.map((law) => <LawEffectsPanel key={law} law={law} />)}
 
       {tab === "citations" && (
         <section className="space-y-3">
