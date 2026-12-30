@@ -50,6 +50,12 @@ Code, the 12 earlier releases still offered, and 32 yearly editions: 1,561 title
 and load one after the other. `link-bill-laws` recorded 2,076 laws of the 94th-97th Congress and, after #394, 51 more of the 97th-107th whose last action was a later one.
 Two public laws of the 94th are still without a bill. The Federal Register is loaded: 1,015,744 documents, the publisher's own total. The census of 2010 (#399) and the voting districts of 2020 (#393) load again when the `disk` queue is free.
 
+**The U.S. Code's sections lead to their laws before 1957 too (2026-12-30, `CLO-318`; no schema change).** Credits name these laws by date and chapter, so `mart_code_section_law` left them out; it now finds them in `core.law_document`.
+- On live data in session-only tables: 2,542 of 2,567 cited acts found, 18,107 new links, 13,478 sections with an older law, 4,286 of which had no law before. The page printed in the credit lies in the matched law's volume for all 13,374 links that print one.
+- New column `role`: `parent_act` marks an act to which a later law added the section, such as the Social Security Act of 1935 for Medicare's drug benefit. `public_law` may now be empty.
+- `mart_authority_citation` finds 75 more public laws by their number in the margin (1908-1950). A number printed beside a page of another volume stays `not_found`: "Pub. L. 74-210, 50 Stat. 525" means 75-210.
+- GovInfo cites the act of June 25, 1910, ch. 406 as 39 Stat. 834; the Code gives 36 Stat. 834. Take a law's volume from `core.law_file`.
+
 **Rules are linked to the laws they rest on (2026-12-29, `CLO-318`; no schema change).** Five new views take apart the authority lines of the CFR, 1996 to 2026: 20,918 different lines, 117,480 rules and 74,134 proposed rules since 1994 lead to a section of the U.S. Code,
 a public law or an executive order. `mart_code_section_law` leads from a law and its bill to the sections it wrote, and so to the rules. Method, checks and limits: [Federal Register guide](datasets/federalregister.documents.md).
 

@@ -9,7 +9,7 @@ from db_cluster import cloned_database
 
 from opendiscourse_research.db import connect
 
-MODELS = ("mart_authority_citation", "mart_regulation_authority", "mart_rule_authority_edition", "mart_rule_legal_basis", "mart_code_section_law")
+MODELS = ("mart_law_margin_number", "mart_authority_citation", "mart_regulation_authority", "mart_rule_authority_edition", "mart_rule_legal_basis", "mart_code_section_law")
 RUN = "00000000-0000-0000-0000-000000000001"
 
 
@@ -109,3 +109,43 @@ def test_a_rule_reads_the_first_edition_revised_after_it() -> None:
         ("on-the-day", 2019, "next_edition"), ("before", 2018, "next_edition"), ("newest", 2020, "earlier_edition"), ("long-before", 2020, "later_edition"), ("unknown", None, "none")}
     day = datetime.date(2018, 6, 30)
     assert {tuple(r.values()) for r in basis} == {(day, "code_section", "/us/usc/t42/s601", None), (day, "public_law", "101-549", RUN)}
+
+
+def _old_law(conn, volume: int, document: int, day: str, printed: str, title: str, *, congress: int, number: str | None = None, margin: str = "", body: str = "") -> None:
+    conn.execute("INSERT INTO core.law_file (file, volume, documents, characters, characters_kept, left_out, source_artifact_id) VALUES (%s, %s, 1, 1, 1, '{}', %s) ON CONFLICT DO NOTHING", (f"S{volume}", volume, RUN))
+    conn.execute("INSERT INTO core.law_document (file, document, kind, meta, law_type, law_number, printed_number, congress, title, document_date) VALUES (%s, %s, 'law', '{}', %s, %s, %s, %s, %s, %s)",
+                 (f"S{volume}", document, "Public Law" if number else "Chapter", number, printed, congress, title, day))
+    conn.execute("INSERT INTO core.law_piece (file, document, piece, kind, margin_notes, body) VALUES (%s, %s, 1, 'text', %s, %s)", (f"S{volume}", document, margin, body))
+
+
+@pytest.mark.db
+def test_laws_before_1957_are_found_by_date_and_chapter() -> None:
+    with cloned_database(), connect() as conn:
+        conn.execute("SET session_replication_role = replica")
+        _code(conn)
+        _law(conn, "101-549")
+        for document in (1, 9):
+            _old_law(conn, 49, document, "1935-08-14", "531", "Social Security Act", congress=74, margin="[Public, No. 271.]")
+        # printed twice, once in an appendix; its own number 736 is the chapter of another act
+        for document in (1, 2):
+            _old_law(conn, 68, document, "1954-08-16", "591", "Internal revenue", congress=83, number="83-591", body="Public Law 591\nchapter 736\nAN ACT" if document == 1 else "An Act")
+        _old_law(conn, 68, 3, "1954-08-16", "736", "Not this one", congress=83, number="83-736", body="Public Law 736\nchapter 999\nAN ACT")
+        for document, title in ((1, "One law"), (2, "Another law")):
+            _old_law(conn, 19, document, "1876-07-31", "246", title, congress=44)
+        targets = ["/us/act/1935-08-14/ch531/tI", "/us/pl/101/549/s1", "/us/pl/101/549/s2", "/us/stat/104/2399", "/us/act/1954-08-16/ch736", "/us/stat/68A/17", "/us/act/1876-07-31/ch246", "/us/stat/19/102"]
+        conn.execute("DELETE FROM core.usc_text_reference")
+        for entry, target in enumerate(targets):
+            conn.execute("INSERT INTO core.usc_text_reference (text_id, entry, target) VALUES (7, %s, %s)", (entry, target))
+        _authority(conn, 2020, 40, "1", 1, "Authority: Pub. L. 74-271, 49 Stat. 620.")
+        _authority(conn, 2020, 40, "2", 2, "Authority: Pub. L. 74-271, 50 Stat. 525.")
+        _authority(conn, 2020, 40, "3", 3, "Authority: Pub. L. 74-271 (50 Stat. 525).")
+        _build(conn)
+        laws = conn.execute("SELECT act_chapter, public_law, law_title, role, statute_page, file, document FROM mart_code_section_law").fetchall()
+        cited = conn.execute("SELECT a.cfr_part, c.status FROM mart_authority_citation c JOIN mart_regulation_authority a USING (authority_id)").fetchall()
+        conn.rollback()
+    assert {tuple(r.values()) for r in laws} == {
+        ("531", "74-271", "Social Security Act", "parent_act", None, "S49", 1),
+        (None, "101-549", "Clean Air", "wrote", "104 Stat. 2399", "101-549", 1),
+        ("736", "83-591", "Internal revenue", "wrote", "68A Stat. 17", "S68", 1),
+        ("246", None, None, "wrote", "19 Stat. 102", None, None)}
+    assert sorted(tuple(r.values()) for r in cited) == [("1", "found"), ("2", "not_found"), ("3", "not_found")], "a page of another volume shows a misprinted number"

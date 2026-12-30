@@ -795,13 +795,20 @@ models:
 
   - name: mart_code_section_law
     description: >
-      The public laws since 1957 that made or amended each section of the current U.S. Code, from its source credit, with the bill where held. Joined to
-      mart_rule_legal_basis on `usc_identifier`, it leads from a law to the rules that rest on the sections it wrote.
+      The laws that made or amended each section of the current U.S. Code, from its source credit, with the bill where held. Laws before 1957 are credited by date and
+      chapter and found that way. Joined to mart_rule_legal_basis on `usc_identifier`, it leads from a law to the rules that rest on the sections it wrote.
     columns:
       - name: usc_identifier
         tests: [not_null]
       - name: public_law
-        tests: [not_null]
+        description: Empty for private laws, laws before 1908 and those whose number in the margin is doubtful. Use `file` and `document` to tell laws apart.
+      - name: role
+        description: wrote, or parent_act for an act to which a later law added the section. Leave parent_act out to count what a law itself wrote.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [wrote, parent_act]
 
   - name: mart_law_margin_number
     description: >
