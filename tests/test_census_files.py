@@ -213,6 +213,15 @@ def test_a_description_without_a_stated_size_is_measured(monkeypatch: pytest.Mon
     assert census.remote_entry("https://www2.census.gov/x.zip").bytes is None  # a large file without a size still stops at the capacity gate
 
 
+def test_two_files_of_the_same_name_are_kept_under_the_names_in_the_catalog() -> None:
+    connector = cf.CensusFilesConnector(cf.products()["population_groups"], 2020)
+    [folder] = connector.product.folders_for(2020)
+    connector.files = [cf.DirectoryEntry(file["name"], "https://" + file["path"], 1) for file in folder["files"] if isinstance(file, dict)]
+    specs = [connector._spec(entry.url) for entry in connector.files]
+    assert [spec.filename for spec in specs] == [f"population_groups/2020/ddhc{letter}-variables.json" for letter in "ab"]
+    assert specs[0].artifact_key == "population_groups:2020:/data/2020/dec/ddhca/ddhca-variables.json"
+
+
 def test_a_refused_file_comes_from_the_bundle_or_is_named_at_the_end(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The site answers for one file with a page of its own; the others are still fetched."""
     product = cf.Product("p", "census.decennial", "t", (2000,), ({"path": "a/", "include": [r".*[.]txt"], "expect": [], "bundles": ["a/all.tgz"]},), host="https://x/")

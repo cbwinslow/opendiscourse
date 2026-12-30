@@ -473,6 +473,8 @@ checks:
         UNION ALL SELECT file_no, count(*) FROM fact.government_finance_county_area GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.county_population_group GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.county_population_single_age GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.county_population_age_sex GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.population_group GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.population_group_line GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.population_group_count GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.county_migration GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.county_income GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.school_finance GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.school_finance_flag GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.finance_history GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.finance_history_functions GROUP BY 1
@@ -982,6 +984,36 @@ checks:
              coalesce(d.pop100::text, 'no') || ' people, its blocks ' || coalesce(b.people::text, 'none') AS detail
       FROM block b FULL JOIN district d USING (state, county, vtd) WHERE (b.people, b.homes) IS DISTINCT FROM (d.pop100, d.hu100)
         AND (vtd <> '' OR d.pop100 IS NOT NULL)  -- a county can have blocks without a district; some states print a line for them
+      ORDER BY 1
+  - id: population-groups-complete
+    dataset: census.decennial
+    needs: "fact.population_group_count"
+    title: All ten tables of the detailed race, ethnicity and tribe counts of 2020 are held, for every group on the publisher's list, the nation, all states and only areas the census knows
+    slow: true
+    sql: |
+      WITH place AS (SELECT DISTINCT geoid FROM fact.population_group_count WHERE census_year = 2020),
+      used AS (SELECT DISTINCT group_code FROM fact.population_group_count WHERE census_year = 2020 AND table_id = 'T01001' AND geoid = '0100000US')
+      SELECT 'tables' AS item, count(DISTINCT table_id) || ' held, 10 published' AS detail FROM fact.population_group_count HAVING count(DISTINCT table_id) NOT IN (0, 10)
+      UNION ALL SELECT 'group ' || group_code, 'on the list, without a count for the nation' FROM fact.population_group g WHERE census_year = 2020 AND NOT EXISTS (SELECT 1 FROM used u WHERE u.group_code = g.group_code)
+      UNION ALL SELECT 'states', count(*) || ' held; 50 states, DC and Puerto Rico are 52' FROM place WHERE geoid LIKE '0400000US%' HAVING count(*) NOT IN (0, 52)
+      UNION ALL SELECT geoid, 'not an area of the 2020 census' FROM place p WHERE EXISTS (SELECT 1 FROM fact.decennial_area WHERE census_year = 2020)
+        AND NOT EXISTS (SELECT 1 FROM fact.decennial_area a WHERE a.census_year = 2020 AND a.geoid = p.geoid)
+      ORDER BY 1
+  - id: population-groups-add-up
+    dataset: census.decennial
+    needs: "fact.population_group_count"
+    title: In each area, the sexes and ages, kinds of household and kinds of tenure of a detailed group add up to the total printed with them
+    slow: true
+    sql: |
+      WITH line AS (
+        SELECT census_year, table_id, line_no, NOT EXISTS (SELECT 1 FROM fact.population_group_line b
+          WHERE (b.census_year, b.table_id) = (a.census_year, a.table_id) AND starts_with(b.label, a.label || ' / ')) AS smallest
+        FROM fact.population_group_line a)
+      SELECT c.table_id || ' group ' || c.group_code || ' area ' || c.geoid AS item,
+             'total ' || max(figure) FILTER (WHERE line_no = 1) || ', its parts ' || sum(figure) FILTER (WHERE smallest) AS detail
+      FROM fact.population_group_count c JOIN line l USING (census_year, table_id, line_no)
+      GROUP BY c.census_year, c.table_id, c.group_code, c.geoid
+      HAVING count(*) > 1 AND count(figure) = count(*) AND max(figure) FILTER (WHERE line_no = 1) <> sum(figure) FILTER (WHERE smallest)
       ORDER BY 1
   - id: local-area-maps-complete
     dataset: census.tiger

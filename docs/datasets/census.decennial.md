@@ -48,6 +48,34 @@ block groups and single blocks. Use it for exact counts of people by age, sex, r
 - Look the keys up first when writing your own query, as the two functions do; joining the value table by name reads all of it.
 - `fact.decennial_dhc_value` is an older copy of two figures for states and counties. Do not use it: most of its rows are parts of areas.
 
+## Detailed race, ethnicity and tribe groups of 2020
+Counts for about 1,500 groups (Hmong, Lebanese, Navajo Nation and so on), from Census's Detailed DHC-A (people) and DHC-B (homes). Load with `research-db load-statistics population_groups --year 2020`.
+
+| Table | One row is |
+|---|---|
+| `fact.population_group_count` | one line of a table for one group in one area: `figure` people (`T01`, `T02`) or homes (`T03` kind of household, `T04` owned or rented) |
+| `fact.population_group` | one group: name, the heading it is printed under, its race codes, and whether it is a `regional` group such as "Central American" |
+| `fact.population_group_line` | what a line counts: label, sex and ages |
+
+- **Areas:** nation, states, counties, cities and towns, tracts, and tribal areas. Join `geoid` to `fact.decennial_area` for the name.
+- **A missing row is not a zero.** A detailed group with fewer than 22 people in a county, town, tract or tribal area is not printed there (94 for a regional group; only Washington, DC, prints smaller ones, because it is also a state). A NULL is a count that Census withheld.
+- **Larger groups get more detail.** People: every group printed for an area has `T01001`, and a large one also one of `T02001`, `T02002` and `T02003` (4, 9 or 23 age classes). Homes: exactly one of `T03001` to `T03004` and one of `T04001` and
+  `T04002`, so look for the total in line 1 of whichever is there: `table_id LIKE 'T03%' AND line_no = 1`.
+- **Never add up areas or groups.** Census adds noise to each count on its own, so counties do not add up to their state, nor groups to their region, and the homes in `T03` and `T04` usually differ. Take the printed line of the area.
+  Only the lines of one table for one group and area add up.
+- **Margin of error of people** (95 percent): 3 for a detailed group in the nation or a state, 11 in smaller areas, 50 for a regional group. A total that is printed with ages has a larger one.
+- **"Alone" and "alone or in any combination" are separate groups.** People of several groups are counted in each, so shares do not add up to 100 percent. Hispanic groups exist once, for people of any race.
+- "Afro Latino(a)" and "Garifuna" count as Hispanic when written in the question on Hispanic origin, and as Black and Some Other Race when written in the question on race. Hispanic answers to the race question count as Some Other Race.
+
+```sql
+SELECT a.name, c.figure AS people
+FROM fact.population_group g
+JOIN fact.population_group_count c USING (census_year, group_code)
+JOIN fact.decennial_area a USING (census_year, geoid)
+WHERE g.census_year = 2020 AND g.group_name = 'Hmong alone or in any combination' AND c.table_id = 'T01001' AND c.geoid LIKE '0500000US%'
+ORDER BY c.figure DESC NULLS LAST LIMIT 10;
+```
+
 ## Example: the ten counties with the largest share of people aged 85 and over
 ```sql
 SELECT a.name, round((100 * (o.figure + w.figure) / a.pop100)::numeric, 1) AS percent

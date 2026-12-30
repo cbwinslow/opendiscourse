@@ -201,6 +201,8 @@ class CensusFilesConnector(BaseConnector):
         path = unquote(urlparse(url).path)
         if urlparse(url).query:  # the address of a program, not of a file: the catalog gives the name
             path = f"{path}/{next(entry.name for entry in self.files if entry.url == url)}"
+        elif given := next((unquote(entry.name) for entry in self.files if entry.url == url), None):
+            path = f"{path.rsplit('/', 1)[0]}/{given}"  # the same, unless the catalog gives the file another name
         return ArtifactSpec(
             self.source_id, f"{self.product.name}:{self.year}:{path}", url, f"{self.product.name}/{self.year}/{path.rsplit('/', 1)[-1]}",
             metadata={"product": self.product.name, "year": self.year, **metadata},
