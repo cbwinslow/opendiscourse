@@ -24,6 +24,8 @@ Until 2002 one page holds up to 245 amendments; the printed number separates the
 - `backfill-govinfo-collection --collection BILLS` now reads every year. From 2013 on it loads only what `sync-bill-text` has not brought as XML, and waits 14 days, because a new text may still get its XML. It refuses when the XML of a Congress is not loaded.
 - `govinfo-packages-complete` covers the bill texts of all years, from either source.
 
+**Plain bill texts are taken only after the XML is complete (2026-12-30).** The guard of #434 accepted a Congress as soon as one XML text was loaded, so on a fresh install a partial `sync-bill-text` (one bill type, or interrupted) would have led to bills stored twice. It now compares the year's list: more than 2% (and more than 40) without XML is an error that names the command to run. The live database was complete and took exactly the 153 texts.
+
 **Days with two issues of the Congressional Record were never loaded (2026-12-30, `CLO-311`).** GovInfo names the issues of such a day `CREC-2018-01-03-v164` or `CREC-2022-05-11-i79`. The reader skipped every name it did not know, without a word.
 Found while looking for the pages of missing Senate amendments: 20 session days were not held at all (most opening days since 2012, and days such as 2022-05-11 and 2023-05-31), and one of the two issues of 2023-01-04 and 2023-11-14.
 - The reader takes these names, and an unknown form is now an error. 41 issues are to be loaded; `CREC-2025-03-11-i45` and `-i46` are left out, because `CREC-2025-03-11` holds both (compared page by page).
