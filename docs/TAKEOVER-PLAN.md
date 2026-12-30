@@ -141,7 +141,7 @@ script source `meta/quiet.sh` and call `wait_calm` first.
 - Pass a restore drill with compressed tables before dropping anything.
 
 ### 5.4 Replace the other JSON tables
-`stage.fec_row` (76 GB) and `stage.cbp_row` (34 GB; needs a year column), `fact.acs_bulk_estimate` (105 GB) is retired: `fact.acs_area_value`
+`stage.fec_row` (76 GB) and `stage.cbp_row` (34 GB; needs a year column). `fact.acs_bulk_estimate` (105 GB) is retired: `fact.acs_area_value`
 (ADR 0010) holds each of its values (2026-12-30). `fact.acs_table_row` holds only chosen tables, so it cannot be the proof. It also stores markers such as
 `-666666666` as NULL where `fact.acs_area_value` keeps them as published: count those as equal, and report them.
 
