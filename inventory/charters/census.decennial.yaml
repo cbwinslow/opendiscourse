@@ -1,11 +1,11 @@
 # Download products `decennial_dhc` (2020; 54 files, 14.2 GB) and `decennial_sf1` (2010; 55 files, 13.7 GB; 2000: 2,122 files) added 2026-12-24; both loaded by `load-decennial`. Layout and order follow docs/superpowers/specs/2026-12-23-census-overhaul-design.md.
 source_id: census.decennial
-status: in_progress   # 2020 DHC, 2010 SF1 and 2000 SF1: loader written
+status: in_progress   # 2020 DHC, redistricting and 118th/119th Congress files and 2010 SF1 loaded; 2000 SF1 waits for a decision; for the rest see not_loaded
 coverage:
   vintages: [2000, 2010, 2020]
   publisher_limits: >-
     unverified. The 2020 national file has 603,898 areas but no tracts, block groups or blocks; those are in the 52 state files.
-    Held today: two numbers (P1, H1) for states and counties of 2020. 2000 and 2010 are not held.
+    Held (2026-12-30): all 249 DHC tables of 2020, all 333 tables of Summary File 1 of 2010, 5 of the 286 of 2000.
 grain: one table for one area and census year
 keys: {person: "", organisation: "", geography: "GEOID, with summary level and geographic component", time: census year, legislation: ""}
 entities: [area, table, cell]
