@@ -118,9 +118,11 @@ members as materialized (
     where sections <= 500
 ),
 older_law as materialized (
-    select m.law_number, f.volume
+    -- one row for a law, however often it is printed
+    select m.law_number, array_agg(distinct f.volume::int) as volumes
     from {{ ref('mart_law_margin_number') }} m join {{ source('core', 'law_file') }} f using (file)
     where m.series = 'Public Law' and m.reading = 'fits' and m.law_number is not null
+    group by 1
 ),
 rows as (
     select authority_id, position, place, 'code_section' as citation_type, case when act then 'act' when note then 'note' else 'single' end as form,
@@ -145,7 +147,7 @@ rows as (
     left join {{ source('core', 'public_law') }} l on l.law_type = 'Public Law' and l.law_number = c.number
     -- laws of 1908-1950 by the number in the margin, unless the line prints a page of another volume beside it: "Pub. L. 74-210, 50 Stat. 525" is a misprint for 75-210
     left join older_law m on m.law_number = c.number
-        and not exists (select 1 from lines n where n.authority_id = c.authority_id and substring(n.line from '\m' || c.number || '(?: note)?,?\s+(\d+)A? Stat') <> m.volume::text)
+        and not exists (select 1 from lines n where n.authority_id = c.authority_id and substring(n.line from '\m' || c.number || '(?: note)?[\s,(]+(\d+)A? Stat')::int <> all (m.volumes))
     where c.head = 'law'
     union all
     select authority_id, position, place, 'executive_order', 'single', 'not_checked', null, null, null, null, null, null, null, number, printed

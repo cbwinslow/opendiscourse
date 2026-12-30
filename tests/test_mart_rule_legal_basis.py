@@ -124,7 +124,8 @@ def test_laws_before_1957_are_found_by_date_and_chapter() -> None:
         conn.execute("SET session_replication_role = replica")
         _code(conn)
         _law(conn, "101-549")
-        _old_law(conn, 49, 1, "1935-08-14", "531", "Social Security Act", congress=74, margin="[Public, No. 271.]")
+        for document in (1, 9):
+            _old_law(conn, 49, document, "1935-08-14", "531", "Social Security Act", congress=74, margin="[Public, No. 271.]")
         # printed twice, once in an appendix; its own number 736 is the chapter of another act
         for document in (1, 2):
             _old_law(conn, 68, document, "1954-08-16", "591", "Internal revenue", congress=83, number="83-591", body="Public Law 591\nchapter 736\nAN ACT" if document == 1 else "An Act")
@@ -137,6 +138,7 @@ def test_laws_before_1957_are_found_by_date_and_chapter() -> None:
             conn.execute("INSERT INTO core.usc_text_reference (text_id, entry, target) VALUES (7, %s, %s)", (entry, target))
         _authority(conn, 2020, 40, "1", 1, "Authority: Pub. L. 74-271, 49 Stat. 620.")
         _authority(conn, 2020, 40, "2", 2, "Authority: Pub. L. 74-271, 50 Stat. 525.")
+        _authority(conn, 2020, 40, "3", 3, "Authority: Pub. L. 74-271 (50 Stat. 525).")
         _build(conn)
         laws = conn.execute("SELECT act_chapter, public_law, law_title, role, statute_page, file, document FROM mart_code_section_law").fetchall()
         cited = conn.execute("SELECT a.cfr_part, c.status FROM mart_authority_citation c JOIN mart_regulation_authority a USING (authority_id)").fetchall()
@@ -146,4 +148,4 @@ def test_laws_before_1957_are_found_by_date_and_chapter() -> None:
         (None, "101-549", "Clean Air", "wrote", "104 Stat. 2399", "101-549", 1),
         ("736", "83-591", "Internal revenue", "wrote", "68A Stat. 17", "S68", 1),
         ("246", None, None, "wrote", "19 Stat. 102", None, None)}
-    assert {tuple(r.values()) for r in cited} == {("1", "found"), ("2", "not_found")}, "a page of another volume shows a misprinted number"
+    assert sorted(tuple(r.values()) for r in cited) == [("1", "found"), ("2", "not_found"), ("3", "not_found")], "a page of another volume shows a misprinted number"
