@@ -1,5 +1,11 @@
 # Project state and handoff
 
+**Numbers of the laws of 1901-1950 (2026-12-30, `CLO-322`).** GovInfo gives these laws no number; the volumes print it in the margin. `mart_law_margin_number` reads it from the scanned text.
+- 39,509 of the 39,676 laws without a number have a readable one: 38,283 are marked `fits`, 507 `out_of_order` and 719 `used_twice`. The Social Security Act is 74-271, the National Labor Relations Act 74-198.
+- Tested against 304 laws that later laws cite by number, Congress and date: of the 295 marked `fits`, 294 have that number on that date. The other, 79-301, is cited for February 16 and printed for February 18, 1946.
+  The misread ones, such as 835 for 535, are marked. Few private laws (21) and few laws from before 1921 (5) are among the 304.
+- `core.law_document.law_number` stays empty for them, because these numbers are read from scans. Until 1907 each session began again at 1, so there the table gives the session and no `74-271` style number.
+
 **The 2020 voting-district counts stopped on an address that does not exist (2026-12-29).** The list of files put the API's two table lists under the file server (`www2.census.gov/api.census.gov/...`), so `download-census decennial_pl` ended with a 404
 after 18 minutes of downloading. `decennial_pl` now names the server in each path, as the 2000 and 2010 lists do, and a test reads every address in `inventory/census_files.yaml`. The counts are not loaded yet.
 

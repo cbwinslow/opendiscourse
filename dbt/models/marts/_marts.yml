@@ -803,6 +803,21 @@ models:
       - name: public_law
         tests: [not_null]
 
+  - name: mart_law_margin_number
+    description: >
+      The numbers of the laws of 1901-1950, which the Statutes at Large print only in the margin, read from the scanned text. `reading` says how far to trust one:
+      `fits`, `out_of_order` or `used_twice`. Until 1907 each session began again at 1, so `law_number` is empty there.
+    columns:
+      - name: file
+        tests: [not_null]
+      - name: number
+        tests: [not_null]
+      - name: reading
+        tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [fits, out_of_order, used_twice]}
+
   - name: mart_member_report_card
     description: >
       The approved report card measures, one row per member, chamber, Congress and measure since the 93rd Congress, beside the middle member of the

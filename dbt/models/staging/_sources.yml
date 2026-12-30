@@ -45,6 +45,9 @@ sources:
       - name: usc_text_reference
       - name: us_code_section
       - name: public_law
+      - name: law_document
+      - name: law_file
+      - name: law_piece
   - name: fact
     schema: fact
     tables:

@@ -17,7 +17,7 @@ fields:
   where: core.law_piece.body, with number, heading and page
 - name: 'notes in the margin'
   status: typed
-  where: core.law_piece.margin_notes
+  where: core.law_piece.margin_notes; the law numbers of 1901-1950 among them are in mart.mart_law_margin_number
 - name: 'references to the U.S. Code, bills, laws, reports and regulations'
   status: typed
   where: core.law_reference; the target is empty where the publisher marks a reference without an address
