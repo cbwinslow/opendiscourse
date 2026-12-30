@@ -1,7 +1,7 @@
 """Detailed race, ethnicity and tribe counts of the 2020 census (Detailed DHC-A and DHC-B), with their groups and lines.
 
 Revision ID: a6d3f8b1c472
-Revises: d2f7a4c9e518
+Revises: f3b8d6a1e924
 """
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "a6d3f8b1c472"
-down_revision = "d2f7a4c9e518"
+down_revision = "f3b8d6a1e924"
 branch_labels = None
 depends_on = None
 

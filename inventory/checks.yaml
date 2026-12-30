@@ -1004,16 +1004,15 @@ checks:
     needs: "fact.population_group_count"
     title: In each area, the sexes and ages, kinds of household and kinds of tenure of a detailed group add up to the total printed with them
     slow: true
+    each: SELECT DISTINCT census_year || ' ' || table_id FROM fact.population_group_line WHERE line_no > 1 ORDER BY 1
     sql: |
-      WITH line AS (
-        SELECT census_year, table_id, line_no, NOT EXISTS (SELECT 1 FROM fact.population_group_line b
-          WHERE (b.census_year, b.table_id) = (a.census_year, a.table_id) AND starts_with(b.label, a.label || ' / ')) AS smallest
-        FROM fact.population_group_line a)
-      SELECT c.table_id || ' group ' || c.group_code || ' area ' || c.geoid AS item,
-             'total ' || max(figure) FILTER (WHERE line_no = 1) || ', its parts ' || sum(figure) FILTER (WHERE smallest) AS detail
-      FROM fact.population_group_count c JOIN line l USING (census_year, table_id, line_no)
-      GROUP BY c.census_year, c.table_id, c.group_code, c.geoid
-      HAVING count(*) > 1 AND count(figure) = count(*) AND max(figure) FILTER (WHERE line_no = 1) <> sum(figure) FILTER (WHERE smallest)
+      WITH line AS (SELECT census_year, table_id, line_no, label FROM fact.population_group_line WHERE census_year || ' ' || table_id = %(each)s),
+      smallest AS (SELECT array_agg(a.line_no) AS lines FROM line a WHERE NOT EXISTS (SELECT 1 FROM line b WHERE starts_with(b.label, a.label || ' / ')))
+      SELECT %(each)s || ' group ' || group_code || ' area ' || geoid AS item,
+             'total ' || max(figure) FILTER (WHERE line_no = 1) || ', its parts ' || sum(figure) FILTER (WHERE line_no = ANY ((SELECT lines FROM smallest)::smallint[])) AS detail
+      FROM fact.population_group_count WHERE census_year = split_part(%(each)s, ' ', 1)::smallint AND table_id = split_part(%(each)s, ' ', 2)
+      GROUP BY group_code, geoid
+      HAVING count(figure) = count(*) AND max(figure) FILTER (WHERE line_no = 1) <> sum(figure) FILTER (WHERE line_no = ANY ((SELECT lines FROM smallest)::smallint[]))
       ORDER BY 1
   - id: local-area-maps-complete
     dataset: census.tiger

@@ -53,7 +53,7 @@ census_2000:             # Summary File 1, examined 2026-12-24 on the national a
   not_loaded: Summary Files 2, 3 and 4, the supplements for later congresses, tribal and island files
 detailed_groups_2020:    # Detailed DHC-A and DHC-B, examined 2026-12-30 on the complete files
   files: "https://www2.census.gov/programs-surveys/decennial/2020/data/detailed-dhc-a/2020-ddhc-a.zip and detailed-dhc-b/2020-ddhc-b.zip; 39 and 60 MB with ten tables; everything Census published of them"
-  size: 21,822,888 counts. Every value is read once and compared once; no compression is needed
+  size: 21,822,888 counts. A trial with the complete files on 2026-12-30 took 23 minutes and 1.7 GB, and every stored value equalled the files; no compression is needed
   layout: one line for each area, group and line of a table; names of the groups from the iterations list, meaning of the lines from Census's API
   groups: "2,996 codes; all are on the list, and the list has no others. Census counts about 1,500 groups, most of them once alone and once in any combination"
   areas: 119,412 - the nation, 52 states, 3,221 counties, 31,045 places, 84,504 tracts, 589 tribal areas; each is one area of fact.decennial_area

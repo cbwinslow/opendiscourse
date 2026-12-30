@@ -17,6 +17,7 @@ pytest.importorskip("openpyxl", reason="needs the ingest extra")
 import openpyxl
 from db_cluster import cloned_database
 
+from opendiscourse_research import data_checks
 from opendiscourse_research.catalog import sync_inventory
 from opendiscourse_research.config import settings
 from opendiscourse_research.db import connect
@@ -208,3 +209,13 @@ def test_an_incomplete_release_leaves_what_was_loaded(keep: Keep, files: dict[st
     with pytest.raises(Exception, match=message):
         load()
     assert query("SELECT * FROM fact.population_group_count ORDER BY table_id, line_no") == before
+
+
+@pytest.mark.db
+def test_the_sum_check_names_a_table_whose_parts_do_not_add_up(keep: Keep) -> None:
+    [check] = [check for check in data_checks.load_checks() if check.id == "population-groups-add-up"]
+    load()
+    with connect() as conn:
+        assert data_checks._problems(conn, check) == []
+        conn.execute("UPDATE fact.population_group_count SET figure = figure + 1 WHERE table_id = 'T03003' AND line_no = 1")
+        assert data_checks._problems(conn, check) == ["2020 T03003 group 1024 area 0400000US72: total 13, its parts 12"]
