@@ -334,7 +334,9 @@ class GovInfoRecordConnector:
                         "source_member = EXCLUDED.source_member, metadata = EXCLUDED.metadata "
                         # Two issues of one day can print the same page, apart from the issue number above it; the fuller one stays.
                         "WHERE core.document.metadata->>'issue' IS NOT DISTINCT FROM EXCLUDED.metadata->>'issue' "
-                        "OR (EXCLUDED.metadata->>'html_bytes')::int > coalesce((core.document.metadata->>'html_bytes')::int, 0) "
+                        # Without its text it must not stand above the stored text of the other issue.
+                        "OR ((EXCLUDED.metadata->>'html_bytes')::int > coalesce((core.document.metadata->>'html_bytes')::int, 0) "
+                        "AND (%s OR NOT EXISTS (SELECT 1 FROM core.document_chunk c WHERE c.document_id = core.document.document_id))) "
                         "RETURNING (xmax = 0) AS inserted, document_id",
                         (
                             DOCUMENT_TYPE,
@@ -364,6 +366,7 @@ class GovInfoRecordConnector:
                                     "html_bytes": g.html_bytes,
                                 }
                             ),
+                            bool(g.text),
                         ),
                     ).fetchone()
                     if row is None:
