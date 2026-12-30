@@ -1,5 +1,7 @@
 # Project state and handoff
 
+**The census of 2010 is loaded in full (2026-12-30).** 333 of 333 published tables, 3,467,395,255 area rows. States, counties, tracts, block groups and blocks each add up to 308,745,538 people without Puerto Rico (`census-adds-up`), and every table has exactly the areas counted when it was proved (`census-values-match-list`). `census-tables-complete` now fails only for 2000, of which 5 of 286 tables are held: the operator still has to accept four median ages that the publisher's own files state differently.
+
 **A quarter of the hearings had never been loaded (2026-12-30).** Compared with GovInfo's own lists, 10,996 of 46,719 hearings were missing; laws, reports and House and Senate documents were complete except for the newest few.
 - 1957-1987 (10,799): the loader started at 1990. They are scans: title, date, committee, members with BioGuide id and the PDF address can be loaded, the words cannot. The PDFs would be about 2.2 TB (206 MB on average in a sample of 30): **operator decision**.
 - 1997 (100): one listed name without a record (`CHRG-105jhrg`) stopped the year. Such a name is now reported and the rest loaded.
