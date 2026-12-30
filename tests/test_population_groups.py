@@ -211,11 +211,30 @@ def test_an_incomplete_release_leaves_what_was_loaded(keep: Keep, files: dict[st
     assert query("SELECT * FROM fact.population_group_count ORDER BY table_id, line_no") == before
 
 
-@pytest.mark.db
-def test_the_sum_check_names_a_table_whose_parts_do_not_add_up(keep: Keep) -> None:
-    [check] = [check for check in data_checks.load_checks() if check.id == "population-groups-add-up"]
-    load()
+def problems(name: str, change: str = "") -> list[str]:
+    [check] = [check for check in data_checks.load_checks() if check.id == name]
     with connect() as conn:
-        assert data_checks._problems(conn, check) == []
-        conn.execute("UPDATE fact.population_group_count SET figure = figure + 1 WHERE table_id = 'T03003' AND line_no = 1")
-        assert data_checks._problems(conn, check) == ["2020 T03003 group 1024 area 0400000US72: total 13, its parts 12"]
+        if change:
+            conn.execute(change)
+        found = data_checks._problems(conn, check)
+        conn.rollback()
+    return found
+
+
+@pytest.mark.db
+def test_the_sum_check_names_a_total_or_subtotal_that_its_parts_do_not_reach(keep: Keep) -> None:
+    load()
+    assert problems("population-groups-add-up") == []
+    more = "UPDATE fact.population_group_count SET figure = figure + 1 WHERE table_id = '{}' AND line_no = {}"
+    assert problems("population-groups-add-up", more.format("T03003", 1)) == ["2020 T03003 group 1024 area 0400000US72 Total: total 13, its parts 12"]
+    changed = problems("population-groups-add-up", more.format("T02001", 2))  # men: more than their ages, and with women more than everyone
+    assert [text.split("0400000US72 ")[1].split(":")[0] for text in changed] == ["Total", "Total / Male"]
+    assert problems("population-groups-add-up", more.format("T02001", 2).replace("+ 1", "+ 1 * CASE line_no WHEN 2 THEN 1 ELSE -1 END").replace("line_no = 2", "line_no IN (2, (SELECT line_no FROM fact.population_group_line WHERE table_id = 'T02001' AND label = 'Total / Female'))"))
+
+
+@pytest.mark.db
+def test_the_completeness_check_misses_no_state_even_when_all_are_gone(keep: Keep) -> None:
+    assert problems("population-groups-complete") == []
+    load()
+    assert "states: 1 held; 50 states, DC and Puerto Rico are 52" in problems("population-groups-complete")
+    assert "states: 0 held; 50 states, DC and Puerto Rico are 52" in problems("population-groups-complete", "UPDATE fact.population_group_count SET geoid = '0500000US72001'")
