@@ -58,8 +58,6 @@ from opendiscourse_research.ingestion.acs_archive import (
     manifest_from_index,
     resume_archive_run,
 )
-from opendiscourse_research.ingestion.acs_load import _artifact as acs_artifact
-from opendiscourse_research.ingestion.acs_load import load_acs_bulk, stage_acs_bulk
 from opendiscourse_research.ingestion.base import IngestionRun
 from opendiscourse_research.ingestion.bulk import ArtifactSpec, register_local
 from opendiscourse_research.ingestion.cbp_load import _artifact as cbp_artifact
@@ -311,7 +309,6 @@ def test_adopted_schemas_and_search_indexes(catalog_database: None) -> None:
         "fact.member_vote",
         "fact.population_estimate",
         "fact.business_pattern",
-        "fact.acs_bulk_estimate",
         "fact.decennial_dhc_value",
         "ingest.run",
         "ingest.raw_payload",
@@ -2155,91 +2152,6 @@ def test_fec_raw_staging_is_idempotent(
             )
 
 
-def test_acs_bulk_stage_and_promotion_are_idempotent_on_postgres(
-    catalog_database: None, tmp_path: Path
-) -> None:
-    """ACS retains its raw stage and set-promotion behavior on PostgreSQL."""
-    key = "test-acs-postgres-stage-promotion"
-    source = tmp_path / "acs.dat"
-    source.write_text(
-        "GEO_ID|B25001_E001|B25001_M001|B25001_E002|B25001_M002\n"
-        "0500000US99001|100|7|N|.\n"
-        "0400000US99|200|9|-999999999|4\n"
-    )
-    with engine().begin() as connection:
-        connection.execute(
-            text(
-                "DELETE FROM fact.acs_bulk_estimate WHERE source_artifact_id IN "
-                "(SELECT artifact_id FROM ingest.artifact WHERE artifact_key=:key)"
-            ),
-            {"key": key},
-        )
-        connection.execute(
-            text(
-                "DELETE FROM stage.acs_bulk_row WHERE artifact_id IN "
-                "(SELECT artifact_id FROM ingest.artifact WHERE artifact_key=:key)"
-            ),
-            {"key": key},
-        )
-        connection.execute(
-            text("DELETE FROM ingest.artifact WHERE artifact_key=:key"), {"key": key}
-        )
-    register_local(
-        ArtifactSpec(
-            dataset_id="census.acs_5_bulk",
-            artifact_key=key,
-            url="https://example.test/acs.dat",
-            filename=source.name,
-        ),
-        source,
-    )
-    plan = {
-        "state": "downloaded",
-        "canonical_load_scope": {"geography_types": ["county", "state"]},
-        "artifacts": [
-            {
-                "artifact_key": key,
-                "kind": "detailed_table",
-                "release_year": 2024,
-                "table_id": "B25001",
-            }
-        ],
-    }
-    try:
-        assert stage_acs_bulk(plan) == 2
-        plan["state"] = "staged"
-        assert load_acs_bulk(plan) == 8
-        assert load_acs_bulk(plan) == 8
-        with engine().connect() as connection:
-            assert connection.execute(
-                text(
-                    "SELECT count(*) FROM fact.acs_bulk_estimate WHERE source_artifact_id "
-                    "IN (SELECT artifact_id FROM ingest.artifact WHERE artifact_key=:key)"
-                ),
-                {"key": key},
-            ).scalar_one() == 8
-    finally:
-        with engine().begin() as connection:
-            connection.execute(
-                text(
-                    "DELETE FROM fact.acs_bulk_estimate WHERE source_artifact_id IN "
-                    "(SELECT artifact_id FROM ingest.artifact WHERE artifact_key=:key)"
-                ),
-                {"key": key},
-            )
-            connection.execute(
-                text(
-                    "DELETE FROM stage.acs_bulk_row WHERE artifact_id IN "
-                    "(SELECT artifact_id FROM ingest.artifact WHERE artifact_key=:key)"
-                ),
-                {"key": key},
-            )
-            connection.execute(
-                text("DELETE FROM ingest.artifact WHERE artifact_key=:key"),
-                {"key": key},
-            )
-
-
 def test_acs_housing_archive_stages_and_publishes_a_retained_pums_artifact(
     catalog_database: None, tmp_path: Path
 ) -> None:
@@ -3254,29 +3166,6 @@ def test_cbp_artifact_lookup_uses_typed_immutable_evidence(
     artifact = cbp_artifact("test-cbp-typed-artifact")
     assert artifact["artifact_id"]
     assert artifact["local_path"] == str(retained_source)
-
-
-def test_acs_artifact_lookup_scopes_typed_evidence_to_its_dataset(
-    catalog_database: None, tmp_path: Path
-) -> None:
-    """ACS bulk loading cannot resolve an artifact from another dataset by key alone."""
-    source = tmp_path / "acs.psv"
-    source.write_text("GEO_ID|VALUE\n0400000US01|1\n")
-    retained_source = register_local(
-        ArtifactSpec(
-            dataset_id="census.acs_5_bulk",
-            artifact_key="test-acs-typed-artifact",
-            url="https://example.test/acs.psv",
-            filename="acs.psv",
-        ),
-        source,
-    )
-
-    artifact = acs_artifact("census.acs_5_bulk", "test-acs-typed-artifact")
-    assert artifact["artifact_id"]
-    assert artifact["local_path"] == str(retained_source)
-    with pytest.raises(ValueError, match="has not been downloaded"):
-        acs_artifact("census.tiger", "test-acs-typed-artifact")
 
 
 def test_typed_postgis_boundary_mapping_round_trips_geometry(

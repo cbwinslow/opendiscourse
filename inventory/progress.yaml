@@ -267,13 +267,10 @@ items:
     sensitivity: public
     validate: >-
       research-db census-health; every canonical estimate/MOE row retains
-      its source Detailed Table artifact and row ordinal.
+      its source file and row (fact.acs_area_table, fact.acs_area_value).
     next: >-
-      Run all four acs5-comprehensive-delta<year>.yaml plans (already
-      downloaded/approved) through `ops/census-bulk-refresh.sh acs-bulk
-      <plan> --workers N` to stage+load them -- this is what actually
-      brings ACS housing/narrow-family coverage to comprehensive and
-      current for all 4 years.
+      Done: load-area-tables holds every table and area of 2021-2024; the first table for
+      states and counties (fact.acs_bulk_estimate) is removed.
   - id: cbphistorical
     dataset: census.business_patterns
     state: loaded

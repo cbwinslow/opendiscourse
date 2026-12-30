@@ -14,7 +14,7 @@ contracts:
     dataset: census.acs_5_bulk
     kind: acs_relevance_filter
     products: [detailed_5]
-    target: fact.acs_bulk_estimate
+    target: fact.acs_area_value
     cadence: annual
     enabled: true
     approval: approved
