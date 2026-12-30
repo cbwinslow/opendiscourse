@@ -1,5 +1,11 @@
 # Project state and handoff
 
+**Detailed race, ethnicity and tribe groups of 2020: loader written, not loaded yet (2026-12-30, `CLO-327`).** `load-statistics population_groups --year 2020` reads Census's Detailed DHC-A (people by sex and age) and DHC-B (kind of household, owned or rented):
+21,822,888 counts for 2,996 group codes in 119,412 areas down to the tract, into `fact.population_group_count` with `fact.population_group` and `fact.population_group_line` (migration `a6d3f8b1c472`; design in the addendum of ADR 0012).
+- Tested on the complete published files: every area is one of the 2020 census, every group has a name, and the parts of each table add up to its total wherever no count is withheld.
+- A withheld count (1,041,701) is NULL, and an area without a row was not published. Counts carry noise, so areas and groups must never be added up; the guide says so.
+- `population-groups-complete` and `population-groups-add-up` check it. The charter no longer lists the redistricting file as missing.
+
 **`fact.acs_bulk_estimate` (105 GB) proven and removed from the code (2026-12-30, approved 2026-12-23 and again 2026-12-30).** The first table of ACS figures: 2021-2024, five-year, states and counties, one row per number. The three conditions, checked before the drop:
 - Replacement loaded and every value found: all 315,530,186 rows of 1,840 source files compared with `fact.acs_area_value`. 314,429,940 are equal; 1,100,246 are empty in the old table where the new one keeps the publisher's code (such as -666666666). None missing, none different (`meta/acs-old-proof.log`: `PROVEN`, one line per file in `acs-old-proof.jsonl`). Rows were matched by their line in the published file and by area code; in 116 table releases with shifted lines, by the n-th row of the same area code.
 - A test restore works: `meta/restore-drill.log`, 2026-12-26 `DRILL PASSED`. The backup leaves out the rows of the replacement, so its original files were checked as well: all 21 match their registered checksums (`meta/acs-files-proof.log`).
