@@ -856,6 +856,29 @@ def sync_executive_business_command(
         raise typer.Exit(2)
 
 
+@app.command("load-amendment-words")
+def load_amendment_words_command(
+    congress: list[int] = typer.Option(..., help="Congress to load (repeatable), from 104 (1995)."),
+) -> None:
+    """Cut the words of each Senate amendment out of the Congressional Record we hold. Needs no network; a rerun replaces the Congress.
+
+    Run `sync-executive-business` for the amendments first: it brings the page of each. Amendments whose words are not found are named in the result.
+    """
+    from .ingestion.amendment_words import AmendmentWordsConnector
+    from .ingestion.connector import run_connector
+
+    for number in congress:
+        try:
+            with render_spinner(f"Reading the amendments of Congress {number}") as report:
+                connector = AmendmentWordsConnector(number, report=report)
+                run_connector(connector)
+        except (OSError, RuntimeError, ValueError, psycopg.Error, SQLAlchemyError) as exc:
+            typer.secho(f"load-amendment-words failed: {exc}", err=True, fg=typer.colors.RED)
+            typer.echo("The words loaded before are kept: rerun the same command.", err=True)
+            raise typer.Exit(1) from None
+        typer.echo(json.dumps(connector.result, sort_keys=True))
+
+
 @app.command("sync-federal-register")
 def sync_federal_register_command(
     year: list[int] = typer.Option(..., help="Year to sync (repeatable), from 1994."),

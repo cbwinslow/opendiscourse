@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     Column,
     Date,
     DateTime,
@@ -162,7 +163,29 @@ core_amendment_cosponsor = _amendment_part(
 )
 core_amendment_text = _amendment_part("amendment_text", Column("version_type", Text), Column("published_at", DateTime(timezone=True)), Column("format", Text), Column("url", Text))
 
+#: The first Congress whose amendments Congress.gov links to a page.
+WORDS_FROM = 104
+#: ``words`` is empty where the linked page and that day's issue were searched without finding them.
+core_amendment_words = Table(
+    "amendment_words",
+    SQLModel.metadata,
+    Column("amendment_congress", Integer, nullable=False),
+    Column("amendment_type", Text, nullable=False),
+    Column("amendment_number", Text, nullable=False),
+    Column("entry", Integer, nullable=False),
+    Column("page_key", Text, nullable=False),
+    Column("on_linked_page", Boolean, nullable=False),
+    Column("layout", Text),
+    Column("shared_with", SmallInteger),
+    Column("words", Text),
+    Column("source_artifact_id", PostgreSQLUUID(as_uuid=True), ForeignKey("ingest.artifact.artifact_id")),
+    PrimaryKeyConstraint(*AMENDMENT, "entry"),
+    CheckConstraint("(words IS NULL) = (layout IS NULL) AND (words IS NULL) = (source_artifact_id IS NULL)", name="amendment_words_source"),
+    Index("amendment_words_page_idx", "page_key"),
+    schema="core",
+)
+
 TABLES = (
     core_nomination, core_nomination_position, core_nominee, core_nomination_action, core_nomination_committee, core_nomination_hearing,
-    core_treaty, core_treaty_title, core_treaty_action, core_treaty_committee, core_amendment_action, core_amendment_cosponsor, core_amendment_text,
+    core_treaty, core_treaty_title, core_treaty_action, core_treaty_committee, core_amendment_action, core_amendment_cosponsor, core_amendment_text, core_amendment_words,
 )

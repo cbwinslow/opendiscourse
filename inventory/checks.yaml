@@ -221,6 +221,18 @@ checks:
       SELECT 'Congress ' || c AS item, CASE WHEN l.congress IS NULL THEN 'never asked' ELSE 'Congress.gov listed ' || l.listed || ' amendments, asked for the texts of ' || l.asked END AS detail
       FROM generate_series(108, (extract(year FROM now() - interval '14 days')::int - 1789) / 2 + 1) c LEFT JOIN last l ON l.congress = c
       WHERE EXISTS (SELECT 1 FROM last) AND (l.congress IS NULL OR l.asked < l.listed) ORDER BY c
+  - id: amendment-words-complete
+    dataset: govinfo.congressional_record
+    needs: "core.amendment_words"
+    title: Every Senate amendment that Congress.gov links to a page was looked for, and in each Congress the words of at least 97% were found (else run `research-db load-amendment-words`)
+    sql: |
+      WITH linked AS (
+        SELECT DISTINCT amendment_congress AS congress, amendment_number AS number FROM core.amendment_text
+        WHERE amendment_type = 'SAMDT' AND amendment_congress >= 104 AND url ~ '/CREC-[^/]+[.](pdf|htm|html|txt)$'),
+      looked AS (SELECT amendment_congress AS congress, amendment_number AS number, bool_or(words IS NOT NULL) AS found FROM core.amendment_words GROUP BY 1, 2)
+      SELECT 'Congress ' || congress AS item, count(*) || ' amendments with a page, ' || count(*) FILTER (WHERE found IS NULL) || ' not looked for, ' || count(*) FILTER (WHERE NOT found) || ' not found' AS detail
+      FROM linked LEFT JOIN looked USING (congress, number) WHERE EXISTS (SELECT 1 FROM core.amendment_words)
+      GROUP BY congress HAVING bool_or(found IS NULL) OR count(*) FILTER (WHERE NOT found) > 0.03 * count(*) ORDER BY congress
   - id: amendments-every-congress
     dataset: congress.congress_gov_amendments
     needs: "core.bill_amendment"

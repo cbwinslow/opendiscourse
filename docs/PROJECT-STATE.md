@@ -1,5 +1,11 @@
 # Project state and handoff
 
+**The words of Senate amendments (2026-12-30, `CLO-311`).** `load-amendment-words` cuts each Senate amendment out of the Congressional Record pages we hold and stores it in `core.amendment_words` (migration `d2f7a4c9e518`).
+Until 2002 one page holds up to 245 amendments; the printed number separates them, in the four layouts the Senate uses. No name is matched.
+- Read-only trial on the live files: about 99% of the linked amendments of 1995-2002 and 99.8% of the 115th and 116th Congress are found. Where the words begin, the recorded sponsor stands beside the number in 3,905 of 3,924 cases of the 107th (names only tested the result).
+- Kept visible: a second text that differs is a further entry, a text shared by a group says so, and an amendment without words keeps an empty row. House amendments are left out, because the Record prints another number for them.
+- Check `amendment-words-complete`; the weekly refresh runs the loader after the addresses.
+
 **Voting districts with a backslash in their name (2026-12-30, `CLO-316`).** The first load of the 2020 voting districts stopped on 40 areas of Missouri, joined districts such as `JOPLIN 1 \ JOPLIN 8`.
 The loader refused every backslash, because PostgreSQL's bulk load takes it for a control character. It now writes such names safely and keeps them as printed.
 - `mart_law_margin_number` (#422) is on the live database since 2026-12-30, 04:23 UTC, and its tests pass.
