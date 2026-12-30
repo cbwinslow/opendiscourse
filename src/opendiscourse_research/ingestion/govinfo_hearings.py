@@ -30,16 +30,20 @@ from ..artifact_storage import retained_path
 from ..capacity import GiB, RemoteObject, storage_preview
 from ..config import settings
 from ..db import connect
-from ..providers.govinfo_hearings import GovInfoHearingsClient
+from ..providers.govinfo_hearings import (
+    HEARINGS,
+    GovInfoHearingsClient,
+    PackageUnavailable,
+)
 from ..repositories.legislation import register_artifact
 from .base import IngestionRun
 from .connector import ConnectorContext
+from .govinfo_collection import OUTAGE_THRESHOLD, missing, retain_list
 
 SOURCE_ID = "govinfo.hearings"
 DOCUMENT_TYPE = "govinfo_hearing"
 CAPACITY_RESERVE_BYTES = 1 * GiB
 MAX_PILOT_LIMIT = 200
-MAX_FULL_YEAR_LIMIT = 2000  # one year is ~900 hearings (~150 MB); anything larger is a bug
 MODS_NS = {"m": "http://www.loc.gov/mods/v3"}
 _WS = re.compile(r"\s+")
 
@@ -172,19 +176,18 @@ class GovInfoHearingsConnector:
         *,
         year: int = 2024,
         limit: int = 25,
-        full_year: bool = False,
+        packages: list[str] | None = None,
         client: GovInfoHearingsClient | None = None,
         retain_dir: Path | None = None,
     ) -> None:
-        if year < 1990 or year > 2100:
-            raise ValueError(f"hearing year out of range: {year}")
-        if full_year:
-            limit = MAX_FULL_YEAR_LIMIT
-        elif limit < 1 or limit > MAX_PILOT_LIMIT:
+        if year < HEARINGS.first_year or year > 2100:
+            raise ValueError(f"hearing year out of range: {year} (GovInfo starts {HEARINGS.first_year})")
+        if packages is None and limit < 1 or packages is None and limit > MAX_PILOT_LIMIT:
             raise ValueError(f"limit must be between 1 and {MAX_PILOT_LIMIT}, got {limit}")
         self.year = year
         self.limit = limit
-        self.full_year = full_year
+        self._requested = packages
+        self.unavailable: list[str] = []
         self._client = client or GovInfoHearingsClient()
         self._owns_client = client is None
         self.retain_dir = retain_dir or (Path(settings.data_root) / "hearings" / "govinfo")
@@ -199,22 +202,21 @@ class GovInfoHearingsConnector:
 
     @property
     def _key(self) -> str:
-        return f"govinfo-hearings/{self.year}-{self._tag}"
+        if self._requested is None:
+            return f"govinfo-hearings/{self.year}-limit-{self.limit}"
+        return f"govinfo-hearings/{self.year}/{self._packages[0]}..{self._packages[-1]}"
 
     @property
     def _path(self) -> Path:
-        return self.retain_dir / f"chrg-{self.year}-{self._tag}.zip"
-
-    @property
-    def _tag(self) -> str:
-        return "full" if self.full_year else f"limit-{self.limit}"
+        tag = f"limit-{self.limit}" if self._requested is None else f"{self._packages[0]}-{len(self._packages)}"
+        return self.retain_dir / f"chrg-{self.year}-{tag}.zip"
 
     def discover(self, ctx: ConnectorContext) -> ConnectorContext:
         ctx.artifact_urls = (self._client.sitemap_url(self.year),)
         return ctx
 
     def select(self, ctx: ConnectorContext) -> ConnectorContext:
-        self._packages = self._client.list_packages(self.year)[: self.limit]
+        self._packages = sorted(self._requested) if self._requested is not None else self._client.list_packages(self.year)[: self.limit]
         if not self._packages:
             raise ValueError(f"GovInfo sitemap lists no hearings for {self.year}")
         ctx.selected_ids = tuple(self._packages)
@@ -240,10 +242,15 @@ class GovInfoHearingsConnector:
     def extract(self, ctx: ConnectorContext) -> ConnectorContext:
         try:
             for package in self._packages:
-                self._items[package] = self._client.fetch_package(package)
+                try:
+                    self._items[package] = self._client.fetch_package(package)
+                except PackageUnavailable:  # listed, but without a record; not stored, so the next run asks again
+                    self.unavailable.append(package)
         finally:
             if self._owns_client:
                 self._client.close()
+        if not self._items:
+            raise PackageUnavailable(f"GovInfo serves no MODS record for any of {self.unavailable[:5]}")
         self._bundle = build_bundle(self._items)
         self._checksum = hashlib.sha256(self._bundle).hexdigest()
         ctx.checksums = (self._checksum,)
@@ -263,7 +270,7 @@ class GovInfoHearingsConnector:
             checksum_sha256=self._checksum,
             bytes_downloaded=len(self._bundle),
             content_type="application/zip",
-            metadata={"year": self.year, "limit": self.limit, "full_year": self.full_year, "packages": len(self._items)},
+            metadata={"year": self.year, "packages": len(self._items)},
         )
         self._artifact_id = str(reg["artifact_id"]) if isinstance(reg, dict) else str(reg)
         return ctx
@@ -283,7 +290,7 @@ class GovInfoHearingsConnector:
 
     def publish(self, ctx: ConnectorContext) -> ConnectorContext:
         self._run = IngestionRun(
-            SOURCE_ID, mode="backfill", parameters={"year": self.year, "limit": self.limit, "full_year": self.full_year}
+            SOURCE_ID, mode="backfill", parameters={"year": self.year, "packages": len(self._items), "unavailable": self.unavailable}
         )
         self._run.__enter__()
         inserted = updated = 0
@@ -353,7 +360,7 @@ class GovInfoHearingsConnector:
                     checksum_sha256=self._checksum,
                     bytes_downloaded=len(self._bundle),
                     content_type="application/zip",
-                    metadata={"year": self.year, "limit": self.limit, "packages": len(self._items)},
+                    metadata={"year": self.year, "packages": len(self._items)},
                     conn=conn,
                 )
             conn.commit()
@@ -382,3 +389,29 @@ class GovInfoHearingsConnector:
             self._run.__exit__(None, None, None)
         self._run = None
         return ctx
+
+
+def backfill_year(year: int, *, batch: int = 100, client: GovInfoHearingsClient | None = None, retain_dir: Path | None = None) -> dict[str, Any]:
+    """Load every hearing GovInfo lists for the year that is not held yet, a batch at a time; a stopped run carries on."""
+    from .connector import run_connector
+
+    shared = client or GovInfoHearingsClient()
+    result: dict[str, Any] = {"year": year, "loaded": 0, "without_text": 0, "unavailable": []}
+    try:
+        listed = retain_list(shared, SOURCE_ID, year, retain_dir or Path(settings.data_root) / "hearings" / "govinfo")
+        todo = missing(DOCUMENT_TYPE, listed)
+        for at in range(0, len(todo), batch):
+            part = todo[at:at + batch]
+            connector = GovInfoHearingsConnector(year=year, packages=part, client=shared, retain_dir=retain_dir)
+            try:
+                run_connector(connector)
+            except PackageUnavailable:
+                if len(part) > OUTAGE_THRESHOLD:
+                    raise  # a whole batch without a record is an outage
+            result["unavailable"] += connector.unavailable
+            result["loaded"] += connector.result.get("hearings_parsed", 0)
+            result["without_text"] += connector.result.get("without_text", 0)
+    finally:
+        if client is None:
+            shared.close()
+    return result | {"listed": len(listed), "held_before": len(listed) - len(todo)}

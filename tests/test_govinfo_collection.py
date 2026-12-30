@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import zipfile
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from db_cluster import cloned_database
 
 from opendiscourse_research.catalog import sync_inventory
 from opendiscourse_research.config import settings
+from opendiscourse_research.data_checks import load_checks
 from opendiscourse_research.db import connect
 from opendiscourse_research.ingestion.connector import run_connector
 from opendiscourse_research.ingestion.govinfo_collection import (
@@ -23,8 +25,10 @@ from opendiscourse_research.ingestion.govinfo_collection import (
     parse_mods,
 )
 from opendiscourse_research.providers.govinfo_collection import (
+    COLLECTIONS,
     GovInfoCollectionClient,
     PackageUnavailable,
+    packages_in,
 )
 
 PLAW_MODS = b"""<?xml version="1.0"?>
@@ -107,8 +111,15 @@ def test_connector_rejects_years_before_the_publisher_starts() -> None:
 
 
 class _FakeClient:
+    collection = COLLECTIONS["PLAW"]
+
     def __init__(self) -> None:
         self.fetched: list[str] = []
+
+    def sitemap(self, year: int) -> bytes | None:
+        """The list as GovInfo sends it; none for a year without packages."""
+        names = "".join(f"<url><loc>https://www.govinfo.gov/app/details/{name}</loc></url>" for name in self.list_packages(year))
+        return f"<urlset>{names}</urlset>".encode() if names else None
 
     def sitemap_url(self, year: int) -> str:
         return f"https://example.invalid/PLAW_{year}_sitemap.xml"
@@ -244,6 +255,8 @@ BILL_MODS = b"""<?xml version="1.0"?>
 
 
 class _BillClient(_FakeClient):
+    collection = COLLECTIONS["BILLS"]
+
     def list_packages(self, year: int) -> list[str]:
         return ["BILLS-103hr99901ih"] if year == 2012 else []
 
@@ -286,3 +299,33 @@ def test_bill_text_links_to_its_bill_by_congress_type_and_number(tmp_path: Path)
             conn.execute("DELETE FROM core.document WHERE document_type = 'govinfo_bill_html'")
             conn.execute("DELETE FROM core.bill WHERE bill_number = '99901'")
             conn.commit()
+
+
+def test_a_list_with_an_unknown_name_is_refused() -> None:
+    listing = b"<urlset><url><loc>https://www.govinfo.gov/app/details/PLAW-118publ1</loc></url><url><loc>https://www.govinfo.gov/app/details/%s</loc></url></urlset>"
+    assert packages_in("PLAW", listing % b"PLAW-118publ2") == ["PLAW-118publ1", "PLAW-118publ2"]
+    with pytest.raises(ValueError, match="PLAW-118publ2-v1"):
+        packages_in("PLAW", listing % b"PLAW-118publ2-v1")
+
+
+@pytest.mark.db
+@pytest.mark.usefixtures("_fresh")
+def test_the_check_names_what_the_kept_list_has_and_the_database_has_not(tmp_path: Path) -> None:
+    [check] = [c for c in load_checks() if c.id == "govinfo-packages-complete"]
+
+    def problems() -> list[tuple[str, str]]:
+        with connect() as conn:
+            return [tuple(row.values()) for row in conn.execute(check.sql)]
+
+    assert problems() == []
+    backfill("PLAW", 2024, 2024, client=_LaggingClient({"PLAW-998publ2"}), retain_dir=tmp_path)  # type: ignore[arg-type]
+    assert problems() == [("PLAW-998publ2", "listed by GovInfo for 2024, not loaded")]
+    backfill("PLAW", 2024, 2024, client=_FakeClient(), retain_dir=tmp_path)  # type: ignore[arg-type]
+    assert problems() == []
+    this_year = datetime.now(UTC).year
+    backfill("PLAW", this_year, this_year, client=_LaggingClient({"PLAW-998publ3"}, listed=3), retain_dir=tmp_path)  # type: ignore[arg-type]
+    assert problems() == [], "GovInfo lists some packages before it serves them"
+    with connect() as conn:
+        conn.execute("UPDATE ingest.artifact SET discovered_at = now() - interval '20 days' WHERE artifact_key = %s", (f"govinfo-list/PLAW/{this_year}",))
+        assert [tuple(row.values())[0] for row in conn.execute(check.sql)] == ["PLAW-998publ3"]
+        conn.rollback()

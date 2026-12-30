@@ -41,7 +41,7 @@ def test_govinfo_collection_honors_retry_after() -> None:
 def test_govinfo_hearings_honors_retry_after() -> None:
     http, calls = _mock_429_then_200(b"<mods/>", retry_after="6")
     client = govinfo_hearings.GovInfoHearingsClient(client=http, pace_seconds=0.1, retries=2)
-    with patch.object(govinfo_hearings.time, "sleep") as sleep:
+    with patch.object(govinfo_collection.time, "sleep") as sleep:
         assert client._get("https://www.govinfo.gov/metadata/pkg/CHRG-1/mods.xml") == b"<mods/>"
     assert calls[0] == 2
     sleep.assert_called_once_with(6.0)

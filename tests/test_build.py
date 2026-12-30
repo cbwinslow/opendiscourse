@@ -71,6 +71,8 @@ def test_pending_resumes_refreshes_the_newest_and_recomputes_derived() -> None:
     long_ago = NOW - timedelta(days=30)
     assert build.pending(step, {("old",): (0, long_ago)}) == [("new",)]
     assert build.pending(step, {("new",): (0, long_ago), ("old",): (0, long_ago)}) == [("new",)]
+    late = _step("a", "new", "old", refresh_days=7, refresh_all=True)
+    assert build.pending(late, {("new",): (0, NOW), ("old",): (0, long_ago)}) == [("old",)], "packages are added to old years too"
     partial = {("new",): (0, NOW), ("old",): (2, NOW)}
     assert build.pending(step, partial) == []
     assert build.pending(step, partial, retry_partial=True) == [("old",)]

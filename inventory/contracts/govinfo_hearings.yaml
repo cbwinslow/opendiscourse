@@ -15,9 +15,8 @@ contracts:
     approval: approved
     selection:
       collection: CHRG
-      years: [2024]
-      max_hearings_per_run: 200   # pilot; --full-year lifts it to one year (~900, ~150 MB)
-      full_year_approved: [2024]  # operator approval 2026-12-18
+      years: [1957, "through the current year"]
+      max_hearings_per_run: 200   # trial run; --full-year loads every hearing of a year in batches of 100
       scope: hearing_metadata_roster_bioguide_ids_witness_strings_and_text_rendition
     storage:
       stage_multiplier: 0.0
@@ -27,6 +26,5 @@ contracts:
       Roster members join to core.person only through BioGuide ids supplied by
       GovInfo (core.person_identifier namespace='bioguide'). Witness strings and
       witness organisations are not resolved; a witness organisation may later join
-      by EIN/UEI only. Requests are paced (0.5 s) with retry on 429/5xx. Whole-year
-      or multi-year backfills (about 900 hearings/year, ~150 MB/year) need operator
-      approval first.
+      by EIN/UEI only. Requests are paced (0.5 s) with retry on 429/5xx. Standing
+      download approval of 2026-12-19; the PDFs (about 2 TB for 1957-1987) are not covered by it.

@@ -123,6 +123,7 @@ from .ingestion.fec_pas2 import FecPas2Connector
 from .ingestion.fec_summary import FecSummaryConnector
 from .ingestion.fred import ingest_manifest, ingest_series
 from .ingestion.govinfo_hearings import GovInfoHearingsConnector
+from .ingestion.govinfo_hearings import backfill_year as backfill_hearings_year
 from .ingestion.govinfo_record import GovInfoRecordConnector
 from .ingestion.house_fd import HouseFdConnector
 from .ingestion.irs_990 import Irs990Connector
@@ -2426,17 +2427,20 @@ def load_courtlistener_command(
 
 @app.command("load-govinfo-hearings")
 def load_govinfo_hearings_command(
-    year: int = typer.Option(2024, "--year", min=1990, max=2100, help="Hearing publication year."),
+    year: int = typer.Option(2024, "--year", min=1957, max=2100, help="Hearing publication year (GovInfo lists hearings since 1957)."),
     limit: int = typer.Option(
         25, "--limit", min=1, max=200, help="Maximum hearings to fetch in this bounded run."
     ),
     full_year: bool = typer.Option(
-        False, "--full-year", help="Load every hearing the sitemap lists for the year (~150 MB)."
+        False, "--full-year", help="Load every hearing GovInfo lists for the year that is not held yet; a stopped run carries on."
     ),
 ) -> None:
     """Load GovInfo committee hearings (MODS + text) into DATA_ROOT and core.document."""
-    connector = GovInfoHearingsConnector(year=year, limit=limit, full_year=full_year)
+    connector = GovInfoHearingsConnector(year=year, limit=limit)
     try:
+        if full_year:
+            typer.echo(json.dumps(backfill_hearings_year(year), indent=2, sort_keys=True, default=str))
+            return
         run_connector(connector)
     except (OSError, RuntimeError, ValueError) as exc:
         typer.secho(f"load-govinfo-hearings failed: {exc}", err=True, fg=typer.colors.RED)

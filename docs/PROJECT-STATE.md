@@ -1,5 +1,12 @@
 # Project state and handoff
 
+**A quarter of the hearings had never been loaded (2026-12-30).** Compared with GovInfo's own lists, 10,996 of 46,719 hearings were missing; laws, reports and House and Senate documents were complete except for the newest few.
+- 1957-1987 (10,799): the loader started at 1990. They are scans: title, date, committee, members with BioGuide id and the PDF address can be loaded, the words cannot. The PDFs would be about 2.2 TB (206 MB on average in a sample of 30): **operator decision**.
+- 1997 (100): one listed name without a record (`CHRG-105jhrg`) stopped the year. Such a name is now reported and the rest loaded.
+- 2007 (65): the loader took at most 2,000 of a year. There is no such cut any more. The other 32 were added by GovInfo after our load; the weekly refresh now reads the list of every year (`refresh_all`).
+- 20 hearings had GovInfo's "page cannot be found" page stored as their text. To be loaded again after the merge.
+- The lists are kept as evidence, `govinfo-packages-complete` compares them with the database, and an unknown name in a list is an error. The build list starts House and Senate documents at 1862, as the live database already does.
+
 **The words of Senate amendments (2026-12-30, `CLO-311`).** `load-amendment-words` cuts each Senate amendment out of the Congressional Record pages we hold and stores it in `core.amendment_words` (migration `d2f7a4c9e518`).
 Until 2002 one page holds up to 245 amendments; the printed number separates them, in the four layouts the Senate uses. No name is matched.
 - Read-only trial on the live files (nothing stored yet): of 12,145 linked amendments of 1995-2002, 90 are not found (0.7%); of the 116th Congress 1 of 2,737; of the 118th 37 of 3,362, 34 of them on pages we do not hold.

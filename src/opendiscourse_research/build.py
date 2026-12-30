@@ -47,6 +47,7 @@ class Step:
     gb: float = 0.0
     hours: float = 0.0
     refresh_days: int | None = None
+    refresh_all: bool = False
     derived: bool = False
     gaps: bool = False
 
@@ -90,6 +91,7 @@ def load_manifest(path: Path = MANIFEST, *, today: date | None = None) -> list[S
             id=raw["id"], title=raw["title"], group=raw["group"], profile=raw["profile"], commands=commands,
             needs=tuple(raw.get("needs", ())), key=raw.get("key"), faster_with=raw.get("faster_with"),
             gb=float(raw.get("gb", 0)), hours=float(raw.get("hours", 0)), refresh_days=raw.get("refresh_days"),
+            refresh_all=bool(raw.get("refresh_all", False)),
             derived=bool(raw.get("derived", False)), gaps=bool(raw.get("gaps", False)),
         )
         if step.id in seen or step.profile not in PROFILES:
@@ -156,7 +158,7 @@ def newest_input(step: Step, by_id: dict[str, Step], finished: dict[tuple[str, .
 
 def pending(step: Step, finished: dict[tuple[str, ...], tuple[int, datetime]], *, retry_partial: bool = False,
             inputs_at: datetime | None = None) -> list[tuple[str, ...]]:
-    """Commands of a step still to run. The newest period is due again after ``refresh_days``;
+    """Commands of a step still to run. The newest period is due again after ``refresh_days``, with ``refresh_all`` every period;
     a derived step is due again once its inputs (``inputs_at``) are newer than its last run.
     """
     due = []
@@ -165,7 +167,7 @@ def pending(step: Step, finished: dict[tuple[str, ...], tuple[int, datetime]], *
         if run is not None and run[0] == 2 and not step.gaps:
             run = None  # for this command exit code 2 is a usage error, not a load with gaps
         stale = (
-            run is not None and position == 0 and step.refresh_days is not None
+            run is not None and (position == 0 or step.refresh_all) and step.refresh_days is not None
             and datetime.now(UTC) - run[1] > timedelta(days=step.refresh_days)
         )
         outdated = run is not None and step.derived and inputs_at is not None and inputs_at > run[1]

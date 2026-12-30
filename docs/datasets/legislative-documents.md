@@ -6,8 +6,8 @@ Published documents of Congress and lists of court cases. One row in `core.docum
 |---|---|---|---|
 | `govinfo_bill_text` | text of a version of a bill | 2013 on | `sync-bill-text` |
 | `govinfo_bill_html` | the same, older format | 1993-2012, being loaded | `backfill-govinfo-collection --collection BILLS` |
-| `govinfo_plaw`, `govinfo_crpt`, `govinfo_cdoc` | public laws, committee reports, House and Senate documents | 1995 on | `backfill-govinfo-collection` |
-| `govinfo_hearing` | a committee hearing | 1993 on | `load-govinfo-hearings` |
+| `govinfo_plaw`, `govinfo_crpt`, `govinfo_cdoc` | public laws, committee reports, House and Senate documents | 1995 on; documents 1862 on | `backfill-govinfo-collection` |
+| `govinfo_hearing` | a committee hearing | 1957 on; its text since about 1993 | `load-govinfo-hearings` |
 | `govinfo_crec_granule` | one item of the Congressional Record | 1994 on | `backfill-govinfo-record` |
 | `federal_court_case` | a case with a published opinion; a list, without the opinion | 2000 on | `load-court-cases` |
 | `bill_text_version` | a link to a version of a bill listed by Congress.gov, without text | | `sync-congress-bills` |
@@ -21,6 +21,7 @@ Other sources share this table: lobbying filings, nonprofit returns, House discl
 
 ## Traps
 - **A bill has several versions** (introduced, reported, passed, enrolled). `version_code` says which; `enr` is the one that passed both chambers.
+- **Hearings of 1957-1987 are scans.** We hold title, date, committee, members and the link to the PDF, not the words; `metadata.text_available` is false. GovInfo lists nearly none for 1982-1990 and 1992.
 - **Hearings are published late**, some years after they took place, and some never.
 - **`published_at` of a court case is the date of its latest opinion**, not the filing date.
 - **Some GovInfo records are incomplete.** `BILLS-108hr10v1rh` lacks its number; the loader then reads the package name.

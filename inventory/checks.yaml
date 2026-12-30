@@ -221,6 +221,21 @@ checks:
       SELECT 'Congress ' || c AS item, CASE WHEN l.congress IS NULL THEN 'never asked' ELSE 'Congress.gov listed ' || l.listed || ' amendments, asked for the texts of ' || l.asked END AS detail
       FROM generate_series(108, (extract(year FROM now() - interval '14 days')::int - 1789) / 2 + 1) c LEFT JOIN last l ON l.congress = c
       WHERE EXISTS (SELECT 1 FROM last) AND (l.congress IS NULL OR l.asked < l.listed) ORDER BY c
+  - id: govinfo-packages-complete
+    dataset: govinfo.collection
+    needs: "ingest.artifact WHERE dataset_id IN ('govinfo.collection', 'govinfo.hearings') AND artifact_key LIKE 'govinfo-list/%'"
+    title: Every law, report, document, old bill text and hearing that GovInfo lists is loaded (this year's after two weeks, because GovInfo lists some before it serves them)
+    sql: |
+      WITH listed AS (
+        SELECT dataset_id, artifact_key, metadata->>'document_type' AS document_type, metadata->>'year' AS year, jsonb_array_elements_text(metadata->'packages') AS package
+        FROM ingest.current_artifact WHERE dataset_id IN ('govinfo.collection', 'govinfo.hearings') AND status = 'loaded' AND artifact_key LIKE 'govinfo-list/%'),
+      missing AS (
+        SELECT * FROM listed l WHERE package <> 'CHRG-105jhrg' -- listed, but GovInfo serves nothing under this name
+          AND NOT EXISTS (SELECT 1 FROM core.document d WHERE d.document_type = l.document_type AND d.source_key = l.package))
+      SELECT package AS item, 'listed by GovInfo for ' || year || ', not loaded' AS detail FROM missing m
+      WHERE year::int < extract(year FROM current_date) OR EXISTS (
+        SELECT 1 FROM ingest.artifact a WHERE a.dataset_id = m.dataset_id AND a.artifact_key = m.artifact_key AND a.metadata->'packages' ? m.package AND a.discovered_at < now() - interval '14 days')
+      ORDER BY 1
   - id: congressional-record-complete
     dataset: govinfo.congressional_record
     needs: "ingest.artifact WHERE dataset_id = 'govinfo.congressional_record' AND status = 'loaded'"

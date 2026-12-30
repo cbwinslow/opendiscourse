@@ -53,29 +53,41 @@ COLLECTIONS: dict[str, Collection] = {
 }
 
 
+def packages_in(code: str, sitemap: bytes) -> list[str]:
+    """The packages a sitemap lists. A name of an unknown form is an error: skipping such names once hid 41 issues of the Congressional Record."""
+    ids = set()
+    for el in ElementTree.fromstring(sitemap).iter():
+        if (el.tag.endswith("}loc") or el.tag == "loc") and (match := re.search(r"/app/details/([^/]+)$", (el.text or "").strip())):
+            if not re.fullmatch(rf"{code}-[0-9A-Za-z]+", match[1]):
+                raise ValueError(f"GovInfo lists a {code} package under a name this reader does not know: {match[1]}")
+            ids.add(match[1])
+    return sorted(ids)
+
+
 class GovInfoCollectionClient:
     """Thin, polite HTTP adapter for one GovInfo package collection."""
 
     def __init__(
         self,
-        collection: str,
+        collection: str | Collection,
         *,
         timeout: float = 60.0,
         client: httpx.Client | None = None,
         pace_seconds: float = PACE_SECONDS,
         retries: int = 3,
     ) -> None:
-        if collection not in COLLECTIONS:
-            raise ValueError(f"unsupported GovInfo collection {collection!r}; use one of {sorted(COLLECTIONS)}")
-        self.collection = COLLECTIONS[collection]
+        if isinstance(collection, str):
+            if collection not in COLLECTIONS:
+                raise ValueError(f"unsupported GovInfo collection {collection!r}; use one of {sorted(COLLECTIONS)}")
+            collection = COLLECTIONS[collection]
+        self.collection = collection
         self._owns_client = client is None
         self._client = client or instrument(
             httpx.Client(timeout=timeout, headers={"User-Agent": DEFAULT_USER_AGENT}, follow_redirects=True)
         )
         self._pace = pace_seconds
         self._retries = retries
-        self._package = re.compile(rf"^{collection}-[0-9A-Za-z]+$")
-        self._details = re.compile(rf"/app/details/({collection}-[0-9A-Za-z]+)$")
+        self._package = re.compile(rf"^{collection.code}-[0-9A-Za-z]+$")
 
     def sitemap_url(self, year: int) -> str:
         return SITEMAP_URL.format(collection=self.collection.code, year=year)
@@ -106,19 +118,14 @@ class GovInfoCollectionClient:
             return resp.content
         raise RuntimeError(f"unreachable: {url}")  # pragma: no cover
 
+    def sitemap(self, year: int) -> bytes | None:
+        """The publisher's list of the year's packages, as sent; None when it has no list for the year."""
+        return self._get(self.sitemap_url(year), allow_missing=True)
+
     def list_packages(self, year: int) -> list[str]:
         """Sorted package ids the year's sitemap lists; empty when the publisher has none."""
-        content = self._get(self.sitemap_url(year), allow_missing=True)
-        if content is None:
-            return []
-        root = ElementTree.fromstring(content)
-        ids = set()
-        for el in root.iter():
-            if el.tag.endswith("}loc") or el.tag == "loc":
-                match = self._details.search((el.text or "").strip())
-                if match:
-                    ids.add(match.group(1))
-        return sorted(ids)
+        content = self.sitemap(year)
+        return packages_in(self.collection.code, content) if content is not None else []
 
     def fetch_package(self, package: str) -> tuple[bytes, bytes | None]:
         """Return the MODS record and the text rendition (None when GPO publishes none)."""
