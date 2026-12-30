@@ -1,0 +1,53 @@
+"""What a law did, read with the real query: sections in the order of the Code, each regulation once, and totals that count a rule once."""
+
+from __future__ import annotations
+
+import pytest
+from db_cluster import cloned_database
+
+from opendiscourse_research.db import connect
+from opendiscourse_research.web import queries
+from opendiscourse_research.web.queries import get_bill_dossier, get_law_effects
+
+
+@pytest.mark.db
+def test_a_law_leads_to_its_sections_regulations_and_rules() -> None:
+    with cloned_database(), connect() as conn:
+        conn.execute("SET session_replication_role = replica")  # the rows need no source file here
+        conn.execute("CREATE SCHEMA IF NOT EXISTS mart")
+        conn.execute("CREATE TABLE mart.mart_code_section_law (usc_identifier text, edition text, public_law text, role text, statute_page text)")
+        conn.execute("CREATE TABLE mart.mart_authority_citation (authority_id int, public_law text)")
+        conn.execute("CREATE TABLE mart.mart_regulation_authority (edition int, cfr_title int, cfr_part text, unit text, heading text, authority_id int)")
+        conn.execute("CREATE TABLE mart.mart_rule_authority_edition (publication_date date, document_number text, document_type text, cfr_title int, cfr_part text, edition int)")
+        conn.execute("INSERT INTO mart.mart_code_section_law VALUES ('/us/usc/t42/s18001', 'x', '111-148', 'wrote', '124 Stat. 1'), ('/us/usc/t5/s8', 'x', '111-149', 'wrote', NULL)")
+        conn.execute("INSERT INTO mart.mart_authority_citation VALUES (1, '111-148'), (1, '111-148'), (2, '111-148'), (3, '111-149')")
+        # the same part in two editions, under two headings; the later one is shown
+        conn.execute("INSERT INTO mart.mart_regulation_authority VALUES (2014, 45, '160', 'part', 'OLD', 1), (2015, 45, '160', 'part', 'NEW', 2), (2015, 45, '147', 'part', 'OTHER', 1), (2015, 7, '1', 'part', 'NOT IT', 3)")
+        # one rule changes two parts; one is proposed; one rests on another law; the last has no row in the Federal Register table
+        conn.execute("INSERT INTO mart.mart_rule_authority_edition VALUES ('2015-01-02', 'a', 'Rule', 45, '160', 2015), ('2015-01-02', 'a', 'Rule', 45, '147', 2015), ('2014-05-01', 'b', 'Proposed Rule', 45, '160', 2014), "
+                     "('2016-01-01', 'c', 'Rule', 7, '1', 2015), ('2013-01-01', 'd', 'Rule', 45, '160', 2014)")
+        conn.execute("INSERT INTO core.federal_register_document (publication_date, document_number, document_type, title, docket_ids, regulation_ids, topics, corrections, source_artifact_id) "
+                     "VALUES ('2015-01-02', 'a', 'Rule', 'Two parts', '{}', '{}', '{}', '{}', gen_random_uuid())")
+        full = get_law_effects(conn, "111-148")  # type: ignore[arg-type]
+        short = get_law_effects(conn, "111-148", limit=1)  # type: ignore[arg-type]
+        none = get_law_effects(conn, "99-1")  # type: ignore[arg-type]
+        conn.rollback()
+    assert [s["usc_identifier"] for s in full["sections"]] == ["/us/usc/t42/s18001"], "a section missing from the Code table still shows"
+    assert [(r["cfr_part"], r["heading"], r["first_edition"], r["last_edition"]) for r in full["regulations"]] == [("147", "OTHER", 2015, 2015), ("160", "NEW", 2014, 2015)]
+    assert [(r["document_number"], r["title"], r["parts"]) for r in full["rules"]] == [("a", "Two parts", ["45 CFR 147", "45 CFR 160"]), ("b", None, ["45 CFR 160"]), ("d", None, ["45 CFR 160"])]
+    assert full["rule_totals"] == short["rule_totals"] == {"documents": 3, "final_rules": 2} and len(short["rules"]) == 1
+    assert none["rule_totals"] == {"documents": 0, "final_rules": 0} and none["sections"] == []
+
+
+@pytest.mark.db
+def test_a_private_law_is_not_taken_for_the_public_law_of_that_number(monkeypatch: pytest.MonkeyPatch) -> None:
+    read = queries._safe_fetchall
+    monkeypatch.setattr(queries, "_safe_fetchall", lambda conn, sql, params=(): [] if "FROM mart." in sql else read(conn, sql, params))  # no report tables here
+    with cloned_database(), connect() as conn:
+        conn.execute("SET session_replication_role = replica")
+        for bill_type, kind in (("hr", "Public Law"), ("s", "Private Law")):
+            bill = conn.execute("INSERT INTO core.bill (jurisdiction, legislative_session, bill_type, bill_number, title) VALUES ('us', '108', %s, '7', 'A bill') RETURNING bill_id", (bill_type,)).fetchone()["bill_id"]  # type: ignore[index]
+            conn.execute("INSERT INTO core.bill_law (bill_id, source_artifact_id, source_member, source_ordinal, law_type, law_number) VALUES (%s, gen_random_uuid(), 'm', 1, %s, '108-5')", (bill, kind))
+        found = {t: get_bill_dossier(conn, 108, t, "7")["bill"] for t in ("hr", "s")}  # type: ignore[arg-type]
+        conn.rollback()
+    assert [(t, b["enacted_law_number"], b["public_law_numbers"]) for t, b in found.items()] == [("hr", "108-5", ["108-5"]), ("s", "108-5", [])]

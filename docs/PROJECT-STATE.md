@@ -58,6 +58,9 @@ Code, the 12 earlier releases still offered, and 32 yearly editions: 1,561 title
 and load one after the other. `link-bill-laws` recorded 2,076 laws of the 94th-97th Congress and, after #394, 51 more of the 97th-107th whose last action was a later one.
 Two public laws of the 94th are still without a bill. The Federal Register is loaded: 1,015,744 documents, the publisher's own total. The census of 2010 (#399) and the voting districts of 2020 (#393) load again when the `disk` queue is free.
 
+**The bill page shows what a law changed (2026-12-30, `CLO-318`).** For a bill that became law: the sections of the current U.S. Code whose credit names it, the regulations whose authority line names it, and the rules since 1994 that change those regulations.
+`/api/law/{number}` and the tool `get_law_effects` give the same. Rules that rest on a law only through a Code section are not counted, and the page says so: the Inflation Reduction Act has 134 sections and no regulation that names it. No new table.
+
 **Two data checks ran out of time instead of answering (2026-12-30).** `nominations-complete` now counts the nominees once (11 seconds before, under 1 now). `newest-action-first` reads the actions of 170,704 federal bills once and is marked slow, so it runs weekly;
 before, it did not finish in 4 minutes. Both pass on live. It first named three amendments (97 HAMDT 824 and 825, 114 HAMDT 480): their order is right, but Congress.gov dates a summary line (code 71000) a day late, so the check leaves that line out.
 

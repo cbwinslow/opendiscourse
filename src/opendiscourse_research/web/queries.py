@@ -1113,6 +1113,9 @@ def get_bill_dossier(
             (SELECT count(*) FROM core.bill_law bl WHERE bl.bill_id = b.bill_id AND split_part(bl.law_number, '-', 1) = b.legislative_session) AS enacted_law_count,
             (SELECT string_agg(DISTINCT bl.law_number, ', ' ORDER BY bl.law_number) FROM core.bill_law bl
               WHERE bl.bill_id = b.bill_id AND split_part(bl.law_number, '-', 1) = b.legislative_session) AS enacted_law_number,
+            -- a private law may bear the number of a public one
+            ARRAY(SELECT DISTINCT bl.law_number FROM core.bill_law bl WHERE bl.bill_id = b.bill_id AND bl.law_type = 'Public Law'
+              AND split_part(bl.law_number, '-', 1) = b.legislative_session ORDER BY 1) AS public_law_numbers,
             EXISTS (SELECT 1 FROM core.bill_law bl WHERE bl.bill_id = b.bill_id AND split_part(bl.law_number, '-', 1) = b.legislative_session) AS is_enacted_law,
             (SELECT count(*) FROM core.bill_sponsorship sp
               WHERE sp.bill_id = b.bill_id AND sp.role = 'sponsor') AS sponsor_count,
@@ -1286,6 +1289,66 @@ def get_bill_timeline(
         (key, kinds or None, kinds or None, clamped + 1),
     )
     return {"bill_id": str(key), "steps": steps[:clamped], "more": len(steps) > clamped, "notes": list(TIMELINE_NOTES)}
+
+
+LAW_NOTES = (
+    "Sections are those of the current U.S. Code whose source credit names this law, however small its change. A section that was later repealed or left out of the Code is not listed.",
+    "Rules are those since 1994 that change a part of the federal regulations whose authority line names this law. The line covers the whole part, so a rule may rest on another law it names.",
+    "Most authority lines name sections of the Code and not the law, so rules that rest on this law only through a section are not counted here.",
+)
+
+
+def get_law_effects(conn: ReadOnlyConnection, law_number: str, *, limit: int = 50) -> dict[str, Any]:
+    """Return what one public law did: the sections of the U.S. Code whose credit names it, and the regulations and rules that name it as their authority."""
+    law = (law_number or "").strip()
+    if not re.fullmatch(r"[1-9]\d{0,2}-[1-9]\d{0,3}", law):
+        raise ValueError("A public law is its Congress and number, for example 111-148.")
+    clamped = _clamp_limit(limit, default=50, maximum=200)
+    sections = _safe_fetchall(
+        conn,
+        """
+        SELECT l.usc_identifier, s.title AS usc_title, s.number AS usc_section, s.heading, l.role, l.statute_page
+        FROM mart.mart_code_section_law l
+        LEFT JOIN core.us_code_section s ON s.edition = l.edition AND s.identifier = l.usc_identifier
+        WHERE l.public_law = %s
+        ORDER BY nullif(regexp_replace(s.title, '[^0-9]', '', 'g'), '')::int, nullif(substring(s.number FROM '[0-9]+'), '')::int, s.number, l.usc_identifier
+        """,
+        (law,),
+    )
+    # The parts of the regulations whose authority line names the law, in any edition
+    named = """
+        WITH part AS (
+            SELECT DISTINCT a.cfr_title, a.cfr_part, a.edition FROM mart.mart_authority_citation c JOIN mart.mart_regulation_authority a USING (authority_id) WHERE c.public_law = %s
+        )
+    """
+    parts = _safe_fetchall(
+        conn,
+        named + """
+        SELECT p.cfr_title, p.cfr_part, min(p.edition) AS first_edition, max(p.edition) AS last_edition,
+            (SELECT min(a.heading) FROM mart.mart_regulation_authority a WHERE a.cfr_title = p.cfr_title AND a.cfr_part = p.cfr_part AND a.edition = max(p.edition) AND a.unit = 'part') AS heading
+        FROM part p GROUP BY 1, 2 ORDER BY 1, 2
+        """,
+        (law,),
+    )
+    rules = _safe_fetchall(
+        conn,
+        named + """,
+        document AS (
+            SELECT r.publication_date, r.document_number, r.document_type, array_agg(DISTINCT r.cfr_title || ' CFR ' || r.cfr_part) AS parts
+            FROM part JOIN mart.mart_rule_authority_edition r USING (cfr_title, cfr_part, edition) GROUP BY 1, 2, 3
+        ),
+        newest AS (  -- titles are read only for the rules shown
+            SELECT d.*, count(*) OVER () AS total, count(*) FILTER (WHERE d.document_type = 'Rule') OVER () AS total_final
+            FROM document d ORDER BY d.publication_date DESC, d.document_number LIMIT %s
+        )
+        SELECT n.*, f.title, f.html_url FROM newest n LEFT JOIN core.federal_register_document f USING (publication_date, document_number)
+        ORDER BY n.publication_date DESC, n.document_number
+        """,
+        (law, clamped),
+    )
+    totals = {"documents": rules[0]["total"], "final_rules": rules[0]["total_final"]} if rules else {"documents": 0, "final_rules": 0}
+    return {"law_number": law, "sections": sections, "regulations": parts, "rules": [{k: v for k, v in r.items() if k not in ("total", "total_final")} for r in rules],
+            "rule_totals": totals, "notes": list(LAW_NOTES)}
 
 
 def get_member_report_card(conn: ReadOnlyConnection, bioguide: str, *, congress: int | None = None) -> dict[str, Any]:

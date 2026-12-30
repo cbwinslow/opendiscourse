@@ -175,6 +175,22 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "get_law_effects",
+        "description": (
+            "What a public law did: the sections of the current U.S. Code whose source credit names it (role parent_act: a later law added the section to it), the federal regulations whose authority line names it, "
+            "and the rules since 1994 that change those regulations. Read the notes: rules that rest on the law only through a Code section are not counted."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "law_number": {"type": "string", "description": "Congress and number, for example 111-148."},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 200, "default": 50, "description": "Newest rules to list; the totals are always complete."},
+            },
+            "required": ["law_number"],
+            "additionalProperties": False,
+        },
+    },
+    {
         "name": "get_member_report_card",
         "description": (
             "A member of Congress's votes, bills, cosponsoring, left-right position and campaign money in one Congress, each beside the median "
@@ -362,6 +378,8 @@ def call_tool(
             )
         if name == "get_bill_timeline":
             return queries.get_bill_timeline(conn, str(args.get("bill_id", "")), kinds=args.get("kinds"), limit=min(int(args.get("limit", 200)), 1000))
+        if name == "get_law_effects":
+            return queries.get_law_effects(conn, str(args.get("law_number", "")), limit=int(args.get("limit", 50)))
         if name == "get_member_report_card":
             return queries.get_member_report_card(conn, str(args.get("bioguide", "")), congress=int(args["congress"]) if args.get("congress") is not None else None)
         if name == "search_bill_clauses":
