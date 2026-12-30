@@ -147,7 +147,7 @@ def build_acs5_bulk_plan(
         "next": [
             "Run `research-db ingest acs-bulk-preview --plan <path>` to resolve byte sizes and storage requirements.",
             "Review every artifact and select canonical geography filters before changing this plan from draft.",
-            "After download, run `acs-bulk-stage`, then `acs-bulk-load`; both retain immutable artifact lineage.",
+            "Load with `research-db download-census acs5_areas --year <year>`, then `research-db load-area-tables --year <year>`: they take every table and area of the release.",
         ],
     }
 
@@ -213,7 +213,7 @@ def _full_package_plan(basket_name: str, years: list[int]) -> dict[str, Any]:
         "next": [
             "Run `research-db ingest acs-bulk-preview --plan <path>` to resolve byte sizes and storage requirements.",
             "Review every artifact and select canonical geography filters before changing this plan from draft.",
-            "Complete release packages are preview/download-only until a dedicated archive loader is approved.",
+            "Load with `research-db download-census acs5_areas --year <year>`, then `research-db load-area-tables --year <year>`: they take every table and area of the release.",
         ],
     }
 
