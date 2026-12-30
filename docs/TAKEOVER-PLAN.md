@@ -138,7 +138,7 @@ script source `meta/quiet.sh` and call `wait_calm` first.
 - **Done:** `restore_drill.sh` and the nightly backup handle compressed tables. The backup leaves out the rows of **every** compressed table, so compress only rebuildable ones.
 - Measured on samples, bytes per row: survey 2,327 to 247; FEC 624 to 50; business 604 to 22; awards 748 to 132; no value changed. A unique key
   must include the partition column. Order rows for compression by the columns people filter on.
-- Pass a restore drill with compressed tables before dropping anything.
+- **Done 2026-12-26:** a restore drill with compressed tables passed (`meta/restore-drill.log`; the 2022 area tables had been compressed since 2026-12-24).
 
 ### 5.4 Replace the other JSON tables
 `stage.fec_row` (76 GB) and `stage.cbp_row` (34 GB; needs a year column). `fact.acs_bulk_estimate` (105 GB) is retired: `fact.acs_area_value`
