@@ -2,7 +2,7 @@
 
 **Detailed race, ethnicity and tribe groups of 2020: loader written, not loaded yet (2026-12-30, `CLO-327`).** `load-statistics population_groups --year 2020` reads Census's Detailed DHC-A (people by sex and age) and DHC-B (kind of household, owned or rented):
 21,822,888 counts for 2,996 group codes in 119,412 areas down to the tract, into `fact.population_group_count` with `fact.population_group` and `fact.population_group_line` (migration `a6d3f8b1c472`; design in the addendum of ADR 0012).
-- Tested on the complete published files: every area is one of the 2020 census, every group has a name, and the parts of each table add up to its total wherever no count is withheld.
+- Tested on the complete published files (23 minutes, 1.7 GB): every stored value equals the files, every area is one of the 2020 census, every group has a name, and the parts of each table add up to its total wherever no count is withheld.
 - A withheld count (1,041,701) is NULL, and an area without a row was not published. Counts carry noise, so areas and groups must never be added up; the guide says so.
 - `population-groups-complete` and `population-groups-add-up` check it. The charter no longer lists the redistricting file as missing.
 
