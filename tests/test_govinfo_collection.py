@@ -352,9 +352,12 @@ class _LateBills(_BillClient):
 
 @pytest.mark.db
 @pytest.mark.usefixtures("_fresh")
-def test_later_bill_texts_are_loaded_only_where_there_is_no_xml(tmp_path: Path) -> None:
+def test_later_bill_texts_are_loaded_only_where_there_is_no_xml(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from opendiscourse_research.ingestion import govinfo_collection
+
     client = _LateBills()
-    with pytest.raises(ValueError, match="sync-bill-text --congress 113"):
+    monkeypatch.setattr(govinfo_collection, "MOST_WITHOUT_XML", 1)
+    with pytest.raises(ValueError, match=r"2 of 2 listed bill texts .* for \[113\] first"):
         backfill("BILLS", 2013, 2013, client=client, retain_dir=tmp_path)  # type: ignore[arg-type]
     assert client.fetched == []
     [check] = [c for c in load_checks() if c.id == "govinfo-packages-complete"]

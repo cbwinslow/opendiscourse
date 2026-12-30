@@ -48,6 +48,7 @@ SOURCE_ID = "govinfo.collection"
 CAPACITY_RESERVE_BYTES = 1 * GiB
 OUTAGE_THRESHOLD = 10
 XML_CONGRESS = 113  # GovInfo's bulk XML of bill texts starts here
+MOST_WITHOUT_XML = 40  # texts a year may lack XML without a doubt that sync-bill-text has finished (at most 22 did, 0.2%, in 2013-2026)
 XML_LAG = timedelta(days=14)  # a text younger than this may still get its XML
 MAX_PACKAGES_PER_RUN = 400  # one batch; a whole year is loaded as several batches by backfill()
 MODS_NS = {"m": "http://www.loc.gov/mods/v3"}
@@ -483,15 +484,20 @@ def missing(document_type: str, packages: list[str]) -> list[str]:
 
 
 def without_xml(packages: list[str]) -> list[str]:
-    """The bill texts that ``sync-bill-text`` has not brought as XML. Refuses when it has not run for a Congress: every bill would be loaded twice."""
-    since = {package: int(match[1]) for package in packages if (match := re.match(r"BILLS-(\d+)", package)) and int(match[1]) >= XML_CONGRESS}
+    """The bill texts that ``sync-bill-text`` has not brought as XML.
+
+    About one text in a hundred has no XML. When many more are absent, the XML is not loaded completely (never, for one bill
+    type only, or interrupted), and taking the plain text now would store those bills twice: that is an error.
+    """
+    recent = {package: int(match[1]) for package in packages if (match := re.match(r"BILLS-(\d+)", package)) and int(match[1]) >= XML_CONGRESS}
     with connect() as conn:
-        ready = {row["congress"] for row in conn.execute("SELECT DISTINCT congress FROM core.bill_text_source_record WHERE congress = ANY(%s)", (sorted(set(since.values())),))}
-        if absent := sorted(set(since.values()) - ready):
-            raise ValueError(f"no XML bill text is loaded for Congress {absent}; run `research-db sync-bill-text --congress {absent[0]}` first")
-        names = [f"{session}/{package}.xml" for package in since for session in (1, 2)]
-        held = {row["source_key"][2:-4] for row in conn.execute(
-            "SELECT source_key FROM core.document WHERE document_type = 'govinfo_bill_text' AND source_key = ANY(%s)", (names,))}
+        held = {row["package"] for row in conn.execute(
+            "SELECT regexp_replace(source_member, '^.*/|\\.xml$', '', 'g') AS package FROM core.bill_text_source_record WHERE congress = ANY(%s)", (sorted(set(recent.values())),))}
+    absent = recent.keys() - held
+    if len(absent) > max(MOST_WITHOUT_XML, len(recent) // 50):
+        congresses = sorted({recent[package] for package in absent})
+        raise ValueError(f"{len(absent)} of {len(recent)} listed bill texts have no XML here, so the XML is not loaded completely; "
+                         f"run `research-db sync-bill-text --congress N` for {congresses} first, then this again")
     return [package for package in packages if package not in held]
 
 
