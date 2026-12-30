@@ -249,6 +249,22 @@ checks:
       FROM generate_series(1994, extract(year FROM current_date - 14)::int) y
       WHERE EXISTS (SELECT 1 FROM loaded WHERE issue IS NOT NULL) AND NOT EXISTS (SELECT 1 FROM listed WHERE year = y::text)
       ORDER BY 1
+  - id: congressional-record-numbers
+    dataset: govinfo.congressional_record
+    needs: "ingest.artifact WHERE dataset_id = 'govinfo.congressional_record' AND status = 'loaded' AND artifact_key LIKE 'govinfo-crec/%'"
+    title: The printed issue numbers of the Congressional Record run on without a break in every volume, because GovInfo's own list leaves some issues out (look for CREC-DATE-iNUMBER or -vVOLUME at GovInfo and add it to UNLISTED in providers/govinfo_record.py)
+    sql: |
+      WITH held AS (
+        SELECT (metadata->>'volume')::int AS volume, (metadata->>'number')::int AS number, metadata->>'issue' AS issue
+        FROM ingest.current_artifact WHERE dataset_id = 'govinfo.congressional_record' AND status = 'loaded' AND artifact_key LIKE 'govinfo-crec/%'),
+      last AS (SELECT volume, max(number) AS number FROM held WHERE volume >= 140 GROUP BY 1),
+      -- not served by GovInfo under any name it uses for a day with two issues (tried 2026-12-30); 171/46 is in the file of 2025-03-11
+      known (volume, number) AS (VALUES (143, 138), (146, 40), (163, 22), (171, 46), (171, 206), (172, 6), (172, 18), (172, 59))
+      SELECT 'volume ' || l.volume || ' number ' || n AS item, 'this issue is not held' AS detail
+      FROM last l, generate_series(1, l.number) n
+      WHERE NOT EXISTS (SELECT 1 FROM held h WHERE h.volume = l.volume AND h.number = n) AND (l.volume, n) NOT IN (SELECT volume, number FROM known)
+      UNION ALL SELECT issue, 'its printed number was not read: run `research-db backfill-govinfo-record` for its year' FROM held WHERE number IS NULL
+      ORDER BY 1
   - id: amendment-words-complete
     dataset: govinfo.congressional_record
     needs: "core.amendment_words"

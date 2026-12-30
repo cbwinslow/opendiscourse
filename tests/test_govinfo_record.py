@@ -267,7 +267,10 @@ def _sitemap(*names: str) -> bytes:
 
 
 def test_the_list_keeps_both_issues_of_a_day_and_refuses_unknown_names() -> None:
-    from opendiscourse_research.providers.govinfo_record import GovInfoRecordClient, issues_in
+    from opendiscourse_research.providers.govinfo_record import (
+        GovInfoRecordClient,
+        issues_in,
+    )
 
     assert issues_in(_sitemap("CREC-2018-01-03-v164", "CREC-2018-01-03-v163", "CREC-2022-05-11-i79", ISSUE)) == [
         "CREC-2018-01-03-v163", "CREC-2018-01-03-v164", "CREC-2022-05-11-i79", ISSUE]
@@ -333,3 +336,48 @@ def test_a_fuller_page_without_its_text_does_not_stand_above_the_other_text(tmp_
     with connect() as conn:
         page = conn.execute("SELECT metadata->>'issue' AS issue FROM core.document WHERE source_key = %s", (f"{ISSUE}-pt1-PgE1-2",)).fetchone()
     assert page == {"issue": ISSUE}
+
+
+def _numbered(number: int) -> bytes:
+    """An issue whose pages carry the heading GPO prints: volume and number."""
+    buf = io.BytesIO(make_zip())
+    with zipfile.ZipFile(buf, "a") as z:
+        z.writestr("html/heading.htm", f"<pre>[Congressional Record Volume 170, Number {number} (Monday, January 1, 2024)]</pre>")
+    return buf.getvalue()
+
+
+@pytest.mark.db
+@pytest.mark.usefixtures("_fresh")
+def test_a_break_in_the_issue_numbers_is_named_also_when_the_publishers_list_leaves_the_issue_out(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from opendiscourse_research.data_checks import load_checks
+    from opendiscourse_research.ingestion import govinfo_record
+
+    backfill = govinfo_record.backfill
+    [check] = [c for c in load_checks() if c.id == "congressional-record-numbers"]
+    day, unlisted, last = ISSUE, f"{ISSUE}-i2", f"{ISSUE}-i3"
+    year = int(ISSUE[5:9])
+
+    class Numbered(_TwoIssues):
+        names = (day, last)
+
+        def fetch_issue(self, issue: str) -> bytes:
+            self.fetched.append(issue)
+            return _numbered({day: 1, unlisted: 2, last: 3}[issue])
+
+    def problems() -> list[str]:
+        with connect() as conn:
+            return [str(next(iter(row.values()))) for row in conn.execute(check.sql)]
+
+    assert problems() == []
+    backfill(year, year, client=Numbered(b""), retain_dir=tmp_path)  # type: ignore[arg-type]
+    assert problems() == ["volume 170 number 2"]
+    monkeypatch.setattr(govinfo_record, "UNLISTED", (unlisted, "CREC-1999-01-03-v1"))
+    client = Numbered(b"")
+    backfill(year, year, client=client, retain_dir=tmp_path)  # type: ignore[arg-type]
+    assert client.fetched == [unlisted] and problems() == []
+    with connect() as conn:  # an issue loaded before the number was kept
+        conn.execute("UPDATE ingest.artifact SET metadata = metadata - 'number' - 'volume' WHERE artifact_key = %s", (f"govinfo-crec/{day}",))
+        conn.commit()
+    assert day in problems()
+    backfill(year, year, client=client, retain_dir=tmp_path)  # type: ignore[arg-type]
+    assert client.fetched == [unlisted] and problems() == [], "read from the kept file, not fetched again"
