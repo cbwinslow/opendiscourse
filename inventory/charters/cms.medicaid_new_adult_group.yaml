@@ -10,7 +10,7 @@ entities: [geography]
 size_estimate_gb: 0.001
 licence_terms: "The publisher's catalog marks both files as U.S. government works (usa.gov/government-works)"
 storage_tier: hot
-ingest: {connector: "BaseConnector", endpoint: "file addresses in https://data.medicaid.gov/data.json, looked up at each run because the name holds the release date", resume: "two small files, loaded whole", retry: "waits as long as the server asks"}
+ingest: {connector: "BaseConnector", endpoint: "file addresses in https://data.medicaid.gov/data.json, looked up at each run because the name holds the release date. Catalog identifiers: 6c114b2c-cb83-559b-832f-4d8b06d6c1b9 (Medicaid Enrollment - New Adult Group) and 00505e90-f8ac-5921-b12f-5e23ba7ffcf3 (Medicaid CMS-64 New Adult Group Expenditures); each has one CSV file. No robots.txt (404)", resume: "two small files, loaded whole", retry: "waits as long as the server asks"}
 refresh: {cadence: "new release; the interval is not stated", freshness_check: "the modified date in the catalog"}
 verification: ["states add up to the publisher's National Totals row in full years", "50 states, DC and the territories listed", "months without a gap"]
 reporting_uses: ["when each state began covering the new group: the date is not a published field, it is read from the first month with enrollment", "what the group costs each state and the federal government"]

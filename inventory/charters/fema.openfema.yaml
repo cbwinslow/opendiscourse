@@ -10,7 +10,7 @@ entities: [geography, organisation, disaster]
 size_estimate_gb: null   # unknown: the server states no file size. About 120 million rows, 75.5 million of them flood policies. The capacity preview must measure before the large ones
 licence_terms: "unverified: the terms page refused an automated request; read https://www.fema.gov/about/openfema/terms-conditions in a browser before loading"
 storage_tier: hot
-ingest: {connector: "BaseConnector, one plan for each dataset, driven by the publisher's list", endpoint: "https://www.fema.gov/api/open/v1/OpenFemaDataSets, then the CSV or Parquet file it names", resume: "whole files; the file server gives no size, so compare rows with recordCount", retry: "waits as long as the server asks"}
+ingest: {connector: "BaseConnector, one plan for each dataset, driven by the publisher's list", endpoint: "https://www.fema.gov/api/open/v1/OpenFemaDataSets, then the CSV or Parquet file it names. The published address answers; robots.txt and the terms page refused an automated request (403), so read both in a browser first", resume: "whole files; the file server gives no size, so compare rows with recordCount", retry: "waits as long as the server asks"}
 refresh: {cadence: "stated for each dataset in accrualPeriodicity, daily for several", freshness_check: "lastDataSetRefresh in the publisher's list"}
 verification: ["rows held against recordCount for every dataset in the list", "every dataset in the list is held or named with a reason", "disaster numbers in the money tables exist in the declarations"]
 reporting_uses: ["which requests for a declaration were granted or denied, and how long each took", "disaster money by county, beside votes on disaster aid"]

@@ -1,16 +1,16 @@
-# Dataset charter, written before any code. File sizes read from the server on 2026-12-31.
+# Dataset charter, written before any code. All 25 records of the publisher's catalog were read and every file measured on 2026-12-31.
 source_id: sba.loans
 status: researched
 coverage:
-  vintages: ["7(a) and 504 loans: fiscal years 1991 to 2026, 6 files as of 30 September 2026", "Paycheck Protection Program: 13 files as of 30 September 2024", "Restaurant Revitalization Fund: 1 file", "Surety bond guarantees: fiscal years 2010 to 2027, 2 files"]
-  publisher_limits: "loans before 1991 are not offered; disaster loans are a separate publication, not checked: unverified"
+  vintages: ["7(a) and 504 loans: fiscal years 1991 to 2026, 6 files as of 30 September 2026", "Paycheck Protection Program: 13 files as of 30 September 2024", "Restaurant Revitalization Fund: 1 file", "Surety bond guarantees: fiscal years 2010 to 2027, 2 files", "Disaster loans: yearly workbooks, and Superstorm Sandy", "COVID-19 disaster loans and advances: to 1 December 2020", "Shuttered Venue Operators grants: to 5 July 2022", "Small business size standards, with past editions"]
+  publisher_limits: "7(a) and 504 loans before 1991 are not offered; COVID-19 disaster loans after 1 December 2020 are not in the catalog, which points to USAspending for them. Not taken, with the reason: the lender and yearly activity reports (summaries, used as control totals), HUBZone lists, contracting by race, state and metropolitan small business statistics and the 2020 women-owned firm tables (other subjects, to be judged on their own), and reports on information requests (office paperwork)"
 grain: "one row per loan, grant or bond"
-keys: {person: none, organisation: "none official: borrower name and address only, so no link to other organisations by name", geography: "state, county name, ZIP code, congressional district", time: "approval date and fiscal year", legislation: "CARES Act (P.L. 116-136) for the Paycheck Protection Program"}
+keys: {person: none, organisation: "lender: FDIC and NCUA number (7(a) loans). Borrower: name and address only, so no link by name", geography: "state, county name, ZIP code, congressional district", time: "approval date and fiscal year", legislation: "CARES Act (P.L. 116-136) for the Paycheck Protection Program"}
 entities: [geography]
-size_estimate_gb: 6.3   # download: 7(a) and 504 1.02 GB, Paycheck Protection 5.22 GB, restaurants 0.02 GB, surety bonds 0.05 GB
+size_estimate_gb: 6.9   # download: Paycheck Protection 5.22 GB, 7(a) and 504 1.02 GB, COVID-19 disaster loans and advances 0.59 GB, the rest 0.09 GB
 licence_terms: "The publisher's catalog marks the files as public domain (usa.gov/publicdomain/label/1.0)"
 storage_tier: hot
-ingest: {connector: "BaseConnector", endpoint: "file addresses in https://data.sba.gov/data.json, looked up at each run because the names hold the release date", resume: "finished files are kept", retry: "waits as long as the server asks"}
+ingest: {connector: "BaseConnector", endpoint: "file addresses in https://data.sba.gov/data.json, looked up at each run because the names hold the release date. Catalog identifiers: SBA-OHA-2016-08-001 (7(a) and 504), SBA-OCA-2022-07-001 (Paycheck Protection), SBA-OCA-2022-09-001 (restaurants), SBA-OCA-CKAN-010 (surety bonds), SBA-ODA-2022-09-002 (disaster loans), SBA-ODA-2014-11-001 (Sandy), SBA-ODA-2022-08-002 and -001 (COVID-19 loans and advances), SBA-ODA-2022-09-001 (venues), SBA-GCBD-2014-08-001 (size standards). robots.txt read: the file folder is not disallowed", resume: "finished files are kept", retry: "waits as long as the server asks"}
 refresh: {cadence: "unverified: the 7(a) and 504 files are dated 30 September 2026; the Paycheck Protection files have not changed since 2024", freshness_check: "the as-of date in the file name"}
 verification: ["loans and dollars for each fiscal year against the publisher's activity reports", "every file named in the catalog is held", "loan numbers do not repeat across the Paycheck Protection files"]
 reporting_uses: ["small-business credit by county, district and industry", "Paycheck Protection money, jobs reported and forgiveness by district, beside the vote on the CARES Act"]

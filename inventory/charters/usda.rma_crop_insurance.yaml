@@ -1,17 +1,17 @@
-# Dataset charter, written before any code. All 69 files answered on 2026-12-31.
+# Dataset charter, written before any code. Every folder of the publisher's file site was listed on 2026-12-31.
 source_id: usda.rma_crop_insurance
 status: researched
 coverage:
-  vintages: ["state, county and crop with coverage level: 1989-2027, 39 files", "state, county and commodity: 1948-1988, 1 file", "type, practice and unit structure: 1999-2027, 29 files"]
-  publisher_limits: "coverage level is not published before 1989; the current and next crop year are incomplete"
+  vintages: ["state, county and crop with coverage level: 1989-2027, 39 files", "state, county and commodity: 1948-1988, 1 file", "type, practice and unit structure: 1999-2027, 29 files", "cause of loss by month: 1989-2026, 38 files", "livestock and dairy: 59 files, the latest 2027", "state and commodity reports: 2023-2027, 5 files"]
+  publisher_limits: "coverage level is not published before 1989; the current and next crop year are incomplete. Puerto Rico summaries (from 2004) are PDF only. The Reinsurance_Reports folder was not opened further: unverified"
 grain: "county by crop by insurance plan by coverage level by crop year"
 keys: {person: none, organisation: none, geography: "state and county code", time: "crop year", legislation: none}
 entities: [geography]
-size_estimate_gb: 0.26   # download, compressed: 89 MB and 170 MB
+size_estimate_gb: 0.44   # download, compressed: coverage 89 MB, type and practice 170 MB, cause of loss 164 MB, livestock 18 MB, state reports 1 MB
 licence_terms: "unverified: U.S. government work, terms page not read"
 storage_tier: hot
-ingest: {connector: "BaseConnector", endpoint: "https://pubfs-rma.fpac.usda.gov/pub/Web_Data_Files/Summary_of_Business/state_county_crop/", resume: "finished years are kept", retry: "waits as long as the server asks"}
+ingest: {connector: "BaseConnector", endpoint: "https://pubfs-rma.fpac.usda.gov/pub/Web_Data_Files/Summary_of_Business/ (state_county_crop, cause_of_loss, livestock_and_dairy_participation) and ../State_Commodity_Report_Data/. No robots.txt (404)", resume: "finished years are kept", retry: "waits as long as the server asks"}
 refresh: {cadence: "the current crop year changes through the year; the interval is unverified", freshness_check: "the file date in the folder"}
 verification: ["every file listed in the folder is held", "premium, subsidy and indemnity for each year against the publisher's national summary", "2025 holds 155,676 rows"]
 reporting_uses: ["premium subsidy and payouts by county and crop, beside votes on farm bills and farm-state lobbying"]
-risks: ["the files have no header row: column names come from the publisher's record layout", "county 999 and crop 9999 are leftover groups, not places or crops", "the type and practice files repeat the same policies in more detail: never add the two together"]
+risks: ["the files have no header row: column names come from the record layouts beside them: state_county_crop/SOB_State_County_Crop_with_Coverage_Level_1989_Forward.pdf, SOB_State_County_Commodity_1948_1988.pdf and SOBTPU_External_All_Years.pdf; cause_of_loss/COL_Summary_of_Business_with_Month_All_Years.pdf; and one each for DRP, LGM and LRP in the livestock folder", "county 999 (All Other Counties, 277 rows in 2025) and crop 9999 (All Other Crops) are leftover groups, not places or crops", "the type and practice files repeat the same policies in more detail: never add the two together"]

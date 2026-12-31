@@ -10,7 +10,7 @@ entities: [geography]
 size_estimate_gb: 0.06
 licence_terms: "unverified: the catalog record states no licence; read the terms page before loading"
 storage_tier: hot
-ingest: {connector: "BaseConnector", endpoint: "file address in https://data.cms.gov/data.json (title: Medicare Geographic Variation - by National, State & County)", resume: "one file, loaded whole", retry: "waits as long as the server asks"}
+ingest: {connector: "BaseConnector", endpoint: "file address in https://data.cms.gov/data.json (title: Medicare Geographic Variation - by National, State & County; dataset 6219697b-8f6c-4164-bed4-cd9317c58ebc). robots.txt answered with a redirect that was not followed: unverified", resume: "one file, loaded whole", retry: "waits as long as the server asks"}
 refresh: {cadence: yearly, freshness_check: "the modified date in the catalog"}
 verification: ["35,146 county, 1,815 state and 33 national rows for 2014-2024", "state beneficiaries against the national row", "every county code exists in core.geography for its year, or is listed"]
 reporting_uses: ["Medicare spending, use of care and Medicare Advantage share by county and state"]
