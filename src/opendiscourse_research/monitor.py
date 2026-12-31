@@ -175,7 +175,7 @@ def failure_streaks(commands: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     "name": command,
                     "streak": streak,
                     "command_id": last["command_id"],
-                    "error": (last.get("error") or "")[-200:],
+                    "error": (last.get("error") or "")[:200],
                     "detail": f"{command} failed {streak} times in a row; last error: "
                     f"{(last.get('error') or '(none)')[:160]}",
                 }

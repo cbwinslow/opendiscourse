@@ -31,7 +31,7 @@ _MAX_MESSAGE = 2000
 _SENSITIVE_KEY = re.compile(r"(key|token|secret|password|authorization|credential)", re.IGNORECASE)
 _SECRET_TEXT = [
     re.compile(r"(?i)\b(bearer|token)\s+[A-Za-z0-9._~+/=-]{8,}"),
-    re.compile(r"(?i)((?:^|[?&;,\s])(?:api[_-]?key|key|token|access[_-]?token|apikey)=)[^&\s'\",]+"),
+    re.compile(r"(?i)((?:^|[?&;,\s])(?:api[_-]?key|key|token|access[_-]?token|apikey|registrationkey|userid)=)[^&\s'\",]+"),
 ]
 _current_run: ContextVar[str | None] = ContextVar("od_current_run", default=None)
 
