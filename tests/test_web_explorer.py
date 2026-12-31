@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
@@ -129,6 +130,19 @@ def test_api_search_rejects_invalid_type_and_returns_canonical_ids() -> None:
     assert data["total_results"] == 1
     assert data["people"][0]["primary_namespace"] == "bioguide"
     assert data["people"][0]["primary_external_id"] == "P000197"
+
+
+@pytest.mark.unit
+def test_a_bill_page_opens_when_the_lobbying_table_is_older_than_the_code() -> None:
+    class _OldTable(_FakeConn):
+        def execute(self, sql: str, params: tuple[Any, ...] = ()) -> _FakeResult:
+            if "mart_lobbying_bill_links" in sql:
+                raise psycopg.errors.UndefinedColumn('column "posted_on" does not exist')
+            return super().execute(sql, params)
+
+    page = queries.get_bill_dossier(_OldTable([[{"bill_id": "b", "title": "A bill"}]]), 118, "hr", "1")
+    assert (page["status"], page["bill"]["title"], page["lobbying"], page["lobbying_links"]) == ("resolved", "A bill", None, [])
+    assert "Run `research-db build-marts`" in page["lobbying_problem"]
 
 
 @pytest.mark.unit
