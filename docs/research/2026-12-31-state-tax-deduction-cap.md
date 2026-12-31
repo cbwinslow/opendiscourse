@@ -33,12 +33,12 @@ explains far more of the vote than the deduction does. All figures: [votes.csv](
 
 | Statement | Tier |
 |---|---|
-| Deductions and tax by district and year | established (tax returns, counted by the IRS; small cells are withheld or rounded) |
+| Deductions and tax by district and year | established (tax returns, counted by the IRS; see the limits below) |
 | Tax fell in the districts that used the deduction most, and fell less than elsewhere | established for 2017 against 2018 |
 | The cap is why it fell less there | estimated: the gap is widest among high incomes, as the cap would do, but one year before the law cannot rule out other causes |
 | Republicans from such districts voted no more often | established as a pattern; the reason of any one member is not known |
 
-**Mind.** The tax figure is total tax liability, which includes self-employment tax. One district's fall of 5 points (Texas 4th) comes from its high 2017 figure; a few very large incomes can do that. Rich districts can swing with the stock market from one year to the next.
+**Mind.** The IRS places returns in districts by ZIP code and leaves out those it cannot match. It moves or drops figures of fewer than 20 returns, and drops a single return that makes up too much of a figure ([guide](https://www.irs.gov/pub/irs-soi/17incddocguide.docx)). The tax figure is total tax liability, which includes self-employment tax. One district's fall of 5 points (Texas 4th) comes from its high 2017 figure; the cause is not known. Rich districts can swing with the stock market from one year to the next.
 
 **Does it agree with others?** Altig and others estimate that the law raised lifetime spending by 1.6% in red states and 1.3% in blue states, and among the richest tenth by 2.0% and 1.2%, "with the gap driven almost entirely by the SALT deduction limitation"
 ([National Tax Journal 2020](https://doi.org/10.17310/ntj.2020.4.08)). Same direction, another measure. Only the abstract was read.
