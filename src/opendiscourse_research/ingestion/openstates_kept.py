@@ -10,7 +10,7 @@ not matter. Which person of ours that is, says the view ``core.openstates_vote_d
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +22,7 @@ from ..openstatessnapshot import checksum
 from ..repositories.artifacts import current_artifacts
 from ..spans import span, traced
 from .base import IngestionRun
-from .openstates_records import SOURCE_ID, Reader, loaded_months, printed_rows, take
+from .openstates_records import SOURCE_ID, Reader, printed_rows, take
 
 
 def _number(column: str, kind: str) -> str:
@@ -91,11 +91,14 @@ def _fill(cur: Any, target: str, names: list[str], month: str, after: str | None
     return added
 
 
-def _merge(cur: Any, target: str, published: tuple[str, dict[str, str]], month: str, loaded: set[str]) -> dict[str, int]:
+def _merge(cur: Any, target: str, published: tuple[str, dict[str, str]], month: str, loaded: Collection[str], *, repair: bool = False, replaced_file: bool = False) -> dict[str, int]:
     """Bring one table to what the file of ``month`` prints and prove it. ``loaded`` are the months stored so far, in any order of loading.
 
     A row holds the values of the last month that has it. ``gone_month`` is the loaded month after that one, so the last month that has a
-    row is the one before ``gone_month``, or the newest where that is empty. A row that only a replaced file of a month had is gone in that same month."""
+    row is the one before ``gone_month``, or the newest where that is empty. A row that only a replaced file of a month had is gone in that same month.
+
+    In a ``repair`` (see ``months_to_read``) what a row holds may come from a file that was replaced, so it is never kept as the former voter;
+    the earlier months, which are read after this one, bring the former voter back."""
     source, values = published
     names, key = list(values), next(iter(values))
     after = min((m for m in loaded if m > month), default=None)
@@ -104,7 +107,9 @@ def _merge(cur: Any, target: str, published: tuple[str, dict[str, str]], month: 
     cur.execute(f"DROP TABLE _os_{source}")
     cur.execute("ANALYZE _new")
     count = cur.execute("SELECT count(*) AS n FROM _new").fetchone()["n"]
-    parameters = {"month": month, "after": after, "loaded": sorted(loaded - {month})}
+    parameters = {"month": month, "after": after, "loaded": sorted(set(loaded) - {month})}
+    if replaced_file and (column := FORMER.get(target)):
+        cur.execute(f"UPDATE core.{target} SET former_{column} = NULL, former_month = NULL WHERE former_month <= %(month)s", parameters)
     if cur.execute(f"SELECT NOT EXISTS (SELECT 1 FROM core.{target}) AS empty").fetchone()["empty"]:
         return _finish(cur, target, names, month, after, count, _fill(cur, target, names, month, after), changed=0)
     other = " OR ".join(f"t.{n} IS DISTINCT FROM n.{n}" for n in names[1:])
@@ -113,9 +118,9 @@ def _merge(cur: Any, target: str, published: tuple[str, dict[str, str]], month: 
     differs = "t.gone_month IS NOT NULL OR " + other if after is None else f"t.first_month > %(month)s OR t.gone_month < %(after)s OR (t.gone_month = %(after)s AND ({other}))"
     put = f"{', '.join(f'{n} = CASE WHEN {last} THEN n.{n} ELSE t.{n} END' for n in names[1:])}, first_month = LEAST(t.first_month, %(month)s), gone_month = CASE WHEN {last} THEN %(after)s ELSE t.gone_month END"
     if column := FORMER.get(target):
-        # The month that printed what the row holds: the last before it went away. Where only a replaced file of this month had it, this month.
-        held_in = "GREATEST(t.first_month, (SELECT max(m) FROM unnest(%(loaded)s::text[]) m WHERE t.gone_month IS NULL OR m < t.gone_month))"
-        replaced = f"({last} AND t.{column} IS DISTINCT FROM n.{column} AND t.{column} IS NOT NULL)"
+        # The month that printed what the row holds: the last before it went away.
+        held_in = "(SELECT max(m) FROM unnest(%(loaded)s::text[]) m WHERE t.gone_month IS NULL OR m < t.gone_month)"
+        replaced = "FALSE" if repair else f"({last} AND t.gone_month IS DISTINCT FROM t.first_month AND t.{column} IS DISTINCT FROM n.{column} AND t.{column} IS NOT NULL)"
         newer = f"(NOT {last} AND t.{column} IS DISTINCT FROM n.{column} AND n.{column} IS NOT NULL AND (t.former_month IS NULL OR t.former_month < %(month)s))"
         put += (f", former_{column} = CASE WHEN {replaced} THEN t.{column} WHEN {newer} THEN n.{column} ELSE t.former_{column} END"
                 f", former_month = CASE WHEN {replaced} THEN {held_in} WHEN {newer} THEN %(month)s ELSE t.former_month END")
@@ -165,15 +170,36 @@ def _link_votes(cur: Any) -> dict[str, int]:
 LINK = {"votes": _link_votes}
 
 
-def months_to_read(files: dict[str, str], loaded: Mapping[str, Collection[str]], *, again: bool = False) -> list[str]:
-    """The months to load, in order. New ones go oldest first.
+#: Month -> file -> when that file was first and last loaded, for months that are complete.
+History = Mapping[str, Mapping[str, tuple[Any, Any]]]
 
-    Where the file of a loaded month was replaced, the months before it are read again, newest first: a row that the new file
-    leaves out has the values of the last earlier month that has it, and only that file knows them."""
-    replaced = [m for m in files if m in loaded and (again or files[m] not in loaded[m])]
-    if not replaced:
-        return sorted(m for m in files if m not in loaded)
-    return sorted((m for m in files if m not in loaded or m <= max(replaced)), reverse=True)
+
+def load_history(conn: Any, tables: Iterable[str]) -> dict[str, dict[str, tuple[Any, Any]]]:
+    """The complete loads of these tables of core."""
+    targets = [f"core.{table}" for table in tables]
+    rows = conn.execute(
+        "SELECT month, file, min(at) AS first, max(at) AS last FROM (SELECT t.coverage_key AS month, r.parameters->>'artifact_id' AS file, max(t.recorded_at) AS at "
+        "FROM ingest.run_target t JOIN ingest.run r USING (run_id) WHERE r.dataset_id = %s AND r.status = 'succeeded' AND t.status = 'succeeded' AND t.target = ANY(%s) "
+        "GROUP BY r.run_id, 1, 2 HAVING count(DISTINCT t.target) = %s) loads GROUP BY 1, 2", (SOURCE_ID, targets, len(targets))).fetchall()
+    conn.commit()
+    history: dict[str, dict[str, tuple[Any, Any]]] = {}
+    for row in rows:
+        history.setdefault(row["month"], {})[row["file"]] = (row["first"], row["last"])
+    return history
+
+
+def months_to_read(files: Mapping[str, str], history: History, *, again: bool = False) -> list[tuple[str, bool]]:
+    """The months to load, in order, each with whether it is part of a repair.
+
+    A repair is due where the file of a loaded month was replaced: a row that the new file leaves out has the values of the last earlier
+    month that has it, and only that file knows them. So that month and all before it are read again, newest first. The ledger tells whether
+    a repair was finished: every earlier month was loaded after the replacement. New months come after the repair, oldest first."""
+    replaced = {m for m in files if m in history and files[m] not in history[m]}
+    repaired_from = {m: history[m][files[m]][0] for m in files if m in history and m not in replaced and len(history[m]) > 1}
+    waiting = {m for m in files if m in history and any(m < later and max(last for _, last in history[m].values()) < at for later, at in repaired_from.items())}
+    newest = max(replaced | waiting, default="")
+    repair = sorted((m for m in files if m <= newest), reverse=True)
+    return [(m, True) for m in repair] + [(m, False) for m in sorted(files) if m > newest and (again or m not in history)]
 
 
 @traced()
@@ -185,12 +211,12 @@ def load_kept_tables(group: str, *, again: bool = False, read: Reader = printed_
     with connect() as conn:
         # One load of a group at a time: a second one waits, and then sees what the first has done. Closing the connection frees it.
         conn.execute("SELECT pg_advisory_lock(hashtextextended(%s, 0))", (f"openstates {group}",))
-        loaded = loaded_months(conn, tables)
+        history = load_history(conn, tables)
         kept = {key[5:]: row for key, row in current_artifacts(SOURCE_ID).items() if key.startswith("data-") and row["local_path"]}
         if not kept:
             raise FileNotFoundError("no monthly OpenStates file is kept: run `research-db bootstrap openstates-dump --data` first")
-        done = set(loaded)
-        for month in months_to_read({m: str(row["artifact_id"]) for m, row in kept.items()}, loaded, again=again):
+        done = set(history)
+        for month, repair in months_to_read({m: str(row["artifact_id"]) for m, row in kept.items()}, history, again=again):
             row, file = kept[month], str(kept[month]["artifact_id"])
             path = Path(row["local_path"])
             parameters = {"step": group, "snapshot_key": f"data-{month}", "artifact_id": file}
@@ -203,7 +229,7 @@ def load_kept_tables(group: str, *, again: bool = False, read: Reader = printed_
                     counts = {}
                     for target, published in tables.items():
                         with span("promote", f"openstates.{group}.merge", month=month, table=target):
-                            counts[target] = _merge(cur, target, published, month, done)
+                            counts[target] = _merge(cur, target, published, month, done, repair=repair, replaced_file=month in history and file not in history[month])
                 months[month] = counts
                 run.record_count = sum(c["published"] for c in counts.values())
                 for target, c in counts.items():

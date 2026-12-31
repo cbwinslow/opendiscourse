@@ -193,7 +193,7 @@ def test_a_corrected_file_of_a_loaded_month_may_leave_out_and_change_votes(load:
     load(m2026_07=month(vote(1)))
     load(m2026_12=month(vote(1), vote(2), vote(3, ANN)))
     load(m2026_12=month(vote(1), vote(3, BO)))
-    assert rows(held) == [(None, None, None, "2026-07", None), (None, None, None, "2026-12", "2026-12"), (UUID(int=2), UUID(int=1), "2026-12", "2026-12", None)]
+    assert rows(held) == [(None, None, None, "2026-07", None), (None, None, None, "2026-12", "2026-12"), (UUID(int=2), None, None, "2026-12", None)]
     assert problems("openstates-votes-complete") == []
     load(m2026_07=month(vote(4)))
     assert rows("SELECT openstates_id, first_month, gone_month FROM core.openstates_vote WHERE openstates_id IN (%s, %s) ORDER BY 1", number(1), number(4)) == [
@@ -229,47 +229,88 @@ def test_the_order_of_loading_does_not_matter(load: Files) -> None:
 
 
 def test_a_replaced_file_is_read_with_the_months_before_it() -> None:
-    files = {"2026-07": "a", "2026-10": "b", "2026-12": "c"}
-    assert kept.months_to_read(files, {}) == ["2026-07", "2026-10", "2026-12"]
-    assert kept.months_to_read(files, {"2026-07": ["a"], "2026-12": ["c"]}) == ["2026-10"]
-    assert kept.months_to_read(files, {"2026-07": ["a"], "2026-10": ["old"], "2026-12": ["c"]}) == ["2026-10", "2026-07"]
-    assert kept.months_to_read(files, {"2026-07": ["a"], "2026-10": ["old"]}) == ["2026-12", "2026-10", "2026-07"]
-    assert kept.months_to_read(files, {m: [f] for m, f in files.items()}) == []
-    assert kept.months_to_read(files, {m: [f] for m, f in files.items()}, again=True) == ["2026-12", "2026-10", "2026-07"]
+    def plan(again: bool = False, **history: dict[str, tuple[int, int]]) -> list[tuple[str, bool]]:
+        return kept.months_to_read({"2026-07": "a", "2026-10": "b", "2026-12": "c"}, {m[1:].replace("_", "-"): files for m, files in history.items()}, again=again)
+
+    july, october, december = {"a": (1, 1)}, {"b": (2, 2)}, {"c": (3, 3)}
+    assert plan() == [("2026-07", False), ("2026-10", False), ("2026-12", False)]
+    assert plan(m2026_07=july, m2026_12=december) == [("2026-10", False)]
+    assert plan(m2026_07=july, m2026_10=october, m2026_12=december) == []
+    assert plan(True, m2026_07=july, m2026_10=october, m2026_12=december) == [("2026-07", False), ("2026-10", False), ("2026-12", False)]
+    assert plan(m2026_07=july, m2026_10={"old": (2, 2)}) == [("2026-10", True), ("2026-07", True), ("2026-12", False)]
+    # stopped after October's new file: July still waits, and is done once it was read after October
+    assert plan(m2026_07=july, m2026_10={"old": (2, 2), "b": (4, 4)}, m2026_12=december) == [("2026-07", True)]
+    assert plan(m2026_07={"a": (1, 5)}, m2026_10={"old": (2, 2), "b": (4, 4)}, m2026_12=december) == []
+
+
+@pytest.mark.db
+def test_a_stopped_repair_goes_on_and_forgets_the_voter_of_the_replaced_file(load: Files, monkeypatch: pytest.MonkeyPatch) -> None:
+    held = "SELECT option, voter_number, former_voter_number, former_month, gone_month FROM core.openstates_vote WHERE openstates_id = %s"
+    load(m2026_07=month(vote(1), vote(11, ANN)))
+    load(m2026_10=month(vote(1), vote(11, BO)))
+    load(m2026_12=month(vote(1), vote(11, f"ocd-person/{number(3)}", option="no")))
+    merge = kept._merge
+
+    def stop(cur: Any, target: str, published: Any, name: str, *rest: Any, **options: Any) -> Any:
+        if name == "2026-10":
+            raise RuntimeError("stopped")
+        return merge(cur, target, published, name, *rest, **options)
+
+    monkeypatch.setattr(kept, "_merge", stop)
+    with pytest.raises(RuntimeError, match="stopped"):
+        load(m2026_12=month(vote(1)))
+    monkeypatch.setattr(kept, "_merge", merge)
+    assert list(load()["months"]) == ["2026-10", "2026-07"]
+    assert rows(held, number(11)) == [("yes", UUID(int=2), UUID(int=1), "2026-07", "2026-12")]
+    assert load()["months"] == {}
 
 
 @pytest.mark.db
 def test_random_histories_with_late_and_replaced_files_end_as_the_files_say(load: Files) -> None:
-    """After every step a row has the values of the last file that has it, and is gone in the loaded month after that one."""
+    """After every finished step a row has the values of the last file that has it, is gone in the loaded month after that one, and
+    names the last other voter that an earlier file printed. Some steps are stopped halfway and go on in the next."""
     chance, sources = random.Random(11), tuple(source for source, _ in kept.KEPT["votes"].values())
-    names = [f"2026-{n:02d}" for n in range(1, 13)]
+    names, finished = [f"2026-{n:02d}" for n in range(1, 13)], 0
     with connect() as conn:
         for _ in range(40):
             files: dict[str, dict[int, tuple[int, str]]] = {}
-            loaded: dict[str, list[str]] = {}
+            versions: dict[str, str] = {}
+            history: dict[str, dict[str, tuple[int, int]]] = {}
+            clock = 0
             with conn.cursor() as cur:
                 for step in range(6):
                     changed = chance.choice(sorted(files)) if files and chance.random() < 0.4 else chance.choice(names)
                     files[changed] = {n: (chance.choice((1, 2, 3)), chance.choice(("yes", "no"))) for n in range(10, 22) if chance.random() < 0.5} | {99: (1, "yes")}
-                    now = {m: str(step) if m == changed else loaded[m][0] for m in files}
-                    for name in kept.months_to_read(now, loaded):
+                    versions[changed] = str(step)
+                    todo = kept.months_to_read(versions, history)
+                    stopped = chance.randrange(len(todo)) if chance.random() < 0.3 else len(todo)
+                    for name, repair in todo[:stopped]:
                         kept.take(cur, iter(printed(month(*(vote(n, f"ocd-person/{number(who)}", option=choice) for n, (who, choice) in files[name].items())))), sources)
-                        kept._merge(cur, "openstates_vote", kept.KEPT["votes"]["openstates_vote"], name, set(loaded))
+                        kept._merge(cur, "openstates_vote", kept.KEPT["votes"]["openstates_vote"], name, set(history), repair=repair,
+                                    replaced_file=name in history and versions[name] not in history[name])
                         cur.execute(f"DROP TABLE IF EXISTS {', '.join('_os_' + source for source in sources)}")
-                        loaded[name] = [now[name]]
-                    for row in cur.execute("SELECT openstates_id, voter_number, option, first_month, gone_month FROM core.openstates_vote").fetchall():
-                        n, first, gone = row["openstates_id"].int, row["first_month"], row["gone_month"]
-                        having = [m for m in files if n in files[m]]
-                        assert gone is None or first <= gone
+                        clock += 1
+                        loads = history.setdefault(name, {})
+                        loads[versions[name]] = (loads.get(versions[name], (clock, clock))[0], clock)
+                    if stopped < len(todo):
+                        continue
+                    finished += 1
+                    stored = {row["openstates_id"].int: row for row in cur.execute("SELECT * FROM core.openstates_vote").fetchall()}
+                    assert set(stored) >= {n for votes in files.values() for n in votes}
+                    for n, row in stored.items():
+                        having = sorted(m for m in files if n in files[m])
                         if not having:  # only replaced files had it
-                            assert gone == first
+                            assert row["gone_month"] == row["first_month"]
                             continue
-                        assert (row["voter_number"].int, row["option"]) == files[max(having)][n]
-                        assert gone == min((m for m in files if m > max(having)), default=None)
-                        assert first <= min(having)
-                    held = {row["openstates_id"].int for row in cur.execute("SELECT openstates_id FROM core.openstates_vote")}
-                    assert held >= {n for rows_of in files.values() for n in rows_of}
+                        who, choice = files[having[-1]][n]
+                        other = [m for m in having if files[m][n][0] != who]
+                        assert (row["voter_number"].int, row["option"]) == (who, choice)
+                        assert row["gone_month"] == min((m for m in files if m > having[-1]), default=None)
+                        assert row["first_month"] <= having[0]
+                        assert row["former_month"] == (other[-1] if other else None)
+                        assert row["former_voter_number"] == (UUID(int=files[other[-1]][n][0]) if other else None)
             conn.rollback()
+    assert finished > 100
 
 
 @pytest.mark.db
