@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+from datetime import UTC, datetime
 from itertools import permutations
 from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
@@ -383,6 +384,7 @@ def test_details_of_bills_are_stored_and_joined_with_our_bill(load: Files) -> No
 
 
 BILL, N = f"ocd-bill/{number(7)}", UUID
+MEETING, NJ = f"ocd-event/{number(70)}", "ocd-jurisdiction/country:us/state:nj/government"
 #: Published table -> a row with every column filled, and what each column of our table must hold.
 FILLED: dict[str, dict[str, tuple[dict[str, str], dict[str, Any]]]] = {"bills": {
     "opencivicdata_billabstract": (
@@ -411,6 +413,37 @@ FILLED: dict[str, dict[str, tuple[dict[str, str], dict[str, Any]]]] = {"bills": 
     "opencivicdata_billactionrelatedentity": (
         {"id": number(29), "action_id": number(30), "name": "Ann", "entity_type": "person", "organization_id": f"ocd-organization/{number(31)}", "person_id": ANN},
         {"openstates_id": N(int=29), "action_number": N(int=30), "name": "Ann", "entity_type": "person", "organization_ocd_id": f"ocd-organization/{number(31)}", "person_number": N(int=1)}),
+}, "events": {
+    "opencivicdata_event": (
+        {"id": MEETING, "jurisdiction_id": NJ, "name": "Health", "description": "Hearing", "classification": "committee-meeting", "start_date": "2026-01-02", "end_date": "2026-01-03",
+         "all_day": "t", "status": "confirmed", "deleted": "f", "location_id": number(72), "dedupe_key": "k", "upstream_id": "u", "links": '[{"url": "l"}]', "sources": '[{"url": "s"}]',
+         "extras": '{"a": 1}', "created_at": "2026-01-01 00:00:00+00", "updated_at": "2026-01-02 00:00:00+00"},
+        {"event_number": N(int=70), "jurisdiction_ocd_id": NJ, "name": "Health", "description": "Hearing", "classification": "committee-meeting", "start_printed": "2026-01-02",
+         "end_printed": "2026-01-03", "all_day": True, "status": "confirmed", "deleted": False, "location_number": N(int=72), "dedupe_key": "k", "upstream_id": "u", "links": [{"url": "l"}],
+         "sources": [{"url": "s"}], "extras": {"a": 1}, "publisher_created_at": datetime(2026, 1, 1, tzinfo=UTC), "publisher_updated_at": datetime(2026, 1, 2, tzinfo=UTC)}),
+    "opencivicdata_eventlocation": (
+        {"id": number(72), "jurisdiction_id": NJ, "name": "Room 1", "url": "https://example.org/r", "coordinates": "c"},
+        {"openstates_id": N(int=72), "jurisdiction_ocd_id": NJ, "name": "Room 1", "url": "https://example.org/r", "coordinates_printed": "c"}),
+    "opencivicdata_eventagendaitem": (
+        {"id": number(71), "event_id": MEETING, "order": "3", "description": "Bills", "classification": "{x}", "subjects": "{Health}", "notes": "{n}", "extras": '{"a": 1}'},
+        {"openstates_id": N(int=71), "event_number": N(int=70), "position": 3, "description": "Bills", "classification": ["x"], "subjects": ["Health"], "notes": ["n"], "extras": {"a": 1}}),
+    "opencivicdata_eventagendamedia": (
+        {"id": number(73), "agenda_item_id": number(71), "offset": "60", "note": "video", "date": "2026", "classification": "x", "links": '[{"url": "m"}]'},
+        {"openstates_id": N(int=73), "agenda_item_number": N(int=71), "offset_seconds": 60, "note": "video", "date_printed": "2026", "classification": "x", "links": [{"url": "m"}]}),
+    "opencivicdata_eventdocument": (
+        {"id": number(74), "event_id": MEETING, "note": "Agenda", "date": "2026", "classification": "agenda", "links": '[{"url": "d"}]'},
+        {"openstates_id": N(int=74), "event_number": N(int=70), "note": "Agenda", "date_printed": "2026", "classification": "agenda", "links": [{"url": "d"}]}),
+    "opencivicdata_eventmedia": (
+        {"id": number(75), "event_id": MEETING, "offset": "30", "note": "audio", "date": "2026", "classification": "y", "links": '[{"url": "a"}]'},
+        {"openstates_id": N(int=75), "event_number": N(int=70), "offset_seconds": 30, "note": "audio", "date_printed": "2026", "classification": "y", "links": [{"url": "a"}]}),
+    "opencivicdata_eventparticipant": (
+        {"id": number(76), "event_id": MEETING, "name": "Ann", "entity_type": "person", "note": "speaker", "organization_id": f"ocd-organization/{number(31)}", "person_id": ANN},
+        {"openstates_id": N(int=76), "event_number": N(int=70), "name": "Ann", "entity_type": "person", "note": "speaker", "organization_ocd_id": f"ocd-organization/{number(31)}", "person_number": N(int=1)}),
+    "opencivicdata_eventrelatedentity": (
+        {"id": number(77), "agenda_item_id": number(71), "name": "A 1", "entity_type": "bill", "note": "consideration", "bill_id": BILL,
+         "organization_id": f"ocd-organization/{number(31)}", "person_id": ANN, "vote_event_id": EVENT},
+        {"openstates_id": N(int=77), "agenda_item_number": N(int=71), "name": "A 1", "entity_type": "bill", "note": "consideration", "bill_number": N(int=7),
+         "organization_ocd_id": f"ocd-organization/{number(31)}", "person_number": N(int=1), "vote_event_number": N(int=9)}),
 }}
 
 
