@@ -314,8 +314,10 @@ export function fmtExact(value: number | null | undefined): string {
 export function saveCsv(name: string, rows: Array<Record<string, unknown>>): void {
   if (!rows.length) return;
   const cell = (value: unknown) => {
-    const text = value === null || value === undefined ? "" : String(value);
-    return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+    const raw = value === null || value === undefined ? "" : String(value);
+    // A spreadsheet would run a published name such as "=..." as a formula; a leading quote keeps it text. Numbers stay as they are.
+    const text = typeof value === "string" && /^\s*[=+\-@]|^[\t\r\n]/.test(raw) && !/^-?\d+(\.\d+)?$/.test(raw) ? `'${raw}` : raw;
+    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   };
   const columns = Object.keys(rows[0]);
   const text = [columns.join(","), ...rows.map((row) => columns.map((c) => cell(row[c])).join(","))].join("\n");

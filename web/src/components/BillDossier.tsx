@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, ExternalLink, Printer, ShieldCheck } from "lucide-react";
 import { apiClient, fmtDate, fmtNum, fmtUsd, plainText } from "../api";
+import { BillLobbying } from "./BillLobbying";
 import { BillTimeline } from "./BillTimeline";
 import { LawEffectsPanel } from "./LawEffects";
 import { BriefPanel } from "./BriefPanel";
@@ -13,7 +14,7 @@ interface BillDossierProps {
   onOpenPerson: (ns: string, id: string) => void;
 }
 
-type BillTab = "timeline" | "law" | "citations" | "clauses" | "sponsors" | "votes";
+type BillTab = "timeline" | "law" | "citations" | "clauses" | "sponsors" | "votes" | "lobbying";
 
 export function BillDossier({
   congress,
@@ -165,7 +166,8 @@ export function BillDossier({
             ["citations", `Citations & Appropriations (${allCitations.length})`],
             ["clauses", `Bill Clauses (${(data.clauses || []).length})`],
             ["sponsors", `Sponsors (${(data.sponsors || []).length})`],
-            ["votes", `Votes & Lobbying (${(data.roll_calls || []).length} / ${(data.lobbying_links || []).length})`],
+            ["votes", `Votes (${(data.roll_calls || []).length})`],
+            ["lobbying", data.lobbying_problem ? "Who lobbied" : `Who lobbied (${fmtNum(data.lobbying?.totals?.reports ?? 0)} reports)`],
           ] as Array<[BillTab, string]>
         ).map(([key, label]) => (
           <button
@@ -285,7 +287,7 @@ export function BillDossier({
       )}
 
       {tab === "votes" && (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div>
           <section className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4">
             <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-[var(--ink-muted)]">Roll-Call Votes</h2>
             {(data.roll_calls || []).length === 0 ? (
@@ -303,25 +305,14 @@ export function BillDossier({
               </div>
             )}
           </section>
-          <section className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4">
-            <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-[var(--ink-muted)]">Senate LDA Lobbying Mentions</h2>
-            {(data.lobbying_links || []).length === 0 ? (
-              <p className="text-xs text-[var(--ink-muted)]">No Senate LDA filings linked to this bill.</p>
-            ) : (
-              <div className="space-y-2 text-xs">
-                {(data.lobbying_links || []).map((l: any, idx: number) => (
-                  <div key={idx} className="rounded border border-[var(--border)] bg-[var(--surface-elevated)] p-3">
-                    <div className="flex items-center justify-between font-mono-id text-[10px] text-[var(--ink-muted)]">
-                      <span>{l.filing_year} · Issue {l.issue_code}</span>
-                      <span className="text-emerald-400">{l.bill_link_status}</span>
-                    </div>
-                    <div className="mt-1">{l.raw_bill_citation}</div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
         </div>
+      )}
+
+      {tab === "lobbying" && data.lobbying_problem && (
+        <p className="rounded-lg border border-[var(--border)] p-4 text-sm text-[var(--ink-muted)]">{data.lobbying_problem}</p>
+      )}
+      {tab === "lobbying" && !data.lobbying_problem && (
+        <BillLobbying lobbying={data.lobbying ?? null} reports={data.lobbying_links || []} name={`${bill.legislative_session}-${bill.bill_type}-${bill.bill_number}`} />
       )}
     </div>
   );

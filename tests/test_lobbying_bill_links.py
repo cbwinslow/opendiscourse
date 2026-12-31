@@ -14,6 +14,7 @@ from psycopg.types.json import Jsonb
 from opendiscourse_research.catalog import sync_inventory
 from opendiscourse_research.db import connect
 from opendiscourse_research.repositories.legislation import register_artifact
+from opendiscourse_research.web.queries import get_bill_lobbying
 
 MART_SQL = Path(__file__).parents[1] / "dbt/models/marts/mart_lobbying_bill_links.sql"
 
@@ -117,3 +118,36 @@ def test_reports_that_still_name_the_bills_of_the_last_congress(links_db: None) 
         ("stated", 5376): (bills[118, "5376"], linked, None),
         ("in time", 5376): (bills[117, "5376"], linked, None),
     }
+
+
+@pytest.mark.db
+def test_who_lobbied_on_a_bill_is_counted_in_full(links_db: None) -> None:
+    with connect() as conn:
+        artifact = register_artifact("senate.lda_lobbying", "https://example.invalid/w", "/nonexistent/w.json", "w", conn=conn)["artifact_id"]
+        for congress, introduced in ((117, "2021-09-27"), (118, "2023-09-08")):
+            bill = conn.execute(
+                "INSERT INTO core.bill (jurisdiction, legislative_session, bill_type, bill_number, introduced_date) VALUES ('us', %s, 'hr', '5376', %s) RETURNING bill_id",
+                (str(congress), introduced),
+            ).fetchone()["bill_id"]
+            if congress == 117:
+                conn.execute(
+                    "INSERT INTO core.bill_law (bill_id, source_artifact_id, source_member, source_ordinal, law_type, law_number) VALUES (%s, %s, 'm', 1, 'Public Law', '117-169')",
+                    (bill, artifact),
+                )
+        names = {n: conn.execute("INSERT INTO core.organization (name, organization_type) VALUES (%s, 'lobbying_client') RETURNING organization_id", (n,)).fetchone()["organization_id"] for n in ("Client A", "Client B", "Firm")}
+        for key, posted, client in (("r1", "2023-10-01", "Client A"), ("r2", "2023-11-01", "Client A"), ("r3", "2023-12-01", "Client B")):
+            _report(conn, artifact, key, 2023, f"{posted}T15:00:00+00:00", "H.R. 5376" + (" (118th Congress)" if key == "r3" else ""))
+            conn.execute(
+                "UPDATE core.document SET metadata = metadata || %s WHERE source_key = %s",
+                (Jsonb({"client_organization_id": str(names[client]), "registrant_organization_id": str(names["Firm"])}), key),
+            )
+        conn.execute("CREATE SCHEMA IF NOT EXISTS mart")
+        conn.execute("CREATE TABLE mart.mart_lobbying_bill_links AS " + _mart_query())
+        found = get_bill_lobbying(conn, str(bill), limit=1)  # type: ignore[arg-type]
+        conn.rollback()
+    totals = found["totals"]
+    assert (totals["reports"], totals["clients"], totals["firms"]) == (3, 2, 1), "the totals count everything, not only the rows shown"
+    assert (str(totals["first_posted"]), str(totals["last_posted"])) == ("2023-10-01", "2023-12-01")
+    assert (totals["doubtful_reports"], totals["earlier_law_congress"]) == (2, 117), "the report that names its Congress is not doubtful"
+    assert [(c["name"], c["reports"]) for c in found["top_clients"]] == [("Client A", 2)]
+    assert [(f["name"], f["reports"]) for f in found["top_firms"]] == [("Firm", 3)]

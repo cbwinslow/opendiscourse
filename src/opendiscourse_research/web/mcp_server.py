@@ -124,7 +124,7 @@ TOOLS: list[dict[str, Any]] = [
         "name": "get_bill_dossier",
         "description": (
             "Retrieve a federal bill dossier (overview, sponsors, actions, roll-call votes, "
-            "Senate LDA lobbying links, GovInfo clauses, and extracted U.S.C./Pub. L./dollar citations)."
+            "who lobbied on it by Senate LDA reports, GovInfo clauses, and extracted U.S.C./Pub. L./dollar citations)."
         ),
         "inputSchema": {
             "type": "object",
