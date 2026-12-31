@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
@@ -141,6 +142,8 @@ def test_known_gaps_come_from_the_newest_failed_checks() -> None:
     assert said == ["64 federal bills are known to be missing, by Congress and kind: 94 S (64). Checked 2026-12-31."]
     assert queries.get_known_gaps(_FakeConn(rows("fail", found, 25)))[0].startswith("At least 64 federal bills")
     assert queries.get_known_gaps(_FakeConn(rows("pass", [], 0))) == []  # loaded since
+    amendments = [[{"check_id": "amendments-listed-are-held", "status": "fail", "problem_count": 1, "problems": ["111 samdt: 69 amendments missing, the first 4683 (CLO-331: nothing loads them yet)"], "checked_on": "2026-12-31"}]]
+    assert queries.get_known_gaps(_FakeConn(amendments)) == ["69 amendments are known to be missing, by Congress and kind: 111 SAMDT (69). Checked 2026-12-31."]
     assert queries.get_known_gaps(_FakeConn(rows("fail", ["the check could not run"], 1))) == []
 
 
@@ -160,6 +163,19 @@ def test_a_missing_bill_says_why_only_when_its_kind_is_known_to_be_incomplete() 
     assert "33 are known to be missing here (checked 2026-12-31)" in answer("/api/bills/93/hr/79", check)
     for url, found in (("/api/bills/93/s/79", check), ("/api/bills/94/hr/79", check), ("/api/bills/93/hr/79", [{**check[0], "status": "pass"}]), ("/api/bills/93/hr/79", [])):
         assert answer(url, found).endswith("79.")
+
+
+@pytest.mark.unit
+def test_a_bill_page_opens_when_the_lobbying_table_is_older_than_the_code() -> None:
+    class _OldTable(_FakeConn):
+        def execute(self, sql: str, params: tuple[Any, ...] = ()) -> _FakeResult:
+            if "mart_lobbying_bill_links" in sql:
+                raise psycopg.errors.UndefinedColumn('column "posted_on" does not exist')
+            return super().execute(sql, params)
+
+    page = queries.get_bill_dossier(_OldTable([[{"bill_id": "b", "title": "A bill"}]]), 118, "hr", "1")
+    assert (page["status"], page["bill"]["title"], page["lobbying"], page["lobbying_links"]) == ("resolved", "A bill", None, [])
+    assert "Run `research-db build-marts`" in page["lobbying_problem"]
 
 
 @pytest.mark.unit

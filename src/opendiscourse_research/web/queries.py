@@ -181,13 +181,18 @@ def _safe_fetchall(conn: ReadOnlyConnection, sql: str, params: tuple[Any, ...] =
 
 
 def _fetch_section(conn: ReadOnlyConnection, notes: list[str], name: str, sql: str, params: tuple[Any, ...]) -> list[dict[str, Any]]:
-    """Return one section of a page; if it runs out of time, say so in ``notes`` instead of failing the whole page."""
+    """Return one section of a page; if it runs out of time or its table is not built, say so in ``notes`` instead of failing the whole page."""
     try:
         return _safe_fetchall(conn, sql, params)
     except psycopg.errors.QueryCanceled:
         if isinstance(conn, psycopg.Connection):
             conn.rollback()
         notes.insert(0, f"{name} are missing here: the database was too busy to find them in time. Reload the page to try again.")
+        return []
+    except (psycopg.errors.UndefinedTable, psycopg.errors.UndefinedColumn):
+        if isinstance(conn, psycopg.Connection):
+            conn.rollback()
+        notes.insert(0, f"{name} are missing here: their report table is absent or older than this version of the explorer. Run `research-db build-marts`, then reload the page.")
         return []
 
 
@@ -1235,8 +1240,11 @@ def get_bill_dossier(
         """,
         (bill_id, min(clamped, 50)),
     )
-    lobbying_links = _safe_fetchall(
+    lobbying_trouble: list[str] = []
+    lobbying_links = _fetch_section(
         conn,
+        lobbying_trouble,
+        "Lobbying reports",
         """
         WITH newest AS MATERIALIZED (
             SELECT * FROM mart.mart_lobbying_bill_links WHERE bill_id = %s
@@ -1300,6 +1308,7 @@ def get_bill_dossier(
         "actions": actions,
         "roll_calls": roll_calls,
         "lobbying": lobbying,
+        "lobbying_problem": lobbying_trouble[0] if lobbying_trouble else None,
         "lobbying_links": lobbying_links,
         "clauses": clauses,
         "citations": citations,

@@ -178,7 +178,7 @@ export function BillDossier({
             ["clauses", `Bill Clauses (${(data.clauses || []).length})`],
             ["sponsors", `Sponsors (${(data.sponsors || []).length})`],
             ["votes", `Votes (${(data.roll_calls || []).length})`],
-            ["lobbying", `Who lobbied (${fmtNum(data.lobbying?.totals?.reports ?? 0)} reports)`],
+            ["lobbying", data.lobbying_problem ? "Who lobbied" : `Who lobbied (${fmtNum(data.lobbying?.totals?.reports ?? 0)} reports)`],
           ] as Array<[BillTab, string]>
         ).map(([key, label]) => (
           <button
@@ -319,7 +319,10 @@ export function BillDossier({
         </div>
       )}
 
-      {tab === "lobbying" && (
+      {tab === "lobbying" && data.lobbying_problem && (
+        <p className="rounded-lg border border-[var(--border)] p-4 text-sm text-[var(--ink-muted)]">{data.lobbying_problem}</p>
+      )}
+      {tab === "lobbying" && !data.lobbying_problem && (
         <BillLobbying lobbying={data.lobbying ?? null} reports={data.lobbying_links || []} name={`${bill.legislative_session}-${bill.bill_type}-${bill.bill_number}`} />
       )}
     </div>
