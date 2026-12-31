@@ -25,6 +25,7 @@ HERE = Path(__file__).parent
 ENROLLMENT = "https://download.medicaid.gov/data/medicaid-enrollment-new-adult-group-02052026.csv"
 SPENDING = "https://download.medicaid.gov/data/medicaid-cms-64-new-adult-group-expenditures-dataset-02172026.csv"
 DSN = os.environ.get("OPENDISCOURSE_DATABASE_URL", "postgresql:///opendiscourse?port=5434")
+NEVER = {"Alabama", "Florida", "Georgia", "Kansas", "Mississippi", "South Carolina", "Tennessee", "Texas", "Wisconsin", "Wyoming"}
 EARLY = {"06", "09", "10", "11", "25", "27", "34", "36", "50", "53"}
 WISCONSIN = "55"
 YEARS = list(range(2008, 2025))
@@ -194,6 +195,9 @@ def main() -> None:
         if start[s]:
             cohorts[start[s]].append(s)
     of_2014 = cohorts[2014]
+    # A state whose name is spelled differently in the file would otherwise pass for one that never expanded.
+    if {names[s] for s in never} != NEVER or len(of_2014) != 26:
+        raise SystemExit(f"the groups of states changed: never {sorted(names[s] for s in never)}, in 2014 {len(of_2014)}")
     print("never:", [names[s] for s in never])
     print({y: [names[s] for s in c] for y, c in sorted(cohorts.items()) if y != 2014}, len(of_2014))
 
