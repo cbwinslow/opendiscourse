@@ -26,6 +26,7 @@ from ..config import PROJECT_ROOT
 from ..files import verify
 from ..providers.census import (
     DirectoryEntry,
+    catalog_entries,
     list_directory,
     list_folders,
     remote_entry,
@@ -122,7 +123,7 @@ def _entries_in(
     pause: float = 0,
     sleep: Callable[[float], None] = time.sleep,
 ) -> list[DirectoryEntry]:
-    """Everything one folder rule points at: named files, a folder, or one folder per state."""
+    """Everything one folder rule points at: named files, entries of a data catalog, a folder, or one folder per state."""
     if folder["files"]:
         named: list[DirectoryEntry] = []
         for index, file in enumerate(folder["files"]):
@@ -130,6 +131,8 @@ def _entries_in(
                 sleep(pause)
             named.append(remote_entry(host + file) if isinstance(file, str) else remote_entry(host + file["path"], file["name"]))
         return named
+    if folder.get("catalog"):
+        return catalog_entries(host + folder["path"], folder["catalog"])
     if not folder.get("each_subfolder"):
         return listing(host + folder["path"])
     places = folders(host + folder["path"])

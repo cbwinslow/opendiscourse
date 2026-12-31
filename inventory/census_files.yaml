@@ -2,6 +2,7 @@
 # expect: patterns that must each match a file, or the download is refused.
 # state_pattern: for sets published one file per state; all fifty states and DC must be listed.
 # files: exact file names when a publisher has no folder page; {path, name} for an address that names no file. each_subfolder: read every folder inside, one per state.
+# catalog: {identifier: name}, for files whose address changes with each release: `path` is the publisher's data.json, which gives today's address.
 # bundles: archives in which the publisher offers a folder as one file; used only when the site refuses a single file of it.
 # pause: seconds to wait after each downloaded file, for sets of many small files.
 # {year} and {yy} are filled in. Folder rules apply between their `from` and `to` years.
@@ -574,6 +575,17 @@ products:
     years: [2026]                 # current release; each file holds every published year
     folders:
       - files: [annual/hpi_at_tract.csv, annual/hpi_at_zip5.xlsx, annual/hpi_at_zip3.xlsx, annual/hpi_at_county.xlsx, annual/hpi_at_cbsa.xlsx, annual/hpi_at_state.xlsx, annual/hpi_at_national.xlsx, monthly/hpi_master.csv]
+  medicaid_new_adult_group:
+    dataset: cms.medicaid_new_adult_group
+    title: Medicaid's new adult group, enrollment by month and spending by quarter for every state since 2014
+    host: "https://data.medicaid.gov/"
+    years: [2026]                 # current release; each file holds every period since January 2014
+    folders:
+      - path: "data.json"
+        catalog:
+          6c114b2c-cb83-559b-832f-4d8b06d6c1b9: enrollment.csv
+          00505e90-f8ac-5921-b12f-5e23ba7ffcf3: spending.csv
+        expect: ['enrollment\.csv', 'spending\.csv']
   economic_indicators:
     dataset: census.economic_indicators
     title: "Economic indicators: retail sales, trade, housing starts, construction, factory orders, state taxes, new businesses"

@@ -1,0 +1,31 @@
+dataset: cms.medicaid_new_adult_group
+audited_on: '2026-12-31'
+origin: https://data.medicaid.gov/data.json
+capture:
+  whole_record: null
+  notes: Both CSV files are kept unchanged with checksums and the address they had; every row names its file and line.
+fields:
+- name: State
+  status: typed
+  where: state_fips and name (as printed, without spaces around it; CMS prints an asterisk after some names without explaining it). The national rows are in the tables that end in _nation
+- name: Enrollment Year, Enrollment Month
+  status: typed
+  where: fact.medicaid_new_adult_enrollment.month, the first day of the month
+- name: Total Medicaid Enrollees, Total VIII Group Enrollees, Newly Eligible, Not Newly Eligible
+  status: typed
+  where: fact.medicaid_new_adult_enrollment (medicaid, new_adults, newly_eligible, not_newly_eligible)
+- name: Quarter End Date
+  status: typed
+  where: fact.medicaid_new_adult_spending.quarter_end
+- name: Total Computable and Total Federal Share expenditures of the same four groups
+  status: typed
+  where: fact.medicaid_new_adult_spending (columns ending in _total and _federal)
+- name: N/A in place of a number
+  status: typed
+  where: not_applicable, the names of the columns that print it
+- name: Updated Year, Updated Month
+  status: typed
+  where: updated_year, updated_month (put right where the file prints them in each other's column)
+- name: Notes
+  status: typed
+  where: note
