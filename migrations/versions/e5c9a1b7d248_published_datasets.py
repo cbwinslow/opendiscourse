@@ -1,7 +1,7 @@
 """The datasets that federal agencies list as published, for a search that also finds what we do not hold.
 
 Revision ID: e5c9a1b7d248
-Revises: b4e9c2d7f135
+Revises: f2c9a7e4b618
 """
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "e5c9a1b7d248"
-down_revision = "b4e9c2d7f135"
+down_revision = "f2c9a7e4b618"
 branch_labels = None
 depends_on = None
 
