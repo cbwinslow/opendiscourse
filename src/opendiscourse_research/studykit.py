@@ -55,6 +55,8 @@ def read_only(*, seconds: int = 60) -> psycopg.Connection:
 
 
 def _changes(values: Values, places: Sequence[Any], after: Sequence[int], before: Sequence[int]) -> np.ndarray:
+    if not after or not before:
+        raise StudyError("no years to compare: the list before or after the start is empty")
     missing = [(p, y) for p in places for y in (*after, *before) if values.get((p, y)) is None or not np.isfinite(values[p, y])]  # type: ignore[arg-type]
     if missing:
         raise StudyError(f"{len(missing)} values are missing, the first for {missing[0][0]} in {missing[0][1]}")
@@ -74,8 +76,8 @@ def _check_groups(treated: Sequence[Any], control: Sequence[Any]) -> None:
 def _weights(weights: Mapping[Any, float] | None, places: Sequence[Any]) -> np.ndarray:
     if weights is None:
         return np.ones(len(places))
-    if bad := [p for p in places if not (weights.get(p) or 0) > 0]:
-        raise StudyError(f"no weight above zero for {bad[0]}")
+    if bad := [p for p in places if not 0 < (weights.get(p) or 0) < np.inf]:
+        raise StudyError(f"no usable weight (a number above zero) for {bad[0]}")
     return np.array([weights[p] for p in places], float)
 
 
@@ -132,29 +134,33 @@ def by_years_since(
     """Groups that started in different years, each compared from the year before its start and averaged over places.
 
     ``cohorts`` maps the first year to its places; ``years`` are the first and last year with data. A place that starts later
-    never serves as a comparison. The number of places falls with the distance, because late groups have fewer years.
+    never serves as a comparison. All places are drawn together, whatever their start year. Drawn within each year, a year with a
+    single place would never vary, and with 15 such years a "95%" range held the truth in 16% of trials. The number of places falls with the distance, because late groups have fewer years.
     """
     _check_groups([p for places in cohorts.values() for p in places], control)
-    random = np.random.default_rng(seed)
-    drawn_control = random.integers(0, len(control), (draws, len(control)))
-    drawn_places = {start: random.integers(0, len(places), (draws, len(places))) for start, places in cohorts.items()}
+    drawn_control = np.random.default_rng(seed).integers(0, len(control), (draws, len(control)))
     out = []
     for distance in span:
         label = f"{name}: {distance:+d} years"
         if distance == -1:  # the year that the others are measured from
             out.append(Difference(label, 0.0, 0.0, 0.0, 0, len(control)))
             continue
-        point, total, drawn = 0.0, 0, np.zeros(draws)
+        own, others, group = [], [], []  # the change of each place, and for each start year the drawn change of the others
+        point = 0.0
         for start, places in cohorts.items():
             if start - 1 < years[0] or not years[0] <= start + distance <= years[1]:
                 continue
             a, b = _changes(values, places, [start + distance], [start - 1]), _changes(values, control, [start + distance], [start - 1])
             point += len(a) * (a.mean() - b.mean())
-            drawn += len(a) * (a[drawn_places[start]].mean(1) - b[drawn_control].mean(1))
-            total += len(a)
-        if not total:
-            raise StudyError(f"no group has data {distance:+d} years from its start")
-        low, high = np.percentile(drawn / total, [2.5, 97.5])
+            own.append(a)
+            group += [len(others)] * len(a)
+            others.append(b[drawn_control].mean(1))
+        total = len(group)
+        if total < FEWEST:
+            raise StudyError(f"only {total} places have data {distance:+d} years from their start; a range needs at least {FEWEST}, so shorten the span")
+        picked = np.random.default_rng([seed, distance + 10_000]).integers(0, total, (draws, total))
+        drawn = np.concatenate(own)[picked].mean(1) - np.stack(others, 1)[np.arange(draws)[:, None], np.array(group)[picked]].mean(1)
+        low, high = np.percentile(drawn, [2.5, 97.5])
         out.append(Difference(label, float(point / total), float(low), float(high), total, len(control)))
     return out
 

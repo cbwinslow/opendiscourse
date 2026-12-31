@@ -38,6 +38,16 @@ def test_the_range_holds_the_truth_about_as_often_as_it_says() -> None:
     assert 170 <= held <= 200, "a range of 95% with 12 places a side is somewhat too narrow, but not far off"
 
 
+def test_the_range_stays_honest_when_every_place_starts_in_its_own_year() -> None:
+    held = 0
+    for seed in range(150):
+        random = np.random.default_rng(seed)
+        values = {(p, y): random.normal() for p in WITH + WITHOUT for y in range(2010, 2026)}
+        row = kit.by_years_since(values, {2012 + n: [p] for n, p in enumerate(WITH)}, WITHOUT, span=[1], years=(2010, 2025), draws=300)[0]
+        held += row.low <= 0 <= row.high
+    assert held >= 128, "drawn within each start year it was about one in six"
+
+
 def test_the_same_data_give_the_same_range() -> None:
     values = _made(-5)
     assert kit.compare(values, WITH, WITHOUT, after=[2015], before=[2013]) == kit.compare(values, WITH, WITHOUT, after=[2015], before=[2013])
@@ -48,8 +58,16 @@ def test_a_weight_changes_who_counts() -> None:
     light = {p: 1.0 for p in WITH + WITHOUT} | {"w0": 1e-9}
     assert kit.compare(values, WITH, WITHOUT, after=[2015], before=[2013], weights=light).points == pytest.approx(-5, abs=1e-6)
     assert kit.compare(values, WITH, WITHOUT, after=[2015], before=[2013]).points > 0
-    with pytest.raises(kit.StudyError, match="no weight above zero for w0"):
+    with pytest.raises(kit.StudyError, match="no usable weight .* for w0"):
         kit.compare(values, WITH, WITHOUT, after=[2015], before=[2013], weights=light | {"w0": 0})
+    with pytest.raises(kit.StudyError, match="no usable weight .* for w0"):
+        kit.compare(values, WITH, WITHOUT, after=[2015], before=[2013], weights=light | {"w0": float("inf")})
+
+
+def test_no_years_is_refused() -> None:
+    for after, before in (([], [2013]), ([2015], [])):
+        with pytest.raises(kit.StudyError, match="no years to compare"):
+            kit.compare(_made(-5), WITH, WITHOUT, after=after, before=before)
 
 
 def test_one_odd_place_shows_when_it_is_left_out() -> None:
@@ -63,8 +81,10 @@ def test_groups_that_start_in_different_years_are_lined_up_by_their_start() -> N
     values = {(p, y): 50.0 - (4 if (p in first and y >= 2013) or (p in second and y >= 2015) else 0) for p in WITH + WITHOUT for y in range(2010, 2018)}
     rows = kit.by_years_since(values, {2013: first, 2015: second}, WITHOUT, span=[-2, -1, 0, 4], years=(2010, 2017))
     assert [(r.points, r.treated) for r in rows] == [(0, 12), (0, 0), (-4, 12), (-4, 6)]
-    with pytest.raises(kit.StudyError, match="no group has data"):
+    with pytest.raises(kit.StudyError, match="only 0 places have data"):
         kit.by_years_since(values, {2013: first}, WITHOUT, span=[9], years=(2010, 2017))
+    with pytest.raises(kit.StudyError, match="only 3 places have data .4 years"):
+        kit.by_years_since(values, {2013: first[:3], 2015: second}, WITHOUT, span=[4], years=(2010, 2017))
 
 
 @pytest.mark.parametrize(
