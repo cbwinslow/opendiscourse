@@ -111,7 +111,6 @@ def _fill(cur: Any, target: str, names: list[str], month: str, after: str | None
     added = cur.execute(
         f"INSERT INTO core.{target} ({', '.join(names)}, first_month, gone_month) SELECT {', '.join(names)}, %s, %s FROM _new ORDER BY {names[1]}, {names[0]}", (month, after)).rowcount
     _build_indexes(cur, target, indexes)
-    cur.execute(f"ANALYZE core.{target}")
     return added
 
 
@@ -127,7 +126,7 @@ def _merge(cur: Any, target: str, published: tuple[str, dict[str, str]], month: 
     names, key = list(values), next(iter(values))
     after = min((m for m in loaded if m > month), default=None)
     cur.execute("SET LOCAL work_mem = '256MB'")  # with the usual 4 MB, comparing 48 million votes wrote its sorting to disk again and again
-    # Every join here is between whole months by key. Where the planner expects one row, as in a table filled a moment ago, a nested loop took hours.
+    # Every join here is between whole months by key. For ``gone_month IS NOT DISTINCT FROM NULL`` the planner expects one row, also where all match, and a nested loop took hours.
     cur.execute("SET LOCAL enable_nestloop = off")
     cur.execute(f"CREATE TEMP TABLE _new ON COMMIT DROP AS SELECT {', '.join(f'{value} AS {name}' for name, value in values.items())} FROM _os_{source} s")
     cur.execute(f"DROP TABLE _os_{source}")
