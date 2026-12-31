@@ -316,7 +316,7 @@ export function saveCsv(name: string, rows: Array<Record<string, unknown>>): voi
   const cell = (value: unknown) => {
     const raw = value === null || value === undefined ? "" : String(value);
     // A spreadsheet would run a published name such as "=..." as a formula; a leading quote keeps it text. Numbers stay as they are.
-    const text = typeof value === "string" && /^\s*[=+\-@]|^[\t\r\n]/.test(raw) && Number.isNaN(Number(raw)) ? `'${raw}` : raw;
+    const text = typeof value === "string" && /^\s*[=+\-@]|^[\t\r\n]/.test(raw) && !/^-?\d+(\.\d+)?$/.test(raw) ? `'${raw}` : raw;
     return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   };
   const columns = Object.keys(rows[0]);
