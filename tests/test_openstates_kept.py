@@ -215,7 +215,7 @@ def test_the_order_of_loading_does_not_matter(load: Files) -> None:
             loaded: set[str] = set()
             with conn.cursor() as cur:
                 for name in order:
-                    kept.take(cur, iter(printed(files[name])), sources)
+                    kept.take(cur, iter(printed(files[name], "votes")), sources)
                     kept._merge(cur, "openstates_vote", kept.KEPT["votes"]["openstates_vote"], name[1:].replace("_", "-"), loaded)
                     cur.execute(f"DROP TABLE IF EXISTS {', '.join('_os_' + source for source in sources)}")
                     loaded.add(name[1:].replace("_", "-"))
@@ -284,7 +284,7 @@ def test_random_histories_with_late_and_replaced_files_end_as_the_files_say(load
                     todo = kept.months_to_read(versions, history)
                     stopped = chance.randrange(len(todo)) if chance.random() < 0.3 else len(todo)
                     for name, repair in todo[:stopped]:
-                        kept.take(cur, iter(printed(month(*(vote(n, f"ocd-person/{number(who)}", option=choice) for n, (who, choice) in files[name].items())))), sources)
+                        kept.take(cur, iter(printed(month(*(vote(n, f"ocd-person/{number(who)}", option=choice) for n, (who, choice) in files[name].items())), "votes")), sources)
                         kept._merge(cur, "openstates_vote", kept.KEPT["votes"]["openstates_vote"], name, set(history), repair=repair,
                                     replaced_file=name in history and versions[name] not in history[name])
                         cur.execute(f"DROP TABLE IF EXISTS {', '.join('_os_' + source for source in sources)}")
