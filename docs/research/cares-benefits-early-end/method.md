@@ -30,3 +30,10 @@ June is left out because the programs ended during it. September is left out bec
 **Second measures:** jobs in leisure and hospitality; the unemployment rate and the share of people employed (`fact.local_unemployment`). The last two come from a model, so they weigh less here.
 
 **What it cannot show:** whether ending the programs was right, what happened to the people who lost them, or any effect smaller than the range. All but one of the 26 governors who announced an early end were Republicans, so other policies differed too.
+
+## Addendum, 31 December 2026, still before any result
+
+- "Every place that gave no notice" means the 24 states and D.C. only. Puerto Rico and the Virgin Islands are not in either group.
+- If the range includes zero, the finding is "these data cannot show an effect smaller than the range", not "no effect". The five other years show how far the two groups drift apart when nothing ends.
+- Check 3 is not in `studykit`: the change is regressed on an early-end marker and the April 2021 gap to February 2020, and its range comes from drawing states again within each group.
+- Anything added after seeing results is labelled so in the report; this file then stays as it is.
