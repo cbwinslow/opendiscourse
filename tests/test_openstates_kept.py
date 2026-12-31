@@ -423,3 +423,18 @@ def test_every_column_of_every_table_holds_the_published_value(load: Files, grou
         assert set(printed_row) == set(FIELDS[source]), source
         assert list(stored) == list(values), target
         assert rows(f"SELECT {', '.join(values)} FROM core.{target}") == [tuple(stored.values())], target
+
+
+@pytest.mark.db
+def test_a_large_month_is_compared_by_whole_tables(load: Files) -> None:
+    """A first, a later, a late and a replaced month of 40,000 rows. Compared row by row, one step alone took over a minute."""
+    source, target = "opencivicdata_votesource", "openstates_vote_source"
+    with connect() as conn, conn.cursor() as cur:
+        cur.execute("SET LOCAL statement_timeout = '10s'")
+        loaded: list[str] = []
+        for name, first, options in (("2026-07", 1, {}), ("2026-12", 5, {}), ("2026-10", 9, {}), ("2026-12", 13, {"repair": True, "replaced_file": True})):
+            cur.execute(f"CREATE TEMP TABLE _os_{source} AS SELECT md5(i::text)::uuid::text AS id, 'ocd-vote/' || md5((i / 2)::text)::uuid AS vote_event_id, 'u' AS url, '' AS note "
+                        "FROM generate_series(%s::int, 40000) i", (first,))
+            assert kept._merge(cur, target, kept.KEPT["votes"][target], name, loaded, **options)["published"] == 40001 - first
+            loaded.append(name)
+        conn.rollback()
