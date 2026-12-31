@@ -165,23 +165,26 @@ def by_years_since(rates, cohorts, control, span) -> list[tuple[int, float, floa
     """Each group against the comparison states from the year before it expanded, averaged over states."""
     random = np.random.default_rng(1)
     draws_control = random.integers(0, len(control), (DRAWS, len(control)))
-    drawn_states = {year: random.integers(0, len(s), (DRAWS, len(s))) for year, s in cohorts.items()}
     out = []
     for distance in span:
         if distance == -1:
             out.append((distance, 0.0, 0.0, 0.0, 0))
             continue
-        point, total, drawn = 0.0, 0, np.zeros(DRAWS)
+        own, other, other_drawn = [], [], []
         for year, states in cohorts.items():
             if not YEARS[0] <= year + distance <= YEARS[-1]:
                 continue
             a = change(rates, states, [year + distance], [year - 1])
             b = change(rates, control, [year + distance], [year - 1])
-            point += len(a) * (a.mean() - b.mean())
-            drawn += len(a) * (a[drawn_states[year]].mean(1) - b[draws_control].mean(1))
-            total += len(a)
-        low, high = np.percentile(drawn / total, [2.5, 97.5])
-        out.append((distance, point / total, float(low), float(high), total))
+            own.extend(a)
+            other.extend([b.mean()] * len(a))
+            other_drawn.extend([b[draws_control].mean(1)] * len(a))
+        # All states are drawn together: drawn within each start year, a year with one state would never vary.
+        total = len(own)
+        picks = random.integers(0, total, (DRAWS, total))
+        drawn = (np.array(own)[picks] - np.array(other_drawn)[picks, np.arange(DRAWS)[:, None]]).mean(1)
+        low, high = np.percentile(drawn, [2.5, 97.5])
+        out.append((distance, float(np.mean(own) - np.mean(other)), float(low), float(high), total))
     return out
 
 
