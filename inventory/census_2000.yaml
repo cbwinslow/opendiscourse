@@ -279,7 +279,8 @@ part_sizes: [222, 238, 236, 149, 245, 241, 234, 247, 244, 229, 180, 235, 45, 209
 # Only the national file, made a year later, has the urban and rural counts: a state file puts everyone under "Not defined for this file".
 national_only: [P002, H002]
 # A state file has no detailed (PCT) figures for these levels; the national file has every part for every area.
-not_in_states: {parts: [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36], levels: ['091', '101', '150']}
+# 154 is the part of a block group on tribal land: 6,081 areas in 39 states. The national file does not list any of the four levels.
+not_in_states: {parts: [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36], levels: ['091', '101', '150', '154']}
 # Median ages that a state file prints otherwise than the national file, as [state, national]. Compared for all 39 parts on 2026-12-29: 454 figures of 418 area rows, all in these
 # tables and all one of these four pairs. The national figure is stored (accepted by the operator, 2026-12-30). Any other pair, table or part still stops the load.
 median_pairs: {tables: [P013, P013A, P013B, P013C, P013D, P013E, P013F, P013G, P013H, P013I], pairs: [['32.1', '32.0'], ['32.6', '32.5'], ['16.2', '16.1'], ['0.5', '1.0']]}
