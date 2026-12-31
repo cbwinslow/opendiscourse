@@ -598,7 +598,8 @@ checks:
   - id: medicaid-new-adults-complete
     dataset: cms.medicaid_new_adult_group
     needs: "fact.medicaid_new_adult_enrollment"
-    title: Medicaid's new adult group has all 56 states and areas in every month and quarter since January 2014, and figures of the last 18 months
+    title: Medicaid's new adult group has all 56 states and areas in every month and quarter since January 2014, and figures of the last two years
+    # CMS releases late: on 2026-12-31 its newest files were of February 2026 and ended in June 2025.
     sql: |
       WITH held AS (
         SELECT 'enrollment' AS kind, month AS period, count(*) AS n FROM fact.medicaid_new_adult_enrollment GROUP BY month
@@ -608,7 +609,7 @@ checks:
       FROM span s CROSS JOIN LATERAL generate_series(date '2014-01-01', s.newest, CASE s.kind WHEN 'enrollment' THEN interval '1 month' ELSE interval '3 months' END) p
       LEFT JOIN held h ON h.kind = s.kind AND date_trunc('month', h.period) = p WHERE coalesce(h.n, 0) <> 56
       UNION ALL SELECT kind, coalesce('the newest period is ' || newest, 'not loaded') FROM span
-      WHERE coalesce(newest < current_date - 550, true) AND EXISTS (SELECT 1 FROM held) ORDER BY 1
+      WHERE coalesce(newest < current_date - 730, true) AND EXISTS (SELECT 1 FROM held) ORDER BY 1
   - id: medicaid-new-adults-add-up
     dataset: cms.medicaid_new_adult_group
     needs: "fact.medicaid_new_adult_enrollment"
