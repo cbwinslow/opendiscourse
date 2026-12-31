@@ -599,6 +599,8 @@ models:
       extracted from Senate LDA lobbying_activities descriptions and joined to
       core.bill by (inferred_congress, bill_type, bill_number). Marked
       reliability_tier='estimated'; unmatched citations retained explicitly.
+      A bill introduced after the report was posted is never linked, and
+      earlier_law_congress marks links that may mean a law of an earlier Congress.
     columns:
       - name: document_id
         tests: [not_null]
@@ -619,7 +621,7 @@ models:
           - not_null
           - accepted_values:
               arguments:
-                values: [matched_by_identifier, bill_not_in_warehouse, ambiguous_congress]
+                values: [matched_by_identifier, bill_not_in_warehouse, ambiguous_congress, introduced_after_report]
       - name: reliability_tier
         tests:
           - not_null

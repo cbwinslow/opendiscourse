@@ -118,6 +118,13 @@ Code, the 12 earlier releases still offered, and 32 yearly editions: 1,561 title
 and load one after the other. `link-bill-laws` recorded 2,076 laws of the 94th-97th Congress and, after #394, 51 more of the 97th-107th whose last action was a later one.
 Two public laws of the 94th are still without a bill. The Federal Register is loaded: 1,015,744 documents, the publisher's own total. The census of 2010 (#399) and the voting districts of 2020 (#393) load again when the `disk` queue is free.
 
+**Lobbying reports are no longer linked to bills that did not exist yet (2026-12-31, `CLO-328`).** The Congress of a bill named in a lobbying report is taken from the year of the report,
+but reports go on naming the bills of the last Congress: 2,495 reports of 2023-2024 that say "H.R. 5376" were linked to the "Share the Savings with Seniors Act" instead of the Inflation Reduction Act.
+Read on 5,545 reports (33,788 links): 674 links (2.0%) led to a bill introduced after the report was posted, and in none of the 360 with a comparable title was the linked bill the one named.
+`mart_lobbying_bill_links` v3 no longer links those (`introduced_after_report`). `earlier_law_congress` marks the links whose number became law in one of the two Congresses before: 142 of the
+1,327 with a comparable title were wrong (10.7%), against 1.9% of the others. They stay linked, because most are right. Nothing is moved to the earlier bill: that would need its own measurement.
+The dbt test `lobbying_links_possible` guards the rule at every rebuild. The live table has the new columns after its next rebuild (about 22 minutes).
+
 **The law tab lists regulations that cite a section the law created (2026-12-30, `CLO-318`; no schema change).** Few regulations name a law; most cite its sections of the Code. The Inflation Reduction Act had none and now has 2, the Affordable Care Act 22 by name and 20 by section.
 - Their rules are deliberately not counted. Of 258 rules reached this way for the Inflation Reduction Act, 254 change 26 CFR part 1, and most of a sample read for five laws had nothing to do with the law.
 - Left out: sections the law only amended, ranges ("42 U.S.C. 7401-7521" takes in sections made decades later), notes under a section, which can come from another law, and parts that cited the number before the law ("26 U.S.C. 6056" in 27 CFR 22 is an older section). All 39 regulations listed for 107-204, 111-148 and 117-169 were read.
