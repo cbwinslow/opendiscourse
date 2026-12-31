@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 
 import psycopg
 import pytest
@@ -130,6 +131,70 @@ def test_a_command_that_prints_its_error_and_exits_still_records_the_reason():
         call()
     assert ct.failure_reason(caught.value) == "RuntimeError: publisher said no"
     assert ct.failure_reason(SystemExit(2)) is None
+
+
+def _error(tmp_path, call, argv=("load",)):
+    with pytest.raises(BaseException):  # noqa: B017 - whatever the command raises must come through
+        ct.run_tracked(call, list(argv))
+    return _events(tmp_path)[-1]["fields"].get("error")
+
+
+def test_a_command_that_stops_with_gaps_stores_what_it_printed_last(tmp_path, capsys):
+    import typer
+
+    def call():
+        typer.secho("\x1b[31mcounting\x1b[0m")
+        print("10%\r50%\r", end="", file=sys.stderr)
+        print("part 7 failed: https://x.invalid/?api_key=SECRETVALUE1234567890", file=sys.stderr)
+        typer.echo("Rerun the same command for the rest.", err=True)
+        raise SystemExit(2)
+
+    error = _error(tmp_path, call)
+    assert error.startswith("It printed last: Rerun the same command for the rest.\nBefore that:\ncounting\n")
+    assert "part 7 failed" in error and "SECRETVALUE" not in error and "\x1b" not in error and "10%" not in error
+    shown = capsys.readouterr()
+    assert "counting" in shown.out and "part 7 failed" in shown.err, "the command prints as before"
+    assert "write" not in vars(sys.stdout) and "write" not in vars(sys.stderr)
+
+
+def test_a_printed_result_names_its_last_field_and_not_the_closing_bracket(tmp_path):
+    def call():
+        print(json.dumps({"complete": False, "missing": 3}, indent=2))
+        raise SystemExit(2)
+
+    assert _error(tmp_path, call).startswith('It printed last: "missing": 3\nBefore that:\n{\n')
+
+
+def test_a_long_output_keeps_its_end_and_silence_stores_nothing(tmp_path):
+    def loud():
+        for n in range(5000):
+            print(f"line {n}")
+        raise SystemExit(2)
+
+    error = _error(tmp_path, loud)
+    assert error.startswith("It printed last: line 4999\n") and error.endswith("line 4998") and len(error) <= 1500
+    assert _error(tmp_path, lambda: (_ for _ in ()).throw(SystemExit(2))) is None
+
+
+def test_a_stored_error_always_holds_the_type_and_the_message(tmp_path):
+    def database():
+        raise ValueError("the column is missing " + "SELECT 1 " * 1000 + "the end")
+
+    def deep(n=60):
+        if n:
+            deep(n - 1)
+        raise ValueError("the file is damaged")
+
+    long = _error(tmp_path, database)
+    assert long.startswith("ValueError: the column is missing") and "the end" in long and len(long) <= 1500
+    traced = _error(tmp_path, deep)
+    assert traced.startswith("ValueError: the file is damaged\n") and "in deep" in traced and len(traced) <= 1500
+
+
+def test_the_keys_that_bea_and_bls_take_in_the_address_are_masked():
+    from opendiscourse_research.telemetry import redact
+
+    assert "SECRET" not in redact("HTTP 400 for https://x.invalid/data?UserID=SECRETA&registrationkey=SECRETB&year=2020")
 
 
 def test_the_code_version_is_a_commit_or_the_package_version():

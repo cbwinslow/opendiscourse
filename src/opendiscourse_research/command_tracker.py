@@ -13,14 +13,15 @@ from __future__ import annotations
 import json
 import os
 import platform
+import re
 import subprocess
 import sys
 import time
 import traceback
 import uuid
-from collections import defaultdict
-from collections.abc import Iterable, Sequence
-from contextlib import suppress
+from collections import defaultdict, deque
+from collections.abc import Iterable, Iterator, Sequence
+from contextlib import contextmanager, suppress
 from datetime import UTC, datetime, timedelta
 from functools import cache
 from importlib import metadata
@@ -34,6 +35,7 @@ from .telemetry import SLOW_SECONDS, emit, log_file, redact
 
 COMMAND_EVENTS = ("command_started", "command_finished")
 _TRACE_TAIL = 1500
+_TERMINAL_CODES = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 _current_id: str | None = None
 
 
@@ -93,6 +95,55 @@ def current_command_id() -> str | None:
     return _current_id
 
 
+def describe(exc: BaseException) -> str:
+    """The error's type and message; a long message loses its middle, never its start or end."""
+    text = redact(f"{type(exc).__name__}: {exc}")
+    return text if len(text) <= _TRACE_TAIL else f"{text[:_TRACE_TAIL // 2]} ... {text[-(_TRACE_TAIL // 2 - 5):]}"
+
+
+@contextmanager
+def last_output() -> Iterator[deque[str]]:
+    """Keep the end of what the command prints, so that a run that stops without an exception can say why.
+
+    The streams stay the same objects and print as before; only what passes through ``write`` is remembered.
+    """
+    kept: deque[str] = deque(maxlen=400)
+
+    def remember(write: Any) -> Any:
+        def both(text: Any) -> Any:
+            written = write(text)
+            if isinstance(text, str):  # click first tries an empty byte string, to learn what the stream takes
+                kept.append(text[-_TRACE_TAIL:])
+            return written
+
+        return both
+
+    changed = []
+    for stream in {id(s): s for s in (sys.stdout, sys.stderr)}.values():
+        with suppress(AttributeError):  # no stream at all, or one that cannot be watched
+            stream.write = remember(stream.write)  # type: ignore[method-assign, union-attr]
+            changed.append(stream)
+    try:
+        yield kept
+    finally:
+        for stream in changed:
+            with suppress(AttributeError):
+                del stream.write  # type: ignore[union-attr]
+
+
+def last_message(kept: Iterable[str]) -> str | None:
+    """What a command printed last: its last sentence first, then the lines before it, without colours and drawn-over progress."""
+    lines = [line.rsplit("\r", 1)[-1].rstrip() for line in _TERMINAL_CODES.sub("", "".join(kept)).replace("\r\n", "\n").rstrip("\r").split("\n")]
+    lines = [redact(line) for line in lines if line.strip()]
+    if not lines:
+        return None
+    at = next((n for n in range(len(lines) - 1, -1, -1) if re.search(r"[A-Za-z]{2}", lines[n])), len(lines) - 1)  # not a closing bracket
+    text = f"It printed last: {lines[at].strip()[:_TRACE_TAIL // 2]}"
+    before = "\n".join(lines[:at])
+    room = _TRACE_TAIL - len(text) - len("\nBefore that:\n")
+    return f"{text}\nBefore that:\n{before[-room:]}" if before else text
+
+
 def failure_reason(exc: BaseException) -> str | None:
     """The error behind a command that printed a message and exited, found through the exception chain."""
     seen: set[int] = set()
@@ -100,7 +151,7 @@ def failure_reason(exc: BaseException) -> str | None:
     while current is not None and id(current) not in seen:
         seen.add(id(current))
         if not isinstance(current, SystemExit | typer.Exit):
-            return redact(f"{type(current).__name__}: {current}")[-_TRACE_TAIL:]
+            return describe(current)
         current = current.__cause__ or current.__context__
     return None
 
@@ -149,15 +200,19 @@ def run_tracked(call: Any, argv: Sequence[str]) -> int:
     exit_code = 0
     error: str | None = None
     try:
-        call()
+        with last_output() as printed:
+            call()
     except SystemExit as exc:
         exit_code = _exit_code(exc)
         if exit_code:
-            error = failure_reason(exc)
+            error = failure_reason(exc) or (redact(exc.code) if isinstance(exc.code, str) else last_message(printed))
         raise
-    except BaseException:
+    except BaseException as exc:
         exit_code = 1
-        error = redact("".join(traceback.format_exc()))[-_TRACE_TAIL:]
+        error = describe(exc)
+        where = redact("".join(traceback.format_tb(exc.__traceback__)))
+        if room := _TRACE_TAIL - len(error) - 1:
+            error = f"{error}\n{where[-room:]}" if room > 0 else error
         raise
     finally:
         seconds = round(time.monotonic() - started, 3)
