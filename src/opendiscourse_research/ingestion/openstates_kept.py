@@ -1,4 +1,4 @@
-"""Large tables of the OpenStates copy, stored row for row as published, from the monthly files we keep: votes and the details of bills.
+"""Large tables of the OpenStates copy, stored row for row as published, from the monthly files we keep: votes, bills with their steps and sponsors, and events.
 
 ``openstates_records`` reads the small tables about people. Here a month has tens of millions of rows of which few change, so a row names only the first
 file that held it (``first_month``) and, once the publisher drops it, the first file without it (``gone_month``). A month that repeats the one before
@@ -22,6 +22,7 @@ from ..openstatessnapshot import checksum
 from ..repositories.artifacts import current_artifacts
 from ..spans import span, traced
 from .base import IngestionRun
+from .openstates_promote import jurisdiction_code_from_ocd, parse_state_bill_identifier
 from .openstates_records import SOURCE_ID, Reader, printed_rows, take
 
 
@@ -61,6 +62,24 @@ KEPT: dict[str, dict[str, tuple[str, dict[str, str]]]] = {
         "openstates_vote_source": ("opencivicdata_votesource", {
             "openstates_id": "s.id::uuid", "vote_event_id": _number("vote_event_id", "vote"), "url": "s.url", "note": _text("note")}),
     },
+    "bill-records": {
+        "openstates_session": ("opencivicdata_legislativesession", {
+            "session_number": "s.id::uuid", "jurisdiction_ocd_id": "s.jurisdiction_id", "identifier": "s.identifier", "name": "s.name", "classification": _text("classification"),
+            "start_printed": _text("start_date"), "end_printed": _text("end_date"), "active": "s.active::boolean"}),
+        "openstates_bill": ("opencivicdata_bill", {
+            "bill_number": _number("id", "bill"), "session_number": "s.legislative_session_id::uuid", "identifier": "s.identifier", "title": "s.title",
+            "classification": "NULLIF(s.classification::text[], '{}')", "subjects": "NULLIF(s.subject::text[], '{}')", "from_organization_ocd_id": _text("from_organization_id"),
+            "first_action_printed": _text("first_action_date"), "latest_action_printed": _text("latest_action_date"), "latest_action_description": _text("latest_action_description"),
+            "latest_passage_printed": _text("latest_passage_date"), "citations": "NULLIF(s.citations::jsonb, '[]'::jsonb)", "extras": "NULLIF(s.extras::jsonb, '{}'::jsonb)",
+            "publisher_created_at": "s.created_at::timestamptz", "publisher_updated_at": "s.updated_at::timestamptz"}),
+        "openstates_bill_action": ("opencivicdata_billaction", _of_bill(
+            position='s."order"::integer', date_printed=_text("date"), description="s.description", classification="NULLIF(s.classification::text[], '{}')", organization_ocd_id="s.organization_id")),
+        "openstates_bill_sponsorship": ("opencivicdata_billsponsorship", _of_bill(
+            name="s.name", entity_type=_text("entity_type"), is_primary='s."primary"::boolean', classification=_text("classification"),
+            organization_ocd_id=_text("organization_id"), person_number=_number("person_id", "person"))),
+        "openstates_bill_document": ("opencivicdata_billdocument", _of_bill(
+            note=_text("note"), date_printed=_text("date"), classification=_text("classification"), extras="NULLIF(s.extras::jsonb, '{}'::jsonb)")),
+    },
     "bills": {
         "openstates_bill_abstract": ("opencivicdata_billabstract", _of_bill(abstract="s.abstract", note=_text("note"))),
         "openstates_bill_identifier": ("opencivicdata_billidentifier", _of_bill(identifier="s.identifier")),
@@ -99,6 +118,7 @@ KEPT: dict[str, dict[str, tuple[str, dict[str, str]]]] = {
 FORMER = {"openstates_vote": "voter_number"}
 
 
+FEDERAL = "ocd-jurisdiction/country:us/government"
 MANY = 1_000_000  # from this many written rows on, a table's indexes are dropped and built once at the end
 
 
@@ -210,22 +230,45 @@ def _link_votes(cur: Any) -> dict[str, int]:
         "FROM core.openstates_vote_event").fetchone())
 
 
-def _count_bills(cur: Any) -> dict[str, int]:
-    """How many versions belong to a bill that we do not hold."""
+def _link_bills(cur: Any) -> dict[str, int]:
+    """Point the published bills at ours: by the publisher's number, else by legislature, session, type and number as ``promote-openstates`` reads them.
+
+    The second way finds federal bills, which we hold from Congress.gov without the publisher's number, and the second number of a bill that is listed twice."""
+    cur.execute(
+        "UPDATE core.openstates_bill o SET bill_id = b.bill_id FROM core.bill b WHERE b.ocd_id = 'ocd-bill/' || o.bill_number AND o.bill_id IS DISTINCT FROM b.bill_id")
+    rows = cur.execute(
+        "SELECT o.bill_number, o.identifier, s.identifier AS session, s.jurisdiction_ocd_id FROM core.openstates_bill o JOIN core.openstates_session s USING (session_number) "
+        "WHERE o.bill_id IS NULL").fetchall()
+    cur.execute("CREATE TEMP TABLE _named (number uuid, jurisdiction text, session text, bill_type text, bill_number text) ON COMMIT DROP")
+    with cur.copy("COPY _named FROM STDIN") as copy:
+        for row in rows:
+            state = "us" if row["jurisdiction_ocd_id"] == FEDERAL else jurisdiction_code_from_ocd(row["jurisdiction_ocd_id"])
+            copy.write_row((row["bill_number"], state, row["session"], *parse_state_bill_identifier(row["identifier"])))
+    cur.execute("ANALYZE _named")
+    cur.execute(
+        "UPDATE core.openstates_bill o SET bill_id = b.bill_id FROM _named n JOIN core.bill b ON b.jurisdiction = n.jurisdiction AND b.legislative_session = n.session "
+        "AND b.bill_type = n.bill_type AND b.bill_number = n.bill_number WHERE o.bill_number = n.number")
     return dict(cur.execute(
-        "SELECT count(*) AS versions, count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM core.bill b WHERE b.ocd_id = 'ocd-bill/' || v.bill_number)) AS without_bill "
+        "SELECT count(*) AS bills, count(*) FILTER (WHERE gone_month IS NULL) AS published, count(*) FILTER (WHERE gone_month IS NULL AND bill_id IS NULL) AS without_bill "
+        "FROM core.openstates_bill").fetchone())
+
+
+def _count_bills(cur: Any) -> dict[str, int]:
+    """How many versions belong to a bill that is not joined with ours."""
+    return dict(cur.execute(
+        "SELECT count(*) AS versions, count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM core.openstates_bill b WHERE b.bill_number = v.bill_number AND b.bill_id IS NOT NULL)) AS without_bill "
         "FROM core.openstates_bill_version v WHERE v.gone_month IS NULL").fetchone())
 
 
 def _count_events(cur: Any) -> dict[str, int]:
-    """How many bills on an agenda are named only in print, or belong to a bill that we do not hold."""
+    """How many bills on an agenda are named only in print, or belong to a bill that is not joined with ours."""
     return dict(cur.execute(
         "SELECT count(*) AS bills_on_agendas, count(*) FILTER (WHERE bill_number IS NULL) AS only_in_print, "
-        "count(*) FILTER (WHERE bill_number IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.bill b WHERE b.ocd_id = 'ocd-bill/' || e.bill_number)) AS without_bill "
+        "count(*) FILTER (WHERE bill_number IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.openstates_bill b WHERE b.bill_number = e.bill_number AND b.bill_id IS NOT NULL)) AS without_bill "
         "FROM core.openstates_event_agenda_entity e WHERE entity_type = 'bill' AND gone_month IS NULL").fetchone())
 
 
-LINK = {"votes": _link_votes, "bills": _count_bills, "events": _count_events}
+LINK = {"votes": _link_votes, "bill-records": _link_bills, "bills": _count_bills, "events": _count_events}
 
 
 #: Month -> file -> when that file was first and last loaded, for months that are complete.

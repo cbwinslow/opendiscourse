@@ -28,6 +28,9 @@ fields:
   - name: every vote as published, also those with only a printed name, with notes, totals and sources, from every kept month
     status: typed
     where: core.openstates_vote, core.openstates_vote_event, core.openstates_vote_count, core.openstates_vote_source
+  - name: bills with every published field, their sessions, steps, sponsors and papers, from every kept month
+    status: typed
+    where: core.openstates_bill, core.openstates_session, core.openstates_bill_action, core.openstates_bill_sponsorship, core.openstates_bill_document
   - name: abstracts, other titles and numbers, sources, versions, web copies and related bills, and who an action names, from every kept month
     status: typed
     where: core.openstates_bill_*
@@ -72,14 +75,14 @@ tables:
     - {column: subid7, status: not_stored}
     - {column: redirect_id, status: whole_record_only, where: core.division.metadata}
   opencivicdata_legislativesession:
-    - {column: id, status: whole_record_only, where: core.legislative_session.metadata.openstates_uuid}
-    - {column: identifier, status: typed, where: core.legislative_session.identifier}
-    - {column: name, status: typed, where: core.legislative_session.name}
-    - {column: classification, status: typed, where: core.legislative_session.classification}
-    - {column: start_date, status: typed, where: core.legislative_session.starts_on}
-    - {column: end_date, status: typed, where: core.legislative_session.ends_on}
-    - {column: jurisdiction_id, status: typed, where: core.legislative_session.jurisdiction_id}
-    - {column: active, status: typed, where: core.legislative_session.active}
+    - {column: id, status: typed, where: core.openstates_session.session_number}
+    - {column: identifier, status: typed, where: core.legislative_session.identifier; core.openstates_session.identifier}
+    - {column: name, status: typed, where: core.legislative_session.name; core.openstates_session.name}
+    - {column: classification, status: typed, where: core.legislative_session.classification; core.openstates_session.classification}
+    - {column: start_date, status: typed, where: core.legislative_session.starts_on; core.openstates_session.start_printed}
+    - {column: end_date, status: typed, where: core.legislative_session.ends_on; core.openstates_session.end_printed}
+    - {column: jurisdiction_id, status: typed, where: core.legislative_session.jurisdiction_id; core.openstates_session.jurisdiction_ocd_id}
+    - {column: active, status: typed, where: core.legislative_session.active; core.openstates_session.active}
   opencivicdata_organization:
     - {column: id, status: typed, where: core.organization_identifier.external_id (namespace ocd)}
     - {column: name, status: typed, where: core.organization.name}
@@ -125,45 +128,45 @@ tables:
     - {column: scheme, status: typed, where: core.person_identifier.namespace}
     - {column: person_id, status: typed, where: core.person_identifier.person_id}
   opencivicdata_bill:
-    - {column: id, status: typed, where: core.bill.ocd_id}
-    - {column: identifier, status: typed, where: core.bill.bill_type + bill_number}
-    - {column: title, status: typed, where: core.bill.title}
-    - {column: legislative_session_id, status: typed, where: core.bill.legislative_session_id}
-    - {column: first_action_date, status: typed, where: core.bill.introduced_date}
-    - {column: latest_action_date, status: typed, where: core.bill.latest_action_date}
-    - {column: latest_action_description, status: typed, where: core.bill.latest_action}
-    - {column: latest_passage_date, status: whole_record_only, where: core.bill.metadata}
-    - {column: classification, status: whole_record_only, where: core.bill.metadata}
-    - {column: subject, status: typed, where: core.bill_subject}
-    - {column: from_organization_id, status: whole_record_only, where: core.bill.metadata}
-    - {column: citations, status: whole_record_only, where: core.bill.metadata}
-    - {column: extras, status: whole_record_only, where: core.bill.metadata}
-    - {column: created_at, status: not_stored}
-    - {column: updated_at, status: not_stored}
+    - {column: id, status: typed, where: core.bill.ocd_id; core.openstates_bill.bill_number}
+    - {column: identifier, status: typed, where: core.bill.bill_type + bill_number; core.openstates_bill.identifier}
+    - {column: title, status: typed, where: core.bill.title; core.openstates_bill.title}
+    - {column: legislative_session_id, status: typed, where: core.bill.legislative_session_id; core.openstates_bill.session_number}
+    - {column: first_action_date, status: typed, where: core.bill.introduced_date; core.openstates_bill.first_action_printed}
+    - {column: latest_action_date, status: typed, where: core.bill.latest_action_date; core.openstates_bill.latest_action_printed}
+    - {column: latest_action_description, status: typed, where: core.bill.latest_action; core.openstates_bill.latest_action_description}
+    - {column: latest_passage_date, status: typed, where: core.openstates_bill.latest_passage_printed}
+    - {column: classification, status: typed, where: core.openstates_bill.classification}
+    - {column: subject, status: typed, where: core.bill_subject; core.openstates_bill.subjects}
+    - {column: from_organization_id, status: typed, where: core.openstates_bill.from_organization_ocd_id}
+    - {column: citations, status: typed, where: core.openstates_bill.citations}
+    - {column: extras, status: typed, where: core.openstates_bill.extras}
+    - {column: created_at, status: typed, where: core.openstates_bill.publisher_created_at}
+    - {column: updated_at, status: typed, where: core.openstates_bill.publisher_updated_at}
   opencivicdata_billaction:
-    - {column: id, status: whole_record_only, where: core.bill_action.metadata}
-    - {column: bill_id, status: typed, where: core.bill_action.bill_id}
-    - {column: description, status: typed, where: core.bill_action.description}
-    - {column: date, status: typed, where: core.bill_action.action_date}
-    - {column: classification, status: typed, where: core.bill_action.classification}
-    - {column: order, status: whole_record_only, where: core.bill_action.metadata (source_ordinal is our own running number)}
-    - {column: organization_id, status: whole_record_only, where: core.bill_action.metadata}
+    - {column: id, status: typed, where: core.openstates_bill_action.openstates_id}
+    - {column: bill_id, status: typed, where: core.bill_action.bill_id; core.openstates_bill_action.bill_number}
+    - {column: description, status: typed, where: core.bill_action.description; core.openstates_bill_action.description}
+    - {column: date, status: typed, where: core.bill_action.action_date; core.openstates_bill_action.date_printed}
+    - {column: classification, status: typed, where: core.bill_action.classification; core.openstates_bill_action.classification}
+    - {column: order, status: typed, where: core.openstates_bill_action.position}
+    - {column: organization_id, status: typed, where: core.openstates_bill_action.organization_ocd_id}
   opencivicdata_billdocument:
-    - {column: id, status: typed, where: core.document.source_key}
-    - {column: bill_id, status: typed, where: core.bill_document.bill_id}
-    - {column: note, status: typed, where: core.document.title}
-    - {column: date, status: typed, where: core.document.published_at}
-    - {column: classification, status: typed, where: core.bill_document.relation}
-    - {column: extras, status: whole_record_only, where: core.document.metadata}
+    - {column: id, status: typed, where: core.document.source_key; core.openstates_bill_document.openstates_id}
+    - {column: bill_id, status: typed, where: core.bill_document.bill_id; core.openstates_bill_document.bill_number}
+    - {column: note, status: typed, where: core.document.title; core.openstates_bill_document.note}
+    - {column: date, status: typed, where: core.document.published_at; core.openstates_bill_document.date_printed}
+    - {column: classification, status: typed, where: core.bill_document.relation; core.openstates_bill_document.classification}
+    - {column: extras, status: typed, where: core.openstates_bill_document.extras}
   opencivicdata_billsponsorship:
-    - {column: id, status: whole_record_only, where: core.bill_sponsorship.metadata}
-    - {column: bill_id, status: typed, where: core.bill_sponsorship.bill_id}
-    - {column: person_id, status: typed, where: core.bill_sponsorship.person_id (OCD id only; never name-matched)}
-    - {column: primary, status: typed, where: core.bill_sponsorship.role (sponsor vs cosponsor)}
-    - {column: classification, status: whole_record_only, where: core.bill_sponsorship.metadata}
-    - {column: entity_type, status: whole_record_only, where: core.bill_sponsorship.metadata}
-    - {column: name, status: whole_record_only, where: core.bill_sponsorship.metadata (label only)}
-    - {column: organization_id, status: whole_record_only, where: core.bill_sponsorship.metadata}
+    - {column: id, status: typed, where: core.openstates_bill_sponsorship.openstates_id}
+    - {column: bill_id, status: typed, where: core.bill_sponsorship.bill_id; core.openstates_bill_sponsorship.bill_number}
+    - {column: person_id, status: typed, where: core.bill_sponsorship.person_id (OCD id only; never name-matched); core.openstates_bill_sponsorship.person_number}
+    - {column: primary, status: typed, where: core.bill_sponsorship.role (sponsor vs cosponsor); core.openstates_bill_sponsorship.is_primary}
+    - {column: classification, status: typed, where: core.openstates_bill_sponsorship.classification}
+    - {column: entity_type, status: typed, where: core.openstates_bill_sponsorship.entity_type}
+    - {column: name, status: typed, where: core.openstates_bill_sponsorship.name}
+    - {column: organization_id, status: typed, where: core.openstates_bill_sponsorship.organization_ocd_id}
   opencivicdata_voteevent:
     - {column: id, status: typed, where: core.roll_call.ocd_id}
     - {column: identifier, status: typed, where: core.roll_call.external_id}

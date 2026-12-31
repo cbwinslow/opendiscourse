@@ -2803,6 +2803,16 @@ def load_openstates_vote_records_command(
     typer.echo(json.dumps(load_kept_tables("votes", again=again), indent=2, sort_keys=True))
 
 
+@app.command("load-openstates-bill-records")
+def load_openstates_bill_records_command(
+    again: bool = typer.Option(False, "--again", help="Read months that are loaded already too."),
+) -> None:
+    """Load state bills with every published field, their steps, sponsors and papers in every kept month, and join them with our bills."""
+    from .ingestion.openstates_kept import load_kept_tables
+
+    typer.echo(json.dumps(load_kept_tables("bill-records", again=again), indent=2, sort_keys=True))
+
+
 @app.command("load-openstates-bill-details")
 def load_openstates_bill_details_command(
     again: bool = typer.Option(False, "--again", help="Read months that are loaded already too."),
