@@ -53,6 +53,7 @@ search, or export code. Wrap behind provenance.
 | `congress-trading-pipeline`, PoliTracker, Quantgress, `us-congress-stock-transactions-retrieval`, `pyCFR` | `DMulajkar/Quantgress` (MIT) ADOPTED as reference for Senate eFD pure-HTTP session/CSRF/bounce/pagination flow in `providers/senate_efd.py` (`load-senate-trades`, 2026-12-26), extended to keep `#`, `Comment`, raw HTML evidence, and `raw_record` JSONB with zero extra HTML dependencies. Others remain candidates. |
 | Pandera | Adopt when the first loader needs frame validation before promotion |
 | Parquet/DuckDB "normalized lake" | Benchmark story planned (size); if it wins, a derived rebuildable layer, never the authority (ADR-0004) |
+| `pyfixest` (MIT, active), `differences` (GPL-3.0) | NOT USED 2026-12-31 for `studykit.py`: the difference of two groups' mean changes needs only `numpy`. Take `pyfixest` when a study needs a regression with fixed effects. Judged from their descriptions, not run |
 | Data.gov | Discovery only; ingest from the publisher's endpoint |
 
 ## Adopted for storage
