@@ -228,7 +228,8 @@ export interface PublishedDataset {
 
 export interface DatasetsFound {
   query: string;
-  held: { id: string; title: string; state: string; state_means: string; tables: string[] }[];
+  /** null: this installation has no list of our own datasets. */
+  held: { id: string; title: string; state: string; state_means: string; tables: string[] }[] | null;
   listed: number;
   found: number;
   datasets: PublishedDataset[];

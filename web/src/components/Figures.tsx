@@ -125,8 +125,9 @@ export function DatasetResults({ query }: { query: string }) {
     <div className={`space-y-6 ${loading ? "opacity-60" : ""}`}>
       <section className="space-y-2">
         <h2 className={title}>Held or planned here</h2>
-        {!data.held.length && <p className="text-sm text-[var(--ink-muted)]">Nothing we hold or plan has all the words of "{data.query}".</p>}
-        {data.held.map((d) => (
+        {!data.held && <p className="text-sm text-[var(--ink-muted)]">This installation has no list of our datasets. Run the website from the project folder to see them.</p>}
+        {data.held?.length === 0 && <p className="text-sm text-[var(--ink-muted)]">Nothing we hold or plan has all the words of "{data.query}".</p>}
+        {data.held?.map((d) => (
           <div key={d.id} className={CARD}>
             <div className="font-medium">{d.title}</div>
             <div className="mt-1 text-xs text-[var(--ink-muted)]"><span className="font-mono-id">{d.id}</span> · {d.state_means}</div>

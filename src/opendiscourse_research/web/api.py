@@ -328,9 +328,11 @@ def create_app(
     def datasets_search(q: str = Query(..., min_length=1, max_length=200), limit: int = Query(25, ge=1, le=100)) -> dict[str, Any]:
         """Datasets on a subject: what we hold, then what federal agencies publish."""
         try:
-            ours = find_datasets([q], limit=5)
             with open_conn() as conn:
                 published = search_published(conn, [q], limit=limit)
+            ours = find_datasets([q], limit=5)
+        except FileNotFoundError:  # an installed package has no inventory/ folder: say so, and still show the agencies' lists
+            return {"query": q, "held": None, **published}
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from None
         except psycopg.errors.UndefinedTable:
