@@ -8,6 +8,7 @@ Reads the database (read-only) and one file of the Centers for Medicare & Medica
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import os
 import urllib.request
@@ -24,6 +25,10 @@ import psycopg
 HERE = Path(__file__).parent
 ENROLLMENT = "https://download.medicaid.gov/data/medicaid-enrollment-new-adult-group-02052026.csv"
 SPENDING = "https://download.medicaid.gov/data/medicaid-cms-64-new-adult-group-expenditures-dataset-02172026.csv"
+SHA256 = {
+    ENROLLMENT: "319b5ab1c3b3bdfb208677f772305fdb8935e975b26ee7fe64149f2d0f5c6b62",
+    SPENDING: "1b9232bac8abcb92f74963962b0d31d9ea299176120d657b22eae680810377e5",
+}
 DSN = os.environ.get("OPENDISCOURSE_DATABASE_URL", "postgresql:///opendiscourse?port=5434")
 NEVER = {"Alabama", "Florida", "Georgia", "Kansas", "Mississippi", "South Carolina", "Tennessee", "Texas", "Wisconsin", "Wyoming"}
 EARLY = {"06", "09", "10", "11", "25", "27", "34", "36", "50", "53"}
@@ -36,7 +41,11 @@ BLUE, ORANGE, GREY = "#2a6fbb", "#c8611a", "#6b7280"
 def published(url: str) -> list[dict[str, str]]:
     request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; research-script)"})
     with urllib.request.urlopen(request, timeout=60) as answer:
-        return list(csv.DictReader(io.StringIO(answer.read().decode("utf-8-sig"))))
+        content = answer.read()
+    found = hashlib.sha256(content).hexdigest()
+    if found != SHA256[url]:
+        raise SystemExit(f"{url} is not the file this study used (SHA-256 {found}): read what changed before trusting new results")
+    return list(csv.DictReader(io.StringIO(content.decode("utf-8-sig"))))
 
 
 def spending() -> list[tuple[int, int, float, float]]:
@@ -67,13 +76,16 @@ def spending() -> list[tuple[int, int, float, float]]:
             states[fiscal][1] += number(row["Total Federal Share VIII Group Expenditures"])
     for fiscal, total in nation.items():
         if abs(total - states[fiscal][0]) > 1e-4 * total:
-            print(f"fiscal {fiscal}: states add up to {states[fiscal][0]:,.0f}, the file says {total:,.0f}")
+            message = f"fiscal {fiscal}: states add up to {states[fiscal][0]:,.0f}, the file says {total:,.0f}"
+            if len(quarters[fiscal]) == 4:
+                raise SystemExit(message)
+            print(message, "(not all quarters are published)")
     return [(y, len(quarters[y]), states[y][0], states[y][1]) for y in sorted(nation)]
 
 
-def expansion_months() -> dict[str, tuple[int, int]]:
-    """First month with people in the new adult group, by state name as published."""
-    first: dict[str, tuple[int, int]] = {}
+def expansion_months() -> dict[str, set[tuple[int, int]]]:
+    """Months with people in the new adult group, by state name as published."""
+    months: dict[str, set[tuple[int, int]]] = defaultdict(set)
     for row in published(ENROLLMENT):
         # The file writes one number as 74423.0, "181,532 " or N/A, and one state as "Idaho", "Idaho " or "Idaho *".
         name = row["State"].replace("*", "").strip().lower()
@@ -81,9 +93,8 @@ def expansion_months() -> dict[str, tuple[int, int]]:
         count = row["Total VIII Group Enrollees"].replace(",", "").strip()
         if count in ("", "N/A") or float(count) <= 0:
             continue
-        month = (int(row["Enrollment Year"]), int(row["Enrollment Month"]))
-        first[name] = min(first.get(name, month), month)
-    return first
+        months[name].add((int(row["Enrollment Year"]), int(row["Enrollment Month"])))
+    return months
 
 
 def read(connection: psycopg.Connection) -> tuple[dict, dict, dict, dict]:
@@ -126,6 +137,8 @@ def read(connection: psycopg.Connection) -> tuple[dict, dict, dict, dict]:
                 # This function locks 19 parts of the survey table; a join written by hand locks thousands and can stop other jobs.
                 field = f"C27016_{position:03d}"
                 for geo_id, value in connection.execute("select geo_id, estimate from fact.acs_area_numbers(%s, %s, '040', 1)", (field, year)):
+                    if value is None or value < 0:  # the publisher writes codes such as -666666666 for a missing estimate
+                        raise SystemExit(f"{field} of {year} has no estimate for {geo_id}: {value}")
                     counts[geo_id[-2:]][group] += value
         for fips, (covered, without) in counts.items():
             survey[fips, year] = 100 * without / (without + covered)
@@ -187,8 +200,10 @@ def main() -> None:
     states = sorted({s for s, _ in main_rates})
     if len(states) != 51 or any((s, y) not in main_rates or main_rates[s, y] is None for s in states for y in YEARS):
         raise SystemExit("a state or year is missing")
-    first = {s: months.get(names[s].lower()) for s in states}
-    start = {s: None if m is None else (m[0] if m[1] <= 7 else m[0] + 1) for s, m in first.items()}
+    enrolled = {s: months.get(names[s].lower(), set()) for s in states}
+    first = {s: min(m, default=None) for s, m in enrolled.items()}
+    # Expanded from the first calendar year with at least six months of people in the new group.
+    start = {s: next((y for y in YEARS if sum(year == y for year, _ in m) >= 6), None) for s, m in enrolled.items()}
     never = [s for s in states if start[s] is None]
     cohorts = defaultdict(list)
     for s in states:

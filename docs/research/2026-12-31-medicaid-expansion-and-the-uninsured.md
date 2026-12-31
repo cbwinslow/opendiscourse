@@ -26,7 +26,7 @@ The effect of this law has been measured many times by others. If our database g
 ## Answer
 
 **Yes, for the years 2015-2019: the share of poor adults without insurance fell about 5 points more in the states that expanded in 2014 than in the states that never did** (5.2 points; range 2.4 to 7.8). It fell in both groups: from 32.2% to about 16% in the 26 expansion states, and from 41.4% to about 31% in the ten others.
-**By 2024 that extra fall can no longer be seen** (0.2 points; range -3.2 to +3.0), because the other states caught up. This study does not show why.
+**By 2024 the difference is close to zero, but too uncertain to say it is gone** (0.2 points; range -3.2 to +3.0). The other states came closer; this study does not show why.
 
 ![Poor adults without insurance, two groups of states](medicaid-expansion/uninsured_by_group.png)
 
@@ -44,7 +44,7 @@ The effect of this law has been measured many times by others. If our database g
 | Any one state left out | -5.7 to -4.7 | |
 | Incomes 138-400% of poverty, not covered by the expansion | -2.8 | -4.3 to -1.1 |
 
-The 15 states that expanded later show the same: 5.6 points one year after the first, 6.6 after five. All figures: [results.csv](medicaid-expansion/results.csv).
+The states that expanded later show the same: 5.6 points one year after the first (14 states), 6.6 after five (8 states). All figures: [results.csv](medicaid-expansion/results.csv).
 
 ## What speaks against a simple reading
 
@@ -62,7 +62,7 @@ The 15 states that expanded later show the same: 5.6 points one year after the f
 | The uninsured share in each state and year | estimated (Census model) |
 | It fell more in expansion states, 2015-2019 | estimated; every version of the comparison and both sources agree |
 | All of that extra fall is due to the expansion | not supported: see the check on higher incomes |
-| The extra fall is gone by 2024 | exploratory |
+| The extra fall is smaller by 2024 | exploratory; whether it is gone cannot be told |
 
 **Does it agree with others?** Decker, Lipton and Sommers found 7.5 points by 2015, 6.8 in adjusted models, for low-income adults in federal survey data ([Health Affairs 2017](https://doi.org/10.1377/hlthaff.2016.1462)). Our -7.2 without the states with earlier cover is close; our main result is smaller. Courtemanche and others
 found that the whole law raised coverage by 5.9 points, and by 2.8 in states without the expansion ([2016](https://doi.org/10.1002/pam.21961)); that is about all residents, so the numbers cannot be set side by side. Only the abstracts were read.
@@ -89,4 +89,6 @@ found that the whole law raised coverage by 5.9 points, and by 2.8 in states wit
 uv run --no-project --with "psycopg[binary]" --with numpy --with matplotlib python docs/research/medicaid-expansion/study.py
 ```
 
-It takes a few seconds, reads the database without changing it, downloads the two files and rewrites the tables and figures beside the script.
+It takes a few seconds, reads the database without changing it, downloads the two files and rewrites the tables and figures beside the script. It stops if a file is no longer the one used here (its SHA-256 is in the script); keeping the files themselves belongs to loading them (CLO-344).
+
+The database is `postgresql:///opendiscourse?port=5434` unless `OPENDISCOURSE_DATABASE_URL` names another (`DATABASE_URL` is not read). It needs the Small Area Health Insurance Estimates of 2008-2024 and table `C27016`, one-year, of 2012-2019 and 2021-2024.

@@ -7,7 +7,7 @@
 - `population-groups-complete` and `population-groups-add-up` check it. The charter no longer lists the redistricting file as missing.
 
 **First study of a law with our own data: the Medicaid expansion (2026-12-31; no schema change).** [The note](research/2026-12-31-medicaid-expansion-and-the-uninsured.md) fixes its method before the result, in a commit of its own.
-From 2013 to 2015-2019 the uninsured share of poor adults fell 5.2 points more in the 26 states that expanded in 2014 than in the ten that never did (range 2.4 to 7.8); published studies find a similar size. By 2024 the extra fall is gone, which is only a lead.
+From 2013 to 2015-2019 the uninsured share of poor adults fell 5.2 points more in the 26 states that expanded in 2014 than in the ten that never did (range 2.4 to 7.8); published studies find a similar size. For 2024 the difference is near zero, with a range too wide to say it is gone.
 - Missing for it: when each state expanded, and what the new group costs. Two files of the Centers for Medicare & Medicaid Services hold both; the script reads them directly.
 - Trap: a hand-written join against `fact.acs_area_value` (2,856 parts) can use up the locks of the whole database. Use `fact.acs_area_numbers`.
 
