@@ -191,6 +191,55 @@ def test_a_stored_error_always_holds_the_type_and_the_message(tmp_path):
     assert traced.startswith("ValueError: the file is damaged\n") and "in deep" in traced and len(traced) <= 1500
 
 
+def test_a_key_is_masked_even_where_the_kept_output_is_cut(tmp_path):
+    secret = "SECRETVALUE" * 200
+
+    def one_long_write():
+        print(f"https://x.invalid/?api_key={secret}")
+        raise SystemExit(2)
+
+    def many_writes():
+        sys.stdout.write("https://x.invalid/?api_key=")
+        for _ in range(400):
+            sys.stdout.write("SECRETVALUE")
+        sys.stdout.write("\nrerun the command\n")
+        raise SystemExit(2)
+
+    assert "SECRET" not in _error(tmp_path, one_long_write)
+    assert _error(tmp_path, many_writes) == "It printed last: rerun the command"
+
+
+def test_someone_else_who_watches_the_output_keeps_watching(monkeypatch):
+    heard = []
+    monkeypatch.setattr(sys.stdout, "write", heard.append)
+    hook = vars(sys.stdout)["write"]
+    with ct.last_output() as outer:
+        with ct.last_output() as inner:
+            sys.stdout.write("one")
+        sys.stdout.write("two")
+    sys.stdout.write("three")
+    assert (list(inner), list(outer), heard) == (["one"], ["one", "two"], ["one", "two", "three"])
+    assert vars(sys.stdout)["write"] is hook
+
+
+def test_the_error_behind_an_error_is_stored_too(tmp_path):
+    def wrapped():
+        try:
+            raise OSError("name or service not known " + "x" * 3000)
+        except OSError as exc:
+            raise RuntimeError("Congress.gov request failed: OSError " + "y" * 3000) from exc
+
+    def hidden():
+        try:
+            raise OSError("https://x.invalid/private")
+        except OSError:
+            raise RuntimeError("request failed") from None
+
+    error = _error(tmp_path, wrapped)
+    assert error.startswith("RuntimeError: Congress.gov request failed") and "\nCaused by OSError: name or service not known" in error and len(error) <= 1500
+    assert "private" not in _error(tmp_path, hidden).split("\n")[0] and "Caused by" not in _error(tmp_path, hidden)
+
+
 def test_the_keys_that_bea_and_bls_take_in_the_address_are_masked():
     from opendiscourse_research.telemetry import redact
 

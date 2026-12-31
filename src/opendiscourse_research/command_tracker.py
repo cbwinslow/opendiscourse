@@ -95,10 +95,26 @@ def current_command_id() -> str | None:
     return _current_id
 
 
+def _shorten(text: str, room: int) -> str:
+    """Cut a long text in its middle, never at its start or end."""
+    return text if len(text) <= room else f"{text[:room // 2]} ... {text[-(room // 2 - 5):]}"
+
+
 def describe(exc: BaseException) -> str:
-    """The error's type and message; a long message loses its middle, never its start or end."""
+    """The error's type and message, then those of the errors that caused it, as Python itself would show them."""
+    causes: list[str] = []
+    seen = {id(exc)}
+    current: BaseException | None = exc
+    while current is not None:
+        current = current.__cause__ or (None if current.__suppress_context__ else current.__context__)
+        if current is None or id(current) in seen:
+            break
+        seen.add(id(current))
+        causes.append(redact(f"Caused by {type(current).__name__}: {current}"))
     text = redact(f"{type(exc).__name__}: {exc}")
-    return text if len(text) <= _TRACE_TAIL else f"{text[:_TRACE_TAIL // 2]} ... {text[-(_TRACE_TAIL // 2 - 5):]}"
+    if not causes:
+        return _shorten(text, _TRACE_TAIL)
+    return _shorten(text, _TRACE_TAIL * 2 // 3 - 1) + "\n" + _shorten("\n".join(causes), _TRACE_TAIL // 3)
 
 
 @contextmanager
@@ -113,27 +129,34 @@ def last_output() -> Iterator[deque[str]]:
         def both(text: Any) -> Any:
             written = write(text)
             if isinstance(text, str):  # click first tries an empty byte string, to learn what the stream takes
-                kept.append(text[-_TRACE_TAIL:])
+                kept.append(redact(text)[-_TRACE_TAIL:])  # masked first: a cut could take away the name that marks a key
             return written
 
         return both
 
-    changed = []
+    changed: list[tuple[Any, Any]] = []
     for stream in {id(s): s for s in (sys.stdout, sys.stderr)}.values():
         with suppress(AttributeError):  # no stream at all, or one that cannot be watched
+            before = getattr(stream, "__dict__", {}).get("write")  # someone else may watch this stream too
             stream.write = remember(stream.write)  # type: ignore[method-assign, union-attr]
-            changed.append(stream)
+            changed.append((stream, before))
     try:
         yield kept
     finally:
-        for stream in changed:
+        for stream, before in changed:
             with suppress(AttributeError):
-                del stream.write  # type: ignore[union-attr]
+                if before is None:
+                    del stream.write
+                else:
+                    stream.write = before
 
 
-def last_message(kept: Iterable[str]) -> str | None:
+def last_message(kept: deque[str]) -> str | None:
     """What a command printed last: its last sentence first, then the lines before it, without colours and drawn-over progress."""
-    lines = [line.rsplit("\r", 1)[-1].rstrip() for line in _TERMINAL_CODES.sub("", "".join(kept)).replace("\r\n", "\n").rstrip("\r").split("\n")]
+    printed = "".join(kept)
+    if len(kept) == kept.maxlen:  # older output was dropped, perhaps within a line: a key may have lost its name there
+        printed = "".join(re.split(r"([\r\n])", printed, maxsplit=1)[2:])
+    lines = [line.rsplit("\r", 1)[-1].rstrip() for line in _TERMINAL_CODES.sub("", printed).replace("\r\n", "\n").rstrip("\r").split("\n")]
     lines = [redact(line) for line in lines if line.strip()]
     if not lines:
         return None
