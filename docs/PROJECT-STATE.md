@@ -112,6 +112,9 @@ Code, the 12 earlier releases still offered, and 32 yearly editions: 1,561 title
 and load one after the other. `link-bill-laws` recorded 2,076 laws of the 94th-97th Congress and, after #394, 51 more of the 97th-107th whose last action was a later one.
 Two public laws of the 94th are still without a bill. The Federal Register is loaded: 1,015,744 documents, the publisher's own total. The census of 2010 (#399) and the voting districts of 2020 (#393) load again when the `disk` queue is free.
 
+**Member reports say which lobbying reports may be about an earlier law (2026-12-31, `CLO-328`; no schema change).** The table of clients has a column "May mean an earlier law", from `earlier_law_congress`, with a note.
+For the sponsor of H.R. 5376 of the 118th, all 32 reports of the Edison Electric Institute carry it. Where the summary table is older than the column, `member-report` names the command that rebuilds it.
+
 **Lobbying reports are no longer linked to bills that did not exist yet (2026-12-31, `CLO-328`).** The Congress of a bill named in a lobbying report is taken from the year of the report,
 but reports go on naming the bills of the last Congress: 2,495 reports of 2023-2024 that say "H.R. 5376" were linked to the "Share the Savings with Seniors Act" instead of the Inflation Reduction Act.
 Read on 5,545 reports (33,788 links): 674 links (2.0%) led to a bill introduced after the report was posted, and in none of the 360 with a comparable title was the linked bill the one named.

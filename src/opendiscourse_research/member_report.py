@@ -49,6 +49,7 @@ def build_member_report(conn: Connection, bioguide: str, congress: int | None = 
     notes = [
         "Votes, money and lobbying are listed side by side. Nothing here shows that one caused another.",
         "Lobbying filings name bills in free text. A client appears because a filing names a bill this member sponsored, not because it contacted them.",
+        "Many filings do not say which Congress a bill number belongs to. \"May mean an earlier law\" counts those whose number also became law in one of the two Congresses before, so they may be about that law.",
         "Stock trades come from electronically filed House reports only. Scanned paper forms, Senate reports and reports that could not be tied to exactly one member are missing, so no trades listed does not mean none were made.",
         "Trade amounts are the ranges the House publishes. A trade by a spouse or child is marked as theirs.",
         "Committees are today's assignments only; past assignments are not in the database.",
@@ -213,7 +214,7 @@ def render_markdown(report: dict[str, Any]) -> str:
         f"### Latest trades, Congress {congress}", "",
         *_table(report["trades"], [("traded_on", "Traded", ""), ("filed_on", "Filed", ""), ("owner", "Owner", ""), ("transaction_type", "Kind", ""), ("asset", "Asset", ""), ("amount_text", "Amount range", "")]),
         f"## Who lobbied on bills this member sponsored, Congress {congress}", "",
-        *_table(report["lobbying_on_sponsored_bills"], [("client_name", "Client", ""), ("filings", "Filings", ""), ("bills_named", "Bills named", ""), ("first_year", "From", ""), ("last_year", "To", "")]),
+        *_table(report["lobbying_on_sponsored_bills"], [("client_name", "Client", ""), ("filings", "Filings", ""), ("bills_named", "Bills named", ""), ("may_mean_an_earlier_law", "May mean an earlier law", ""), ("first_year", "From", ""), ("last_year", "To", "")]),
         "## The district", "",
         *_table(district, [("metric", "Measure", ""), ("shown", "Value", ""), ("years", "Survey years", "")], "Not a House seat, or no figures for this map."),
         "### Federal awards spent in the district", "",
