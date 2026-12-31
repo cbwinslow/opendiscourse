@@ -1,15 +1,14 @@
 dataset: openstates.dump
-audited_on: '2026-12-16'
+audited_on: '2026-12-31'
 origin: >-
   OpenStates monthly public PostgreSQL snapshot (data.openstates.org/postgres/monthly/YYYY-MM-*.pgdump),
-  exposed read-only via the openstates_source Foreign Data Wrapper (13 tables, 133 columns).
-  Promotion writes to opendiscourse core/fact only; openstates remains strictly read-only (ADR-0002).
+  exposed read-only through openstates_source. Promotion writes to core and fact only; the copy itself is never changed (ADR-0002).
 capture:
   whole_record: core.*_source_record / metadata jsonb
   notes: >-
-    Audited all 133 columns across all 13 openstates_source FDW tables (Story #100, CAP-2).
-    Any new column added in a future OpenStates monthly snapshot fails the drift gate
-    (ingestion/openstates_audit.py) until classified here.
+    `tables` are the ones the reader may see and the loader uses. `waiting_tables` hold data that no loader takes yet; `empty_tables` belong to
+    the publisher's web site and came without rows. Together they are every table of the monthly copy: `research-db restore-openstates` refuses a
+    month with a table, or a column, that is in none of the three. Until 2026-12-31 only the 13 linked tables were compared.
 fields:
   - name: jurisdictions, divisions, legislative sessions, organizations, and posts
     status: typed
@@ -20,64 +19,70 @@ fields:
   - name: bills, actions, documents, subjects, and sponsorships
     status: typed
     where: core.bill, core.bill_action, core.bill_document, core.document, core.bill_subject, core.bill_sponsorship
-  - name: vote events and individual person votes
+  - name: vote events, and the votes of people OpenStates identifies
     status: typed
     where: core.roll_call, fact.member_vote
-  - name: extras, citations, links, sources, other_names, contact fields, and Django audit timestamps
+  - name: extras, citations, links, sources and other_names
     status: whole_record_only
-    reason: preserved in core.*.metadata / source records without loss; contact fields are never person-join keys
+    reason: lists and state-specific extras, kept in the metadata of the row; contact fields are never person-join keys
+  - name: votes with a printed name and no identified person (about 12 million)
+    status: not_stored
+    reason: NOT LOADED YET, a mistake to be corrected (issue 444, step 3); the loader skips and counts them
+  - name: columns marked not_stored below, and every table under waiting_tables
+    status: not_stored
+    reason: NOT LOADED YET, a mistake to be corrected (issue 444); no field was left out on purpose
 tables:
   opencivicdata_jurisdiction:
     - {column: id, status: typed, where: core.jurisdiction.jurisdiction_id / ocd_id}
     - {column: name, status: typed, where: core.jurisdiction.name}
     - {column: classification, status: typed, where: core.jurisdiction.classification}
-    - {column: url, status: typed, where: core.jurisdiction.url}
-    - {column: division_id, status: typed, where: core.jurisdiction.division_id}
+    - {column: url, status: whole_record_only, where: core.jurisdiction.metadata}
+    - {column: division_id, status: whole_record_only, where: core.jurisdiction.metadata}
     - {column: extras, status: whole_record_only, where: core.jurisdiction.metadata}
     - {column: latest_bill_update, status: whole_record_only, where: core.jurisdiction.metadata}
     - {column: latest_people_update, status: whole_record_only, where: core.jurisdiction.metadata}
-    - {column: created_at, status: whole_record_only, where: core.jurisdiction.metadata}
-    - {column: updated_at, status: whole_record_only, where: core.jurisdiction.metadata}
+    - {column: created_at, status: not_stored}
+    - {column: updated_at, status: not_stored}
   opencivicdata_division:
-    - {column: id, status: typed, where: core.division.ocd_id}
-    - {column: name, status: typed, where: core.division.display_name}
-    - {column: country, status: typed, where: core.division.country}
+    - {column: id, status: typed, where: core.division.ocd_division_id}
+    - {column: name, status: typed, where: core.division.label}
+    - {column: country, status: whole_record_only, where: core.division.metadata}
     - {column: subtype1, status: whole_record_only, where: core.division.metadata}
     - {column: subid1, status: whole_record_only, where: core.division.metadata}
     - {column: subtype2, status: whole_record_only, where: core.division.metadata}
     - {column: subid2, status: whole_record_only, where: core.division.metadata}
-    - {column: subtype3, status: whole_record_only, where: core.division.metadata}
-    - {column: subid3, status: whole_record_only, where: core.division.metadata}
-    - {column: subtype4, status: whole_record_only, where: core.division.metadata}
-    - {column: subid4, status: whole_record_only, where: core.division.metadata}
-    - {column: subtype5, status: whole_record_only, where: core.division.metadata}
-    - {column: subid5, status: whole_record_only, where: core.division.metadata}
-    - {column: subtype6, status: whole_record_only, where: core.division.metadata}
-    - {column: subid6, status: whole_record_only, where: core.division.metadata}
-    - {column: subtype7, status: whole_record_only, where: core.division.metadata}
-    - {column: subid7, status: whole_record_only, where: core.division.metadata}
+    - {column: subtype3, status: not_stored}
+    - {column: subid3, status: not_stored}
+    - {column: subtype4, status: not_stored}
+    - {column: subid4, status: not_stored}
+    - {column: subtype5, status: not_stored}
+    - {column: subid5, status: not_stored}
+    - {column: subtype6, status: not_stored}
+    - {column: subid6, status: not_stored}
+    - {column: subtype7, status: not_stored}
+    - {column: subid7, status: not_stored}
     - {column: redirect_id, status: whole_record_only, where: core.division.metadata}
   opencivicdata_legislativesession:
     - {column: id, status: whole_record_only, where: core.legislative_session.metadata.openstates_uuid}
     - {column: identifier, status: typed, where: core.legislative_session.identifier}
     - {column: name, status: typed, where: core.legislative_session.name}
     - {column: classification, status: typed, where: core.legislative_session.classification}
-    - {column: start_date, status: typed, where: core.legislative_session.start_date}
-    - {column: end_date, status: typed, where: core.legislative_session.end_date}
+    - {column: start_date, status: typed, where: core.legislative_session.starts_on}
+    - {column: end_date, status: typed, where: core.legislative_session.ends_on}
     - {column: jurisdiction_id, status: typed, where: core.legislative_session.jurisdiction_id}
-    - {column: active, status: whole_record_only, where: core.legislative_session.metadata}
+    - {column: active, status: typed, where: core.legislative_session.active}
   opencivicdata_organization:
-    - {column: id, status: typed, where: core.organization.ocd_id}
+    - {column: id, status: typed, where: core.organization_identifier.external_id (namespace ocd)}
     - {column: name, status: typed, where: core.organization.name}
-    - {column: classification, status: typed, where: core.organization.classification}
-    - {column: jurisdiction_id, status: typed, where: core.organization.jurisdiction_id}
-    - {column: parent_id, status: typed, where: core.organization.parent_organization_id}
+    - {column: classification, status: typed, where: core.organization.organization_type}
+    - {column: jurisdiction_id, status: typed, where: core.organization.jurisdiction_geoid (the state as two letters)}
+    - {column: parent_id, status: not_stored}
     - {column: extras, status: whole_record_only, where: core.organization.metadata}
     - {column: links, status: whole_record_only, where: core.organization.metadata}
     - {column: sources, status: whole_record_only, where: core.organization.metadata}
     - {column: other_names, status: whole_record_only, where: core.organization.metadata}
-    - {column: created_at, status: whole_record_only, where: core.organization.metadata}
-    - {column: updated_at, status: whole_record_only, where: core.organization.metadata}
+    - {column: created_at, status: not_stored}
+    - {column: updated_at, status: not_stored}
   opencivicdata_post:
     - {column: id, status: typed, where: core.post.ocd_id}
     - {column: label, status: typed, where: core.post.label}
@@ -86,8 +91,8 @@ tables:
     - {column: organization_id, status: typed, where: core.post.organization_id}
     - {column: maximum_memberships, status: whole_record_only, where: core.post.metadata}
     - {column: extras, status: whole_record_only, where: core.post.metadata}
-    - {column: created_at, status: whole_record_only, where: core.post.metadata}
-    - {column: updated_at, status: whole_record_only, where: core.post.metadata}
+    - {column: created_at, status: not_stored}
+    - {column: updated_at, status: not_stored}
   opencivicdata_person:
     - {column: id, status: typed, where: core.person_identifier (namespace openstates)}
     - {column: name, status: typed, where: core.person.full_name + core.person_name_source}
@@ -99,14 +104,14 @@ tables:
     - {column: image, status: whole_record_only, where: core.person.metadata}
     - {column: biography, status: whole_record_only, where: core.person.metadata}
     - {column: primary_party, status: whole_record_only, where: core.person.metadata}
-    - {column: current_jurisdiction_id, status: whole_record_only, where: core.person.metadata}
+    - {column: current_jurisdiction_id, status: not_stored}
     - {column: current_role, status: whole_record_only, where: core.person.metadata}
     - {column: email, status: whole_record_only, where: core.person.metadata (never a join key)}
     - {column: extras, status: whole_record_only, where: core.person.metadata}
-    - {column: created_at, status: whole_record_only, where: core.person.metadata}
-    - {column: updated_at, status: whole_record_only, where: core.person.metadata}
+    - {column: created_at, status: not_stored}
+    - {column: updated_at, status: not_stored}
   opencivicdata_personidentifier:
-    - {column: id, status: whole_record_only, where: core.person_identifier.metadata}
+    - {column: id, status: not_stored}
     - {column: identifier, status: typed, where: core.person_identifier.external_id}
     - {column: scheme, status: typed, where: core.person_identifier.namespace}
     - {column: person_id, status: typed, where: core.person_identifier.person_id}
@@ -124,18 +129,18 @@ tables:
     - {column: from_organization_id, status: whole_record_only, where: core.bill.metadata}
     - {column: citations, status: whole_record_only, where: core.bill.metadata}
     - {column: extras, status: whole_record_only, where: core.bill.metadata}
-    - {column: created_at, status: whole_record_only, where: core.bill.metadata}
-    - {column: updated_at, status: whole_record_only, where: core.bill.metadata}
+    - {column: created_at, status: not_stored}
+    - {column: updated_at, status: not_stored}
   opencivicdata_billaction:
     - {column: id, status: whole_record_only, where: core.bill_action.metadata}
     - {column: bill_id, status: typed, where: core.bill_action.bill_id}
     - {column: description, status: typed, where: core.bill_action.description}
     - {column: date, status: typed, where: core.bill_action.action_date}
-    - {column: classification, status: typed, where: core.bill_action.action_type}
-    - {column: order, status: typed, where: core.bill_action.action_order}
+    - {column: classification, status: typed, where: core.bill_action.classification}
+    - {column: order, status: whole_record_only, where: core.bill_action.metadata (source_ordinal is our own running number)}
     - {column: organization_id, status: whole_record_only, where: core.bill_action.metadata}
   opencivicdata_billdocument:
-    - {column: id, status: whole_record_only, where: core.bill_document.metadata}
+    - {column: id, status: typed, where: core.document.source_key}
     - {column: bill_id, status: typed, where: core.bill_document.bill_id}
     - {column: note, status: typed, where: core.document.title}
     - {column: date, status: typed, where: core.document.published_at}
@@ -158,18 +163,53 @@ tables:
     - {column: start_date, status: typed, where: core.roll_call.occurred_at}
     - {column: result, status: typed, where: core.roll_call.result}
     - {column: bill_id, status: typed, where: core.roll_call.bill_id}
-    - {column: bill_action_id, status: whole_record_only, where: core.roll_call.metadata}
+    - {column: bill_action_id, status: not_stored}
     - {column: legislative_session_id, status: typed, where: core.roll_call.legislative_session_id}
     - {column: organization_id, status: typed, where: core.roll_call.organization_id}
     - {column: order, status: whole_record_only, where: core.roll_call.metadata}
     - {column: dedupe_key, status: whole_record_only, where: core.roll_call.metadata}
     - {column: extras, status: whole_record_only, where: core.roll_call.metadata}
-    - {column: created_at, status: whole_record_only, where: core.roll_call.metadata}
-    - {column: updated_at, status: whole_record_only, where: core.roll_call.metadata}
+    - {column: created_at, status: not_stored}
+    - {column: updated_at, status: not_stored}
   opencivicdata_personvote:
-    - {column: id, status: whole_record_only, where: fact.member_vote.metadata}
+    - {column: id, status: not_stored}
     - {column: vote_event_id, status: typed, where: fact.member_vote.roll_call_id}
     - {column: voter_id, status: typed, where: fact.member_vote.person_id (OCD id only; never name-matched)}
     - {column: option, status: typed, where: fact.member_vote.position + position_raw}
     - {column: voter_name, status: typed, where: fact.member_vote.name_at_vote (label only)}
-    - {column: note, status: whole_record_only, where: fact.member_vote.metadata}
+    - {column: note, status: not_stored}
+waiting_tables:  # step: the pull request of issue 444 that loads the table
+  opencivicdata_membership: {step: 2, columns: [created_at, updated_at, extras, id, person_name, role, start_date, end_date, organization_id, person_id, post_id]}
+  opencivicdata_personlink: {step: 2, columns: [id, note, url, person_id]}
+  opencivicdata_personname: {step: 2, columns: [id, name, note, start_date, end_date, person_id]}
+  opencivicdata_personsource: {step: 2, columns: [id, note, url, person_id]}
+  openstates_personoffice: {step: 2, columns: [id, classification, address, voice, fax, name, person_id]}
+  opencivicdata_votecount: {step: 3, columns: [id, option, value, vote_event_id]}
+  opencivicdata_votesource: {step: 3, columns: [id, note, url, vote_event_id]}
+  opencivicdata_billabstract: {step: 4, columns: [id, abstract, note, bill_id]}
+  opencivicdata_billactionrelatedentity: {step: 4, columns: [id, name, entity_type, action_id, organization_id, person_id]}
+  opencivicdata_billdocumentlink: {step: 4, columns: [id, media_type, url, document_id]}
+  opencivicdata_billidentifier: {step: 4, columns: [id, identifier, bill_id]}
+  opencivicdata_billsource: {step: 4, columns: [id, note, url, bill_id]}
+  opencivicdata_billtitle: {step: 4, columns: [id, title, note, bill_id]}
+  opencivicdata_billversion: {step: 4, columns: [id, note, date, bill_id, extras, classification]}
+  opencivicdata_billversionlink: {step: 4, columns: [id, media_type, url, version_id]}
+  opencivicdata_relatedbill: {step: 4, columns: [id, identifier, legislative_session, relation_type, bill_id, related_bill_id]}
+  opencivicdata_event: {step: 5, columns: [created_at, updated_at, extras, id, name, description, classification, start_date, end_date, all_day, status, jurisdiction_id, location_id, dedupe_key, deleted, upstream_id, links, sources]}
+  opencivicdata_eventagendaitem: {step: 5, columns: [id, description, classification, order, subjects, notes, event_id, extras]}
+  opencivicdata_eventagendamedia: {step: 5, columns: [id, note, date, offset, agenda_item_id, classification, links]}
+  opencivicdata_eventdocument: {step: 5, columns: [id, note, date, event_id, classification, links]}
+  opencivicdata_eventlocation: {step: 5, columns: [id, name, url, coordinates, jurisdiction_id]}
+  opencivicdata_eventmedia: {step: 5, columns: [id, note, date, offset, event_id, classification, links]}
+  opencivicdata_eventparticipant: {step: 5, columns: [id, name, entity_type, note, event_id, organization_id, person_id]}
+  opencivicdata_eventrelatedentity: {step: 5, columns: [id, name, entity_type, note, agenda_item_id, bill_id, organization_id, person_id, vote_event_id]}
+  opencivicdata_searchablebill: {step: 6, columns: [id, search_vector, all_titles, raw_text, is_error, created_at, bill_id, version_link_id]}
+empty_tables:  # accounts, API keys, scraper runs and page settings of the publisher's web site; no rows in the copy of 2026-12, or only its own bookkeeping
+  [account_emailaddress, account_emailconfirmation, auth_group, auth_group_permissions, auth_permission, auth_user, auth_user_groups,
+   auth_user_user_permissions, boundaries_boundary, boundaries_boundaryset, bulk_dataexport, bundles_bundle, bundles_bundlebill,
+   dashboards_dataqualityreport, dataquality_dataqualityissue, dataquality_issueresolverpatch, django_admin_log, django_content_type,
+   django_migrations, django_session, django_site, people_admin_deltaset, people_admin_newperson, people_admin_persondelta,
+   people_admin_personretirement, people_admin_unmatchedname, profiles_notification, profiles_profile, profiles_subscription, profiles_usagereport,
+   pupa_importobjects, pupa_runplan, pupa_scrapeobjects, pupa_scrapereport, pupa_sessiondataqualityreport, simplekeys_key, simplekeys_limit,
+   simplekeys_tier, simplekeys_zone, socialaccount_socialaccount, socialaccount_socialapp, socialaccount_socialapp_sites, socialaccount_socialtoken,
+   spatial_ref_sys, v1_legacybillmapping, widgets_widgetconfig]

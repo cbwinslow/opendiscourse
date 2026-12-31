@@ -8,6 +8,12 @@
 
 **Summary File 1 of the 2010 census is loaded in full (2026-12-30).** All its 333 tables, 3,467,395,255 area rows. States, counties, tracts, block groups and blocks each add up to 308,745,538 people without Puerto Rico (`census-adds-up`), and every table has exactly the areas counted when it was proved (`census-values-match-list`). `census-tables-complete` now fails only for 2000, of which 5 of 286 tables are held: the operator still has to accept four median ages that the publisher's own files state differently. Other files of each census (2010: Summary File 2, the American Indian and Alaska Native file, the island areas and more) are not loaded; the list is in `docs/research/2026-12-25-census-completeness.md`.
 
+**The field list of the state data now covers the whole copy (2026-12-31, issue 444, CLO-329).** The operator asked whether fields had been dropped. No decision says so, but
+25 of the 38 OpenStates tables with data were never loaded: the check of 2026-12-16 compared only the 13 linked tables and reported 133 of 133 columns. 11.9 million
+votes with a printed name and no identified person were skipped, and 17 places named in the list did not exist. The list now names all 84 tables of the copy; a new month
+with a table or column it does not name is refused, and a test holds every named place against the models. Tried on the real copies of July and December: 24 of the 25 waiting tables
+compared, all described. No data moved. Next: offices, names, links and contact offices of people. December has 4,074 fewer links of people than the older copy, so the loader keeps both.
+
 **The four median ages of 2000 are accepted (operator, 2026-12-30), so the 2000 census can load.** In Summary File 1 of 2000, 454 median ages of 418 area rows are printed otherwise in a state's file than in the national file, all in tables `P013` and `P013A` to `P013I`
 and all one of four pairs (32.1/32.0, 32.6/32.5, 16.2/16.1 and 0.5/1.0; state first). The national figure is stored. `median_pairs` in `inventory/census_2000.yaml` names them; any other pair, table or part still stops the load. All 39 parts were compared on 2026-12-29.
 

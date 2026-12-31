@@ -20,4 +20,10 @@ SELECT legislative_session, bill_type, bill_number, title FROM core.bill
 WHERE jurisdiction = 'md' ORDER BY introduced_date DESC NULLS LAST LIMIT 5;
 ```
 
-[Field list](../../inventory/fields/openstates.dump.yaml), covering every column of the copy.
+## Not loaded yet
+The copy has 38 tables with legislative data and 13 are loaded. Waiting ([issue 444](https://github.com/cbwinslow/opendiscourse/issues/444)): offices and committee
+seats with their dates, other names, links and contact offices of people; vote totals; bill versions, abstracts, sources and related bills; hearings and events;
+and the text of bills. **About 12 million votes are missing** from `fact.member_vote`: OpenStates prints a name for them but identifies no person.
+So do not count a legislator's absences, or add up a roll call, from this table.
+
+[Field list](../../inventory/fields/openstates.dump.yaml): every table and column of the copy, and which are stored.
