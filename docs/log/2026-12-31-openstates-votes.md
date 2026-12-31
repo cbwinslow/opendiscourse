@@ -8,3 +8,4 @@
 - Time: 3 hours 47 minutes for three files on a busy server, 29 seconds when nothing is new. A first try was stopped after almost five hours: it kept every index up to date vote by vote, 360 a second. From a million written rows on, the indexes are now dropped and built again in the same transaction; other queries on that table wait meanwhile.
 - Size of the four tables without indexes: 8.4 GB.
 - A monthly file may be loaded late: a row holds the values of the last month that has it, and the result is the same in every order of loading (tested with 24 orders of four made-up months). The trial loaded oldest first, before this was corrected; that order was right already.
+- When the publisher replaces the file of a loaded month, the months before it are read again, newest first: only they know the values of a vote that the new file leaves out. A test plays 40 random histories of late and replaced files and compares every vote with the files after each step.

@@ -228,6 +228,50 @@ def test_the_order_of_loading_does_not_matter(load: Files) -> None:
         assert result == first, order
 
 
+def test_a_replaced_file_is_read_with_the_months_before_it() -> None:
+    files = {"2026-07": "a", "2026-10": "b", "2026-12": "c"}
+    assert kept.months_to_read(files, {}) == ["2026-07", "2026-10", "2026-12"]
+    assert kept.months_to_read(files, {"2026-07": ["a"], "2026-12": ["c"]}) == ["2026-10"]
+    assert kept.months_to_read(files, {"2026-07": ["a"], "2026-10": ["old"], "2026-12": ["c"]}) == ["2026-10", "2026-07"]
+    assert kept.months_to_read(files, {"2026-07": ["a"], "2026-10": ["old"]}) == ["2026-12", "2026-10", "2026-07"]
+    assert kept.months_to_read(files, {m: [f] for m, f in files.items()}) == []
+    assert kept.months_to_read(files, {m: [f] for m, f in files.items()}, again=True) == ["2026-12", "2026-10", "2026-07"]
+
+
+@pytest.mark.db
+def test_random_histories_with_late_and_replaced_files_end_as_the_files_say(load: Files) -> None:
+    """After every step a row has the values of the last file that has it, and is gone in the loaded month after that one."""
+    chance, sources = random.Random(11), tuple(source for source, _ in kept.KEPT["votes"].values())
+    names = [f"2026-{n:02d}" for n in range(1, 13)]
+    with connect() as conn:
+        for _ in range(40):
+            files: dict[str, dict[int, tuple[int, str]]] = {}
+            loaded: dict[str, list[str]] = {}
+            with conn.cursor() as cur:
+                for step in range(6):
+                    changed = chance.choice(sorted(files)) if files and chance.random() < 0.4 else chance.choice(names)
+                    files[changed] = {n: (chance.choice((1, 2, 3)), chance.choice(("yes", "no"))) for n in range(10, 22) if chance.random() < 0.5} | {99: (1, "yes")}
+                    now = {m: str(step) if m == changed else loaded[m][0] for m in files}
+                    for name in kept.months_to_read(now, loaded):
+                        kept.take(cur, iter(printed(month(*(vote(n, f"ocd-person/{number(who)}", option=choice) for n, (who, choice) in files[name].items())))), sources)
+                        kept._merge(cur, "openstates_vote", kept.KEPT["votes"]["openstates_vote"], name, set(loaded))
+                        cur.execute(f"DROP TABLE IF EXISTS {', '.join('_os_' + source for source in sources)}")
+                        loaded[name] = [now[name]]
+                    for row in cur.execute("SELECT openstates_id, voter_number, option, first_month, gone_month FROM core.openstates_vote").fetchall():
+                        n, first, gone = row["openstates_id"].int, row["first_month"], row["gone_month"]
+                        having = [m for m in files if n in files[m]]
+                        assert gone is None or first <= gone
+                        if not having:  # only replaced files had it
+                            assert gone == first
+                            continue
+                        assert (row["voter_number"].int, row["option"]) == files[max(having)][n]
+                        assert gone == min((m for m in files if m > max(having)), default=None)
+                        assert first <= min(having)
+                    held = {row["openstates_id"].int for row in cur.execute("SELECT openstates_id FROM core.openstates_vote")}
+                    assert held >= {n for rows_of in files.values() for n in rows_of}
+            conn.rollback()
+
+
 @pytest.mark.db
 def test_the_view_finds_the_person_by_number_and_leaves_undecided_pairs_alone(load: Files) -> None:
     with connect() as conn:

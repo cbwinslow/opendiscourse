@@ -10,6 +10,7 @@ not matter. Which person of ours that is, says the view ``core.openstates_vote_d
 
 from __future__ import annotations
 
+from collections.abc import Collection, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -107,8 +108,8 @@ def _merge(cur: Any, target: str, published: tuple[str, dict[str, str]], month: 
     if cur.execute(f"SELECT NOT EXISTS (SELECT 1 FROM core.{target}) AS empty").fetchone()["empty"]:
         return _finish(cur, target, names, month, after, count, _fill(cur, target, names, month, after), changed=0)
     other = " OR ".join(f"t.{n} IS DISTINCT FROM n.{n}" for n in names[1:])
-    # No later month has the row: this file has its last values.
-    last = "TRUE" if after is None else "coalesce(t.gone_month <= %(after)s, false)"
+    # No later month has the row: this file has its last values. That also holds for a row that only a replaced file had (gone in its first month).
+    last = "TRUE" if after is None else "coalesce(t.gone_month <= %(after)s OR t.gone_month = t.first_month, false)"
     differs = "t.gone_month IS NOT NULL OR " + other if after is None else f"t.first_month > %(month)s OR t.gone_month < %(after)s OR (t.gone_month = %(after)s AND ({other}))"
     put = f"{', '.join(f'{n} = CASE WHEN {last} THEN n.{n} ELSE t.{n} END' for n in names[1:])}, first_month = LEAST(t.first_month, %(month)s), gone_month = CASE WHEN {last} THEN %(after)s ELSE t.gone_month END"
     if column := FORMER.get(target):
@@ -136,7 +137,7 @@ def _finish(cur: Any, target: str, names: list[str], month: str, after: str | No
     key, parameters = names[0], {"month": month, "after": after}
     equal = " AND ".join(f"t.{n} IS NOT DISTINCT FROM n.{n}" for n in names[1:])
     gone = cur.execute(
-        f"UPDATE core.{target} t SET gone_month = %(month)s WHERE t.gone_month IS NOT DISTINCT FROM %(after)s "
+        f"UPDATE core.{target} t SET gone_month = %(month)s WHERE t.gone_month IS NOT DISTINCT FROM %(after)s AND t.first_month <= %(month)s "
         f"AND NOT EXISTS (SELECT 1 FROM _new n WHERE n.{key} = t.{key})", parameters).rowcount
     if after is None:
         same = cur.execute(f"SELECT count(*) AS n FROM _new n JOIN core.{target} t ON t.{key} = n.{key} AND t.gone_month IS NULL AND {equal}").fetchone()["n"]
@@ -164,9 +165,20 @@ def _link_votes(cur: Any) -> dict[str, int]:
 LINK = {"votes": _link_votes}
 
 
+def months_to_read(files: dict[str, str], loaded: Mapping[str, Collection[str]], *, again: bool = False) -> list[str]:
+    """The months to load, in order. New ones go oldest first.
+
+    Where the file of a loaded month was replaced, the months before it are read again, newest first: a row that the new file
+    leaves out has the values of the last earlier month that has it, and only that file knows them."""
+    replaced = [m for m in files if m in loaded and (again or files[m] not in loaded[m])]
+    if not replaced:
+        return sorted(m for m in files if m not in loaded)
+    return sorted((m for m in files if m not in loaded or m <= max(replaced)), reverse=True)
+
+
 @traced()
 def load_kept_tables(group: str, *, again: bool = False, read: Reader = printed_rows) -> dict[str, Any]:
-    """Load every kept month of a group that is not loaded yet, or whose file was replaced, oldest first. ``again`` reads loaded months too."""
+    """Load every kept month of a group that is not loaded yet, or whose file was replaced (see ``months_to_read``). ``again`` reads loaded months too."""
     tables = KEPT[group]
     sources = tuple(source for source, _ in tables.values())
     months: dict[str, dict[str, dict[str, int]]] = {}
@@ -178,10 +190,8 @@ def load_kept_tables(group: str, *, again: bool = False, read: Reader = printed_
         if not kept:
             raise FileNotFoundError("no monthly OpenStates file is kept: run `research-db bootstrap openstates-dump --data` first")
         done = set(loaded)
-        for month, row in sorted(kept.items()):
-            file = str(row["artifact_id"])
-            if file in loaded.get(month, ()) and not again:
-                continue
+        for month in months_to_read({m: str(row["artifact_id"]) for m, row in kept.items()}, loaded, again=again):
+            row, file = kept[month], str(kept[month]["artifact_id"])
             path = Path(row["local_path"])
             parameters = {"step": group, "snapshot_key": f"data-{month}", "artifact_id": file}
             with IngestionRun(SOURCE_ID, parameters, mode="backfill") as run, spinner(f"OpenStates {month}: {group}"):
