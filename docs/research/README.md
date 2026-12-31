@@ -31,6 +31,8 @@ the studies: [what the legislative data holds and lacks](2026-12-29-legislative-
 
 ## How a study is written
 
+The study itself is `docs/research/YYYY-MM-DD-<subject>.md`, directly in this folder; the explorer does not look in subfolders. Its data, script and figures go in a folder beside it.
+
 The first one in this shape is about the Medicaid expansion (2026-12-31). Write and commit the first three parts before computing the result.
 
 1. **Title:** the question, in plain words.

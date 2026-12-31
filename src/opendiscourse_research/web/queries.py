@@ -371,13 +371,15 @@ def why_bill_is_absent(conn: ReadOnlyConnection, congress: int, bill_type: str) 
     """A sentence for the page of a bill we do not hold, when the last check found bills of its kind missing; else empty."""
     row = _safe_fetchone(
         conn,
-        "SELECT status, problems, checked_at::date AS checked_on FROM ingest.data_check WHERE check_id = %s ORDER BY checked_at DESC LIMIT 1",
+        "SELECT status, problem_count, problems, checked_at::date AS checked_on FROM ingest.data_check WHERE check_id = %s ORDER BY checked_at DESC LIMIT 1",
         ("bills-numbered-without-gap",),
     )
     kind = re.sub(r"[^a-z]", "", bill_type.lower())
     for problem in (row["problems"] or []) if row and row["status"] == "fail" else []:
         if (gap := _GAP.match(problem)) and gap.group(1, 2) == (str(congress), kind):
             return f" It may be one we do not have yet: of this Congress and kind, {int(gap[3]):,} are known to be missing here (checked {row['checked_on']}). Congress.gov may have it."
+    if row and row["status"] == "fail" and row["problem_count"] > len(row["problems"] or []):  # only the first problems of a check are stored
+        return f" Bills of several Congresses are known to be missing here (checked {row['checked_on']}); the stored list is cut short, so this one may be among them."
     return ""
 
 

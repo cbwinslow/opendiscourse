@@ -149,7 +149,7 @@ def test_known_gaps_come_from_the_newest_failed_checks() -> None:
 
 @pytest.mark.unit
 def test_a_missing_bill_says_why_only_when_its_kind_is_known_to_be_incomplete() -> None:
-    check = [{"status": "fail", "problems": ["93 hr: 33 numbers missing, the first 79 (run `x`)"], "checked_on": "2026-12-31"}]
+    check = [{"status": "fail", "problem_count": 1, "problems": ["93 hr: 33 numbers missing, the first 79 (run `x`)"], "checked_on": "2026-12-31"}]
 
     def answer(url: str, found: list[dict[str, Any]]) -> str:
         @contextmanager
@@ -161,6 +161,7 @@ def test_a_missing_bill_says_why_only_when_its_kind_is_known_to_be_incomplete() 
         return str(response.json()["detail"])
 
     assert "33 are known to be missing here (checked 2026-12-31)" in answer("/api/bills/93/hr/79", check)
+    assert "the stored list is cut short" in answer("/api/bills/119/hr/79", [{**check[0], "problem_count": 21}])
     for url, found in (("/api/bills/93/s/79", check), ("/api/bills/94/hr/79", check), ("/api/bills/93/hr/79", [{**check[0], "status": "pass"}]), ("/api/bills/93/hr/79", [])):
         assert answer(url, found).endswith("79.")
 
