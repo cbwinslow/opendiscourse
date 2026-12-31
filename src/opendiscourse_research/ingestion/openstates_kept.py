@@ -1,4 +1,4 @@
-"""Large tables of the OpenStates copy, stored row for row as published, from the monthly files we keep: first the votes.
+"""Large tables of the OpenStates copy, stored row for row as published, from the monthly files we keep: votes and the details of bills.
 
 ``openstates_records`` reads the small tables about people. Here a month has tens of millions of rows of which few change, so a row names only the first
 file that held it (``first_month``) and, once the publisher drops it, the first file without it (``gone_month``). A month that repeats the one before
@@ -34,6 +34,14 @@ def _text(column: str) -> str:
     return f"NULLIF(s.{column}, '')"
 
 
+def _of_bill(**values: str) -> dict[str, str]:
+    return {"openstates_id": "s.id::uuid", "bill_number": _number("bill_id", "bill"), **values}
+
+
+def _web_copy(parent: str) -> dict[str, str]:
+    return {"openstates_id": "s.id::uuid", parent.replace("_id", "_number"): f"s.{parent}::uuid", "media_type": _text("media_type"), "url": "s.url"}
+
+
 #: Group -> table in core -> the published table and, for each column, the published value. The first column is the key.
 KEPT: dict[str, dict[str, tuple[str, dict[str, str]]]] = {
     "votes": {
@@ -52,6 +60,21 @@ KEPT: dict[str, dict[str, tuple[str, dict[str, str]]]] = {
             "openstates_id": "s.id::uuid", "vote_event_id": _number("vote_event_id", "vote"), "option": "s.option", "value": "s.value::integer"}),
         "openstates_vote_source": ("opencivicdata_votesource", {
             "openstates_id": "s.id::uuid", "vote_event_id": _number("vote_event_id", "vote"), "url": "s.url", "note": _text("note")}),
+    },
+    "bills": {
+        "openstates_bill_abstract": ("opencivicdata_billabstract", _of_bill(abstract="s.abstract", note=_text("note"))),
+        "openstates_bill_identifier": ("opencivicdata_billidentifier", _of_bill(identifier="s.identifier")),
+        "openstates_bill_source": ("opencivicdata_billsource", _of_bill(url="s.url", note=_text("note"))),
+        "openstates_bill_title": ("opencivicdata_billtitle", _of_bill(title="s.title", note=_text("note"))),
+        "openstates_bill_version": ("opencivicdata_billversion", _of_bill(
+            note=_text("note"), date_printed=_text("date"), classification=_text("classification"), extras="NULLIF(s.extras::jsonb, '{}'::jsonb)")),
+        "openstates_bill_version_link": ("opencivicdata_billversionlink", _web_copy("version_id")),
+        "openstates_bill_document_link": ("opencivicdata_billdocumentlink", _web_copy("document_id")),
+        "openstates_bill_relation": ("opencivicdata_relatedbill", _of_bill(
+            identifier="s.identifier", legislative_session="s.legislative_session", relation_type="s.relation_type", related_bill_number=_number("related_bill_id", "bill"))),
+        "openstates_bill_action_entity": ("opencivicdata_billactionrelatedentity", {
+            "openstates_id": "s.id::uuid", "action_number": "s.action_id::uuid", "name": "s.name", "entity_type": _text("entity_type"),
+            "organization_ocd_id": _text("organization_id"), "person_number": _number("person_id", "person")}),
     },
 }
 #: The column of a table of which the last other value is kept too, as ``former_<column>`` with ``former_month``.
@@ -167,7 +190,14 @@ def _link_votes(cur: Any) -> dict[str, int]:
         "FROM core.openstates_vote_event").fetchone())
 
 
-LINK = {"votes": _link_votes}
+def _count_bills(cur: Any) -> dict[str, int]:
+    """How many versions belong to a bill that we do not hold."""
+    return dict(cur.execute(
+        "SELECT count(*) AS versions, count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM core.bill b WHERE b.ocd_id = 'ocd-bill/' || v.bill_number)) AS without_bill "
+        "FROM core.openstates_bill_version v WHERE v.gone_month IS NULL").fetchone())
+
+
+LINK = {"votes": _link_votes, "bills": _count_bills}
 
 
 #: Month -> file -> when that file was first and last loaded, for months that are complete.
