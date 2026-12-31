@@ -1,0 +1,47 @@
+comparison,difference_points,low_95,high_95,expansion_states,comparison_states
+Main result: 2013 to 2015-2019,-5.17,-7.77,-2.42,26,10
+Before the law: 2008 against 2013,1.73,0.11,3.49,26,10
+Before the law: 2009 against 2013,0.56,-0.57,1.76,26,10
+Before the law: 2010 against 2013,-0.16,-1.22,0.98,26,10
+Before the law: 2011 against 2013,-0.60,-1.39,0.30,26,10
+Before the law: 2012 against 2013,-0.10,-0.73,0.53,26,10
+Weighted by poor adults,-6.74,-9.80,-2.96,26,10
+Without ten states with earlier cover,-7.20,-9.87,-4.48,16,10
+Without Wisconsin,-5.35,-7.86,-2.62,26,9
+Original version of 2013,-5.17,-7.78,-2.42,26,10
+From the average of 2011-2013,-4.94,-7.64,-2.15,26,10
+Incomes 138-400% of poverty,-2.77,-4.31,-1.09,26,10
+Second source: survey table C27016,-5.65,-8.60,-2.55,26,10
+"Second source, before the law: 2012 against 2013",0.35,-0.48,1.18,26,10
+Added after the results: 2013 to 2024,-0.20,-3.15,2.95,26,10
+"Added after the results: 2013 to 2024, second source",-1.59,-5.03,2.08,26,10
+Lowest and highest with one state left out,,-5.67,-4.73,,
+All groups: -6 years,0.95,-0.37,2.14,41,10
+All groups: -5 years,0.58,-0.28,1.42,41,10
+All groups: -4 years,0.14,-0.63,0.98,41,10
+All groups: -3 years,-0.28,-0.84,0.30,41,10
+All groups: -2 years,0.10,-0.34,0.54,41,10
+All groups: -1 years,0.00,0.00,0.00,0,10
+All groups: +0 years,-3.40,-4.57,-2.32,41,10
+All groups: +1 years,-4.96,-6.67,-3.26,40,10
+All groups: +2 years,-5.44,-7.33,-3.63,39,10
+All groups: +3 years,-5.66,-7.50,-3.75,38,10
+All groups: +4 years,-5.48,-7.41,-3.45,36,10
+All groups: +5 years,-5.86,-7.91,-3.66,34,10
+All groups: +6 years,-5.66,-8.19,-3.18,32,10
+All groups: +7 years,-5.01,-7.55,-2.46,32,10
+All groups: +8 years,-3.35,-5.94,-0.65,32,10
+All groups: +9 years,-1.98,-4.74,0.99,29,10
+All groups: +10 years,-0.20,-3.14,2.87,26,10
+Groups after 2014: -6 years,-0.40,-1.47,0.65,15,10
+Groups after 2014: -5 years,0.61,-0.37,1.55,15,10
+Groups after 2014: -4 years,0.65,-0.12,1.45,15,10
+Groups after 2014: -3 years,0.28,-0.28,0.86,15,10
+Groups after 2014: -2 years,0.46,0.08,0.84,15,10
+Groups after 2014: -1 years,0.00,0.00,0.00,0,10
+Groups after 2014: +0 years,-2.90,-3.86,-1.97,15,10
+Groups after 2014: +1 years,-5.61,-6.66,-4.60,14,10
+Groups after 2014: +2 years,-6.37,-7.47,-5.28,13,10
+Groups after 2014: +3 years,-6.09,-7.13,-5.09,12,10
+Groups after 2014: +4 years,-6.34,-7.51,-5.23,10,10
+Groups after 2014: +5 years,-6.56,-8.52,-4.79,8,10
