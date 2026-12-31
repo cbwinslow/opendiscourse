@@ -76,3 +76,21 @@ with caution.
 The property-crime difference was large and its range left out zero, so the same pre-period and
 falsification checks were run for property crime, which had not been fixed above. They are labelled as
 added after the results in the note and in `results.csv`.
+
+## Addendum: corrections and checks added in review (31 December 2026)
+
+The text above is left as written. Nothing in the planned comparisons changed. Corrected here:
+
+- The expanded group is 25 states and the District of Columbia, 26 places in all.
+- "Never expanded through 2019" is too narrow a name for the 10 comparison states: they had still not expanded
+  at the end of 2024. Seven more (ID, MO, NE, NC, OK, SD, UT) had not expanded by 2019 either. Both outcomes
+  were computed again with these seven among the comparison states. For property crime the range then includes
+  zero.
+- Both outcomes were computed again without the ten places that had covered many of these adults before 2014,
+  the list used in [the uninsured study](../2026-12-31-medicaid-expansion-and-the-uninsured.md).
+- "Every one of the 51 state-years" means 51 places in each of 12 years: 612 state-years for each measure. The
+  script now stops if any is absent.
+- The yearly rate is checked against twelve times the average monthly rate, weighted by residents covered.
+- Mississippi's coverage was 52.5% to 77.5% in 2008-2019, not 54-69%.
+- The coverage figures in the first addendum are averages over states, each counting once.
+- This file and the results were saved to the project in one commit, so its history cannot show which came first.

@@ -8,8 +8,9 @@ Date: 2026-12-31. Data read from the live database on this day. The measures wer
 For the 119th Congress (2025-2026), the typical member of the House or Senate voted with their own party
 on almost every vote that split the parties (96% to 99.6% in the middle of each party), missed about 2%
 of recorded votes, and had no bill become law at the median (the middle Senate Republican had one).
-Most campaign money came from individuals: 49% to 80% at the middle of each group, depending on
-chamber and party, with PACs supplying most of the rest in the House and much less in the Senate.
+Individuals were the largest source of campaign money listed here: 49% to 80% at the middle of each group,
+depending on chamber and party, with PACs supplying most of the rest in the House and much less in the
+Senate.
 
 There is **no total score, grade or rank**. Each number is a fact about one Congress, defined once and
 printed beside the median of the same chamber and party. The table below gives those approved medians so
@@ -20,12 +21,14 @@ a reader can see the typical member before looking up one person.
 - **558 cards for 557 people**: 452 House cards (including the six non-voting delegates) and 106 Senate
   cards. One person, Kevin Hern, has a House card and a Senate card because he moved from the House to
   the Senate within the 119th Congress.
-- An **empty cell** in [data.csv](member-report-cards-119th/data.csv) means the card did not print that
-  measure: too few votes or bills to compare, or no 2024-cycle money report. Blank is not zero.
+- An **empty cell** in [data.csv](member-report-cards-119th/data.csv) means there is no figure: the measure does
+  not apply (party measures for independents), there was nothing to count, or there is no 2024-cycle money
+  report. Blank is not zero. A figure can be printed and still rest on too few votes or bills to compare;
+  the `comparison` column of [measures.csv](member-report-cards-119th/measures.csv) says so.
 - **Money figures cover the 2024 election cycle only** and appear on 469 cards (434 House, 35 Senate).
   The other 89 cards (18 House, 71 Senate) have no 2024-cycle money row.
-- The medians leave out delegates, members with too few records, and (by rule) anyone with fewer votes
-  than the minimum. The counts behind each median are in
+- The medians leave out delegates, independents and members with too few records. Medians of votes and bills
+  also leave out members listed on fewer than half of the roll calls; money medians do not. The counts behind each median are in
   [medians.csv](member-report-cards-119th/medians.csv).
 
 ## Medians in the 119th Congress, by chamber and party
@@ -45,6 +48,9 @@ a reader can see the typical member before looking up one person.
 | Campaign money from PACs | 36.8% | 36.2% | 5.5% | 15.8% |
 | Campaign money from party committees | 0.0% | 0.0% | 0.0% | 0.01% |
 | Campaign money from the candidate | 0.0% | 0.0% | 0.0% | 0.0% |
+
+The Senate money medians rest on few people, 18 Democrats and 15 Republicans, because only a third of the
+Senate is elected in one cycle.
 
 The two Senate independents (who sit with the Democratic side but are not Democrats in our records)
 have no party median; their cards are blank for party voting and cross-party cosponsoring, while their
@@ -92,8 +98,8 @@ The 119th Congress runs to 3 January 2027, so bill outcomes could still change i
 - **Where the money came from.** Totals as reported to the FEC for the 2024 cycle; shares are of money
   raised. A member's own loans count as candidate money. PACs include other committees. These are
   reported totals, not audited; the 2026 cycle is still being filed and is not used here.
-- **Bills that became law** counts bills with a public law number in our records. Bills signed in the
-  last days of December 2026 may not have a law number yet.
+- **Bills that became law** counts bills whose official record of actions says they became law. A bill can
+  count before its law number is published.
 
 ## Look up one member
 
@@ -103,6 +109,8 @@ Every card can be printed with the member's BioGuide ID (the ID in `bioguide_id`
 ```bash
 uv run research-db member-report P000197
 ```
+
+For Kevin Hern (H001082) this prints the House card only; the Senate card is a row in `data.csv`.
 
 Add `--congress 119` for this Congress, `--json` for one object, or `--output card.md` for a file. The
 same report adds committees, recent votes, sponsored bills, PAC donors, lobbying on the member's bills,
@@ -120,6 +128,9 @@ accepted as input.
 
 ## Files
 
-- [extract.py](member-report-cards-119th/extract.py) — reads the database and writes both files below.
+- [extract.py](member-report-cards-119th/extract.py) — reads the database and writes the files below.
 - [data.csv](member-report-cards-119th/data.csv) — 558 cards, one row each, one column per measure.
+- [measures.csv](member-report-cards-119th/measures.csv) — the same figures, one per row, with the numerator, the
+  denominator, whether the card compares it, and the FEC candidate ID. If a member ever has two IDs, both sets
+  of money figures are here and the cell in `data.csv` is blank; no member has two in this Congress.
 - [medians.csv](member-report-cards-119th/medians.csv) — approved peer medians with the member counts.

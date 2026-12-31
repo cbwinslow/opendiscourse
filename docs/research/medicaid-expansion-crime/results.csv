@@ -5,14 +5,18 @@ Start average 2011-2013,1.39,-30.62,35.15,26,10
 Start average 2008-2013,3.46,-40.07,49.05,26,10
 Including 2014 in the after-period,-3.82,-36.04,29.78,26,10
 Property crime (second outcome),202.29,42.54,366.28,26,10
-"Property crime, falsification: 2011-2012 against 2008-2010",106.71,-3.13,216.62,26,10
-"Property crime, before the start: 2009 against 2013",-204.73,-358.31,-56.62,26,10
-"Property crime, before the start: 2010 against 2013",-174.01,-307.81,-35.16,26,10
-"Property crime, before the start: 2011 against 2013",-145.18,-239.32,-46.93,26,10
-"Property crime, before the start: 2012 against 2013",-36.47,-112.38,33.04,26,10
+"Property crime, falsification: 2011-2012 against 2008-2010 (added after the results)",106.71,-3.13,216.62,26,10
+"Property crime, before the start: 2009 against 2013 (added after the results)",-204.73,-358.31,-56.62,26,10
+"Property crime, before the start: 2010 against 2013 (added after the results)",-174.01,-307.81,-35.16,26,10
+"Property crime, before the start: 2011 against 2013 (added after the results)",-145.18,-239.32,-46.93,26,10
+"Property crime, before the start: 2012 against 2013 (added after the results)",-36.47,-112.38,33.04,26,10
 Without the District of Columbia,3.62,-30.22,39.36,25,10
 "Falsification, no expansion yet: 2011-2012 against 2008-2010",0.75,-30.49,30.13,26,10
 Before the start: 2009 against 2013,-13.02,-52.42,24.92,26,10
 Before the start: 2010 against 2013,10.06,-20.73,44.78,26,10
 Before the start: 2011 against 2013,-9.89,-31.76,10.23,26,10
 Before the start: 2012 against 2013,-10.45,-25.30,2.93,26,10
+"Violent crime, with the 7 states that expanded from 2020 on (added after the results)",-17.79,-48.47,13.91,26,17
+"Property crime, with the 7 states that expanded from 2020 on (added after the results)",121.55,-26.66,262.34,26,17
+"Violent crime, without 10 places that covered many adults before 2014 (added after the results)",22.25,-11.58,57.68,16,10
+"Property crime, without 10 places that covered many adults before 2014 (added after the results)",245.03,58.26,432.90,16,10
