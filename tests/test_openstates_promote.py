@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
+import yaml
 from db_cluster import cloned_database
 
 from opendiscourse_research.catalog import sync_inventory
 from opendiscourse_research.db import connect
 from opendiscourse_research.ingestion.openstates_promote import (
+    drop_older_openstates_months,
     jurisdiction_code_from_ocd,
     normalize_openstates_vote_option,
     parse_state_bill_identifier,
@@ -18,6 +21,8 @@ from opendiscourse_research.ingestion.openstates_promote import (
     promote_openstates_jurisdiction,
 )
 from opendiscourse_research.repositories.legislation import register_artifact
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.mark.parametrize(
@@ -266,3 +271,123 @@ def test_promote_openstates_jurisdiction_end_to_end_and_idempotent(os_db: None) 
     )
     assert batch["promoted_count"] == 0
     assert jur_id in batch["skipped_jurisdictions"]
+
+    # The next monthly file repeats the bill under new record numbers, corrects a wording, loses a sponsor and a paper, and lists the bill twice.
+    register_artifact(
+        "openstates.dump",
+        "https://data.openstates.org/postgres/monthly/2026-12-public.pgdump",
+        "virtual://openstates/2026-12-public.pgdump",
+        "data-2026-12",
+        status="downloaded",
+        checksum_sha256="b" * 64,
+        bytes_downloaded=1024,
+    )
+    with connect() as conn:
+        for table in ("billaction", "billsponsorship", "billdocument"):
+            conn.execute(f"UPDATE {schema}.opencivicdata_{table} SET id = gen_random_uuid()")
+        conn.execute(f"UPDATE {schema}.opencivicdata_billaction SET description = 'Signed by Governor, page 12' WHERE \"order\" = 2")
+        conn.execute(f"DELETE FROM {schema}.opencivicdata_billsponsorship WHERE name = 'Unlinked Sponsor'")
+        conn.execute(
+            f"INSERT INTO {schema}.opencivicdata_bill SELECT 'ocd-bill/zz-hb-1-again', 'H B1', title, classification, subject, from_organization_id, "
+            f"legislative_session_id, first_action_date, latest_action_date, latest_action_description, latest_passage_date, citations, extras FROM {schema}.opencivicdata_bill"
+        )
+        conn.execute(
+            f"INSERT INTO {schema}.opencivicdata_billaction SELECT gen_random_uuid(), description, date, classification, \"order\", 'ocd-bill/zz-hb-1-again', organization_id FROM {schema}.opencivicdata_billaction"
+        )
+        conn.execute(
+            f"INSERT INTO {schema}.opencivicdata_billsponsorship SELECT gen_random_uuid(), name, entity_type, \"primary\", classification, 'ocd-bill/zz-hb-1-again', organization_id, person_id FROM {schema}.opencivicdata_billsponsorship"
+        )
+        # A bill that the new file no longer has keeps the rows of the older one.
+        conn.execute(
+            "WITH gone AS (INSERT INTO core.bill (jurisdiction, legislative_session, bill_type, bill_number, ocd_id) VALUES ('zz', '2025', 'hb', '99', 'ocd-bill/zz-hb-99') RETURNING bill_id) "
+            "INSERT INTO core.bill_action (bill_id, description, source_artifact_id, source_member, source_ordinal) "
+            "SELECT bill_id, 'Introduced', (SELECT artifact_id FROM ingest.artifact WHERE artifact_key = 'data-2026-07' AND dataset_id = 'openstates.dump' ORDER BY artifact_version DESC LIMIT 1), 'opencivicdata_billaction', 1 FROM gone"
+        )
+        conn.commit()
+
+    def held() -> tuple[list[str], list[str], int, int]:
+        with connect() as conn:
+            actions = conn.execute("SELECT a.description AS v FROM core.bill_action a JOIN core.bill b USING (bill_id) WHERE b.jurisdiction = 'zz' AND b.bill_number = '1' ORDER BY a.source_ordinal").fetchall()
+            sponsors = conn.execute("SELECT s.metadata->>'name' AS v FROM core.bill_sponsorship s JOIN core.bill b USING (bill_id) WHERE b.jurisdiction = 'zz' ORDER BY 1").fetchall()
+            papers = conn.execute("SELECT count(*) AS n FROM core.bill_document d JOIN core.bill b USING (bill_id) WHERE b.jurisdiction = 'zz'").fetchone()
+            gone = conn.execute("SELECT count(*) AS n FROM core.bill_action a JOIN core.bill b USING (bill_id) WHERE b.jurisdiction = 'zz' AND b.bill_number = '99'").fetchone()
+        return [row["v"] for row in actions], [row["v"] for row in sponsors], papers["n"], gone["n"]
+
+    expected = (["Introduced in House", "Signed by Governor, page 12"], ["Alice State", "ZZ House Committee"], 1, 1)
+    december = promote_openstates_jurisdiction(jur_id, snapshot_key="data-2026-12", source_schema=schema, check_drift=False)
+    assert held() == expected
+    assert (december["bill_actions_replaced"], december["bill_sponsorships_replaced"], december["bill_documents_replaced"]) == (2, 3, 1)
+    assert december["listed_twice_by_publisher"] == 4
+    again = promote_openstates_jurisdiction(jur_id, snapshot_key="data-2026-12", source_schema=schema, check_drift=False)
+    assert held() == expected
+    assert (again["bill_actions_upserted"], again["bill_actions_replaced"]) == (2, 0)  # listed twice: written anew
+
+    # Without loading again: July's copy beside December's goes, and only when the bill holds all of December.
+    copy_july = (
+        "INSERT INTO core.bill_action (bill_id, description, source_artifact_id, source_member, source_ordinal) SELECT b.bill_id, 'July', a.source_artifact_id, 'x', 7 "
+        "FROM core.bill b, core.bill_action a JOIN core.bill g USING (bill_id) WHERE b.jurisdiction = 'zz' AND b.bill_number = '1' AND g.jurisdiction = 'zz' AND g.bill_number = '99'"
+    )
+    with connect() as conn:
+        conn.execute(copy_july)
+        conn.commit()
+    done = drop_older_openstates_months(snapshot_key="data-2026-12", source_schema=schema, jurisdictions=[jur_id])
+    assert done["left_alone"] == {} and done["bill_actions_replaced"] == 1 and done["states"] == [jur_id]
+    assert held() == expected
+    with connect() as conn:
+        conn.execute(copy_july)
+        conn.execute("DELETE FROM core.bill_action WHERE description = 'Introduced in House'")
+        conn.commit()
+    kept = drop_older_openstates_months(snapshot_key="data-2026-12", source_schema=schema, jurisdictions=[jur_id])
+    assert "2 of 2 bills" in kept["left_alone"][jur_id] and "July" in held()[0]
+    promote_openstates_jurisdiction(jur_id, snapshot_key="data-2026-12", source_schema=schema, check_drift=False)
+    assert held() == expected
+
+    # The check agrees, and sees a second copy.
+    sql_text = next(c["sql"] for c in yaml.safe_load((ROOT / "inventory/checks.yaml").read_text())["checks"] if c["id"] == "state-bill-actions-and-sponsors-held-once")
+    with connect() as conn:
+        assert [row for row in conn.execute(sql_text).fetchall() if "zz" in row["item"]] == []
+        conn.execute(
+            "INSERT INTO core.bill_action (bill_id, description, source_artifact_id, source_member, source_ordinal) SELECT b.bill_id, 'Introduced in House', a.source_artifact_id, 'x', 7 "
+            "FROM core.bill b, core.bill_action a JOIN core.bill g USING (bill_id) WHERE b.jurisdiction = 'zz' AND b.bill_number = '1' AND g.jurisdiction = 'zz' AND g.bill_number = '99'"
+        )
+        assert [row["item"] for row in conn.execute(sql_text).fetchall() if "zz" in row["item"]] == ["core.bill_action, zz"]
+        conn.rollback()
+
+    # All states together end the same way.
+    with connect() as conn:
+        conn.execute(copy_july)
+        conn.commit()
+    whole = promote_openstates_batch(all_states=True, snapshot_key="data-2026-12", source_schema=schema, check_drift=False)
+    assert whole["older_copies"]["bill_actions_replaced"] == 1
+    assert held() == expected
+
+    # A paper printed only under the bill's second listing stays, and a state without votes refuses an older file too.
+    with connect() as conn:
+        conn.execute(f"UPDATE {schema}.opencivicdata_billdocument SET bill_id = 'ocd-bill/zz-hb-1-again'")
+        conn.commit()
+    promote_openstates_jurisdiction(jur_id, snapshot_key="data-2026-12", source_schema=schema, check_drift=False)
+    whole = drop_older_openstates_months(snapshot_key="data-2026-12", source_schema=schema, jurisdictions=[jur_id])
+    assert (whole["left_alone"], whole["bill_documents_replaced"]) == ({}, 0)
+    assert held() == expected
+    with connect() as conn:
+        conn.execute("DELETE FROM fact.member_vote WHERE roll_call_id IN (SELECT roll_call_id FROM core.roll_call WHERE jurisdiction = 'zz')")
+        conn.execute("DELETE FROM core.roll_call WHERE jurisdiction = 'zz'")
+        conn.commit()
+
+    # An older file never takes the place of a newer one.
+    with pytest.raises(ValueError, match="already holds the newer file data-2026-12"):
+        promote_openstates_jurisdiction(jur_id, snapshot_key="data-2026-07", source_schema=schema, check_drift=False)
+    assert held() == expected
+
+    # A month without any sponsor is a real count of nothing, not a reason to look at an older one.
+    with connect() as conn:
+        conn.execute(f"DELETE FROM {schema}.opencivicdata_billsponsorship")
+        conn.commit()
+    promote_openstates_jurisdiction(jur_id, snapshot_key="data-2026-12", source_schema=schema, check_drift=False)
+    with connect() as conn:
+        assert [row for row in conn.execute(sql_text).fetchall() if "zz" in row["item"]] == []
+        # A load from before the counts were noted says nothing either way.
+        conn.execute("UPDATE ingest.run SET parameters = parameters - 'rows_counted' WHERE parameters->>'jurisdiction_id' = %s", (jur_id,))
+        conn.execute("UPDATE ingest.run_target SET rows_parsed = 0, rows_inserted = 0 WHERE coverage_key = %s", (jur_id,))
+        assert [row for row in conn.execute(sql_text).fetchall() if "zz" in row["item"]] == []
+        conn.rollback()

@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections import Counter
 from datetime import date
 from typing import Any
 
@@ -102,6 +103,149 @@ def _resolve_snapshot_artifact_id(cur: Any, snapshot_key: str) -> str:
     return str(row["artifact_id"])
 
 
+def _refuse_older_month(cur: Any, jurisdiction_id: str, snapshot_key: str) -> None:
+    """Stop when a newer monthly file is loaded for this state: an older one would take its place."""
+    jur_code = jurisdiction_code_from_ocd(jurisdiction_id)
+    # The ledger names every finished load; a state's votes also show one that stopped before the ledger was written.
+    row = cur.execute(
+        "SELECT max(key) AS artifact_key FROM (SELECT parameters->>'snapshot_key' AS key FROM ingest.run "
+        "WHERE dataset_id = %(source)s AND parameters->>'jurisdiction_id' = %(state)s AND status IN ('succeeded', 'partial') "
+        "UNION ALL SELECT a.artifact_key AS key FROM ingest.artifact a WHERE a.dataset_id = %(source)s "
+        "AND EXISTS (SELECT 1 FROM core.roll_call r WHERE r.jurisdiction = %(code)s AND r.source_artifact_id = a.artifact_id)) loaded "
+        "WHERE key LIKE 'data-%%' AND key > %(key)s",
+        {"source": SOURCE_ID, "state": jurisdiction_id, "code": jur_code, "key": snapshot_key},
+    ).fetchone()
+    if row["artifact_key"] is not None:
+        raise ValueError(
+            f"{jur_code} already holds the newer file {row['artifact_key']}; loading {snapshot_key} would put older rows in its place. "
+            "Activate the newest file (research-db activate-openstates) and run this again."
+        )
+
+
+def _drop_older_copies(cur: Any, bill_ids: list[str], artifact_id: str, snapshot_key: str, *, one_state: bool = True) -> dict[str, int]:
+    """Remove the actions, sponsors and paper links that earlier monthly files gave these bills.
+
+    Each file repeats every bill in full and often under new record numbers, so rows of two files count twice.
+    Bills that the new file no longer has keep their rows. Every version stays in the kept monthly files.
+    """
+    cur.execute("CREATE TEMP TABLE _os_now (bill_id uuid PRIMARY KEY) ON COMMIT DROP")
+    with cur.copy("COPY _os_now (bill_id) FROM STDIN") as copy:
+        for bill_id in sorted(set(bill_ids)):
+            copy.write_row((bill_id,))
+    cur.execute("ANALYZE _os_now")
+    # For one state the planner still expects half of the table and would read 16 GB of actions; its bills are in the index.
+    avoid = ("enable_seqscan", "enable_hashjoin", "enable_mergejoin") if one_state else ()
+    for setting in avoid:
+        cur.execute(sql.SQL("SET LOCAL {} = off").format(sql.Identifier(setting)))
+    older = [
+        row["artifact_id"]
+        for row in cur.execute(
+            "SELECT artifact_id FROM ingest.artifact WHERE dataset_id = %s AND artifact_key LIKE 'data-%%' AND artifact_key <= %s AND artifact_id <> %s",
+            (SOURCE_ID, snapshot_key, artifact_id),
+        ).fetchall()
+    ]
+    dropped = {}
+    for table in ("bill_action", "bill_sponsorship"):
+        cur.execute(
+            sql.SQL("DELETE FROM core.{} t USING _os_now n WHERE t.bill_id = n.bill_id AND t.source_artifact_id = ANY(%s::uuid[])").format(sql.Identifier(table)),
+            (older,),
+        )
+        dropped[f"{table}s_replaced"] = cur.rowcount
+    # A paper keeps its record in core.document; only the link of a paper that the new file no longer lists goes.
+    cur.execute(
+        "DELETE FROM core.bill_document t USING _os_now n, core.document d WHERE t.bill_id = n.bill_id AND d.document_id = t.document_id "
+        "AND d.document_type = 'openstates_bill_document' AND NOT EXISTS (SELECT 1 FROM _os_bdoc p WHERE p.bill_id = t.bill_id AND p.source_key = d.source_key)"
+    )
+    dropped["bill_documents_replaced"] = cur.rowcount
+    for setting in avoid:
+        cur.execute(sql.SQL("SET LOCAL {} = on").format(sql.Identifier(setting)))
+    return dropped
+
+
+def drop_older_openstates_months(*, snapshot_key: str | None = None, source_schema: str = "openstates_source", jurisdictions: list[str] | None = None) -> dict[str, Any]:
+    """Remove the copies of earlier monthly files from states that are loaded from the newest one, without loading it again.
+
+    Before a state's older rows go, every bill of the file must hold at least as many actions of that file as the file has,
+    and a sponsor where the file has one. A state where that is not so, or that was not loaded from it, is left alone and named.
+    All states are done together: reading each table once takes minutes, looking up 1.5 million bills one by one most of a day.
+    """
+    report: dict[str, Any] = {"left_alone": {}, "states": []}
+    with connect() as conn, conn.cursor() as cur:
+        key = snapshot_key or active_snapshot_key(conn)
+        report["snapshot_key"] = key
+        s = sql.Identifier(source_schema)
+        artifact_id = _resolve_snapshot_artifact_id(cur, key)
+        wanted = jurisdictions or list_openstates_jurisdictions(conn, source_schema=source_schema)
+        loaded = {
+            row["jurisdiction_id"]
+            for row in cur.execute(
+                "SELECT DISTINCT parameters->>'jurisdiction_id' AS jurisdiction_id FROM ingest.run WHERE dataset_id = %s AND parameters->>'snapshot_key' = %s AND status IN ('succeeded', 'partial')",
+                (SOURCE_ID, key),
+            ).fetchall()
+        }
+        for jid in wanted:
+            _refuse_older_month(cur, jid, key)
+            if jid not in loaded:
+                report["left_alone"][jid] = f"not loaded from {key}"
+        cur.execute("SET LOCAL work_mem = '256MB'")
+        # A published bill belongs to ours by session, type and number, as in promotion: two published bills can be one of ours.
+        published = cur.execute(
+            sql.SQL(
+                "SELECT b.id, b.identifier, l.identifier AS session, l.jurisdiction_id FROM {0}.opencivicdata_bill b "
+                "JOIN {0}.opencivicdata_legislativesession l ON l.id = b.legislative_session_id WHERE l.jurisdiction_id = ANY(%s::text[])"
+            ).format(s),
+            ([jid for jid in wanted if jid in loaded],),
+        ).fetchall()
+        cur.execute("CREATE TEMP TABLE _os_told (id text PRIMARY KEY, jurisdiction_id text, code text, session text, bill_type text, bill_number text) ON COMMIT DROP")
+        with cur.copy("COPY _os_told (id, jurisdiction_id, code, session, bill_type, bill_number) FROM STDIN") as copy:
+            for bill in published:
+                copy.write_row((bill["id"], bill["jurisdiction_id"], jurisdiction_code_from_ocd(bill["jurisdiction_id"]), bill["session"], *parse_state_bill_identifier(bill["identifier"])))
+        for name, table in (("_os_told_actions", "opencivicdata_billaction"), ("_os_told_sponsors", "opencivicdata_billsponsorship")):
+            cur.execute(sql.SQL("CREATE TEMP TABLE {} ON COMMIT DROP AS SELECT bill_id AS id, count(*) AS n FROM {}.{} GROUP BY bill_id").format(sql.Identifier(name), s, sql.Identifier(table)))
+        # Of a bill listed twice, a step printed under both is stored once: there the different steps count.
+        listed_twice = [
+            row["id"]
+            for row in cur.execute(
+                "SELECT id FROM (SELECT id, count(*) OVER (PARTITION BY code, session, bill_type, bill_number) AS times FROM _os_told) t WHERE times > 1"
+            ).fetchall()
+        ]
+        steps = _fetch_by_ids(
+            cur,
+            sql.SQL(
+                "SELECT bill_id, count(DISTINCT (date, description, organization_id)) AS n FROM {}.opencivicdata_billaction WHERE bill_id = ANY(%s::text[]) GROUP BY bill_id"
+            ).format(s),
+            listed_twice,
+        )
+        for row in steps:
+            cur.execute("UPDATE _os_told_actions SET n = %s WHERE id = %s", (row["n"], row["bill_id"]))
+        for name, table in (("_os_held_actions", "bill_action"), ("_os_held_sponsors", "bill_sponsorship")):
+            cur.execute(sql.SQL("CREATE TEMP TABLE {} ON COMMIT DROP AS SELECT bill_id, count(*) AS n FROM core.{} WHERE source_artifact_id = %s GROUP BY bill_id").format(sql.Identifier(name), sql.Identifier(table)), (artifact_id,))
+        for name in ("_os_told", "_os_told_actions", "_os_told_sponsors", "_os_held_actions", "_os_held_sponsors"):
+            cur.execute(sql.SQL("ANALYZE {}").format(sql.Identifier(name)))
+        cur.execute(
+            "CREATE TEMP TABLE _os_state ON COMMIT DROP AS SELECT t.jurisdiction_id, t.id, b.bill_id, "
+            "b.bill_id IS NULL OR (ts.n > 0 AND hs.n IS NULL) OR coalesce(ta.n, 0) > coalesce(ha.n, 0) AS short FROM _os_told t LEFT JOIN core.bill b "
+            "ON b.jurisdiction = t.code AND b.legislative_session = t.session AND b.bill_type = t.bill_type AND b.bill_number = t.bill_number "
+            "LEFT JOIN _os_told_actions ta ON ta.id = t.id LEFT JOIN _os_told_sponsors ts ON ts.id = t.id "
+            "LEFT JOIN _os_held_actions ha ON ha.bill_id = b.bill_id LEFT JOIN _os_held_sponsors hs ON hs.bill_id = b.bill_id"
+        )
+        for row in cur.execute("SELECT jurisdiction_id, count(*) AS bills, count(*) FILTER (WHERE short) AS short FROM _os_state GROUP BY 1").fetchall():
+            if row["short"]:
+                report["left_alone"][row["jurisdiction_id"]] = f"{row['short']} of {row['bills']} bills do not hold all rows of {key}"
+            else:
+                report["states"].append(row["jurisdiction_id"])
+        cur.execute("DELETE FROM _os_state WHERE NOT (jurisdiction_id = ANY(%s::text[]))", (report["states"],))
+        cur.execute("ANALYZE _os_state")
+        cur.execute(sql.SQL("CREATE TEMP TABLE _os_papers ON COMMIT DROP AS SELECT id::text AS source_key, bill_id AS id FROM {}.opencivicdata_billdocument").format(s))
+        cur.execute("CREATE TEMP TABLE _os_bdoc ON COMMIT DROP AS SELECT b.bill_id, p.source_key FROM _os_papers p JOIN _os_state b USING (id)")
+        cur.execute("ANALYZE _os_bdoc")
+        bills = [str(row["bill_id"]) for row in cur.execute("SELECT DISTINCT bill_id FROM _os_state").fetchall()]
+        report |= _drop_older_copies(cur, bills, artifact_id, key, one_state=False)
+        conn.commit()
+    report["states"].sort()
+    return report
+
+
 def promote_openstates_jurisdiction(
     jurisdiction_id: str,
     *,
@@ -109,6 +253,7 @@ def promote_openstates_jurisdiction(
     source_schema: str = "openstates_source",
     check_drift: bool = True,
     conn: Any | None = None,
+    replace: bool = True,
 ) -> dict[str, Any]:
     """Promote one OpenStates jurisdiction from ``source_schema`` into ``core``/``fact``."""
     if not jurisdiction_id.startswith("ocd-jurisdiction/"):
@@ -135,6 +280,8 @@ def promote_openstates_jurisdiction(
                 "jurisdiction_id": jurisdiction_id,
                 "snapshot_key": snapshot_key,
                 "source_schema": source_schema,
+                # Loads before this did not note how many rows they read; the check leaves those out.
+                "rows_counted": True,
             },
         ) as run:
             counts = _promote_in_transaction(
@@ -143,6 +290,7 @@ def promote_openstates_jurisdiction(
                 snapshot_key=snapshot_key,
                 source_schema=source_schema,
                 run_id=run.run_id,
+                replace=replace,
             )
             active_conn.commit()
             run.record_count = (
@@ -179,11 +327,13 @@ def promote_openstates_jurisdiction(
                 "core.bill_action",
                 jurisdiction_id,
                 inserted=counts["bill_actions_upserted"],
+                parsed=counts["bill_actions_total"],
             )
             run.record_target(
                 "core.bill_sponsorship",
                 jurisdiction_id,
                 inserted=counts["bill_sponsorships_upserted"],
+                parsed=counts["bill_sponsorships_total"],
                 skipped=counts["unresolved_person_sponsorships"],
             )
             run.record_target(
@@ -290,10 +440,19 @@ def promote_openstates_batch(
                     source_schema=source_schema,
                     check_drift=False,
                     conn=active_conn,
+                    replace=not all_states,
                 )
             )
+        replaced: dict[str, Any] = {}
+        if all_states and per_jurisdiction:
+            replaced = drop_older_openstates_months(
+                snapshot_key=snapshot_key, source_schema=source_schema, jurisdictions=[r["jurisdiction_id"] for r in per_jurisdiction]
+            )
+            if replaced["left_alone"]:
+                raise RuntimeError(f"these states still hold rows of earlier monthly files: {replaced['left_alone']}. Load them again with --jurisdiction")
 
         return {
+            "older_copies": replaced,
             "snapshot_key": snapshot_key,
             "promoted_count": len(per_jurisdiction),
             "skipped_count": len(skipped),
@@ -343,11 +502,13 @@ def _promote_in_transaction(
     snapshot_key: str,
     source_schema: str,
     run_id: Any,
+    replace: bool = True,
 ) -> dict[str, Any]:
     s = sql.Identifier(source_schema)
     jur_code = jurisdiction_code_from_ocd(jurisdiction_id)
     with conn.cursor() as cur:
         artifact_id = _resolve_snapshot_artifact_id(cur, snapshot_key)
+        _refuse_older_month(cur, jurisdiction_id, snapshot_key)
 
         # 1. Jurisdiction
         jur = cur.execute(
@@ -853,6 +1014,14 @@ def _promote_in_transaction(
             )
             member_votes_upserted = cur.rowcount
 
+        # A bill that the publisher lists twice gets fewer rows than there are records, so a second reading of the file writes it anew.
+        times_listed = Counter(bill_map.values())
+        for table in ("bill_action", "bill_sponsorship"):
+            cur.execute(
+                sql.SQL("DELETE FROM core.{} WHERE bill_id = ANY(%s::uuid[]) AND source_artifact_id = %s").format(sql.Identifier(table)),
+                ([bill_id for bill_id, times in times_listed.items() if times > 1], artifact_id),
+            )
+
         # 9. Bill actions -> core.bill_action (preserves Governor signings, vetoes, overrides)
         ba_rows = _fetch_by_ids(
             cur,
@@ -867,9 +1036,16 @@ def _promote_in_transaction(
         ba_rows.sort(key=lambda r: (r["bill_id"], r["order"], r["date"] or "", str(r["id"])))
         ba_batch: list[tuple[Any, ...]] = []
         ordinal_by_bill: dict[str, int] = {}
+        # The publisher lists some bills twice ("HJR CA3", "HJRCA 3"): both are one bill here, so a step printed under both is stored once.
+        step_of: dict[tuple[Any, ...], str] = {}
+        twice_listed = 0
         for ba in ba_rows:
             core_bill_id = bill_map.get(ba["bill_id"])
             if core_bill_id is None:
+                continue
+            step = (core_bill_id, ba["date"], ba["description"], ba["organization_id"])
+            if step_of.setdefault(step, ba["bill_id"]) != ba["bill_id"]:
+                twice_listed += 1
                 continue
             ordinal = ordinal_by_bill.get(core_bill_id, 0) + 1
             ordinal_by_bill[core_bill_id] = ordinal
@@ -921,6 +1097,7 @@ def _promote_in_transaction(
         # 10. Bill sponsorships -> core.bill_sponsorship (identifier-only; unlinked preserved with NULL person_id)
         bs_batch: list[tuple[Any, ...]] = []
         seen_sponsorships: set[tuple[str, str, str, str]] = set()
+        name_of: dict[tuple[Any, ...], str] = {}
         unresolved_person_sponsorships = 0
         organization_sponsorships = 0
         for bs in bs_rows:
@@ -940,6 +1117,9 @@ def _promote_in_transaction(
                 unresolved_person_sponsorships += 1
                 ns = "openstates_unlinked"
                 ext_id = str(bs["id"])
+            if name_of.setdefault((core_bill_id, role, bs["name"], bs["person_id"], bs["organization_id"]), bs["bill_id"]) != bs["bill_id"]:
+                twice_listed += 1
+                continue
             dedupe = (core_bill_id, ns, ext_id, role)
             if dedupe in seen_sponsorships:
                 continue
@@ -1029,6 +1209,8 @@ def _promote_in_transaction(
             )
             bdoc_batch.append((core_bill_id, source_key, relation))
         bill_documents_upserted = 0
+        cur.execute("CREATE TEMP TABLE _os_bdoc (bill_id uuid, source_key text, relation text) ON COMMIT DROP")
+        cur.execute("CREATE INDEX ON _os_bdoc (bill_id, source_key)")
         if doc_batch:
             cur.execute(
                 "CREATE TEMP TABLE _os_doc ("
@@ -1049,10 +1231,6 @@ def _promote_in_transaction(
                 "source_member, metadata FROM _os_doc "
                 "ON CONFLICT (document_type, source_key) DO NOTHING"
             )
-            cur.execute(
-                "CREATE TEMP TABLE _os_bdoc ("
-                "bill_id uuid, source_key text, relation text) ON COMMIT DROP"
-            )
             with cur.copy("COPY _os_bdoc (bill_id, source_key, relation) FROM STDIN") as copy:
                 for bd_row in bdoc_batch:
                     copy.write_row(bd_row)
@@ -1067,7 +1245,12 @@ def _promote_in_transaction(
             )
             bill_documents_upserted = cur.rowcount
 
+        # 12. The rows of earlier monthly files make place for those of this one, in the same transaction (for all states together: at the end).
+        replaced = _drop_older_copies(cur, list(bill_map.values()), artifact_id, snapshot_key) if replace else {}
+
     return {
+        **replaced,
+        "listed_twice_by_publisher": twice_listed,
         "jurisdiction_id": jurisdiction_id,
         "jurisdiction_code": jur_code,
         "snapshot_key": snapshot_key,
