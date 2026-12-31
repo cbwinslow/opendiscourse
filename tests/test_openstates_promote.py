@@ -338,7 +338,7 @@ def test_promote_openstates_jurisdiction_end_to_end_and_idempotent(os_db: None) 
         conn.execute("DELETE FROM core.bill_action WHERE description = 'Introduced in House'")
         conn.commit()
     kept = drop_older_openstates_months(snapshot_key="data-2026-12", source_schema=schema, jurisdictions=[jur_id])
-    assert "1 of 1 bills" in kept["left_alone"][jur_id] and "July" in held()[0]
+    assert "2 of 2 bills" in kept["left_alone"][jur_id] and "July" in held()[0]
     promote_openstates_jurisdiction(jur_id, snapshot_key="data-2026-12", source_schema=schema, check_drift=False)
     assert held() == expected
 
@@ -361,7 +361,28 @@ def test_promote_openstates_jurisdiction_end_to_end_and_idempotent(os_db: None) 
     assert whole["older_copies"]["bill_actions_replaced"] == 1
     assert held() == expected
 
+    # A paper printed only under the bill's second listing stays, and a state without votes refuses an older file too.
+    with connect() as conn:
+        conn.execute(f"UPDATE {schema}.opencivicdata_billdocument SET bill_id = 'ocd-bill/zz-hb-1-again'")
+        conn.commit()
+    promote_openstates_jurisdiction(jur_id, snapshot_key="data-2026-12", source_schema=schema, check_drift=False)
+    whole = drop_older_openstates_months(snapshot_key="data-2026-12", source_schema=schema, jurisdictions=[jur_id])
+    assert (whole["left_alone"], whole["bill_documents_replaced"]) == ({}, 0)
+    assert held() == expected
+    with connect() as conn:
+        conn.execute("DELETE FROM fact.member_vote WHERE roll_call_id IN (SELECT roll_call_id FROM core.roll_call WHERE jurisdiction = 'zz')")
+        conn.execute("DELETE FROM core.roll_call WHERE jurisdiction = 'zz'")
+        conn.commit()
+
     # An older file never takes the place of a newer one.
     with pytest.raises(ValueError, match="already holds the newer file data-2026-12"):
         promote_openstates_jurisdiction(jur_id, snapshot_key="data-2026-07", source_schema=schema, check_drift=False)
     assert held() == expected
+
+    # A month without any sponsor is a real count of nothing, not a reason to look at an older one.
+    with connect() as conn:
+        conn.execute(f"DELETE FROM {schema}.opencivicdata_billsponsorship")
+        conn.commit()
+    promote_openstates_jurisdiction(jur_id, snapshot_key="data-2026-12", source_schema=schema, check_drift=False)
+    with connect() as conn:
+        assert [row for row in conn.execute(sql_text).fetchall() if "zz" in row["item"]] == []

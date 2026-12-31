@@ -103,15 +103,19 @@ def _resolve_snapshot_artifact_id(cur: Any, snapshot_key: str) -> str:
     return str(row["artifact_id"])
 
 
-def _refuse_older_month(cur: Any, jur_code: str, snapshot_key: str) -> None:
+def _refuse_older_month(cur: Any, jurisdiction_id: str, snapshot_key: str) -> None:
     """Stop when a newer monthly file is loaded for this state: an older one would take its place."""
+    jur_code = jurisdiction_code_from_ocd(jurisdiction_id)
+    # The ledger names every finished load; a state's votes also show one that stopped before the ledger was written.
     row = cur.execute(
-        "SELECT a.artifact_key FROM ingest.artifact a WHERE a.dataset_id = %s AND a.artifact_key LIKE 'data-%%' AND a.artifact_key > %s "
-        "AND EXISTS (SELECT 1 FROM core.roll_call r WHERE r.jurisdiction = %s AND r.source_artifact_id = a.artifact_id) "
-        "ORDER BY a.artifact_key DESC LIMIT 1",
-        (SOURCE_ID, snapshot_key, jur_code),
+        "SELECT max(key) AS artifact_key FROM (SELECT parameters->>'snapshot_key' AS key FROM ingest.run "
+        "WHERE dataset_id = %(source)s AND parameters->>'jurisdiction_id' = %(state)s AND status IN ('succeeded', 'partial') "
+        "UNION ALL SELECT a.artifact_key AS key FROM ingest.artifact a WHERE a.dataset_id = %(source)s "
+        "AND EXISTS (SELECT 1 FROM core.roll_call r WHERE r.jurisdiction = %(code)s AND r.source_artifact_id = a.artifact_id)) loaded "
+        "WHERE key LIKE 'data-%%' AND key > %(key)s",
+        {"source": SOURCE_ID, "state": jurisdiction_id, "code": jur_code, "key": snapshot_key},
     ).fetchone()
-    if row is not None:
+    if row["artifact_key"] is not None:
         raise ValueError(
             f"{jur_code} already holds the newer file {row['artifact_key']}; loading {snapshot_key} would put older rows in its place. "
             "Activate the newest file (research-db activate-openstates) and run this again."
@@ -180,26 +184,48 @@ def drop_older_openstates_months(*, snapshot_key: str | None = None, source_sche
             ).fetchall()
         }
         for jid in wanted:
-            _refuse_older_month(cur, jurisdiction_code_from_ocd(jid), key)
+            _refuse_older_month(cur, jid, key)
             if jid not in loaded:
                 report["left_alone"][jid] = f"not loaded from {key}"
         cur.execute("SET LOCAL work_mem = '256MB'")
-        cur.execute(
+        # A published bill belongs to ours by session, type and number, as in promotion: two published bills can be one of ours.
+        published = cur.execute(
             sql.SQL(
-                "CREATE TEMP TABLE _os_told ON COMMIT DROP AS SELECT b.id, l.jurisdiction_id FROM {0}.opencivicdata_bill b "
+                "SELECT b.id, b.identifier, l.identifier AS session, l.jurisdiction_id FROM {0}.opencivicdata_bill b "
                 "JOIN {0}.opencivicdata_legislativesession l ON l.id = b.legislative_session_id WHERE l.jurisdiction_id = ANY(%s::text[])"
             ).format(s),
             ([jid for jid in wanted if jid in loaded],),
-        )
+        ).fetchall()
+        cur.execute("CREATE TEMP TABLE _os_told (id text PRIMARY KEY, jurisdiction_id text, code text, session text, bill_type text, bill_number text) ON COMMIT DROP")
+        with cur.copy("COPY _os_told (id, jurisdiction_id, code, session, bill_type, bill_number) FROM STDIN") as copy:
+            for bill in published:
+                copy.write_row((bill["id"], bill["jurisdiction_id"], jurisdiction_code_from_ocd(bill["jurisdiction_id"]), bill["session"], *parse_state_bill_identifier(bill["identifier"])))
         for name, table in (("_os_told_actions", "opencivicdata_billaction"), ("_os_told_sponsors", "opencivicdata_billsponsorship")):
             cur.execute(sql.SQL("CREATE TEMP TABLE {} ON COMMIT DROP AS SELECT bill_id AS id, count(*) AS n FROM {}.{} GROUP BY bill_id").format(sql.Identifier(name), s, sql.Identifier(table)))
+        # Of a bill listed twice, a step printed under both is stored once: there the different steps count.
+        listed_twice = [
+            row["id"]
+            for row in cur.execute(
+                "SELECT id FROM (SELECT id, count(*) OVER (PARTITION BY code, session, bill_type, bill_number) AS times FROM _os_told) t WHERE times > 1"
+            ).fetchall()
+        ]
+        steps = _fetch_by_ids(
+            cur,
+            sql.SQL(
+                "SELECT bill_id, count(DISTINCT (date, description, organization_id)) AS n FROM {}.opencivicdata_billaction WHERE bill_id = ANY(%s::text[]) GROUP BY bill_id"
+            ).format(s),
+            listed_twice,
+        )
+        for row in steps:
+            cur.execute("UPDATE _os_told_actions SET n = %s WHERE id = %s", (row["n"], row["bill_id"]))
         for name, table in (("_os_held_actions", "bill_action"), ("_os_held_sponsors", "bill_sponsorship")):
             cur.execute(sql.SQL("CREATE TEMP TABLE {} ON COMMIT DROP AS SELECT bill_id, count(*) AS n FROM core.{} WHERE source_artifact_id = %s GROUP BY bill_id").format(sql.Identifier(name), sql.Identifier(table)), (artifact_id,))
         for name in ("_os_told", "_os_told_actions", "_os_told_sponsors", "_os_held_actions", "_os_held_sponsors"):
             cur.execute(sql.SQL("ANALYZE {}").format(sql.Identifier(name)))
         cur.execute(
             "CREATE TEMP TABLE _os_state ON COMMIT DROP AS SELECT t.jurisdiction_id, t.id, b.bill_id, "
-            "coalesce(ta.n, 0) > coalesce(ha.n, 0) OR (ts.n > 0 AND hs.n IS NULL) AS short FROM _os_told t JOIN core.bill b ON b.ocd_id = t.id "
+            "b.bill_id IS NULL OR (ts.n > 0 AND hs.n IS NULL) OR coalesce(ta.n, 0) > coalesce(ha.n, 0) AS short FROM _os_told t LEFT JOIN core.bill b "
+            "ON b.jurisdiction = t.code AND b.legislative_session = t.session AND b.bill_type = t.bill_type AND b.bill_number = t.bill_number "
             "LEFT JOIN _os_told_actions ta ON ta.id = t.id LEFT JOIN _os_told_sponsors ts ON ts.id = t.id "
             "LEFT JOIN _os_held_actions ha ON ha.bill_id = b.bill_id LEFT JOIN _os_held_sponsors hs ON hs.bill_id = b.bill_id"
         )
@@ -213,7 +239,7 @@ def drop_older_openstates_months(*, snapshot_key: str | None = None, source_sche
         cur.execute(sql.SQL("CREATE TEMP TABLE _os_papers ON COMMIT DROP AS SELECT id::text AS source_key, bill_id AS id FROM {}.opencivicdata_billdocument").format(s))
         cur.execute("CREATE TEMP TABLE _os_bdoc ON COMMIT DROP AS SELECT b.bill_id, p.source_key FROM _os_papers p JOIN _os_state b USING (id)")
         cur.execute("ANALYZE _os_bdoc")
-        bills = [str(row["bill_id"]) for row in cur.execute("SELECT bill_id FROM _os_state").fetchall()]
+        bills = [str(row["bill_id"]) for row in cur.execute("SELECT DISTINCT bill_id FROM _os_state").fetchall()]
         report |= _drop_older_copies(cur, bills, artifact_id, key, one_state=False)
         conn.commit()
     report["states"].sort()
@@ -480,7 +506,7 @@ def _promote_in_transaction(
     jur_code = jurisdiction_code_from_ocd(jurisdiction_id)
     with conn.cursor() as cur:
         artifact_id = _resolve_snapshot_artifact_id(cur, snapshot_key)
-        _refuse_older_month(cur, jur_code, snapshot_key)
+        _refuse_older_month(cur, jurisdiction_id, snapshot_key)
 
         # 1. Jurisdiction
         jur = cur.execute(
