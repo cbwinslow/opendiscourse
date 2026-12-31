@@ -9,6 +9,7 @@ import {
   type CensusHistory,
   type CensusPlace,
   type CensusYear,
+  type PublishedDataset,
   type SeriesInfo,
   type SeriesValues,
   type SourceFile,
@@ -107,6 +108,62 @@ function Sources({ files }: { files: SourceFile[] }) {
 function decimalYear(day: string): number {
   const [year, month, date] = day.split("-").map(Number);
   return year + (month - 1) / 12 + (date - 1) / 365;
+}
+
+/** An address from an agency's list, only when it is an ordinary web address. */
+function webAddress(d: PublishedDataset): string | null {
+  return [d.page_url, ...(d.file_urls || [])].find((url) => url && /^https?:\/\//i.test(url)) || null;
+}
+
+export function DatasetResults({ query }: { query: string }) {
+  const settled = useSettled(query);
+  const { data, error, loading } = useLoaded(settled, () => apiClient.findDatasets(settled));
+  if (error) return <Problem text={error} />;
+  if (!data) return <p className="py-8 text-center text-sm text-[var(--ink-muted)]">Searching...</p>;
+  const title = "text-xs font-semibold uppercase tracking-wider text-[var(--ink-muted)]";
+  return (
+    <div className={`space-y-6 ${loading ? "opacity-60" : ""}`}>
+      <section className="space-y-2">
+        <h2 className={title}>In this database</h2>
+        {!data.held.length && <p className="text-sm text-[var(--ink-muted)]">Nothing we hold or plan has all the words of "{data.query}".</p>}
+        {data.held.map((d) => (
+          <div key={d.id} className={CARD}>
+            <div className="font-medium">{d.title}</div>
+            <div className="mt-1 text-xs text-[var(--ink-muted)]"><span className="font-mono-id">{d.id}</span> · {d.state_means}</div>
+            {d.tables.length > 0 && <div className="font-mono-id mt-1 text-xs text-[var(--ink-muted)]">{d.tables.join(", ")}</div>}
+          </div>
+        ))}
+      </section>
+      <section className="space-y-2">
+        <h2 className={title}>Published by federal agencies</h2>
+        <p className="text-sm text-[var(--ink-muted)]">
+          {data.listed === 0
+            ? "The agencies' lists are not loaded yet. Load them with: research-db load-dataset-lists"
+            : `${data.datasets.length} of ${data.found.toLocaleString()} matches in ${data.listed.toLocaleString()} datasets. We may hold some of them already. Check a match at the publisher before you use it.`}
+        </p>
+        {data.datasets.map((d) => {
+          const address = webAddress(d);
+          return (
+            <div key={`${d.catalog}|${d.record_key}`} className={CARD}>
+              {address ? (
+                <a href={address} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-[var(--link)] hover:underline">
+                  {d.title} <ExternalLink className="h-3 w-3 shrink-0" />
+                </a>
+              ) : (
+                <div className="font-medium">{d.title}</div>
+              )}
+              <div className="mt-1 text-xs text-[var(--ink-muted)]">
+                {d.catalog}{d.publisher && ` · ${d.publisher}`} · changed {d.modified || "unknown"}
+                {d.years && ` · covers ${d.years}`}
+                {!!d.formats?.length && ` · ${d.formats.join(", ")}`}
+              </div>
+              {!!d.join_keys?.length && <div className="mt-1 text-xs text-[var(--ink-muted)]">Mentions: {d.join_keys.join(", ")}</div>}
+            </div>
+          );
+        })}
+      </section>
+    </div>
+  );
 }
 
 export function FigureResults({ kind, query, navigate }: { kind: "series" | "census"; query: string; navigate: (path: string) => void }) {
