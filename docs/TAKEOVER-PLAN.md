@@ -51,7 +51,7 @@ new accounts or keys; non-government or licensed sources; moving Docker (about 8
   `mlb`. For experiments use a throwaway container with no network, and remove it after.
 - Never name-match people. Measure how often a new join rule is wrong before using it.
 - Rebuild a mart with `research-db build-marts --select <name>`; never replace a table without its dependants.
-- Conflicts in `docs/PROJECT-STATE.md`: keep both entries, and check that no `<<<<<<<`, `|||||||` or `>>>>>>>` line remains.
+- Conflicts in `docs/PROJECT-STATE.md` (branches from before `docs/log/`): keep both entries, and check that no `<<<<<<<`, `|||||||` or `>>>>>>>` line remains.
 - Commands over two minutes go in the background; long loads run as `systemd-run --user --unit=od-...`.
 - Live database: `postgresql:///opendiscourse?port=5434` (PostgreSQL 17, Alembic head `b7c4e9d2a618` on 2026-12-25; `research-db init-db` brings it up to date). Use `timeout` and `</dev/null`.
 
