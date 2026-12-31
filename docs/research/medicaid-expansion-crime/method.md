@@ -93,4 +93,7 @@ The text above is left as written. Nothing in the planned comparisons changed. C
 - The yearly rate is checked against twelve times the average monthly rate, weighted by residents covered.
 - Mississippi's coverage was 52.5% to 77.5% in 2008-2019, not 54-69%.
 - The coverage figures in the first addendum are averages over states, each counting once.
+- New Hampshire first reported people in the new group in August 2014. It is left out with the states of
+  2015-2019 because the uninsured study counts a state from its first year with at least six such months.
+- The script prints the yearly population of the 51 places, the mean of the twelve months, not monthly sums.
 - This file and the results were saved to the project in one commit, so its history cannot show which came first.

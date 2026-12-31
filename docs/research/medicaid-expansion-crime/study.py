@@ -152,6 +152,8 @@ def main() -> None:
         shares = [100 * sum(covered_by[s, y] / 100 * population[s, y] for s in group for y in span) / sum(population[s, y] for s in group for y in span) for span in (PRE, POST)]
         print(name, "coverage weighted by residents 2010-13 {:.1f} -> 2015-19 {:.1f}".format(*shares))
 
+    print("residents of the 51 places, millions:", {y: round(sum(population[s, y] for s in PLACES) / 1e6, 1) for y in YEARS})
+
     years = list(YEARS)
     line = [differ(violent, "", after=[y], before=PRE) for y in years]
     note = "25 states and D.C. that expanded in 2014 against 10 that had not by the end of 2024. Shaded: from 2014. Bars: 95% range. Source: FBI UCR."
