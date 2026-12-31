@@ -971,6 +971,21 @@ providers:
         notes: >-
           Districts are tabulated on the Congress named in the year's guide (118th for
           tax year 2023), so rows are not linked to 119th-Congress districts.
+  - id: federal
+    name: Dataset lists of U.S. federal agencies
+    auth: none
+    datasets:
+      - id: federal.published_datasets
+        title: The datasets that 28 federal catalogs list as published, held by us or not
+        access: One public list per agency, usually data.json (DCAT-US); the addresses are in scripts/search_catalogs.py
+        client: httpx
+        grain: dataset in one agency's list
+        identifiers: [catalog, record_key]
+        cadence: weekly
+        priority: 2
+        notes: >-
+          `research-db load-dataset-lists`. Tells which data exists, not what it says: a match is a lead, and size, years, keys and licence are confirmed at the
+          publisher before a source is loaded. A dataset that a later complete list leaves out is marked as removed, not deleted.
   - id: govtrack
     name: GovTrack.us (Civic Public-Domain Datasets)
     auth: none

@@ -1378,3 +1378,23 @@ checks:
         AND NOT EXISTS (SELECT 1 FROM core.openstates_membership m WHERE m.person_id = i.person_id AND m.organization_type <> 'party')
         AND NOT EXISTS (SELECT 1 FROM ingest.identity_conflict c WHERE c.resolved_at IS NULL AND i.person_id = ANY(c.person_ids))
       ORDER BY 1
+  - id: published-datasets-complete
+    dataset: federal.published_datasets
+    needs: "catalog.published_dataset"
+    title: Every record of each agency's newest dataset list is stored
+    sql: |
+      WITH told AS (SELECT DISTINCT ON (coverage_key) coverage_key AS catalog, rows_parsed AS n FROM ingest.run_target
+        WHERE target = 'catalog.published_dataset' AND status = 'succeeded' ORDER BY coverage_key, recorded_at DESC),
+      held AS (SELECT catalog, sum(listed) AS n FROM catalog.published_dataset WHERE removed_at IS NULL GROUP BY catalog)
+      SELECT catalog AS item, coalesce(h.n, 0) || ' records held, ' || coalesce(t.n, 0) || ' in the newest list' AS detail
+      FROM told t FULL JOIN held h USING (catalog) WHERE coalesce(h.n, 0) <> coalesce(t.n, 0) ORDER BY 1
+  - id: published-datasets-fresh
+    dataset: federal.published_datasets
+    needs: "catalog.published_dataset"
+    title: The dataset list of every agency was read in the last 21 days
+    severity: warning
+    sql: |
+      SELECT c.catalog AS item, coalesce('last read on ' || max(t.recorded_at)::date, 'never read') AS detail
+      FROM (VALUES ('cdc'), ('census'), ('cfpb'), ('cms'), ('cms.medicaid'), ('dol'), ('dot'), ('eac'), ('ed'), ('energy'), ('epa'), ('epa.geo'), ('fcc'), ('fema'), ('ftc'), ('gsa'), ('hhs'), ('hud.gis'), ('justice'), ('nasa'), ('nrc'), ('nsf'), ('opm'), ('sba'), ('sec'), ('ssa'), ('usda'), ('va')) AS c (catalog)
+      LEFT JOIN ingest.run_target t ON t.target = 'catalog.published_dataset' AND t.status = 'succeeded' AND t.coverage_key = c.catalog
+      GROUP BY c.catalog HAVING coalesce(max(t.recorded_at), '-infinity') < now() - interval '21 days' ORDER BY 1
