@@ -43,7 +43,7 @@ deployment; see [the data folder](docs/lake.md).
 
 ## Where to read more
 
-[The documentation index](docs/README.md) lists every guide, runbook and plan. The registry of sources is
+[The studies](docs/research/README.md) made with this data are on one page. [The documentation index](docs/README.md) lists every guide, runbook and plan. The registry of sources is
 [inventory/sources.yaml](inventory/sources.yaml), and the load order is [inventory/build.yaml](inventory/build.yaml).
 The tables as SQL, for reading without a database, are in [docs/schema-snapshot/](docs/schema-snapshot/).
 
