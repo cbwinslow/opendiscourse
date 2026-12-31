@@ -822,11 +822,12 @@ def sync_congress_bills_command(
 @app.command("sync-executive-business")
 def sync_executive_business_command(
     kind: str = typer.Argument(..., help="nomination, treaty, amendment or amendment-text."),
-    congress: list[int] = typer.Option(..., help="Congress to sync (repeatable): nominations from 97, treaties from 81, amendments 97 to 107, amendment-text from 108."),
+    congress: list[int] = typer.Option(..., help="Congress to sync (repeatable): nominations and amendments from 97, treaties from 81, amendment-text from 108."),
 ) -> None:
     """Load or refresh the nominations, treaties or older amendments of a Congress from Congress.gov. Records that did not change are skipped.
 
-    Amendments since 2003 come with `sync-billstatus`; amendment-text adds the addresses of their printed texts, which those files leave out.
+    Amendments since 2003 come with `sync-billstatus`, which leaves out those to treaties: `amendment` reads just these from the 108th Congress on.
+    amendment-text adds the addresses of their printed texts, which those files leave out.
 
     Exit code 0: complete. 1: failed; a rerun goes on where it stopped. 2: finished, but a record could not be read or a new field appeared.
     """

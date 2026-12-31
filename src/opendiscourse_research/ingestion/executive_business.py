@@ -1,5 +1,7 @@
 """Load nominations, treaties and the amendments of 1981-2002 from Congress.gov, with everything Congress.gov lists under each.
 
+Later amendments come with GovInfo's bill files. A treaty is not a bill, so those files leave out the amendments to treaties: they are read here too.
+
 One retained file holds every reply about one record, as sent. A rerun reads the lists again and fetches only the records whose
 update date changed, so the same command backfills and refreshes. Replies are checked against the fields we know: a new field does
 not stop the load, but it is reported and the run is marked partial.
@@ -28,7 +30,8 @@ from ..repositories.artifacts import current_artifacts
 from ..repositories.legislation import register_artifact
 from .connector import BaseConnector, ConnectorContext
 
-CONGRESSES = {"nomination": range(97, 1000), "treaty": range(81, 1000), "amendment": range(97, 108), "amendment-text": range(108, 1000)}  # later amendments come with GovInfo's bill files, without the addresses of their texts
+CONGRESSES = {"nomination": range(97, 1000), "treaty": range(81, 1000), "amendment": range(97, 1000), "amendment-text": range(108, 1000)}
+BILL_FILES = 108  # from this Congress on, GovInfo's bill files bring every amendment to a bill, without the addresses of its texts
 SOURCES = {"nomination": "congress.nominations", "treaty": "congress.treaties", "amendment": "congress.congress_gov_amendments", "amendment-text": "congress.congress_gov_amendments"}
 LISTS = {"nomination": "nominations", "treaty": "treaties", "amendment": "amendments"}
 #: Lists under a record. A treaty's committees are asked for always, because its reply does not say whether there are any.
@@ -204,8 +207,8 @@ def _merged(bodies: list[bytes]) -> dict[str, Any]:
     return first
 
 
-def fetch(client: CongressBillClient, kind: str, base: str) -> tuple[bytes, dict[str, Any]]:
-    """Every reply about one record: the file to keep, and the same content for reading."""
+def fetch(client: CongressBillClient, kind: str, base: str, *, texts: bool = True) -> tuple[bytes, dict[str, Any]]:
+    """Every reply about one record: the file to keep, and the same content for reading. Without ``texts``, the list of an amendment's texts is left out."""
     kept: dict[str, list[str]] = {}
     replies: dict[str, Any] = {}
 
@@ -217,6 +220,8 @@ def fetch(client: CongressBillClient, kind: str, base: str) -> tuple[bytes, dict
     item = read(base)[kind]
     item = item[0] if isinstance(item, list) else item
     for part in PARTS[kind]:
+        if part == "textVersions" and not texts:
+            continue
         if (item.get(part) or {}).get("count") or (kind == "treaty" and part == "committees"):
             read(f"{base}/{ADDRESSES.get(part, part)}")
     for position in item.get("nominees") or [] if kind == "nomination" else []:
@@ -276,12 +281,13 @@ class ExecutiveBusinessConnector(BaseConnector):
     def __init__(self, kind: str, congress: int, *, client: CongressBillClient | None = None, report: Callable[[str], None] | None = None) -> None:
         super().__init__()
         if congress not in CONGRESSES.get(kind, ()):
-            raise ValueError("Congress.gov has nominations from the 97th Congress and treaties from the 81st; amendments are read here for the 97th to 107th, "
-                             f"because GovInfo's bill files hold the later ones, and from the 108th on only their texts (amendment-text); not {kind} {congress}")
+            raise ValueError("Congress.gov has nominations and amendments from the 97th Congress and treaties from the 81st; the texts of amendments are "
+                             f"read on their own (amendment-text) from the 108th on; not {kind} {congress}")
         self.texts = kind == "amendment-text"
         kind = "amendment" if self.texts else kind
         self.target = "core.amendment_text" if self.texts else f"core.{'bill_amendment' if kind == 'amendment' else kind}"
         self.kind, self.congress, self.source_id = kind, congress, SOURCES[kind]
+        self.beside_bills = kind == "amendment" and not self.texts and congress >= BILL_FILES  # only what the bill files leave out
         self.client, self._owned, self.report = client or CongressBillClient(), client is None, report or (lambda _text: None)
         self.fields, self.published, self.entries, self.items = Fields(), 0, 0, {}
 
@@ -318,6 +324,13 @@ class ExecutiveBusinessConnector(BaseConnector):
             ctx.selected_ids = tuple(base for base, item in self.items.items() if asked.get(f"{base.strip('/')}/text", "") != item.get("updateDate"))
             return ctx
         table, column = ("bill_amendment", "amendment_congress") if self.kind == "amendment" else (self.kind, "congress_received" if self.kind == "treaty" else "congress")
+        if self.beside_bills:
+            with connect() as conn:
+                rows = conn.execute("SELECT lower(amendment_type) AS kind, amendment_number AS number, source_artifact_id FROM core.bill_amendment WHERE amendment_congress = %s", (self.congress,)).fetchall()
+            ours = {str(row["artifact_id"]): row["metadata"].get("update_date") for row in current_artifacts(self.source_id).values()}
+            by_file = {f"/amendment/{self.congress}/{row['kind']}/{row['number']}": str(row["source_artifact_id"]) for row in rows}
+            ctx.selected_ids = tuple(base for base, item in self.items.items() if base not in by_file or (by_file[base] in ours and ours[by_file[base]] != item.get("updateDate")))
+            return ctx
         with connect() as conn:
             stored = {str(row["source_artifact_id"]) for row in conn.execute(sql.SQL("SELECT source_artifact_id FROM core.{} WHERE {} = %s").format(
                 sql.Identifier(table), sql.Identifier(column)), (self.congress,)).fetchall()}
@@ -333,7 +346,7 @@ class ExecutiveBusinessConnector(BaseConnector):
             try:
                 while True:
                     for base in islice(waiting, WINDOW - len(running)):
-                        running[pool.submit(fetch_texts, self.client, base) if self.texts else pool.submit(fetch, self.client, self.kind, base)] = base
+                        running[pool.submit(fetch_texts, self.client, base) if self.texts else pool.submit(fetch, self.client, self.kind, base, texts=not self.beside_bills)] = base
                     if not running:
                         return
                     for done in wait(running, return_when=FIRST_COMPLETED).done:
@@ -350,7 +363,7 @@ class ExecutiveBusinessConnector(BaseConnector):
 
     def publish(self, ctx: ConnectorContext) -> ConnectorContext:
         """Keep and save each record on its own, so an interrupted run goes on where it stopped."""
-        run, saved, failed = self.start_run(), 0, []
+        run, saved, failed, with_bill = self.start_run(), 0, [], []
         folder = Path(settings.data_root) / "congress" / self.source_id.split(".")[1] / str(self.congress)
         try:
             with connect() as conn:
@@ -359,6 +372,9 @@ class ExecutiveBusinessConnector(BaseConnector):
                         content, replies = reply.result()
                     except CongressServerError as exc:
                         failed.append(f"{base}: {exc}")
+                        continue
+                    if self.beside_bills and replies[base]["amendment"].get("amendedBill"):
+                        with_bill.append(base)  # a new one, usually: the bill file brings it
                         continue
                     if not self._save(conn, base, content, replies, folder):
                         failed.append(f"{base}: the bill it amends is not loaded")
@@ -375,9 +391,9 @@ class ExecutiveBusinessConnector(BaseConnector):
             run.mark_partial()
         run.record_count = saved
         run.record_target(self.target, f"congress={self.congress}", inserted=saved, skipped=len(self.items) - len(ctx.selected_ids),
-                          parsed=max(self.published, len(self.items)), rejected=len(failed), status="partial" if failed or missing else "succeeded")
+                          parsed=max(self.published, len(self.items)), rejected=len(failed) + len(with_bill), status="partial" if failed or missing else "succeeded")
         self.result = {"congress": self.congress, "kind": "amendment-text" if self.texts else self.kind, "published": self.published, "listed": len(self.items), "saved": saved,
-                       "unchanged": len(self.items) - len(ctx.selected_ids), "failed": failed, "unknown_fields": unknown, "complete": not (failed or missing)}
+                       "unchanged": len(self.items) - len(ctx.selected_ids), "failed": failed, "left_to_bill_files": with_bill, "unknown_fields": unknown, "complete": not (failed or missing)}
         return ctx
 
     def _save(self, conn: Connection[Any], base: str, content: bytes, replies: dict[str, Any], folder: Path) -> bool:
@@ -388,6 +404,8 @@ class ExecutiveBusinessConnector(BaseConnector):
             address, metadata["lines"] = f"{base}/text", len(lines)
         else:
             rows, address = {"nomination": read_nomination, "treaty": read_treaty, "amendment": read_amendment}[self.kind](replies, base, self.fields), base
+            if self.beside_bills:
+                rows.pop("amendment_text")  # amendment-text keeps those
         path = retained_path(folder / f"{address.strip('/').replace('/', '-')}.json", checksum)
         retain_downloaded_bytes(content, checksum, path)
         artifact = register_artifact(self.source_id, f"{ORIGIN}{address}", str(path), address.strip("/"), status="loaded", checksum_sha256=checksum, bytes_downloaded=len(content),

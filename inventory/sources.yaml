@@ -569,7 +569,8 @@ providers:
         priority: 2
         notes: >-
           `research-db sync-executive-business amendment --congress 107`, after the bills of that Congress. They join the later amendments in
-          `core.bill_amendment`, which come from GovInfo's bill files. Requires CONGRESS_API_KEY.
+          `core.bill_amendment`, which come from GovInfo's bill files. Those leave out amendments to treaties, so the same command
+          reads these for the 108th Congress on. Requires CONGRESS_API_KEY.
       - id: congress.voteview
         title: Voteview member ideology (DW-NOMINATE) and roll-call index
         access: >-

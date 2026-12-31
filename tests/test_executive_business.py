@@ -368,7 +368,60 @@ def test_lost_texts_are_loaded_again_and_a_congress_never_asked_is_noticed(congr
     assert _query("SELECT count(*) FROM core.amendment_text") == [(2,)]
 
 
-@pytest.mark.parametrize(("kind", "number"), [("nomination", 96), ("treaty", 80), ("amendment", 96), ("amendment", 108), ("amendment-text", 107), ("bill", 119)])
+class _Later:
+    """Four amendments of the 113th Congress: one to a treaty, one that names nothing, one to a bill, and one that the bill file already brought."""
+
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+        self.updated = dict.fromkeys(("1", "2", "3", "4"), "2026-01-01T00:00:00Z")
+        self.purpose = "To test."
+        self.changes = {"1": {"amendedTreaty": {"congress": 111, "treatyNumber": 5, "url": "x"}}, "2": {}, "3": {"amendedBill": {"congress": 113, "type": "S", "number": "9"}}}
+
+    def answer(self, request: httpx.Request) -> httpx.Response:
+        path = request.url.path.removeprefix("/v3")
+        self.calls.append(path)
+        if path == "/amendment/113":
+            items = [{"congress": 113, "type": "SAMDT", "number": n, "updateDate": day, "url": f"{V3}{path}/samdt/{n}?format=json"} for n, day in self.updated.items()]
+            return httpx.Response(200, json={"amendments": items, "pagination": {"count": 4}})
+        if path.endswith("/actions"):
+            return httpx.Response(200, json={"actions": [{"actionDate": "2013-03-01", "type": "Floor", "text": "Proposed."}]})
+        item = {"congress": 113, "type": "SAMDT", "number": path[-1], "chamber": "Senate", "purpose": self.purpose, "actions": {"count": 1}, "textVersions": {"count": 1}, **self.changes[path[-1]]}
+        return httpx.Response(200, json={"amendment": item})
+
+    def load(self) -> dict[str, Any]:
+        self.calls.clear()
+        connector = ExecutiveBusinessConnector("amendment", 113, client=CongressBillClient(http=httpx.Client(transport=httpx.MockTransport(self.answer)), api_key="test"))
+        run_connector(connector)
+        return connector.result
+
+
+@pytest.mark.db
+def test_only_later_amendments_that_the_bill_files_leave_out_are_read(congress: _Congress) -> None:
+    congress.load()
+    [(artifact,)] = _query("SELECT artifact_id FROM ingest.artifact LIMIT 1")
+    with connect() as conn:
+        bill = conn.execute("INSERT INTO core.bill (jurisdiction, legislative_session, bill_type, bill_number, title) VALUES ('us', '113', 's', '9', 'A bill') RETURNING bill_id").fetchone()["bill_id"]
+        conn.execute("INSERT INTO core.bill_amendment (amendment_congress, amendment_type, amendment_number, bill_id, purpose, source_artifact_id, source_member, source_ordinal) "
+                     "VALUES (113, 'SAMDT', '4', %s, 'From the bill file', %s, 'x', 1)", (bill, artifact))
+        conn.execute("INSERT INTO core.amendment_text (amendment_congress, amendment_type, amendment_number, entry, url, source_artifact_id) VALUES (113, 'SAMDT', '1', 1, 'kept', %s)", (artifact,))
+        conn.commit()
+    later = _Later()
+    result = later.load()
+    assert (result["saved"], result["left_to_bill_files"], result["failed"], result["complete"], result["unknown_fields"]) == (2, ["/amendment/113/samdt/3"], [], True, [])
+    assert not [call for call in later.calls if call.endswith("/text") or "/samdt/4" in call]
+    stored = "SELECT amendment_number, treaty_congress, treaty_number, purpose FROM core.bill_amendment ORDER BY 1"
+    assert _query(stored) == [("1", 111, 5, "To test."), ("2", None, None, "To test."), ("4", None, None, "From the bill file")]
+    assert _query("SELECT count(*) FROM core.amendment_action") == [(2,)]
+    assert _query("SELECT url FROM core.amendment_text") == [("kept",)], "the texts belong to amendment-text"
+
+    assert later.load()["saved"] == 0
+    assert set(later.calls) == {"/amendment/113", "/amendment/113/samdt/3", "/amendment/113/samdt/3/actions"}, "only the one that waits for its bill file is read again"
+    later.updated["1"], later.updated["4"], later.purpose = "2026-02-01T00:00:00Z", "2026-02-01T00:00:00Z", "Changed."
+    assert later.load()["saved"] == 1, "a changed amendment to a bill is left to the bill file"
+    assert [row[3] for row in _query(stored)] == ["Changed.", "To test.", "From the bill file"]
+
+
+@pytest.mark.parametrize(("kind", "number"), [("nomination", 96), ("treaty", 80), ("amendment", 96), ("amendment-text", 107), ("bill", 119)])
 def test_a_congress_without_records_is_refused(kind: str, number: int) -> None:
     with pytest.raises(ValueError, match="97th"):
         ExecutiveBusinessConnector(kind, number)

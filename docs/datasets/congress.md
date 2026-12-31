@@ -10,7 +10,7 @@ Every U.S. Senator and Representative, the bills they sponsored and how they vot
 | `core.bill_action`, `bill_sponsorship`, `bill_committee`, `bill_subject`, `bill_summary`, `bill_law`, `bill_amendment`, `bill_related_bill`, `bill_cbo_cost_estimate` | one of each, per bill | same |
 | `core.roll_call` | a recorded vote with its question, result and totals | `sync-votes` |
 | `fact.member_vote` | how one person voted in it | `sync-votes`, `load-early-house-votes` (1990-2002) |
-| `core.bill_amendment`, with `amendment_action`, `amendment_cosponsor`, `amendment_text` (where it is printed in the Congressional Record) | an amendment offered to a bill, 1981 on | `sync-executive-business amendment` through 2002; bill files since, and `sync-executive-business amendment-text` for the texts |
+| `core.bill_amendment`, with `amendment_action`, `amendment_cosponsor`, `amendment_text` (where it is printed in the Congressional Record) | an amendment offered to a bill, 1981 on | `sync-executive-business amendment` through 2002, and since then for those to treaties; bill files for the rest, and `sync-executive-business amendment-text` for the texts |
 | `core.amendment_words` | the words of a Senate amendment, 1995 on | `load-amendment-words` |
 | `core.nomination`, with `nomination_position`, `nominee`, `nomination_action`, `nomination_committee`, `nomination_hearing` | a nomination by the President, or one part of a divided one, 1981 on | `sync-executive-business nomination` |
 | `core.treaty`, with `treaty_title`, `treaty_action`, `treaty_committee` | a treaty, or one lettered part, 1949 on | `sync-executive-business treaty` |
