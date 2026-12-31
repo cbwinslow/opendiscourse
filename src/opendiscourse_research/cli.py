@@ -1330,6 +1330,22 @@ def datasets_command(
     typer.echo(json.dumps(board_payload(build_board(), state), indent=2, sort_keys=True))
 
 
+@app.command("find-dataset")
+def find_dataset_command(
+    words: list[str] = typer.Argument(..., help="Words to look for, for example: poverty county. All must match; the start of a word is enough."),
+    limit: int = typer.Option(10, "--limit", min=1, max=200, help="Datasets and guides to list."),
+    as_json: bool = typer.Option(False, "--json", help="JSON instead of text."),
+) -> None:
+    """Find which data we hold on a subject, its table and its guide (no network, no database)."""
+    from .find_dataset import find_datasets, render_text
+
+    try:
+        found = find_datasets(words, limit=limit)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from None
+    typer.echo(json.dumps(found, indent=2) if as_json else render_text(found))
+
+
 @app.command("person-join-status")
 def person_join_status_command() -> None:
     """Show which politician-join sources are still gated, and why."""
