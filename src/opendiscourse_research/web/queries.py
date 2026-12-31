@@ -1144,6 +1144,7 @@ def get_bill_dossier(
             "sponsors": [],
             "actions": [],
             "roll_calls": [],
+            "lobbying": None,
             "lobbying_links": [],
             "clauses": [],
             "citations": [],
@@ -1197,16 +1198,22 @@ def get_bill_dossier(
     lobbying_links = _safe_fetchall(
         conn,
         """
+        WITH newest AS MATERIALIZED (
+            SELECT * FROM mart.mart_lobbying_bill_links WHERE bill_id = %s
+            ORDER BY posted_on DESC NULLS LAST, filing_uuid LIMIT %s
+        )
         SELECT
-            filing_uuid, filing_year, inferred_congress, congress_basis,
-            issue_code, raw_bill_citation, bill_link_status, canonical_url, reliability_tier
-        FROM mart.mart_lobbying_bill_links
-        WHERE bill_id = %s
-        ORDER BY filing_year DESC
-        LIMIT %s
+            n.filing_uuid, n.filing_year, n.posted_on, n.inferred_congress, n.congress_basis,
+            n.issue_code, n.raw_bill_citation, n.bill_link_status, n.canonical_url, n.reliability_tier,
+            client.name AS client_name, firm.name AS registrant_name
+        FROM newest n
+        LEFT JOIN core.organization client ON client.organization_id = n.client_organization_id
+        LEFT JOIN core.organization firm ON firm.organization_id = n.registrant_organization_id
+        ORDER BY n.posted_on DESC NULLS LAST, n.filing_uuid
         """,
         (bill_id, min(clamped, 50)),
     )
+    lobbying = get_bill_lobbying(conn, bill_id) if lobbying_links else None
     clauses = _safe_fetchall(
         conn,
         """
@@ -1252,11 +1259,51 @@ def get_bill_dossier(
         "sponsors": sponsors,
         "actions": actions,
         "roll_calls": roll_calls,
+        "lobbying": lobbying,
         "lobbying_links": lobbying_links,
         "clauses": clauses,
         "citations": citations,
         "coverage_notes": list(COVERAGE_NOTES),
     }
+
+
+LOBBYING_NOTES = (
+    "These are the reports whose text names this bill by number. A report usually names many bills, so its money cannot be divided among them and is not shown here.",
+    "The Congress is taken from the year of the report unless the filer wrote it. A report that names this bill in a later Congress is not counted here.",
+    "One client can be listed more than once: the Senate gives it a new number for each firm that registers it, and equal names are not proof of one client.",
+)
+
+
+def get_bill_lobbying(conn: ReadOnlyConnection, bill_id: str, *, limit: int = 50) -> dict[str, Any]:
+    """Return who lobbied on one bill: how many reports, clients and firms in all, and the clients and firms with the most reports."""
+    totals = _safe_fetchone(
+        conn,
+        """
+        SELECT count(DISTINCT filing_uuid) AS reports, count(DISTINCT client_organization_id) AS clients,
+               count(DISTINCT registrant_organization_id) AS firms, min(posted_on) AS first_posted, max(posted_on) AS last_posted,
+               count(DISTINCT filing_uuid) FILTER (WHERE earlier_law_congress IS NOT NULL) AS doubtful_reports,
+               max(earlier_law_congress) AS earlier_law_congress
+        FROM mart.mart_lobbying_bill_links WHERE bill_id = %s
+        """,
+        (bill_id,),
+    )
+
+    def most(column: str) -> list[dict[str, Any]]:
+        # the names are looked up after the cut: a large bill has thousands of clients
+        return _safe_fetchall(
+            conn,
+            f"""
+            WITH top AS MATERIALIZED (
+                SELECT {column} AS organization_id, count(DISTINCT filing_uuid) AS reports, min(filing_year) AS first_year, max(filing_year) AS last_year
+                FROM mart.mart_lobbying_bill_links WHERE bill_id = %s AND {column} IS NOT NULL
+                GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT %s
+            )
+            SELECT top.*, o.name FROM top LEFT JOIN core.organization o USING (organization_id) ORDER BY top.reports DESC, o.name
+            """,
+            (bill_id, limit),
+        )
+
+    return {"totals": totals, "top_clients": most("client_organization_id"), "top_firms": most("registrant_organization_id"), "notes": list(LOBBYING_NOTES)}
 
 
 def get_bill_timeline(
