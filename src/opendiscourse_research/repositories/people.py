@@ -60,6 +60,11 @@ PERSON_REFERENCES = (
     "fact.house_trade_report",
     "fact.senate_trade_report",
     "fact.member_misconduct",
+    "core.openstates_membership",
+    "core.openstates_person_name",
+    "core.openstates_person_link",
+    "core.openstates_person_source",
+    "core.openstates_person_office",
 )
 
 # Repointed by their own statement: a plain UPDATE would collide with the survivor's assertions.

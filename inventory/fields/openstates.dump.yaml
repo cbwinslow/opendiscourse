@@ -6,9 +6,9 @@ origin: >-
 capture:
   whole_record: core.*_source_record / metadata jsonb
   notes: >-
-    `tables` are the ones the reader may see and the loader uses. `waiting_tables` hold data that no loader takes yet; `empty_tables` belong to
+    `tables` are the ones the reader may see and the loader uses. `kept_tables` are loaded from the monthly file. `waiting_tables` hold data that no loader takes yet; `empty_tables` belong to
     the publisher's web site and came without rows. Together they are every table of the monthly copy: `research-db restore-openstates` refuses a
-    month with a table, or a column, that is in none of the three. Until 2026-12-31 only the 13 linked tables were compared.
+    month with a table, or a column, that none of them names. Until 2026-12-31 only the 13 linked tables were compared.
 fields:
   - name: jurisdictions, divisions, legislative sessions, organizations, and posts
     status: typed
@@ -22,6 +22,9 @@ fields:
   - name: vote events, and the votes of people OpenStates identifies
     status: typed
     where: core.roll_call, fact.member_vote
+  - name: offices and committee seats with dates, other names, pages and contact offices of people, from every kept month
+    status: typed
+    where: core.openstates_membership, core.openstates_person_name, core.openstates_person_link, core.openstates_person_source, core.openstates_person_office
   - name: extras, citations, links, sources and other_names
     status: whole_record_only
     reason: lists and state-specific extras, kept in the metadata of the row; contact fields are never person-join keys
@@ -178,12 +181,45 @@ tables:
     - {column: option, status: typed, where: fact.member_vote.position + position_raw}
     - {column: voter_name, status: typed, where: fact.member_vote.name_at_vote (label only)}
     - {column: note, status: not_stored}
+kept_tables:  # read from the monthly file itself by load-openstates-people-records; the reader of the restored copy does not see them
+  opencivicdata_membership:
+    - {column: created_at, status: typed, where: core.openstates_membership.publisher_created_at}
+    - {column: updated_at, status: typed, where: core.openstates_membership.publisher_updated_at}
+    - {column: extras, status: typed, where: core.openstates_membership.extras}
+    - {column: id, status: typed, where: core.openstates_membership.openstates_id}
+    - {column: person_name, status: typed, where: core.openstates_membership.person_name}
+    - {column: role, status: typed, where: core.openstates_membership.role}
+    - {column: start_date, status: typed, where: core.openstates_membership.start_date + start_printed}
+    - {column: end_date, status: typed, where: core.openstates_membership.end_date + end_printed}
+    - {column: organization_id, status: typed, where: core.openstates_membership.organization_ocd_id + organization_id}
+    - {column: person_id, status: typed, where: core.openstates_membership.person_ocd_id + person_id}
+    - {column: post_id, status: typed, where: core.openstates_membership.post_ocd_id + post_id}
+  opencivicdata_personname:
+    - {column: id, status: typed, where: core.openstates_person_name.openstates_id}
+    - {column: name, status: typed, where: core.openstates_person_name.name}
+    - {column: note, status: typed, where: core.openstates_person_name.note}
+    - {column: start_date, status: typed, where: core.openstates_person_name.start_date + start_printed}
+    - {column: end_date, status: typed, where: core.openstates_person_name.end_date + end_printed}
+    - {column: person_id, status: typed, where: core.openstates_person_name.person_ocd_id + person_id}
+  opencivicdata_personlink:
+    - {column: id, status: typed, where: core.openstates_person_link.openstates_id}
+    - {column: note, status: typed, where: core.openstates_person_link.note}
+    - {column: url, status: typed, where: core.openstates_person_link.url}
+    - {column: person_id, status: typed, where: core.openstates_person_link.person_ocd_id + person_id}
+  opencivicdata_personsource:
+    - {column: id, status: typed, where: core.openstates_person_source.openstates_id}
+    - {column: note, status: typed, where: core.openstates_person_source.note}
+    - {column: url, status: typed, where: core.openstates_person_source.url}
+    - {column: person_id, status: typed, where: core.openstates_person_source.person_ocd_id + person_id}
+  openstates_personoffice:
+    - {column: id, status: typed, where: core.openstates_person_office.openstates_id}
+    - {column: classification, status: typed, where: core.openstates_person_office.classification}
+    - {column: address, status: typed, where: core.openstates_person_office.address}
+    - {column: voice, status: typed, where: core.openstates_person_office.voice}
+    - {column: fax, status: typed, where: core.openstates_person_office.fax}
+    - {column: name, status: typed, where: core.openstates_person_office.name}
+    - {column: person_id, status: typed, where: core.openstates_person_office.person_ocd_id + person_id}
 waiting_tables:  # step: the pull request of issue 444 that loads the table
-  opencivicdata_membership: {step: 2, columns: [created_at, updated_at, extras, id, person_name, role, start_date, end_date, organization_id, person_id, post_id]}
-  opencivicdata_personlink: {step: 2, columns: [id, note, url, person_id]}
-  opencivicdata_personname: {step: 2, columns: [id, name, note, start_date, end_date, person_id]}
-  opencivicdata_personsource: {step: 2, columns: [id, note, url, person_id]}
-  openstates_personoffice: {step: 2, columns: [id, classification, address, voice, fax, name, person_id]}
   opencivicdata_votecount: {step: 3, columns: [id, option, value, vote_event_id]}
   opencivicdata_votesource: {step: 3, columns: [id, note, url, vote_event_id]}
   opencivicdata_billabstract: {step: 4, columns: [id, abstract, note, bill_id]}

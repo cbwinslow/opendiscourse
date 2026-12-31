@@ -2693,6 +2693,16 @@ def activate_openstates_command(
     typer.echo(json.dumps(report, indent=2, sort_keys=True))
 
 
+@app.command("load-openstates-people-records")
+def load_openstates_people_records_command(
+    again: bool = typer.Option(False, "--again", help="Read months that are loaded already too."),
+) -> None:
+    """Load offices and committee seats with their dates, names, pages and contact offices of state and local officials."""
+    from .ingestion.openstates_records import load_people_records
+
+    typer.echo(json.dumps(load_people_records(again=again), indent=2, sort_keys=True))
+
+
 @app.command("promote-openstates")
 def promote_openstates_command(
     jurisdiction: list[str] = typer.Option(
