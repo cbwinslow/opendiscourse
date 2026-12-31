@@ -549,6 +549,10 @@ fact_population_group_count = _statistics(
     PrimaryKeyConstraint("census_year", "table_id", "group_code", "line_no", "geoid"),
     Index("population_group_count_geoid_idx", "geoid"),
 )
+fact_population_group_count.comment = (
+    "People (T01, T02) or homes (T03, T04) of one race, ethnicity or tribe group in one area. "
+    "NULL = withheld by Census. No row = not published. Neither is zero. Counts carry random noise, so areas and groups do not add up."
+)
 
 #: IRS: tax returns that changed county between two filing years; ``year`` is the second. ``other_*`` is where they came from
 #: (``direction`` in) or went to (out): a county, or a group of places whose codes the dataset guide lists.

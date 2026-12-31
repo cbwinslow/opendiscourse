@@ -33,8 +33,7 @@ STATEMENTS = (
     "CREATE INDEX IF NOT EXISTS population_group_count_geoid_idx ON fact.population_group_count (geoid)",
     *(f"CREATE INDEX IF NOT EXISTS {table}_file_idx ON fact.{table} USING brin (file_no)" for table in TABLES),
     """
-    COMMENT ON TABLE fact.population_group_count IS 'People (T01, T02) or homes (T03, T04) of one race, ethnicity or tribe group in one area.
-    NULL = withheld by Census. No row = not published. Neither is zero. Counts carry random noise, so areas and groups do not add up.'
+    COMMENT ON TABLE fact.population_group_count IS 'People (T01, T02) or homes (T03, T04) of one race, ethnicity or tribe group in one area. NULL = withheld by Census. No row = not published. Neither is zero. Counts carry random noise, so areas and groups do not add up.'
     """,
 )
 
