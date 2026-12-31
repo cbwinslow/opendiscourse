@@ -415,7 +415,7 @@ def test_only_later_amendments_that_the_bill_files_leave_out_are_read(congress: 
     assert _query("SELECT url FROM core.amendment_text") == [("kept",)], "the texts belong to amendment-text"
 
     assert later.load()["saved"] == 0
-    assert set(later.calls) == {"/amendment/113", "/amendment/113/samdt/3"}, "what is held and unchanged is not read again"
+    assert set(later.calls) == {"/amendment/113", "/amendment/113/samdt/3", "/amendment/113/samdt/3/actions"}, "only the one that waits for its bill file is read again"
     later.updated["1"], later.updated["4"], later.purpose = "2026-02-01T00:00:00Z", "2026-02-01T00:00:00Z", "Changed."
     assert later.load()["saved"] == 1, "a changed amendment to a bill is left to the bill file"
     assert [row[3] for row in _query(stored)] == ["Changed.", "To test.", "From the bill file"]
