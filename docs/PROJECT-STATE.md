@@ -129,6 +129,12 @@ The dbt test `lobbying_links_possible` guards the rule at every rebuild. The liv
 - Their rules are deliberately not counted. Of 258 rules reached this way for the Inflation Reduction Act, 254 change 26 CFR part 1, and most of a sample read for five laws had nothing to do with the law.
 - Left out: sections the law only amended, ranges ("42 U.S.C. 7401-7521" takes in sections made decades later), notes under a section, which can come from another law, and parts that cited the number before the law ("26 U.S.C. 6056" in 27 CFR 22 is an older section). All 39 regulations listed for 107-204, 111-148 and 117-169 were read.
 
+**145 bills of 1973-1976 were missing, and every vote that names a bill is linked but two (2026-12-31, `CLO-330`).** Measured by looking for skipped bill numbers: the 93rd Congress lacks 81 bills and the
+94th 64 (all S.). Each has a failed download of 2026-12-26 (HTTP 520 from Congress.gov, tried once); two of them answered on 2026-12-31, so `research-db sync-congress-bills --congress 93 --congress 94` should
+bring them back. The new check `bills-numbered-without-gap` finds them. From the 95th to the 107th no number is skipped; from the 108th on, 54 of the first 20 H.R. numbers are, which look like the numbers kept for House leaders (not checked
+with the publisher). Votes since 1989: the ones without a bill are nominations, treaties, journal votes, quorum calls, adjournments, Speaker elections, impeachment motions and four vacated votes.
+Only Senate votes 1 and 8 of the 106th Congress name a resolution (S.Res. 16 and 30) and have no link.
+
 **The bill page shows the words of Senate amendments (2026-12-30, `CLO-311`).** On the timeline, an offered Senate amendment since the 104th Congress opens to its words from `core.amendment_words`, asked for one at a time and cut at 20,000 characters, with a link to the page of the Record.
 It says when no words were found (the issue of that day does not show them, or was not held), are not in the database, stand for a group, or may run on. The same from `/api/senate-amendment/{congress}/{number}/words` and the tool `get_amendment_words`.
 

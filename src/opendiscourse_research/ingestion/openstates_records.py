@@ -21,6 +21,7 @@ from ..db import connect
 from ..feedback import spinner
 from ..openstatessnapshot import checksum, pg_restore_executable
 from ..repositories.artifacts import current_artifacts
+from ..repositories.people import lock_person_identity
 from ..spans import span, traced
 from .base import IngestionRun
 from .openstates_audit import load_openstates_field_inventory, load_unlinked_tables
@@ -117,15 +118,10 @@ def _store(cur: Any, target: str, month: str, newest: bool, artifact_id: str) ->
     names, chosen = ", ".join(values), ", ".join(values.values())
     later = "EXCLUDED.last_month >= t.last_month"
     change = ", ".join(f"{c} = CASE WHEN {later} THEN EXCLUDED.{c} ELSE t.{c} END" for c in (*(c for c in values if c != "openstates_id"), "last_month", "source_artifact_id"))
-    # The numbers that other months print for the person, newest first.
-    before = f"""CASE WHEN t.person_ocd_id IS NOT DISTINCT FROM EXCLUDED.person_ocd_id THEN t.former_person_ocd_ids
-        WHEN {later} THEN CASE WHEN t.person_ocd_id IS NULL THEN t.former_person_ocd_ids ELSE t.person_ocd_id || array_remove(t.former_person_ocd_ids, t.person_ocd_id) END
-        WHEN EXCLUDED.person_ocd_id IS NULL OR EXCLUDED.person_ocd_id = ANY(t.former_person_ocd_ids) THEN t.former_person_ocd_ids
-        WHEN EXCLUDED.first_month > t.first_month THEN EXCLUDED.person_ocd_id || t.former_person_ocd_ids ELSE t.former_person_ocd_ids || EXCLUDED.person_ocd_id END"""
     added = cur.execute(
-        f"WITH done AS (INSERT INTO core.{target} AS t ({names}, first_month, last_month, still_published, source_artifact_id) "
-        f"SELECT {chosen}, %(month)s, %(month)s, %(newest)s, %(artifact)s FROM {source} "
-        f"ON CONFLICT (openstates_id) DO UPDATE SET {change}, first_month = LEAST(t.first_month, EXCLUDED.first_month), former_person_ocd_ids = {before} "
+        f"WITH done AS (INSERT INTO core.{target} AS t ({names}, person_by_month, first_month, last_month, still_published, source_artifact_id) "
+        f"SELECT {chosen}, jsonb_strip_nulls(jsonb_build_object(%(month)s::text, {values['person_ocd_id']})), %(month)s, %(month)s, %(newest)s, %(artifact)s FROM {source} "
+        f"ON CONFLICT (openstates_id) DO UPDATE SET {change}, first_month = LEAST(t.first_month, EXCLUDED.first_month), person_by_month = jsonb_strip_nulls(t.person_by_month || jsonb_build_object(%(month)s::text, EXCLUDED.person_ocd_id)) "
         "RETURNING (xmax = 0) AS new) SELECT count(*) FILTER (WHERE new) AS new, count(*) AS taken FROM done",
         {"month": month, "newest": newest, "artifact": artifact_id},
     ).fetchone()
@@ -148,8 +144,9 @@ def attach(cur: Any) -> dict[str, dict[str, int]]:
     for column, held in (("organization", "core.organization_identifier WHERE namespace = 'ocd'"), ("post", "core.post WHERE ocd_id IS NOT NULL")):
         number = "external_id" if column == "organization" else "ocd_id"
         cur.execute(
-            f"UPDATE core.openstates_membership t SET {column}_id = h.{column}_id FROM (SELECT {number} AS ocd, {column}_id FROM {held}) h "
-            f"WHERE h.ocd = t.{column}_ocd_id AND t.{column}_id IS DISTINCT FROM h.{column}_id")
+            f"UPDATE core.openstates_membership t SET {column}_id = f.id FROM (SELECT m.openstates_id, h.{column}_id AS id FROM core.openstates_membership m "
+            f"LEFT JOIN (SELECT {number} AS ocd, {column}_id FROM {held}) h ON h.ocd = m.{column}_ocd_id) f "
+            f"WHERE f.openstates_id = t.openstates_id AND t.{column}_id IS DISTINCT FROM f.id")
     report = {}
     for target in RECORDS:
         cur.execute(
@@ -160,11 +157,10 @@ def attach(cur: Any) -> dict[str, dict[str, int]]:
             begin AS (SELECT min(first_month) AS month FROM core.{target}),
             found AS (
               SELECT t.openstates_id, o.person_id FROM core.{target} t CROSS JOIN begin
-              CROSS JOIN LATERAL (SELECT array_remove(t.person_ocd_id || t.former_person_ocd_ids, NULL) AS numbers) n
-              -- The newest number that is decided. Else the oldest, if our first file has it: there it still meant one person.
+              -- The newest printed number that is decided. Else the oldest, if our first file has it: there it still meant one person.
               LEFT JOIN owner o ON o.ocd = coalesce(
-                (SELECT x.ocd FROM unnest(n.numbers) WITH ORDINALITY x (ocd, place) WHERE NOT EXISTS (SELECT 1 FROM undecided u WHERE u.ocd = x.ocd) ORDER BY x.place LIMIT 1),
-                CASE WHEN t.first_month = begin.month THEN n.numbers[cardinality(n.numbers)] END))
+                (SELECT x.ocd FROM jsonb_each_text(t.person_by_month) x (month, ocd) WHERE NOT EXISTS (SELECT 1 FROM undecided u WHERE u.ocd = x.ocd) ORDER BY x.month DESC LIMIT 1),
+                CASE WHEN t.first_month = begin.month THEN (SELECT x.ocd FROM jsonb_each_text(t.person_by_month) x (month, ocd) ORDER BY x.month LIMIT 1) END))
             UPDATE core.{target} t SET person_id = f.person_id FROM found f WHERE f.openstates_id = t.openstates_id AND t.person_id IS DISTINCT FROM f.person_id
             """,
             {"source": SOURCE_ID},
@@ -215,5 +211,6 @@ def load_people_records(*, again: bool = False, read: Reader = printed_rows) -> 
                     run.record_target(f"core.{target}", month, parsed=counts["published"], inserted=counts["new"], existing=counts["published"] - counts["new"])
             latest = max(latest, month)
         with conn.transaction(), conn.cursor() as cur:
+            lock_person_identity(cur)  # nobody merges people meanwhile
             held = attach(cur)
     return {"months": months, "records": held}

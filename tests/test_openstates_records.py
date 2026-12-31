@@ -124,8 +124,8 @@ def test_a_corrected_file_of_a_loaded_month_is_read(load: Files) -> None:
 def test_the_order_of_loading_makes_no_difference(load: Files) -> None:
     """Both older months change a record that the newest lacks, and the person of another."""
     files = {"m2026_07": month(seat("a", ANN), seat("b", ANN)), "m2026_10": month(seat("a", ANN, role="speaker"), seat("b", BO)), "m2026_12": month(seat("b", NEW))}
-    query = "SELECT openstates_id, role, person_ocd_id, former_person_ocd_ids, first_month, last_month, still_published FROM core.openstates_membership ORDER BY 1"
-    expected = [("a", "speaker", ANN, [], "2026-07", "2026-10", False), ("b", "member", NEW, [BO, ANN], "2026-07", "2026-12", True)]
+    query = "SELECT openstates_id, role, person_ocd_id, person_by_month, first_month, last_month, still_published FROM core.openstates_membership ORDER BY 1"
+    expected = [("a", "speaker", ANN, {"2026-07": ANN, "2026-10": ANN}, "2026-07", "2026-10", False), ("b", "member", NEW, {"2026-07": ANN, "2026-10": BO, "2026-12": NEW}, "2026-07", "2026-12", True)]
     for order in (("m2026_12", "m2026_07", "m2026_10"), ("m2026_12", "m2026_10", "m2026_07"), ("m2026_07", "m2026_10", "m2026_12")):
         for name in order:
             load(**{name: files[name]})
@@ -152,8 +152,9 @@ def test_records_of_an_undecided_pair_go_to_the_person_named_before_or_to_nobody
     with connect() as conn:
         conn.execute("INSERT INTO ingest.identity_conflict (dataset_id, kind, subject, person_ids, identifiers) VALUES ('openstates.dump', 'multiple_owners', %s, %s::uuid[], '{}')", (NEW, [ann, bo]))
     load(m2026_12=month(seat("a", NEW), seat("b", NEW), seat("c", NEW)))
-    query = "SELECT openstates_id, person_id::text, person_ocd_id, former_person_ocd_ids FROM core.openstates_membership ORDER BY 1"
-    assert rows(query) == [("a", ann, NEW, [ANN]), ("b", bo, NEW, [BO]), ("c", None, NEW, [])]
+    query = "SELECT openstates_id, person_id::text, person_ocd_id, person_by_month FROM core.openstates_membership ORDER BY 1"
+    assert rows(query) == [
+        ("a", ann, NEW, {"2026-07": ANN, "2026-12": NEW}), ("b", bo, NEW, {"2026-07": BO, "2026-12": NEW}), ("c", None, NEW, {"2026-12": NEW})]
 
 
 @pytest.mark.db
@@ -163,10 +164,32 @@ def test_the_last_decided_number_counts_also_for_a_record_that_came_later(load: 
     with connect() as conn:
         conn.execute("INSERT INTO ingest.identity_conflict (dataset_id, kind, subject, person_ids, identifiers) VALUES ('openstates.dump', 'multiple_owners', %s, %s::uuid[], '{}')", (NEW, [ann, bo]))
     load(m2026_07=month(seat("a", BO)), m2026_10=month(seat("b", ANN)), m2026_12=month(seat("b", NEW)))
-    found = "SELECT person_id::text, person_ocd_id, former_person_ocd_ids FROM core.openstates_membership WHERE openstates_id = 'b'"
-    assert rows(found) == [(ann, NEW, [ANN])]
+    found = "SELECT person_id::text, person_ocd_id, person_by_month FROM core.openstates_membership WHERE openstates_id = 'b'"
+    assert rows(found) == [(ann, NEW, {"2026-10": ANN, "2026-12": NEW})]
     load(m2027_01=month(seat("b", "\\N")))
-    assert rows(found) == [(ann, None, [NEW, ANN])]
+    assert rows(found) == [(ann, None, {"2026-10": ANN, "2026-12": NEW})]
+
+
+@pytest.mark.db
+def test_the_newest_decided_number_wins_whatever_the_order_of_loading(load: Files) -> None:
+    ann, bo, cy = person("Ann", ANN), person("Bo", BO), person("Cy", "ocd-person/cy")
+    with connect() as conn:
+        conn.execute("INSERT INTO ingest.identity_conflict (dataset_id, kind, subject, person_ids, identifiers) VALUES ('openstates.dump', 'multiple_owners', %s, %s::uuid[], '{}')", (NEW, [ann, bo]))
+    for name, number in (("m2026_12", NEW), ("m2026_07", ANN), ("m2026_11", "ocd-person/cy"), ("m2026_10", BO)):
+        load(**{name: month(seat("a", number))})
+    assert rows("SELECT person_id::text FROM core.openstates_membership") == [(cy,)]
+
+
+@pytest.mark.db
+def test_a_seat_loses_the_organization_that_it_no_longer_names(load: Files) -> None:
+    organization = uuid4()
+    with connect() as conn:
+        conn.execute("INSERT INTO core.organization (organization_id, name, organization_type) VALUES (%s, 'House', 'chamber')", (organization,))
+        conn.execute("INSERT INTO core.organization_identifier (organization_id, namespace, external_id) VALUES (%s, 'ocd', 'ocd-organization/house')", (organization,))
+    load(m2026_07=month(seat("a", ANN)))
+    assert rows("SELECT organization_id FROM core.openstates_membership") == [(organization,)]
+    load(m2026_12=month(seat("a", ANN, organization_id="ocd-organization/unknown")))
+    assert rows("SELECT organization_id, organization_ocd_id FROM core.openstates_membership") == [(None, "ocd-organization/unknown")]
 
 
 @pytest.mark.db
@@ -175,7 +198,7 @@ def test_a_record_stays_with_its_person_when_the_publisher_empties_the_name(load
     ann = person("Ann", ANN)
     load(m2026_07=month(seat("a", ANN)))
     load(m2026_12=month(seat("a", "\\N")))
-    assert rows("SELECT person_id::text, person_ocd_id, former_person_ocd_ids FROM core.openstates_membership") == [(ann, None, [ANN])]
+    assert rows("SELECT person_id::text, person_ocd_id, person_by_month FROM core.openstates_membership") == [(ann, None, {"2026-07": ANN})]
 
 
 @pytest.mark.db
