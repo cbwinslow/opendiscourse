@@ -129,6 +129,17 @@ export function BillDossier({
           />
         </div>
 
+        {data.studies?.length > 0 && (
+          <div className="mt-4 text-xs text-[var(--ink-muted)]">
+            <span className="font-semibold text-[var(--ink)]">Studies made with this database: </span>
+            {data.studies.map((s: { title: string; date: string; url: string }) => (
+              <a key={s.url} href={s.url} target="_blank" rel="noreferrer" className="mr-3 text-[var(--link)] hover:underline">
+                {s.title} ({fmtDate(s.date)})
+              </a>
+            ))}
+          </div>
+        )}
+
         {bill.plain_language_summary && (
           <div className="mt-4 rounded-lg border border-[var(--border)] bg-[var(--surface-elevated)] p-4 text-xs leading-relaxed text-[var(--ink-muted)]">
             <div className="mb-1 font-semibold uppercase tracking-wider text-[var(--ink)]">CRS Summary</div>

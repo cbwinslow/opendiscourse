@@ -24,7 +24,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import brief, census, queries, series
+from . import brief, census, queries, series, studies
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -254,6 +254,7 @@ def create_app(
                 status_code=404,
                 detail=f"No federal bill found for {congress} {bill_type} {bill_number}",
             )
+        result["studies"] = studies.studies_of_bill(congress, bill_type, bill_number)
         return result
 
     @app.get("/api/bill-timeline/{bill_id}")
