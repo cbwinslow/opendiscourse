@@ -1,7 +1,7 @@
 """Votes of the OpenStates copy as published: also those that name the voter only in print, their notes, totals and sources.
 
 Revision ID: c7a2e5f9d413
-Revises: b4e9c2d7f135
+Revises: e5c9a1b7d248
 """
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "c7a2e5f9d413"
-down_revision = "b4e9c2d7f135"
+down_revision = "e5c9a1b7d248"
 branch_labels = None
 depends_on = None
 
