@@ -112,6 +112,10 @@ Code, the 12 earlier releases still offered, and 32 yearly editions: 1,561 title
 and load one after the other. `link-bill-laws` recorded 2,076 laws of the 94th-97th Congress and, after #394, 51 more of the 97th-107th whose last action was a later one.
 Two public laws of the 94th are still without a bill. The Federal Register is loaded: 1,015,744 documents, the publisher's own total. The census of 2010 (#399) and the voting districts of 2020 (#393) load again when the `disk` queue is free.
 
+**The bill page shows who lobbied on a bill (2026-12-31, `CLO-328`; no schema change).** The tab "Who lobbied" counts every report, client and firm of the bill and names the 50 clients and 50 firms with the most reports.
+Before, the page listed at most 50 reports, named nobody, and gave 50 as the number: H.R. 5376 of the 118th has 2,495 reports for 458 clients. Where the same number became law in one of the two Congresses before,
+the tab says how many reports do not state the Congress they mean. It reads `posted_on` and `earlier_law_congress`, so `mart_lobbying_bill_links` must be rebuilt first.
+
 **Lobbying reports are no longer linked to bills that did not exist yet (2026-12-31, `CLO-328`).** The Congress of a bill named in a lobbying report is taken from the year of the report,
 but reports go on naming the bills of the last Congress: 2,495 reports of 2023-2024 that say "H.R. 5376" were linked to the "Share the Savings with Seniors Act" instead of the Inflation Reduction Act.
 Read on 5,545 reports (33,788 links): 674 links (2.0%) led to a bill introduced after the report was posted, and in none of the 360 with a comparable title was the linked bill the one named.
