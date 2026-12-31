@@ -1,5 +1,7 @@
 # Did the Medicaid expansion of the Affordable Care Act lower the share of poor adults without insurance?
 
+Bills: 111 HR 3590
+
 Date: 2026-12-31. The question and method below were written and committed before the comparison was computed.
 One series had been seen before: the yearly figures of Kentucky, read while checking that the table loads. They fall from 40.2% (2013) to 14.3% (2015).
 
@@ -72,7 +74,7 @@ found that the whole law raised coverage by 5.9 points, and by 2.8 in states wit
 | Question | Answer |
 |---|---|
 | Who voted for it | Senate, 24 December 2009 (vote 396): 60 yes (58 Democrats, 2 independents), 39 no (all Republicans). House, March 2010 (vote 165): 219 to 212; 34 Democrats and all 178 Republicans voted no |
-| Who lobbied on it | 4,986 reports are linked to the bill, 4,922 of them from 2009 and 2010 (`mart_lobbying_bill_links`; reports of later years may mean another bill with that number) |
+| Who lobbied on it | 4,986 reports are linked to the bill, 4,922 of them from 2009 and 2010 (`mart_lobbying_bill_links`; reports of later years may mean another bill with that number). Counted before that table's rebuild (CLO-328); count again after it |
 | What it wrote | 560 sections of the current U.S. Code are credited to it (`mart_code_section_law`) |
 | What the new group cost | $187.8 billion in fiscal 2023, $166.2 billion of it federal; $61.5 billion in fiscal 2015 ([spending.csv](medicaid-expansion/spending.csv)). In every full year the states add up to the file's own national total |
 
