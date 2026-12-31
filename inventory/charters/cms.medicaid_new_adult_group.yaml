@@ -1,6 +1,6 @@
 # Dataset charter, written before any code. Files read in full on 2026-12-31 for the first study of a law.
 source_id: cms.medicaid_new_adult_group
-status: building
+status: loaded
 coverage:
   vintages: ["enrollment: every month January 2014 to June 2025", "spending: every quarter January 2014 to June 2025 (46 quarters)"]
   publisher_limits: "states report late, so the last months are incomplete; the group did not exist before 2014"

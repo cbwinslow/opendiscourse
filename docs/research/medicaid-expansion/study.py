@@ -1,6 +1,6 @@
 """Medicaid expansion and the uninsured: the study behind ../2026-12-31-medicaid-expansion-and-the-uninsured.md.
 
-Reads the database (read-only) and one file of the Centers for Medicare & Medicaid Services; writes the CSV files and figures beside itself.
+Reads the database (read-only); writes the CSV files and figures beside itself.
 
     uv run --no-project --with "psycopg[binary]" --with numpy --with matplotlib python docs/research/medicaid-expansion/study.py
 """
@@ -8,10 +8,7 @@ Reads the database (read-only) and one file of the Centers for Medicare & Medica
 from __future__ import annotations
 
 import csv
-import hashlib
-import io
 import os
-import urllib.request
 from collections import defaultdict
 from pathlib import Path
 
@@ -23,12 +20,8 @@ import numpy as np
 import psycopg
 
 HERE = Path(__file__).parent
-ENROLLMENT = "https://download.medicaid.gov/data/medicaid-enrollment-new-adult-group-02052026.csv"
-SPENDING = "https://download.medicaid.gov/data/medicaid-cms-64-new-adult-group-expenditures-dataset-02172026.csv"
-SHA256 = {
-    ENROLLMENT: "319b5ab1c3b3bdfb208677f772305fdb8935e975b26ee7fe64149f2d0f5c6b62",
-    SPENDING: "1b9232bac8abcb92f74963962b0d31d9ea299176120d657b22eae680810377e5",
-}
+#: The two files of the Centers for Medicare & Medicaid Services that this study used (releases of 2026-02-05 and 2026-02-17).
+FILES = {"319b5ab1c3b3bdfb208677f772305fdb8935e975b26ee7fe64149f2d0f5c6b62", "1b9232bac8abcb92f74963962b0d31d9ea299176120d657b22eae680810377e5"}
 DSN = os.environ.get("OPENDISCOURSE_DATABASE_URL", "postgresql:///opendiscourse?port=5434")
 NEVER = {"Alabama", "Florida", "Georgia", "Kansas", "Mississippi", "South Carolina", "Tennessee", "Texas", "Wisconsin", "Wyoming"}
 EARLY = {"06", "09", "10", "11", "25", "27", "34", "36", "50", "53"}
@@ -38,62 +31,25 @@ DRAWS = 2000
 BLUE, ORANGE, GREY = "#2a6fbb", "#c8611a", "#6b7280"
 
 
-def published(url: str) -> list[dict[str, str]]:
-    request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; research-script)"})
-    with urllib.request.urlopen(request, timeout=60) as answer:
-        content = answer.read()
-    found = hashlib.sha256(content).hexdigest()
-    if found != SHA256[url]:
-        raise SystemExit(f"{url} is not the file this study used (SHA-256 {found}): read what changed before trusting new results")
-    return list(csv.DictReader(io.StringIO(content.decode("utf-8-sig"))))
+def same_files(connection: psycopg.Connection) -> None:
+    held = {row[0] for row in connection.execute("select checksum_sha256 from ingest.current_artifact where dataset_id = 'cms.medicaid_new_adult_group'")}
+    if held != FILES:
+        raise SystemExit(f"the database holds other Medicaid files than this study used ({sorted(held)}): read what changed before trusting new results")
 
 
-def spending() -> list[tuple[int, int, float, float]]:
+def spending(connection: psycopg.Connection) -> list[tuple[int, int, int, int]]:
     """Spending on the new adult group by federal fiscal year (October to September): quarters, all, federal share."""
-    states: dict = defaultdict(lambda: [0.0, 0.0])
-    nation: dict = defaultdict(float)
-    quarters = defaultdict(set)
-
-    def number(text: str) -> float:
-        text = text.replace(",", "").replace("$", "").strip()
-        if text in ("", "N/A", "-"):
-            return 0.0
-        return -float(text.strip("()")) if text.startswith("(") else float(text)
-
-    for row in published(SPENDING):
-        text = row["Quarter End Date"].strip()
-        if "/" in text:
-            month, _, year = (int(part) for part in text.split("/"))
-        else:
-            year, month = int(text[:4]), int(text[5:7])
-        fiscal = (year if year > 99 else year + 2000) + (month > 9)
-        total = number(row["Total Computable VIII Group Expenditures"])
-        if row["State"].strip() == "National Totals":
-            nation[fiscal] += total
-            quarters[fiscal].add(month)
-        else:
-            states[fiscal][0] += total
-            states[fiscal][1] += number(row["Total Federal Share VIII Group Expenditures"])
-    for fiscal, total in nation.items():
-        if abs(total - states[fiscal][0]) > 1e-4 * total:
-            message = f"fiscal {fiscal}: states add up to {states[fiscal][0]:,.0f}, the file says {total:,.0f}"
-            if len(quarters[fiscal]) == 4:
-                raise SystemExit(message)
-            print(message, "(not all quarters are published)")
-    return [(y, len(quarters[y]), states[y][0], states[y][1]) for y in sorted(nation)]
+    return connection.execute(
+        """select extract(year from quarter_end + interval '3 months')::int, count(distinct quarter_end), sum(new_adults_total)::bigint, sum(new_adults_federal)::bigint
+           from fact.medicaid_new_adult_spending group by 1 order by 1"""
+    ).fetchall()
 
 
-def expansion_months() -> dict[str, set[tuple[int, int]]]:
-    """Months with people in the new adult group, by state name as published."""
+def expansion_months(connection: psycopg.Connection) -> dict[str, set[tuple[int, int]]]:
+    """Months with people in the new adult group, by state."""
     months: dict[str, set[tuple[int, int]]] = defaultdict(set)
-    for row in published(ENROLLMENT):
-        # The file writes one number as 74423.0, "181,532 " or N/A, and one state as "Idaho", "Idaho " or "Idaho *".
-        name = row["State"].replace("*", "").strip().lower()
-        name = "district of columbia" if name == "dist. of col." else name
-        count = row["Total VIII Group Enrollees"].replace(",", "").strip()
-        if count in ("", "N/A") or float(count) <= 0:
-            continue
-        months[name].add((int(row["Enrollment Year"]), int(row["Enrollment Month"])))
+    for state, month in connection.execute("select state_fips, month from fact.medicaid_new_adult_enrollment where new_adults > 0"):
+        months[state].add((month.year, month.month))
     return months
 
 
@@ -195,15 +151,16 @@ def style(axis) -> None:
 
 
 def main() -> None:
-    months = expansion_months()
     # One transaction per read, so that locks on the many parts of the survey table do not add up.
     with psycopg.connect(DSN, autocommit=True, options="-c default_transaction_read_only=on -c statement_timeout=60000") as connection:
+        same_files(connection)
+        months, spent = expansion_months(connection), spending(connection)
         names, rates, people, survey = read(connection)
     main_rates, poor = rates[3, "Updated"], people[3, "Updated"]
     states = sorted({s for s, _ in main_rates})
     if len(states) != 51 or any((s, y) not in main_rates or main_rates[s, y] is None for s in states for y in YEARS):
         raise SystemExit("a state or year is missing")
-    enrolled = {s: months.get(names[s].lower(), set()) for s in states}
+    enrolled = {s: months.get(s, set()) for s in states}
     first = {s: min(m, default=None) for s, m in enrolled.items()}
     # Expanded from the first calendar year with at least six months of people in the new group.
     start = {s: next((y for y in YEARS if sum(year == y for year, _ in m) >= 6), None) for s, m in enrolled.items()}
@@ -213,7 +170,7 @@ def main() -> None:
         if start[s]:
             cohorts[start[s]].append(s)
     of_2014 = cohorts[2014]
-    # A state whose name is spelled differently in the file would otherwise pass for one that never expanded.
+    # A state missing from the table would otherwise pass for one that never expanded.
     if {names[s] for s in never} != NEVER or len(of_2014) != 26:
         raise SystemExit(f"the groups of states changed: never {sorted(names[s] for s in never)}, in 2014 {len(of_2014)}")
     print("never:", [names[s] for s in never])
@@ -257,7 +214,7 @@ def main() -> None:
     with open(HERE / "spending.csv", "w", newline="") as file:
         writer = csv.writer(file, lineterminator="\n")
         writer.writerow(["federal_fiscal_year", "quarters_in_file", "new_adult_group_dollars", "federal_share_dollars"])
-        writer.writerows([y, q, f"{a:.0f}", f"{b:.0f}"] for y, q, a, b in spending())
+        writer.writerows([y, q, f"{a:.0f}", f"{b:.0f}"] for y, q, a, b in spent)
     for name in ("spending.csv", "results.csv"):
         print((HERE / name).read_text())
     for label, group in (("2014", of_2014), ("never", never)):
