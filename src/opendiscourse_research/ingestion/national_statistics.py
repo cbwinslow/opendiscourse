@@ -74,6 +74,7 @@ class Statistics:
     check: Callable[[Connection[Any], int], None] | None = None
     national_file: bool = False  # one file may hold every state, so the states inside count and not the file names
     file_by_file: bool = False  # files share no key and change on days of their own: one that did not change keeps its rows
+    newest: tuple[tuple[str, str], ...] = ()  # (table, date column): a release that ends earlier than the loaded one is refused
     bulk: Callable[[Connection[Any], Member, int, int], dict[str, int]] | None = None  # in place of ``read``: loads and proves one file itself
 
 
@@ -365,7 +366,8 @@ STATISTICS: dict[str, Statistics] = {
         ("population_group", "population_group_line", "population_group_count"), group_file, read_groups, check=check_groups, file_by_file=True),
     "medicaid_new_adult_group": Statistics(
         ("medicaid_new_adult_enrollment", "medicaid_new_adult_enrollment_nation", "medicaid_new_adult_spending", "medicaid_new_adult_spending_nation"),
-        adult_file, read_adults, whole_history=True, check=check_adults, national_file=True),
+        adult_file, read_adults, whole_history=True, check=check_adults, national_file=True,
+        newest=(("medicaid_new_adult_enrollment", "month"), ("medicaid_new_adult_spending", "quarter_end"))),
     "jobs_and_wages_codes": Statistics(("jobs_and_wages_code",), code_file, read_codes, whole_history=True),
 }
 
@@ -424,6 +426,15 @@ def _comparable(values: Iterable[Any]) -> int:
     return hash(tuple(tuple(value) if isinstance(value, list) else value for value in values))
 
 
+def _newest(conn: Connection[Any], kind: Statistics) -> dict[str, Any]:
+    """The last period held in each table whose end must not move back."""
+    found = {}
+    for table, column in kind.newest:
+        row = conn.execute(sql.SQL("SELECT max({}) AS last FROM fact.{}").format(sql.Identifier(column), sql.Identifier(table))).fetchone()
+        found[f"fact.{table}"] = row and row["last"]
+    return found
+
+
 @traced()
 def load(conn: Connection[Any], product: str, year: int, sources: list[Source], report: Callable[[str], None] = lambda text: None, kept: Collection[tuple[Any, str]] = ()) -> dict[str, Any]:
     """Replace one release of ``product`` in the caller's transaction; raise unless every stored value equals the files.
@@ -437,6 +448,7 @@ def load(conn: Connection[Any], product: str, year: int, sources: list[Source], 
     if kind.bulk:
         return _load_bulk(conn, product, year, sources, old, report)
     assert kind.read is not None
+    before = _newest(conn, kind)
     if old:
         for table in kind.tables:
             conn.execute(sql.SQL("DELETE FROM fact.{} WHERE file_no = ANY(%s)").format(sql.Identifier(table)), (old,))
@@ -477,6 +489,9 @@ def load(conn: Connection[Any], product: str, year: int, sources: list[Source], 
                 found += 1
         if (found, total) != (counts[table], expected[table]):
             raise RuntimeError(f"{product} {year}: fact.{table} does not hold what the files say; nothing was changed")
+    for (place, held), now in zip(before.items(), _newest(conn, kind).values(), strict=True):
+        if held is not None and (now is None or now < held):
+            raise IncompleteCoverageError(f"{product} {year}: {place} ends at {now}, but the loaded release goes on to {held}; nothing was changed")
     if kind.check:
         for table in kind.tables:  # new rows have no statistics yet, and a check that joins them would get a very slow plan
             conn.execute(sql.SQL("ANALYZE fact.{}").format(sql.Identifier(table)))

@@ -13,6 +13,8 @@ import httpx
 import pytest
 from db_cluster import cloned_database
 
+pytest.importorskip("openpyxl", reason="needs the ingest extra")
+
 from opendiscourse_research import data_checks
 from opendiscourse_research.catalog import sync_inventory
 from opendiscourse_research.config import settings
@@ -166,6 +168,14 @@ def test_both_files_load_once_and_a_release_without_a_state_changes_nothing(keep
     with connect() as conn:
         assert conn.execute("SELECT count(*) AS n FROM fact.medicaid_new_adult_enrollment").fetchone()["n"] == 168
 
-    keep("enrollment.csv", people(1, 2, nation=57))
+    keep("enrollment.csv", people(1, 2))
+    with pytest.raises(cf.IncompleteCoverageError, match="ends at 2014-02-01, but the loaded release goes on to 2014-03-01"):
+        load()
+
+    keep("enrollment.csv", people(1, 2, 3, nation=57))
     load()
-    assert [item for item, _ in problems("medicaid-new-adults-add-up")] == ["enrollment 2014-01-01", "enrollment 2014-02-01"]
+    assert [item for item, _ in problems("medicaid-new-adults-add-up")] == ["enrollment 2014-01-01", "enrollment 2014-02-01", "enrollment 2014-03-01"]
+    with connect() as conn:
+        conn.execute("DELETE FROM fact.medicaid_new_adult_spending")
+        conn.commit()
+    assert ("spending", "not loaded") in problems("medicaid-new-adults-complete")
