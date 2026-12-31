@@ -152,6 +152,22 @@ checks:
       FROM core.bill b WHERE b.jurisdiction = 'us' AND b.latest_action ~* '^(became )?(public|private) law'
         AND NOT EXISTS (SELECT 1 FROM core.bill_law l WHERE l.bill_id = b.bill_id)
       GROUP BY b.legislative_session ORDER BY 1
+  - id: bills-numbered-without-gap
+    dataset: congress.congress_gov_bills
+    needs: "core.bill WHERE jurisdiction = 'us'"
+    title: No bill number is skipped since the 93rd Congress, once a Congress is loaded (H.R. 1-20 may be, from the 108th on; House leaders keep them)
+    sql: |
+      WITH numbered AS (
+        SELECT legislative_session::int AS congress, bill_type, bill_number::int AS n FROM core.bill
+        WHERE jurisdiction = 'us' AND legislative_session ~ '^[0-9]+$' AND bill_number ~ '^[0-9]+$' AND legislative_session::int >= 93),
+      gaps AS (
+        SELECT congress, bill_type, n,
+          greatest(lag(n, 1, 0) OVER (PARTITION BY congress, bill_type ORDER BY n), CASE WHEN congress >= 108 AND bill_type = 'hr' THEN 20 ELSE 0 END) AS before
+        FROM numbered)
+      SELECT congress || ' ' || bill_type AS item, sum(n - before - 1) || ' numbers missing, the first ' || min(before + 1)
+        || CASE WHEN congress <= 107 THEN ' (run `research-db sync-congress-bills --congress ' || congress || '`)' ELSE ' (from GovInfo''s bill files)' END AS detail
+      FROM gaps WHERE n - before > 1
+      GROUP BY congress, bill_type HAVING (SELECT count(*) FROM numbered l WHERE l.congress = gaps.congress) > 5000 ORDER BY 1
   - id: federal-register-complete
     dataset: federalregister.documents
     needs: "core.federal_register_document"
