@@ -1,14 +1,25 @@
 """Records of the OpenStates copy that have no table of their own elsewhere, stored as published with the publisher's numbers.
 
 Each record is kept once, also after the publisher stops printing it. ``first_month`` and ``last_month`` are the first and last monthly file that
-held it, ``still_published`` says that the newest file does. A record keeps the values of ``last_month``. ``person_id`` is empty when we hold no such
+held it, ``still_published`` says that the newest file does. A record keeps the values of ``last_month``;
+``former_person_ocd_ids`` are the numbers that earlier files print for its person, newest first. ``person_id`` is empty when we hold no such
 person, or when the publisher joined two people whom we keep apart (``ingest.identity_conflict``); nobody is matched by name.
 """
 
 from __future__ import annotations
 
-from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Index, Table, Text
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import (
+    Boolean,
+    Column,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Table,
+    Text,
+    text,
+)
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.dialects.postgresql import UUID as PostgreSQLUUID
 from sqlmodel import SQLModel
 
@@ -19,7 +30,7 @@ def _of_person(name: str, *columns: Column) -> Table:
         SQLModel.metadata,
         Column("openstates_id", Text, primary_key=True),
         Column("person_ocd_id", Text),
-        Column("former_person_ocd_id", Text),
+        Column("former_person_ocd_ids", ARRAY(Text), nullable=False, server_default=text("'{}'")),
         Column("person_id", PostgreSQLUUID(as_uuid=True), ForeignKey("core.person.person_id")),
         *columns,
         Column("first_month", Text, nullable=False),

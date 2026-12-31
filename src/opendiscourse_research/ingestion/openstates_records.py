@@ -111,29 +111,35 @@ def _take(cur: Any, lines: Iterator[bytes]) -> None:
 
 
 def _store(cur: Any, target: str, month: str, newest: bool, artifact_id: str) -> dict[str, int]:
-    """Add the records of one month and prove that each is stored as it is published."""
+    """Add the records of one month and prove that each is stored as it is published. A record keeps the values of its own latest month, whatever the order of loading."""
     source, values = RECORDS[target]
     published = cur.execute(f"SELECT count(*) AS n FROM {source.split()[0]}").fetchone()["n"]
     names, chosen = ", ".join(values), ", ".join(values.values())
-    if newest:
-        change = ", ".join(f"{c} = EXCLUDED.{c}" for c in values if c != "openstates_id") + (
-            ", former_person_ocd_id = CASE WHEN t.person_ocd_id IS DISTINCT FROM EXCLUDED.person_ocd_id THEN t.person_ocd_id ELSE t.former_person_ocd_id END"
-            ", last_month = EXCLUDED.last_month, still_published = true, source_artifact_id = EXCLUDED.source_artifact_id")
-    else:
-        change = "first_month = LEAST(t.first_month, EXCLUDED.first_month)"
+    later = "EXCLUDED.last_month >= t.last_month"
+    change = ", ".join(f"{c} = CASE WHEN {later} THEN EXCLUDED.{c} ELSE t.{c} END" for c in (*(c for c in values if c != "openstates_id"), "last_month", "source_artifact_id"))
+    # The numbers that other months print for the person, newest first.
+    before = f"""CASE WHEN t.person_ocd_id IS NOT DISTINCT FROM EXCLUDED.person_ocd_id THEN t.former_person_ocd_ids
+        WHEN {later} THEN CASE WHEN t.person_ocd_id IS NULL THEN t.former_person_ocd_ids ELSE t.person_ocd_id || array_remove(t.former_person_ocd_ids, t.person_ocd_id) END
+        WHEN EXCLUDED.person_ocd_id IS NULL OR EXCLUDED.person_ocd_id = ANY(t.former_person_ocd_ids) THEN t.former_person_ocd_ids
+        WHEN EXCLUDED.first_month > t.first_month THEN EXCLUDED.person_ocd_id || t.former_person_ocd_ids ELSE t.former_person_ocd_ids || EXCLUDED.person_ocd_id END"""
     added = cur.execute(
         f"WITH done AS (INSERT INTO core.{target} AS t ({names}, first_month, last_month, still_published, source_artifact_id) "
         f"SELECT {chosen}, %(month)s, %(month)s, %(newest)s, %(artifact)s FROM {source} "
-        f"ON CONFLICT (openstates_id) DO UPDATE SET {change} RETURNING (xmax = 0) AS new) SELECT count(*) FILTER (WHERE new) AS new, count(*) AS taken FROM done",
+        f"ON CONFLICT (openstates_id) DO UPDATE SET {change}, first_month = LEAST(t.first_month, EXCLUDED.first_month), former_person_ocd_ids = {before} "
+        "RETURNING (xmax = 0) AS new) SELECT count(*) FILTER (WHERE new) AS new, count(*) AS taken FROM done",
         {"month": month, "newest": newest, "artifact": artifact_id},
     ).fetchone()
     if added["taken"] != published:
         raise ValueError(f"{target}: {published:,} records are published for {month}, {added['taken']:,} were taken")
-    if newest:
-        cur.execute(f"UPDATE core.{target} SET still_published = false WHERE still_published AND last_month < %s", (month,))
-        wrong = cur.execute(f"SELECT count(*) AS n FROM (SELECT {chosen} FROM {source} EXCEPT SELECT {names} FROM core.{target} WHERE last_month = %s) x", (month,)).fetchone()["n"]
-        if wrong:
-            raise ValueError(f"{target}: {wrong:,} records of {month} are not stored as published")
+    if newest:  # by the numbers in the file: a corrected file of the same month can lack a record too
+        cur.execute(
+            f"UPDATE core.{target} t SET still_published = f.there FROM (SELECT openstates_id, EXISTS (SELECT 1 FROM {source.split()[0]} s WHERE s.id = openstates_id) AS there FROM core.{target}) f "
+            "WHERE f.openstates_id = t.openstates_id AND t.still_published <> f.there")
+    wrong = cur.execute(
+        f"SELECT count(*) AS n FROM (SELECT {chosen} FROM {source} WHERE EXISTS (SELECT 1 FROM core.{target} t WHERE t.openstates_id = s.id AND t.last_month = %(month)s) "
+        f"EXCEPT SELECT {names} FROM core.{target} WHERE last_month = %(month)s) x", {"month": month}).fetchone()["n"]
+    if wrong:
+        raise ValueError(f"{target}: {wrong:,} records of {month} are not stored as published")
     return {"published": published, "new": added["new"]}
 
 
@@ -153,8 +159,12 @@ def attach(cur: Any) -> dict[str, dict[str, int]]:
             undecided AS (SELECT DISTINCT subject AS ocd FROM ingest.identity_conflict WHERE dataset_id = %(source)s AND kind = 'multiple_owners' AND resolved_at IS NULL),
             begin AS (SELECT min(first_month) AS month FROM core.{target}),
             found AS (
-              SELECT t.openstates_id, o.person_id FROM core.{target} t CROSS JOIN begin LEFT JOIN undecided u ON u.ocd = coalesce(t.person_ocd_id, t.former_person_ocd_id)
-              LEFT JOIN owner o ON o.ocd = CASE WHEN u.ocd IS NULL THEN coalesce(t.person_ocd_id, t.former_person_ocd_id) WHEN t.first_month = begin.month THEN coalesce(t.former_person_ocd_id, t.person_ocd_id) END)
+              SELECT t.openstates_id, o.person_id FROM core.{target} t CROSS JOIN begin
+              CROSS JOIN LATERAL (SELECT array_remove(t.person_ocd_id || t.former_person_ocd_ids, NULL) AS numbers) n
+              -- The newest number that is decided. Else the oldest, if our first file has it: there it still meant one person.
+              LEFT JOIN owner o ON o.ocd = coalesce(
+                (SELECT x.ocd FROM unnest(n.numbers) WITH ORDINALITY x (ocd, place) WHERE NOT EXISTS (SELECT 1 FROM undecided u WHERE u.ocd = x.ocd) ORDER BY x.place LIMIT 1),
+                CASE WHEN t.first_month = begin.month THEN n.numbers[cardinality(n.numbers)] END))
             UPDATE core.{target} t SET person_id = f.person_id FROM found f WHERE f.openstates_id = t.openstates_id AND t.person_id IS DISTINCT FROM f.person_id
             """,
             {"source": SOURCE_ID},
@@ -165,38 +175,45 @@ def attach(cur: Any) -> dict[str, dict[str, int]]:
     return report
 
 
-def _loaded(conn: Any) -> set[str]:
+def _loaded(conn: Any) -> dict[str, set[str]]:
+    """The months that are complete, each with the files it was read from."""
     rows = conn.execute(
-        "SELECT t.coverage_key FROM ingest.run_target t JOIN ingest.run r USING (run_id) WHERE r.dataset_id = %s AND t.status = 'succeeded' "
-        "AND t.target = ANY(%s) GROUP BY 1 HAVING count(DISTINCT t.target) = %s", (SOURCE_ID, [f"core.{t}" for t in RECORDS], len(RECORDS)))
-    return {row["coverage_key"] for row in rows}
+        "SELECT month, array_agg(file) AS files FROM (SELECT t.coverage_key AS month, r.parameters->>'artifact_id' AS file FROM ingest.run_target t JOIN ingest.run r USING (run_id) "
+        "WHERE r.dataset_id = %s AND r.status = 'succeeded' AND t.status = 'succeeded' AND t.target = ANY(%s) GROUP BY r.run_id, 1, 2 HAVING count(DISTINCT t.target) = %s) x GROUP BY 1",
+        (SOURCE_ID, [f"core.{t}" for t in RECORDS], len(RECORDS))).fetchall()
+    conn.commit()
+    return {row["month"]: set(row["files"]) for row in rows}
 
 
 @traced()
 def load_people_records(*, again: bool = False, read: Reader = printed_rows) -> dict[str, Any]:
-    """Load every kept month that is not loaded yet, then point all records at our people. ``again`` reads loaded months too."""
-    kept = {key[5:]: row for key, row in current_artifacts(SOURCE_ID).items() if key.startswith("data-") and row["local_path"]}
-    if not kept:
-        raise FileNotFoundError("no monthly OpenStates file is kept: run `research-db bootstrap openstates-dump --data` first")
+    """Load every kept month that is not loaded yet, or whose file was replaced, then point all records at our people. ``again`` reads loaded months too."""
     months: dict[str, dict[str, dict[str, int]]] = {}
     with connect() as conn:
-        done = set() if again else _loaded(conn)
-        latest = max(_loaded(conn), default="")
-        for month in sorted(kept.keys() - done):
-            path = Path(kept[month]["local_path"])
-            with IngestionRun(SOURCE_ID, {"step": "people records", "snapshot_key": f"data-{month}"}, mode="backfill") as run, spinner(f"OpenStates {month}: offices, names and pages of people"):
-                if checksum(path) != kept[month]["checksum_sha256"]:
+        # One load at a time: a second one waits here, and then sees what the first has done. Closing the connection frees it.
+        conn.execute("SELECT pg_advisory_lock(hashtextextended('openstates people records', 0))")
+        loaded = _loaded(conn)
+        kept = {key[5:]: row for key, row in current_artifacts(SOURCE_ID).items() if key.startswith("data-") and row["local_path"]}
+        if not kept:
+            raise FileNotFoundError("no monthly OpenStates file is kept: run `research-db bootstrap openstates-dump --data` first")
+        latest = max(loaded, default="")
+        for month, row in sorted(kept.items()):
+            file = str(row["artifact_id"])
+            if file in loaded.get(month, ()) and not again:
+                continue
+            path = Path(row["local_path"])
+            parameters = {"step": "people records", "snapshot_key": f"data-{month}", "artifact_id": file}
+            with IngestionRun(SOURCE_ID, parameters, mode="backfill") as run, spinner(f"OpenStates {month}: offices, names and pages of people"):
+                if checksum(path) != row["checksum_sha256"]:
                     raise ValueError(f"{path.name} is not the file that was downloaded")
                 with conn.transaction(), conn.cursor() as cur:
                     with span("parse", "openstates.records.read", month=month):
                         _take(cur, read(path, TABLES))
-                    months[month] = {target: _store(cur, target, month, month >= latest, str(kept[month]["artifact_id"])) for target in RECORDS}
-                conn.commit()
+                    months[month] = {target: _store(cur, target, month, month >= latest, file) for target in RECORDS}
                 run.record_count = sum(counts["published"] for counts in months[month].values())
                 for target, counts in months[month].items():
                     run.record_target(f"core.{target}", month, parsed=counts["published"], inserted=counts["new"], existing=counts["published"] - counts["new"])
             latest = max(latest, month)
         with conn.transaction(), conn.cursor() as cur:
             held = attach(cur)
-        conn.commit()
     return {"months": months, "records": held}

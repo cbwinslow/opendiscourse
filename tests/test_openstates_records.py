@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from typing import Any
@@ -61,8 +62,9 @@ def load(tmp_path: Path) -> Iterator[Files]:
             path.write_text(key)
             with connect() as conn:
                 conn.execute(
-                    "INSERT INTO ingest.artifact (dataset_id, artifact_key, remote_url, local_path, checksum_sha256, status, downloaded_at) "
-                    "VALUES ('openstates.dump', %s, 'https://example.org/x', %s, %s, 'downloaded', now()) ON CONFLICT DO NOTHING", (f"data-{key}", str(path), checksum(path)))
+                    "INSERT INTO ingest.artifact (dataset_id, artifact_key, artifact_version, remote_url, local_path, checksum_sha256, status, downloaded_at) "
+                    "SELECT 'openstates.dump', %s, count(*) + 1, 'https://example.org/x', %s, %s, 'downloaded', now() FROM ingest.artifact WHERE artifact_key = %s",
+                    (f"data-{key}", str(path), checksum(path), f"data-{key}"))
         return records.load_people_records(again=again, read=read)
 
     with cloned_database():
@@ -111,6 +113,30 @@ def test_a_loaded_month_is_not_read_again_and_an_older_one_changes_no_value(load
 
 
 @pytest.mark.db
+def test_a_corrected_file_of_a_loaded_month_is_read(load: Files) -> None:
+    load(m2026_12=month(seat("a", ANN), seat("b", ANN)))
+    report = load(m2026_12=month(seat("a", ANN, role="speaker")))
+    assert report["months"]["2026-12"]["openstates_membership"] == {"published": 1, "new": 0}
+    assert rows("SELECT openstates_id, role, still_published FROM core.openstates_membership ORDER BY 1") == [("a", "speaker", True), ("b", "member", False)]
+
+
+@pytest.mark.db
+def test_the_order_of_loading_makes_no_difference(load: Files) -> None:
+    """Both older months change a record that the newest lacks, and the person of another."""
+    files = {"m2026_07": month(seat("a", ANN), seat("b", ANN)), "m2026_10": month(seat("a", ANN, role="speaker"), seat("b", BO)), "m2026_12": month(seat("b", NEW))}
+    query = "SELECT openstates_id, role, person_ocd_id, former_person_ocd_ids, first_month, last_month, still_published FROM core.openstates_membership ORDER BY 1"
+    expected = [("a", "speaker", ANN, [], "2026-07", "2026-10", False), ("b", "member", NEW, [BO, ANN], "2026-07", "2026-12", True)]
+    for order in (("m2026_12", "m2026_07", "m2026_10"), ("m2026_12", "m2026_10", "m2026_07"), ("m2026_07", "m2026_10", "m2026_12")):
+        for name in order:
+            load(**{name: files[name]})
+        assert rows(query) == expected, order
+        with connect() as conn:
+            conn.execute("DELETE FROM core.openstates_membership")
+            conn.execute("DELETE FROM ingest.artifact a WHERE artifact_key LIKE 'data-%' AND NOT EXISTS (SELECT 1 FROM core.openstates_person_name)")
+            conn.execute("DELETE FROM ingest.run_target")
+
+
+@pytest.mark.db
 def test_a_person_added_later_is_found_without_reading_a_file(load: Files) -> None:
     load(m2026_12=month(seat("a", ANN)))
     ann = person("Ann", ANN)
@@ -126,8 +152,21 @@ def test_records_of_an_undecided_pair_go_to_the_person_named_before_or_to_nobody
     with connect() as conn:
         conn.execute("INSERT INTO ingest.identity_conflict (dataset_id, kind, subject, person_ids, identifiers) VALUES ('openstates.dump', 'multiple_owners', %s, %s::uuid[], '{}')", (NEW, [ann, bo]))
     load(m2026_12=month(seat("a", NEW), seat("b", NEW), seat("c", NEW)))
-    query = "SELECT openstates_id, person_id::text, person_ocd_id, former_person_ocd_id FROM core.openstates_membership ORDER BY 1"
-    assert rows(query) == [("a", ann, NEW, ANN), ("b", bo, NEW, BO), ("c", None, NEW, None)]
+    query = "SELECT openstates_id, person_id::text, person_ocd_id, former_person_ocd_ids FROM core.openstates_membership ORDER BY 1"
+    assert rows(query) == [("a", ann, NEW, [ANN]), ("b", bo, NEW, [BO]), ("c", None, NEW, [])]
+
+
+@pytest.mark.db
+def test_the_last_decided_number_counts_also_for_a_record_that_came_later(load: Files) -> None:
+    """Seat b appears in October under Ann, gets the number of the undecided pair, and then no number."""
+    ann, bo = person("Ann", ANN), person("Bo", BO)
+    with connect() as conn:
+        conn.execute("INSERT INTO ingest.identity_conflict (dataset_id, kind, subject, person_ids, identifiers) VALUES ('openstates.dump', 'multiple_owners', %s, %s::uuid[], '{}')", (NEW, [ann, bo]))
+    load(m2026_07=month(seat("a", BO)), m2026_10=month(seat("b", ANN)), m2026_12=month(seat("b", NEW)))
+    found = "SELECT person_id::text, person_ocd_id, former_person_ocd_ids FROM core.openstates_membership WHERE openstates_id = 'b'"
+    assert rows(found) == [(ann, NEW, [ANN])]
+    load(m2027_01=month(seat("b", "\\N")))
+    assert rows(found) == [(ann, None, [NEW, ANN])]
 
 
 @pytest.mark.db
@@ -136,7 +175,7 @@ def test_a_record_stays_with_its_person_when_the_publisher_empties_the_name(load
     ann = person("Ann", ANN)
     load(m2026_07=month(seat("a", ANN)))
     load(m2026_12=month(seat("a", "\\N")))
-    assert rows("SELECT person_id::text, person_ocd_id, former_person_ocd_id FROM core.openstates_membership") == [(ann, None, ANN)]
+    assert rows("SELECT person_id::text, person_ocd_id, former_person_ocd_ids FROM core.openstates_membership") == [(ann, None, [ANN])]
 
 
 @pytest.mark.db
@@ -182,6 +221,7 @@ def test_the_checks_find_a_lost_record_and_a_person_without_office(load: Files) 
     assert rows(complete.sql) == [("core.openstates_membership", "0 held, 1 published in 2026-12")]
 
 
+@pytest.mark.skipif(shutil.which("pg_restore") is None and not list(Path("/usr/lib/postgresql").glob("*/bin/pg_restore")), reason="needs pg_restore")
 def test_an_unreadable_file_is_an_error(tmp_path: Path) -> None:
     path = tmp_path / f"{uuid4()}.pgdump"
     path.write_bytes(b"not a dump")
