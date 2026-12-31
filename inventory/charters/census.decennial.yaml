@@ -1,6 +1,6 @@
 # Download products `decennial_dhc` (2020; 54 files, 14.2 GB) and `decennial_sf1` (2010; 55 files, 13.7 GB; 2000: 2,122 files) added 2026-12-24; both loaded by `load-decennial`. Layout and order follow docs/superpowers/specs/2026-12-23-census-overhaul-design.md.
 source_id: census.decennial
-status: in_progress   # 2020 DHC, redistricting and 118th/119th Congress files and 2010 SF1 loaded; 2000 SF1 waits for a decision; for the rest see not_loaded
+status: in_progress   # 2020 DHC, redistricting and 118th/119th Congress files and 2010 SF1 loaded; 2000 SF1 waits for a decision; detailed groups: loader written; for the rest see not_loaded
 coverage:
   vintages: [2000, 2010, 2020]
   publisher_limits: >-
@@ -14,12 +14,8 @@ licence_terms: "Work of the U.S. Census Bureau, a federal agency. Its citation p
 storage_tier: hot
 ingest: {connector: "decennial_areas.DecennialAreasConnector (research-db load-decennial), after research-db download-census decennial_dhc", endpoint: "https://www2.census.gov/programs-surveys/decennial/", resume: "by file", retry: "slow: the server refuses quick listings (429)"}
 not_loaded:              # other folders of https://www2.census.gov/programs-surveys/decennial/2020/data/, listed 2026-12-24
-  - >-
-    01-Redistricting_File--PL_94-171 of 2020: its tables P1 to P4 and H1 are P8 to P11 and H3 of the DHC. Compared through Census's API on 2026-12-24 for all
-    tracts of California and Vermont and the blocks of one county in each: 29,826 areas, all equal. Only P5 (group quarters by kind, 10 figures) is not in the
-    DHC in that form; DHC P18 counts the same people by sex, age and kind. What it adds are totals for voting districts, which blocks add up to
-  - detailed-dhc-a and detailed-dhc-b (detailed race, ethnicity and tribe groups; next)
-  - island-areas (American Samoa, Guam, Northern Marianas, Virgin Islands; next)
+  - island-areas (American Samoa, Guam, Northern Marianas, Virgin Islands; next). Each territory has tables of its own, 463 to 510, and one number can mean another table elsewhere
+  - the Supplemental DHC of 2020 (a technical document exists; the data are not in this folder, contents not examined)
   - apportionment, blockgroup, 2020map, redistricting-supplementary-tables, operational-quality-metrics, tracking-response-rates (small; contents not examined)
   - privacy-protected-microdata-file and the noisy measurement file (inputs and tests of the privacy method, not counts of places)
 refresh: {cadence: "every ten years; corrections are possible", freshness_check: "file dates in the folder"}
@@ -55,6 +51,14 @@ census_2000:             # Summary File 1, examined 2026-12-24 on the national a
   geoid: "none printed; 48,670 GEO_IDs of 66 kinds of area from Census's API were all built the same, after giving districts the 06 of the 106th Congress"
   repeated_areas: Vermont shares 775 areas with the national file, alike except for exi and placedc, which the later national file settles
   not_loaded: Summary Files 2, 3 and 4, the supplements for later congresses, tribal and island files
+detailed_groups_2020:    # Detailed DHC-A and DHC-B, examined 2026-12-30 on the complete files
+  files: "https://www2.census.gov/programs-surveys/decennial/2020/data/detailed-dhc-a/2020-ddhc-a.zip and detailed-dhc-b/2020-ddhc-b.zip; 39 and 60 MB with ten tables; everything Census published of them"
+  size: 21,822,888 counts. A trial with the complete files on 2026-12-30 took 23 minutes and 1.7 GB, and every stored value equalled the files; no compression is needed
+  layout: one line for each area, group and line of a table; names of the groups from the iterations list, meaning of the lines from Census's API
+  groups: "2,996 codes; all are on the list, and the list has no others. Census counts about 1,500 groups, most of them once alone and once in any combination"
+  areas: 119,412 - the nation, 52 states, 3,221 counties, 31,045 places, 84,504 tracts, 589 tribal areas; each is one area of fact.decennial_area
+  sums: inside a table the parts equal the total in every group and area without a withheld count; between areas, groups and tables they do not, because of the noise
+  withheld: 1,041,701 counts, printed as -888888888 with the note X
 districts_2020:          # the 2020 census printed again for the districts of the 118th and 119th Congress, examined 2026-12-25 on all 52 files of the 118th
   files: "https://www2.census.gov/programs-surveys/decennial/2020/data/<118th|119th>-congressional-district-summary-file/<State>/<st>2020.cd<18|19>.zip; one per state, DC and Puerto Rico, none for the nation"
   layout: the 44 parts and 249 tables of the DHC and its area list; only whole states appear in both, and they must be equal in every figure

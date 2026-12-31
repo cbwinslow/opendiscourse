@@ -636,5 +636,6 @@ def test_any_other_difference_still_stops_the_load(database: bool, tmp_path: Pat
 
 def test_only_the_median_ages_of_2000_may_differ_and_only_in_four_pairs() -> None:
     known = da.facts(2000)["median_pairs"]
-    assert known["tables"] == ["P013", *(f"P013{letter}" for letter in "ABCDEFGHI")] and len(known["pairs"]) == 4
+    assert known["tables"] == ["P013", *(f"P013{letter}" for letter in "ABCDEFGHI")]
+    assert known["pairs"] == [["32.1", "32.0"], ["32.6", "32.5"], ["16.2", "16.1"], ["0.5", "1.0"]]  # state, nation
     assert "median_pairs" not in da.facts(2010)

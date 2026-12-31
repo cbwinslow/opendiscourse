@@ -68,7 +68,8 @@ class TestCensusBulkPlans(unittest.TestCase):
         )
         self.assertEqual(plan["dataset"], "census.acs_5_bulk")
         self.assertEqual(plan["artifacts"][-1]["artifact_key"], "acs5-2024-b25001")
-        self.assertIn("acs-bulk-stage", plan["next"][-1])
+        self.assertIn("load-area-tables", plan["next"][-1])
+        self.assertNotIn("acs-bulk-stage", " ".join(plan["next"]))
 
     def test_acs_bulk_dataset_plan_passes_preflight_contract_check(self) -> None:
         plan = build_acs5_bulk_plan(

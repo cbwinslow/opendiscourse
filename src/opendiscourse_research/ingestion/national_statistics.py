@@ -47,6 +47,7 @@ from .finance_history import check_history, history_file, read_history
 from .government_finance import check_finance, finance_file, read_finance
 from .jobs_and_wages import check_jobs, code_file, jobs_file, load_jobs, read_codes
 from .national_accounts import accounts_file, check_accounts, read_accounts
+from .population_groups import check_groups, group_file, read_groups
 from .school_finance import check_schools, read_schools, school_file
 
 #: A stored row: table name, then its values after ``file_no`` and ``source_line``.
@@ -359,6 +360,8 @@ STATISTICS: dict[str, Statistics] = {
     "government_finances_history": Statistics(
         ("finance_history", "finance_history_functions", "finance_history_debt", "finance_history_government", "finance_history_id_change", "school_finance_early"),
         history_file, read_history, whole_history=True, check=check_history, national_file=True),
+    "population_groups": Statistics(
+        ("population_group", "population_group_line", "population_group_count"), group_file, read_groups, check=check_groups, national_file=True, file_by_file=True),
     "jobs_and_wages_codes": Statistics(("jobs_and_wages_code",), code_file, read_codes, whole_history=True),
 }
 

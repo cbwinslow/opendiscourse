@@ -34,6 +34,25 @@ fields:
   where: >-
     the same tables; fact.decennial_table.product is decennial_pl. Only areas that the census does not have are stored (voting districts and their parts); all others, blocks included,
     were found equal to the tables P8, P9, P10, P11, H3 and P18
+- name: Detailed DHC-A and DHC-B, every count with its area, group and line (GEOID, ITERID, LINENO or SEX with AGE_START and AGE_END, COUNT)
+  status: typed
+  where: fact.population_group_count. The sex and ages are kept as the line number, which fact.population_group_line explains. A withheld count (-888888888) is NULL
+- name: Detailed DHC, ANN
+  status: typed
+  where: >-
+    a NULL figure in fact.population_group_count; X is its only value and always stands beside a withheld count. The loader stops at any other annotation
+- name: Detailed DHC, REGION_TYPE, REGION_ID and ST
+  status: not_stored
+  reason: They repeat the GEOID, which is stored; fact.decennial_area gives the level, codes and name of each area.
+- name: Detailed DHC, list of groups (number, name, race codes, heading, mark of a regional group)
+  status: typed
+  where: fact.population_group. The digits of two footnotes are taken off the names; the notes are in the dataset guide
+- name: Detailed DHC, title and label of each line from Census's API
+  status: typed
+  where: fact.population_group_line
+- name: Detailed DHC, crosswalk of the groups of 2010 and list of single race codes
+  status: not_stored
+  reason: The two workbooks are kept; the crosswalk is of use once Summary File 2 of 2010 is loaded.
 - name: geographic header (97 columns, among them level, codes, name, land and water, total people and homes, a point inside the area)
   status: typed
   where: fact.decennial_area, same names in lower case; codes as text
