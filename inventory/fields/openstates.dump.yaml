@@ -31,9 +31,6 @@ fields:
   - name: extras, citations, links, sources and other_names
     status: whole_record_only
     reason: lists and state-specific extras, kept in the metadata of the row; contact fields are never person-join keys
-  - name: votes with a printed name and no identified person (about 12 million)
-    status: not_stored
-    reason: NOT LOADED YET, a mistake to be corrected (issue 444, step 3); the loader skips and counts them
   - name: columns marked not_stored below, and every table under waiting_tables
     status: not_stored
     reason: NOT LOADED YET, a mistake to be corrected (issue 444); no field was left out on purpose

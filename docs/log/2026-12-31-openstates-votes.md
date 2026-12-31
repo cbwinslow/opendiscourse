@@ -7,3 +7,4 @@
 - 1,214,651 of December's events point at one of our roll calls, 330 do not yet. Every roll call we took from OpenStates has its event.
 - Time: 3 hours 47 minutes for three files on a busy server, 29 seconds when nothing is new. A first try was stopped after almost five hours: it kept every index up to date vote by vote, 360 a second. From a million written rows on, the indexes are now dropped and built again in the same transaction; other queries on that table wait meanwhile.
 - Size of the four tables without indexes: 8.4 GB.
+- A monthly file may be loaded late: a row holds the values of the last month that has it, and the result is the same in every order of loading (tested with 24 orders of four made-up months). The trial loaded oldest first, before this was corrected; that order was right already.

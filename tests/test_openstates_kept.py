@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import random
+from itertools import permutations
 from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from typing import Any
@@ -172,6 +174,42 @@ def test_the_last_other_voter_is_kept_whatever_the_order_of_loading(load: Files)
             conn.execute("DELETE FROM core.openstates_vote")
             conn.execute("DELETE FROM ingest.run_target WHERE run_id IN (SELECT run_id FROM ingest.run WHERE dataset_id = 'openstates.dump' AND parameters->>'step' = 'votes')")
             conn.execute("DELETE FROM ingest.artifact WHERE dataset_id = 'openstates.dump' AND artifact_key LIKE 'data-%'")
+
+
+@pytest.mark.db
+def test_a_vote_missing_from_a_month_keeps_its_last_values_and_the_month_that_printed_its_voter(load: Files) -> None:
+    held = "SELECT option, voter_number, former_voter_number, former_month, first_month, gone_month FROM core.openstates_vote WHERE openstates_id = %s"
+    load(m2026_12=month(vote(1)))
+    load(m2026_07=month(vote(1), vote(11, ANN)))
+    load(m2026_11=month(vote(1)))
+    assert rows(held, number(11)) == [("yes", UUID(int=1), None, None, "2026-07", "2026-11")]
+    load(m2026_10=month(vote(1), vote(11, BO, option="no")))
+    assert rows(held, number(11)) == [("no", UUID(int=2), UUID(int=1), "2026-07", "2026-07", "2026-11")]
+
+
+@pytest.mark.db
+def test_the_order_of_loading_does_not_matter(load: Files) -> None:
+    """Votes that come, go, come back and change their voter and choice, in every order of four months."""
+    chance, names = random.Random(7), ("m2026_07", "m2026_09", "m2026_10", "m2026_12")
+    files = {name: month(vote(99), *(vote(n, f"ocd-person/{number(chance.choice((1, 2, 3)))}", option=chance.choice(("yes", "no"))) for n in range(10, 50) if chance.random() < 0.6))
+             for name in names}
+    results, sources = {}, tuple(source for source, _ in kept.KEPT["votes"].values())
+    query = "SELECT openstates_id, option, voter_number, former_voter_number, former_month, first_month, gone_month FROM core.openstates_vote ORDER BY 1"
+    with connect() as conn:  # one connection and no commit: 24 orders of four full loads take minutes
+        for order in permutations(names):
+            loaded: set[str] = set()
+            with conn.cursor() as cur:
+                for name in order:
+                    kept.take(cur, iter(printed(files[name])), sources)
+                    kept._merge(cur, "openstates_vote", kept.KEPT["votes"]["openstates_vote"], name[1:].replace("_", "-"), loaded)
+                    cur.execute(f"DROP TABLE IF EXISTS {', '.join('_os_' + source for source in sources)}")
+                    loaded.add(name[1:].replace("_", "-"))
+                results[order] = [tuple(row.values()) for row in cur.execute(query)]
+            conn.rollback()
+    first = results[names]
+    assert len(first) > 30
+    for order, result in results.items():
+        assert result == first, order
 
 
 @pytest.mark.db

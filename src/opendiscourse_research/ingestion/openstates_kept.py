@@ -90,32 +90,35 @@ def _fill(cur: Any, target: str, names: list[str], month: str, after: str | None
     return added
 
 
-def _merge(cur: Any, target: str, published: tuple[str, dict[str, str]], month: str, before: str | None, after: str | None) -> dict[str, int]:
-    """Bring one table to what the file of ``month`` prints and prove it. ``before`` and ``after`` are the loaded months next to it; without ``after`` it is the newest."""
+def _merge(cur: Any, target: str, published: tuple[str, dict[str, str]], month: str, loaded: set[str]) -> dict[str, int]:
+    """Bring one table to what the file of ``month`` prints and prove it. ``loaded`` are the months stored so far, in any order of loading.
+
+    A row holds the values of the last month that has it. ``gone_month`` is the loaded month after that one, so the last month that has a
+    row is the one before ``gone_month``, or the newest where that is empty."""
     source, values = published
     names, key = list(values), next(iter(values))
+    after = min((m for m in loaded if m > month), default=None)
     cur.execute("SET LOCAL work_mem = '256MB'")  # with the usual 4 MB, comparing 48 million votes wrote its sorting to disk again and again
     cur.execute(f"CREATE TEMP TABLE _new ON COMMIT DROP AS SELECT {', '.join(f'{value} AS {name}' for name, value in values.items())} FROM _os_{source} s")
     cur.execute(f"DROP TABLE _os_{source}")
     cur.execute("ANALYZE _new")
     count = cur.execute("SELECT count(*) AS n FROM _new").fetchone()["n"]
-    parameters = {"month": month, "before": before, "after": after}
+    parameters = {"month": month, "after": after, "loaded": sorted(loaded - {month})}
     if cur.execute(f"SELECT NOT EXISTS (SELECT 1 FROM core.{target}) AS empty").fetchone()["empty"]:
         return _finish(cur, target, names, month, after, count, _fill(cur, target, names, month, after), changed=0)
     other = " OR ".join(f"t.{n} IS DISTINCT FROM n.{n}" for n in names[1:])
-    column = FORMER.get(target)
-    if after is None:
-        kept = "" if column is None else (
-            f", former_{column} = CASE WHEN t.{column} IS DISTINCT FROM n.{column} AND t.{column} IS NOT NULL THEN t.{column} ELSE t.former_{column} END"
-            f", former_month = CASE WHEN t.{column} IS DISTINCT FROM n.{column} AND t.{column} IS NOT NULL THEN %(before)s ELSE t.former_month END")
-        put, differs = f"{', '.join(f'{n} = n.{n}' for n in names[1:])}{kept}, gone_month = NULL", f"t.gone_month IS NOT NULL OR {other}"
-    else:
-        newer = f"t.{column} IS DISTINCT FROM n.{column} AND n.{column} IS NOT NULL AND (t.former_month IS NULL OR t.former_month < %(month)s)"
-        kept = "" if column is None else (
-            f", former_{column} = CASE WHEN {newer} THEN n.{column} ELSE t.former_{column} END, former_month = CASE WHEN {newer} THEN %(month)s ELSE t.former_month END")
-        more = "" if column is None else f" OR ({newer})"
-        put = f"first_month = LEAST(t.first_month, %(month)s), gone_month = CASE WHEN t.gone_month <= %(month)s THEN %(after)s ELSE t.gone_month END{kept}"
-        differs = f"t.first_month > %(month)s OR t.gone_month <= %(month)s{more}"
+    # No later month has the row: this file has its last values.
+    last = "TRUE" if after is None else "coalesce(t.gone_month <= %(after)s, false)"
+    differs = "t.gone_month IS NOT NULL OR " + other if after is None else f"t.first_month > %(month)s OR t.gone_month < %(after)s OR (t.gone_month = %(after)s AND ({other}))"
+    put = f"{', '.join(f'{n} = CASE WHEN {last} THEN n.{n} ELSE t.{n} END' for n in names[1:])}, first_month = LEAST(t.first_month, %(month)s), gone_month = CASE WHEN {last} THEN %(after)s ELSE t.gone_month END"
+    if column := FORMER.get(target):
+        # The month that printed what the row holds, which may lie before a month without the row.
+        held_in = "(SELECT max(m) FROM unnest(%(loaded)s::text[]) m WHERE t.gone_month IS NULL OR m < t.gone_month)"
+        replaced = f"({last} AND t.{column} IS DISTINCT FROM n.{column} AND t.{column} IS NOT NULL)"
+        newer = f"(NOT {last} AND t.{column} IS DISTINCT FROM n.{column} AND n.{column} IS NOT NULL AND (t.former_month IS NULL OR t.former_month < %(month)s))"
+        put += (f", former_{column} = CASE WHEN {replaced} THEN t.{column} WHEN {newer} THEN n.{column} ELSE t.former_{column} END"
+                f", former_month = CASE WHEN {replaced} THEN {held_in} WHEN {newer} THEN %(month)s ELSE t.former_month END")
+        differs += f" OR {newer}"
     writes = cur.execute(f"SELECT count(*) AS n FROM _new n LEFT JOIN core.{target} t ON t.{key} = n.{key} WHERE t.{key} IS NULL OR {differs}", parameters).fetchone()["n"]
     indexes = _drop_indexes(cur, target) if writes >= MANY else []
     changed = cur.execute(f"UPDATE core.{target} t SET {put} FROM _new n WHERE n.{key} = t.{key} AND ({differs})", parameters).rowcount
@@ -129,18 +132,19 @@ def _merge(cur: Any, target: str, published: tuple[str, dict[str, str]], month: 
 
 
 def _finish(cur: Any, target: str, names: list[str], month: str, after: str | None, count: int, added: int, changed: int) -> dict[str, int]:
-    """Mark what the newest file no longer has, and prove that every row of the file is stored as it is published."""
-    key, parameters = names[0], {"month": month}
-    gone = 0
+    """Mark what this file no longer has, and prove that every row of the file is stored as it is published."""
+    key, parameters = names[0], {"month": month, "after": after}
+    equal = " AND ".join(f"t.{n} IS NOT DISTINCT FROM n.{n}" for n in names[1:])
+    gone = cur.execute(
+        f"UPDATE core.{target} t SET gone_month = %(month)s WHERE t.gone_month IS NOT DISTINCT FROM %(after)s AND t.first_month < %(month)s "
+        f"AND NOT EXISTS (SELECT 1 FROM _new n WHERE n.{key} = t.{key})", parameters).rowcount
     if after is None:
-        gone = cur.execute(f"UPDATE core.{target} t SET gone_month = %(month)s WHERE t.gone_month IS NULL AND NOT EXISTS (SELECT 1 FROM _new n WHERE n.{key} = t.{key})", parameters).rowcount
-        equal = " AND ".join(f"t.{n} IS NOT DISTINCT FROM n.{n}" for n in names[1:])
         same = cur.execute(f"SELECT count(*) AS n FROM _new n JOIN core.{target} t ON t.{key} = n.{key} AND t.gone_month IS NULL AND {equal}").fetchone()["n"]
         held = cur.execute(f"SELECT count(*) AS n FROM core.{target} WHERE gone_month IS NULL").fetchone()["n"]
-    else:
+    else:  # a later month may print other values of a row, and that later month is the one stored
         same = held = cur.execute(
-            f"SELECT count(*) AS n FROM _new n JOIN core.{target} t ON t.{key} = n.{key} AND t.first_month <= %(month)s AND (t.gone_month IS NULL OR t.gone_month > %(month)s)",
-            parameters).fetchone()["n"]
+            f"SELECT count(*) AS n FROM _new n JOIN core.{target} t ON t.{key} = n.{key} AND t.first_month <= %(month)s "
+            f"AND (t.gone_month IS NULL OR t.gone_month > %(after)s OR (t.gone_month = %(after)s AND {equal}))", parameters).fetchone()["n"]
     if not count == same == held:
         raise ValueError(f"{target}: the file of {month} has {count:,} rows, {same:,} are stored as published and {held:,} are held as current")
     cur.execute("DROP TABLE _new")
@@ -186,11 +190,10 @@ def load_kept_tables(group: str, *, again: bool = False, read: Reader = printed_
                 with conn.transaction(), conn.cursor() as cur:
                     with span("parse", f"openstates.{group}.read", month=month):
                         take(cur, read(path, sources), sources)
-                    before, after = max((m for m in done if m < month), default=None), min((m for m in done if m > month), default=None)
                     counts = {}
                     for target, published in tables.items():
                         with span("promote", f"openstates.{group}.merge", month=month, table=target):
-                            counts[target] = _merge(cur, target, published, month, before, after)
+                            counts[target] = _merge(cur, target, published, month, done)
                 months[month] = counts
                 run.record_count = sum(c["published"] for c in counts.values())
                 for target, c in counts.items():
