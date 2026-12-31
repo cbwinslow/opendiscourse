@@ -28,6 +28,7 @@ DBT_ALLOW_EXPERIMENTAL_ADAPTERS=true dbt run --project-dir dbt --profiles-dir db
 
 # 4. Look up or export evidence by OFFICIAL identifier (never a name).
 uv run research-db member-report S000148              # one page: votes, bills, money, lobbying, district
+uv run research-db law-dossier 111-148                 # one law: passage votes by party, lobbying, Code sections, rules
 uv run research-db entity-profile --person bioguide:S000148
 uv run research-db export person_evidence --id bioguide:S000148 --limit 1000 -o schumer.csv
 uv run research-db export bill_clauses --where congress=119 --where bill_type=hr --where bill_number=1 -o hr1.csv
