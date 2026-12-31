@@ -233,12 +233,13 @@ def _link_votes(cur: Any) -> dict[str, int]:
 def _link_bills(cur: Any) -> dict[str, int]:
     """Point the published bills at ours: by the publisher's number, else by legislature, session, type and number as ``promote-openstates`` reads them.
 
-    The second way finds federal bills, which we hold from Congress.gov without the publisher's number, and the second number of a bill that is listed twice."""
+    The second way finds federal bills, which we hold from Congress.gov without the publisher's number, and the second number of a bill that is listed twice.
+    It is worked out again in every load, because the publisher may correct the number or session of a bill."""
     cur.execute(
         "UPDATE core.openstates_bill o SET bill_id = b.bill_id FROM core.bill b WHERE b.ocd_id = 'ocd-bill/' || o.bill_number AND o.bill_id IS DISTINCT FROM b.bill_id")
     rows = cur.execute(
         "SELECT o.bill_number, o.identifier, s.identifier AS session, s.jurisdiction_ocd_id FROM core.openstates_bill o JOIN core.openstates_session s USING (session_number) "
-        "WHERE o.bill_id IS NULL").fetchall()
+        "LEFT JOIN core.bill b ON b.ocd_id = 'ocd-bill/' || o.bill_number WHERE b.bill_id IS NULL").fetchall()
     cur.execute("CREATE TEMP TABLE _named (number uuid, jurisdiction text, session text, bill_type text, bill_number text) ON COMMIT DROP")
     with cur.copy("COPY _named FROM STDIN") as copy:
         for row in rows:
@@ -246,8 +247,8 @@ def _link_bills(cur: Any) -> dict[str, int]:
             copy.write_row((row["bill_number"], state, row["session"], *parse_state_bill_identifier(row["identifier"])))
     cur.execute("ANALYZE _named")
     cur.execute(
-        "UPDATE core.openstates_bill o SET bill_id = b.bill_id FROM _named n JOIN core.bill b ON b.jurisdiction = n.jurisdiction AND b.legislative_session = n.session "
-        "AND b.bill_type = n.bill_type AND b.bill_number = n.bill_number WHERE o.bill_number = n.number")
+        "UPDATE core.openstates_bill o SET bill_id = m.bill_id FROM (SELECT n.number, b.bill_id FROM _named n LEFT JOIN core.bill b ON b.jurisdiction = n.jurisdiction "
+        "AND b.legislative_session = n.session AND b.bill_type = n.bill_type AND b.bill_number = n.bill_number) m WHERE o.bill_number = m.number AND o.bill_id IS DISTINCT FROM m.bill_id")
     return dict(cur.execute(
         "SELECT count(*) AS bills, count(*) FILTER (WHERE gone_month IS NULL) AS published, count(*) FILTER (WHERE gone_month IS NULL AND bill_id IS NULL) AS without_bill "
         "FROM core.openstates_bill").fetchone())
