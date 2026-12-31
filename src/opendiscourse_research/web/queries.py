@@ -1321,12 +1321,14 @@ def get_amendment_words(conn: ReadOnlyConnection, congress: int, number: str, *,
 LAW_NOTES = (
     "Sections are those of the current U.S. Code whose source credit names this law, however small its change. A section that was later repealed or left out of the Code is not listed.",
     "Rules are those since 1994 that change a part of the federal regulations whose authority line names this law. The line covers the whole part, so a rule may rest on another law it names.",
-    "Most authority lines name sections of the Code and not the law, so rules that rest on this law only through a section are not counted here.",
+    "Most authority lines name sections of the Code and not the law. Regulations that cite a section this law created are listed apart. Their rules are not counted: one part, such as the income tax regulations, can hold hundreds of rules that have nothing to do with the law.",
+    "A law created a section if it is the oldest law in the section's source credit. A law that wrote a whole title of the Code anew counts as the creator of its sections. Sections it only amended, citations of a whole range of sections, and citations of a note under a section, which can come from another law, are left out.",
+    "A part that cited the same section number before the law is left out, because an older section had that number. Editions before 1996 are not held, so this cannot be checked for older laws.",
 )
 
 
 def get_law_effects(conn: ReadOnlyConnection, law_number: str, *, limit: int = 50) -> dict[str, Any]:
-    """Return what one public law did: the sections of the U.S. Code whose credit names it, and the regulations and rules that name it as their authority."""
+    """Return what one public law did: the sections of the U.S. Code whose credit names it, and the regulations and rules that name it as their authority, and the regulations that cite a section it created."""
     law = (law_number or "").strip()
     if not re.fullmatch(r"[1-9]\d{0,2}-[1-9]\d{0,3}", law):
         raise ValueError("A public law is its Congress and number, for example 111-148.")
@@ -1357,6 +1359,33 @@ def get_law_effects(conn: ReadOnlyConnection, law_number: str, *, limit: int = 5
         """,
         (law,),
     )
+    # Parts that cite a section the law created. A range such as "42 U.S.C. 7401-7521" takes in later sections by accident, a note under a section can come from another law, and a part that cited the number before the law means an older section.
+    by_section = _safe_fetchall(
+        conn,
+        """
+        WITH mine AS MATERIALIZED (
+            SELECT DISTINCT usc_identifier, coalesce(law_date, act_date) AS made_on FROM mart.mart_code_section_law WHERE public_law = %s AND role = 'wrote'
+        ),
+        made AS MATERIALIZED (
+            SELECT m.* FROM mine m WHERE NOT EXISTS (
+                SELECT 1 FROM mart.mart_code_section_law o WHERE o.usc_identifier = m.usc_identifier AND o.role = 'wrote' AND coalesce(o.law_date, o.act_date) < m.made_on)
+        ),
+        cited AS (
+            SELECT a.cfr_title, a.cfr_part, m.usc_identifier, min(c.usc_title || ' U.S.C. ' || c.usc_section) AS section, min(a.edition) AS first_edition, max(a.edition) AS last_edition
+            FROM made m
+            JOIN mart.mart_authority_citation c ON c.usc_identifier = m.usc_identifier AND c.form IN ('single', 'act')
+            JOIN mart.mart_regulation_authority a USING (authority_id)
+            WHERE a.cfr_part IS NOT NULL
+            GROUP BY 1, 2, 3 HAVING min(a.revised_on) >= min(m.made_on)
+        ),
+        part AS (
+            SELECT cfr_title, cfr_part, min(first_edition) AS first_edition, max(last_edition) AS last_edition, array_agg(section ORDER BY section) AS sections FROM cited GROUP BY 1, 2
+        )
+        SELECT p.*, (SELECT min(a.heading) FROM mart.mart_regulation_authority a WHERE a.cfr_title = p.cfr_title AND a.cfr_part = p.cfr_part AND a.edition = p.last_edition AND a.unit = 'part') AS heading
+        FROM part p ORDER BY 1, 2
+        """,
+        (law,),
+    )
     rules = _safe_fetchall(
         conn,
         named + """,
@@ -1374,7 +1403,7 @@ def get_law_effects(conn: ReadOnlyConnection, law_number: str, *, limit: int = 5
         (law, clamped),
     )
     totals = {"documents": rules[0]["total"], "final_rules": rules[0]["total_final"]} if rules else {"documents": 0, "final_rules": 0}
-    return {"law_number": law, "sections": sections, "regulations": parts, "rules": [{k: v for k, v in r.items() if k not in ("total", "total_final")} for r in rules],
+    return {"law_number": law, "sections": sections, "regulations": parts, "regulations_by_section": by_section, "rules": [{k: v for k, v in r.items() if k not in ("total", "total_final")} for r in rules],
             "rule_totals": totals, "notes": list(LAW_NOTES)}
 
 

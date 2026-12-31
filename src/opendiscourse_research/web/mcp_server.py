@@ -195,7 +195,7 @@ TOOLS: list[dict[str, Any]] = [
         "name": "get_law_effects",
         "description": (
             "What a public law did: the sections of the current U.S. Code whose source credit names it (role parent_act: a later law added the section to it), the federal regulations whose authority line names it, "
-            "and the rules since 1994 that change those regulations. Read the notes: rules that rest on the law only through a Code section are not counted."
+            "the rules since 1994 that change those regulations, and apart from them (regulations_by_section) the regulations that cite a section the law created. Rules of the last group are not counted; read the notes."
         ),
         "inputSchema": {
             "type": "object",

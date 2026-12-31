@@ -127,6 +127,7 @@ export interface LawEffects {
   law_number: string;
   sections: Array<{ usc_identifier: string; usc_title: string | null; usc_section: string | null; heading: string | null; role: string; statute_page: string | null }>;
   regulations: Array<{ cfr_title: number; cfr_part: string; first_edition: number; last_edition: number; heading: string | null }>;
+  regulations_by_section: Array<{ cfr_title: number; cfr_part: string; first_edition: number; last_edition: number; heading: string | null; sections: string[] }>;
   rules: Array<{ publication_date: string; document_number: string; document_type: string; parts: string[]; title: string | null; html_url: string | null }>;
   rule_totals: { documents: number; final_rules: number };
   notes: string[];
