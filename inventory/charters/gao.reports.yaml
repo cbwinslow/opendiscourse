@@ -1,0 +1,19 @@
+# Dataset charter, written before any code. Looked into on 2026-12-31.
+source_id: gao.reports
+status: researched
+coverage:
+  vintages: ["reports on GovInfo, collection GAOREPORTS: 1989 to 2008, 20 yearly lists"]
+  publisher_limits: "GovInfo's lists end with 2008. Reports since then and the recommendations database are only on gao.gov, whose robots.txt asks for 420 seconds between requests and which answered a data file with 403"
+grain: "one report; its subjects and the laws it cites in the GovInfo description file"
+keys: {person: none, organisation: "agency named in the report, by name", geography: none, time: "publication date", legislation: "citations in the description file, to be measured"}
+entities: [document]
+size_estimate_gb: null
+licence_terms: "unverified: GovInfo's 'Public Domain & Copyright Notice' was not read in full; GAO reports can hold third-party images"
+storage_tier: hot
+ingest: {connector: "the existing GovInfo collection reader (govinfo.collection)", endpoint: "https://www.govinfo.gov/sitemap/GAOREPORTS_sitemap_index.xml", resume: "per report", retry: "GovInfo's limits, as for the other collections"}
+refresh: {cadence: "closed set", freshness_check: "date in the sitemap"}
+verification: ["report count per year against each yearly sitemap"]
+reporting_uses: ["what GAO found about a programme before Congress changed it"]
+risks:
+  - "Eighteen years are missing without gao.gov. At one request every seven minutes about 200 pages a day are possible, which is too slow for the whole site but enough for new reports; not tested"
+  - "The recommendations database and the yearly duplication and savings spreadsheet are the most useful part and need the operator: a download by hand, or a question to GAO about bulk access"

@@ -1,0 +1,19 @@
+# Dataset charter, written before any code. Looked into on 2026-12-31. Blocked: see ingest and risks.
+source_id: ed.crdc
+status: researched
+coverage:
+  vintages: ["school files named in the department's catalog: 2009-10, 2011-12, 2013-14, 2015-16, 2017-18", "district collections of 2000, 2004 and 2006, and state and national estimates for the same years"]
+  publisher_limits: "the collection is every second year in general. Files after 2017-18 are not in the catalog; the publisher's site was not searched for them because its rules exclude AI crawlers"
+grain: "school x collection year, with counts by race, sex, disability and English learner status"
+keys: {person: none, organisation: "NCES school and district ID, not verified in a file", geography: "state; the rest through nces.ccd", time: "school year", legislation: none}
+entities: [school, school_district]
+size_estimate_gb: null
+licence_terms: "unverified"
+storage_tier: hot
+ingest: {connector: "BaseConnector over files placed by the operator", endpoint: "the archives are under https://civilrightsdata.ed.gov/assets/, which robots.txt closes to every program ('Disallow: /assets'). data.ed.gov holds the 2015-16 state files and a 2013-14 copy is listed on inventory.data.gov", resume: "per file", retry: none}
+refresh: {cadence: "every second year in general", freshness_check: "https://data.ed.gov/data.json"}
+verification: ["school count per year against nces.ccd"]
+reporting_uses: ["discipline, courses offered and access to teachers by school and group"]
+risks:
+  - "Do not write a downloader for civilrightsdata.ed.gov. The operator can download the archives in a browser, or the department can be asked"
+  - "Small counts are changed for privacy, so sums differ from the truth"
