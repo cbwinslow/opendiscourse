@@ -105,7 +105,7 @@ but reports go on naming the bills of the last Congress: 2,495 reports of 2023-2
 Read on 5,545 reports (33,788 links): 674 links (2.0%) led to a bill introduced after the report was posted, and in none of the 360 with a comparable title was the linked bill the one named.
 `mart_lobbying_bill_links` v3 no longer links those (`introduced_after_report`). `earlier_law_congress` marks the links whose number became law in one of the two Congresses before: 142 of the
 1,327 with a comparable title were wrong (10.7%), against 1.9% of the others. They stay linked, because most are right. Nothing is moved to the earlier bill: that would need its own measurement.
-The new check `lobbying-links-possible` guards the rule. The live table has the new columns after its next rebuild (about 22 minutes).
+The dbt test `lobbying_links_possible` guards the rule at every rebuild. The live table has the new columns after its next rebuild (about 22 minutes).
 
 **The law tab lists regulations that cite a section the law created (2026-12-30, `CLO-318`; no schema change).** Few regulations name a law; most cite its sections of the Code. The Inflation Reduction Act had none and now has 2, the Affordable Care Act 22 by name and 20 by section.
 - Their rules are deliberately not counted. Of 258 rules reached this way for the Inflation Reduction Act, 254 change 26 CFR part 1, and most of a sample read for five laws had nothing to do with the law.
