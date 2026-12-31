@@ -247,12 +247,13 @@ def create_app(
                 result = queries.get_bill_dossier(
                     conn, congress, bill_type, bill_number, limit=limit
                 )
+                reason = queries.why_bill_is_absent(conn, congress, bill_type) if result["status"] == "unresolved" else ""
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from None
         if result["status"] == "unresolved":
             raise HTTPException(
                 status_code=404,
-                detail=f"No federal bill found for {congress} {bill_type} {bill_number}",
+                detail=f"No federal bill found for {congress} {bill_type} {bill_number}.{reason}",
             )
         result["studies"] = studies.studies_of_bill(congress, bill_type, bill_number)
         return result

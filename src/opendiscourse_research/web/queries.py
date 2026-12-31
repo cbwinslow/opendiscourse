@@ -362,6 +362,20 @@ def get_known_gaps(conn: ReadOnlyConnection) -> list[str]:
     return gaps
 
 
+def why_bill_is_absent(conn: ReadOnlyConnection, congress: int, bill_type: str) -> str:
+    """A sentence for the page of a bill we do not hold, when the last check found bills of its kind missing; else empty."""
+    row = _safe_fetchone(
+        conn,
+        "SELECT status, problems, checked_at::date AS checked_on FROM ingest.data_check WHERE check_id = %s ORDER BY checked_at DESC LIMIT 1",
+        ("bills-numbered-without-gap",),
+    )
+    kind = re.sub(r"[^a-z]", "", bill_type.lower())
+    for problem in (row["problems"] or []) if row and row["status"] == "fail" else []:
+        if (gap := _GAP.match(problem)) and gap.group(1, 2) == (str(congress), kind):
+            return f" It may be one we do not have yet: of this Congress and kind, {int(gap[3]):,} are known to be missing here (checked {row['checked_on']}). Congress.gov may have it."
+    return ""
+
+
 def search_entities(
     conn: ReadOnlyConnection,
     q: str,

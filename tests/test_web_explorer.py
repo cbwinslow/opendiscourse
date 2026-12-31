@@ -145,6 +145,24 @@ def test_known_gaps_come_from_the_newest_failed_checks() -> None:
 
 
 @pytest.mark.unit
+def test_a_missing_bill_says_why_only_when_its_kind_is_known_to_be_incomplete() -> None:
+    check = [{"status": "fail", "problems": ["93 hr: 33 numbers missing, the first 79 (run `x`)"], "checked_on": "2026-12-31"}]
+
+    def answer(url: str, found: list[dict[str, Any]]) -> str:
+        @contextmanager
+        def open_conn():
+            yield _FakeConn([[], found])
+
+        response = TestClient(api.create_app(conn_factory=open_conn)).get(url)
+        assert response.status_code == 404
+        return str(response.json()["detail"])
+
+    assert "33 are known to be missing here (checked 2026-12-31)" in answer("/api/bills/93/hr/79", check)
+    for url, found in (("/api/bills/93/s/79", check), ("/api/bills/94/hr/79", check), ("/api/bills/93/hr/79", [{**check[0], "status": "pass"}]), ("/api/bills/93/hr/79", [])):
+        assert answer(url, found).endswith("79.")
+
+
+@pytest.mark.unit
 def test_api_person_dossier_and_csv_export() -> None:
     responses = [
         [{"person_id": "11111111-1111-1111-1111-111111111111"}],  # resolve
