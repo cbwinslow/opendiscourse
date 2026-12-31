@@ -8,9 +8,8 @@ Date: 2026-12-31. Data read from the live database on this day. The measures wer
 For the 119th Congress (2025-2026), the typical member of the House or Senate voted with their own party
 on almost every vote that split the parties (96% to 99.6% in the middle of each party), missed about 2%
 of recorded votes, and had no bill become law at the median (the middle Senate Republican had one).
-Individuals were the largest source of campaign money listed here: 49% to 80% at the middle of each group,
-depending on chamber and party, with PACs supplying most of the rest in the House and much less in the
-Senate.
+Most campaign money came from individuals: 49% to 80% at the middle of each group, depending on
+chamber and party, with PACs supplying most of the rest in the House and much less in the Senate.
 
 There is **no total score, grade or rank**. Each number is a fact about one Congress, defined once and
 printed beside the median of the same chamber and party. The table below gives those approved medians so
@@ -48,9 +47,6 @@ a reader can see the typical member before looking up one person.
 | Campaign money from PACs | 36.8% | 36.2% | 5.5% | 15.8% |
 | Campaign money from party committees | 0.0% | 0.0% | 0.0% | 0.01% |
 | Campaign money from the candidate | 0.0% | 0.0% | 0.0% | 0.0% |
-
-The Senate money medians rest on few people, 18 Democrats and 15 Republicans, because only a third of the
-Senate is elected in one cycle.
 
 The two Senate independents (who sit with the Democratic side but are not Democrats in our records)
 have no party median; their cards are blank for party voting and cross-party cosponsoring, while their

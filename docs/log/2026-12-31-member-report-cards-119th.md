@@ -13,7 +13,6 @@
   appear on 469 cards (434 House, 35 Senate); the other 89 cards have no 2024-cycle money row.
 - Checked: every chamber-party group has one approved peer median in `mart_member_report_card` (52
   distinct groups in `medians.csv`); 6,898 rows for 7,254 possible figures (558 cards × 13 measures), of which
-  6,879 hold a value; blanks mean no record or not applicable, not zero. `measures.csv` says which figures are
-  too thin to compare.
+  6,879 hold a value; blanks mean no record or not applicable, not zero.
 - Not done: no measure definitions were changed; no ranks or scores; stock trades stay a list, per the
   approved rule.

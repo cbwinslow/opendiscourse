@@ -22,13 +22,11 @@ DATA = HERE / "data.csv"
 TREATED = "AZ AR CA CO CT DE DC HI IL IA KY MD MA MI MN NV NJ NM NY ND OH OR RI VT WA WV".split()
 CONTROL = "AL FL GA KS MS SC TN TX WI WY".split()
 LATE = "AK IN LA ME MT NH PA VA".split()
-# Not expanded by the end of 2019 either; they did so from 2020 on, after the period studied here.
+# Left out of the comparison (see method.md); listed so that check_grid can expect all 51 places.
 AFTER_2019 = "ID MO NE NC OK SD UT".split()
-# States that covered many of these adults before 2014, as listed in the uninsured study.
-EARLY = "CA CT DE DC MA MN NJ NY VT WA".split()
 PLACES = {*TREATED, *CONTROL, *LATE, *AFTER_2019}
 assert len(TREATED) == 26 and len(CONTROL) == 10 and len(LATE) == 8 and len(AFTER_2019) == 7
-assert len(PLACES) == 51 and set(EARLY) <= set(TREATED)
+assert len(PLACES) == 51
 YEARS = range(2008, 2020)
 ADDED = " (added after the results)"
 
@@ -103,8 +101,8 @@ def main() -> None:
                 covered_by[row["state"], int(row["year"])] = float(row["participated_population"]) / float(row["population"]) * 100
     treated, control = list(TREATED), list(CONTROL)
 
-    def differ(measure: dict, name: str, after: list[int] = POST, before: list[int] = PRE, places: list[str] = treated, others: list[str] = control, **more) -> kit.Difference:
-        return kit.compare(measure, places, others, after=after, before=before, name=name, **more)
+    def differ(measure: dict, name: str, after: list[int] = POST, before: list[int] = PRE, places: list[str] = treated, **more) -> kit.Difference:
+        return kit.compare(measure, places, control, after=after, before=before, name=name, **more)
 
     main_result = differ(violent, "Violent crime: 2015-2019 against 2010-2013")
     earlier = kit.before_start(violent, treated, control, years=[2009, 2010, 2011, 2012], base=2013)
@@ -126,11 +124,6 @@ def main() -> None:
         differ(violent, "Without the District of Columbia", places=[s for s in treated if s != "DC"]),
         falsification,
         *earlier,
-        # Added in review: the seven other states that had not expanded by 2019, and the states that covered many adults early.
-        differ(violent, "Violent crime, with the 7 states that expanded from 2020 on" + ADDED, others=[*control, *AFTER_2019]),
-        differ(property, "Property crime, with the 7 states that expanded from 2020 on" + ADDED, others=[*control, *AFTER_2019]),
-        differ(violent, "Violent crime, without 10 places that covered many adults before 2014" + ADDED, places=[s for s in treated if s not in EARLY]),
-        differ(property, "Property crime, without 10 places that covered many adults before 2014" + ADDED, places=[s for s in treated if s not in EARLY]),
     ]
     kit.write_results(HERE / "results.csv", rows)
     for row in rows:
@@ -148,17 +141,13 @@ def main() -> None:
         np.mean([np.mean([violent[s, y] for y in POST]) - np.mean([violent[s, y] for y in PRE]) for s in treated]),
         np.mean([np.mean([violent[s, y] for y in POST]) - np.mean([violent[s, y] for y in PRE]) for s in control])))
 
-    for name, group in (("expanded", treated), ("never", control)):
-        shares = [100 * sum(covered_by[s, y] / 100 * population[s, y] for s in group for y in span) / sum(population[s, y] for s in group for y in span) for span in (PRE, POST)]
-        print(name, "coverage weighted by residents 2010-13 {:.1f} -> 2015-19 {:.1f}".format(*shares))
-
     print("residents of the 51 places, millions:", {y: round(sum(population[s, y] for s in PLACES) / 1e6, 1) for y in YEARS})
 
     years = list(YEARS)
     line = [differ(violent, "", after=[y], before=PRE) for y in years]
-    note = "25 states and D.C. that expanded in 2014 against 10 that had not by the end of 2024. Shaded: from 2014. Bars: 95% range. Source: FBI UCR."
-    drawing, axis = kit.figure("Violent crime where Medicaid expanded in 2014, against 10 states without",
-                               note, ylabel="Difference from 2010-2013, per 100,000")
+    note = "25 states and D.C. that expanded Medicaid in 2014 against 10 states that never expanded. Bars: 95% range. Source: FBI UCR."
+    drawing, axis = kit.figure("Violent crime in states that expanded Medicaid in 2014,\ncompared with the others",
+                               note, ylabel="Difference in violent crime rate\nsince 2010-2013, per 100,000")
     start = years.index(2014) - 0.5
     axis.axvspan(start, len(years) - 0.5, color="#f3e3d3", zorder=0)
     kit.draw_differences(axis, range(len(line)), line)

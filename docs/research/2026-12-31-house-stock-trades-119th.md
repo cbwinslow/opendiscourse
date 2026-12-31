@@ -22,9 +22,10 @@ joint account or a managed account holds the assets. No member is ranked here.
    wealth.
 4. **About one line in eight was filed more than 45 days after the trade.** 1,374 of 11,000 lines
    (12.5%) were filed more than 45 days later, 700 (6.4%) more than 90 days, and 43 more than a year
-   (longest: 679 days). Late lines are concentrated: 41 of the 128 members had at least one, and three members
-   account for 810 of the 1,374. Of the late lines, 12 are marked "Amended" and 2 "Deleted", so a few may
-   correct an earlier report.
+   (longest: 679 days). Counting members rather than lines, 17 of 54 Democrats (31%) and 24 of 74
+   Republicans (32%) had at least one late line; the line-level shares differ more (6.2% of
+   Democratic members' lines, 18.3% of Republican members' lines) because a few members with many
+   lines filed many of them late.
 5. **The most frequent stocks are large, widely held companies.** MSFT, NVDA, AAPL and AMZN top both
    the line count and the number of members who traded them.
 
@@ -59,7 +60,7 @@ name. Among the 1,055 reports filed from 3 January 2025 through 31 December 2026
   official ID, so we do not link them to senators.
 - **Printed count against lines read:** all 11,000 lines come from reports where the two agree
   (`read_status = 'read'`).
-- **Duplicates:** 245 groups of lines repeat within the same report (same person, asset, date, type,
+- **Duplicates:** 244 groups of lines repeat within the same report (same person, asset, date, type,
   owner and amount). 18 groups repeat across two documents and 1 group across four, likely amended
   filings. Lines are counted as filed; repeats were not removed.
 - **Date typos:** 6 lines have a trade date later than the filing date (for example a trade dated
@@ -88,10 +89,10 @@ name. Among the 1,055 reports filed from 3 January 2025 through 31 December 2026
 
 ## How to look up one member
 
-`uv run research-db member-report <BIOGUIDE_ID>` prints that member's dated House trades next to
+`uv run research-db member-report <BIOGUIDE_ID>` prints that member's dated House trade list next to
 their votes, bills, money and committees, with the same warnings. It selects by the date filed, not the date
-traded, so it can include older trades and is not exactly this note's subset. It prints 15 lines unless
-`--limit` asks for more, up to 500; for a member with more, query `mart.mart_member_trades` by `person_id`. The BioGuide ID for every current
+traded, and prints 15 lines unless `--limit` asks for more, up to 500; for the rest, query
+`mart.mart_member_trades` by `person_id`. The BioGuide ID for every current
 member is in [member-report-cards-119th/data.csv](member-report-cards-119th/data.csv).
 
 Queries used: `fact.house_trade` joined to `fact.house_trade_report` on `document_id`, filtered to
