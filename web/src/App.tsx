@@ -16,7 +16,7 @@ import { PersonDossier } from "./components/PersonDossier";
 import { OrganizationDossier } from "./components/OrganizationDossier";
 import { BillDossier } from "./components/BillDossier";
 import { StateBillDossier } from "./components/StateBillDossier";
-import { CensusPage, FigureResults, SeriesPage } from "./components/Figures";
+import { CensusPage, DatasetResults, FigureResults, SeriesPage } from "./components/Figures";
 
 type Route =
   | { kind: "home" }
@@ -61,6 +61,7 @@ const EXAMPLE_QUERIES = [
   { label: "State bill: SD HB 1174", q: "SD HB 1174", type: "bill" },
   { label: "National figures: federal funds rate", q: "federal funds", type: "series" },
   { label: "Census: median household income", q: "median household income", type: "census" },
+  { label: "Datasets: medicaid enrollment", q: "medicaid enrollment", type: "datasets" },
   { label: 'Bill clauses: "medicare"', q: "medicare", type: "clause" },
 ];
 
@@ -115,7 +116,7 @@ export function App() {
 
   useEffect(() => {
     const trimmed = query.trim();
-    if (!trimmed || entityType === "series" || entityType === "census") {
+    if (!trimmed || ["series", "census", "datasets"].includes(entityType)) {
       setSearching(false);
       setResults(null);
       setSearchError(null);
@@ -259,7 +260,9 @@ export function App() {
                       ? "Search national figures: federal funds, real gdp, customs..."
                       : entityType === "census"
                         ? "Search Census figures: median rent, speak spanish, B19013..."
-                        : "Search a politician, organization, bill (e.g. H.R. 1), or statutory phrase..."
+                        : entityType === "datasets"
+                          ? "Search datasets, ours and those agencies publish: medicaid enrollment..."
+                          : "Search a politician, organization, bill (e.g. H.R. 1), or statutory phrase..."
                   }
                   className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] py-4 pl-12 pr-16 text-base text-[var(--ink)] shadow-lg outline-none transition focus:border-[var(--accent)]"
                   autoFocus
@@ -279,6 +282,7 @@ export function App() {
                   ["clause", "Bill Clauses"],
                   ["series", "National Figures"],
                   ["census", "Census Figures"],
+                  ["datasets", "Datasets"],
                 ].map(([value, label]) => (
                   <button
                     key={value}
@@ -338,6 +342,7 @@ export function App() {
               </section>
             )}
 
+            {query.trim() && entityType === "datasets" && <DatasetResults query={query.trim()} />}
             {query.trim() && (entityType === "series" || entityType === "census") && (
               <FigureResults kind={entityType} query={query.trim()} navigate={navigate} />
             )}

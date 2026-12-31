@@ -13,6 +13,7 @@ import httpx
 import psycopg
 import pytest
 from db_cluster import cloned_database
+from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
 from opendiscourse_research.catalog import sync_inventory
@@ -30,6 +31,7 @@ from opendiscourse_research.repositories.published_datasets import (
     lock_list,
     search_published,
 )
+from opendiscourse_research.web.api import create_app
 
 
 def _record(number: int, **fields: Any) -> dict[str, Any]:
@@ -161,3 +163,28 @@ def test_the_search_finds_the_start_of_a_word_and_ranks_titles_first(agencies: _
         assert search_published(conn, ["it's & | !"])["found"] == 0
         with pytest.raises(ValueError, match="at least one word"):
             search_published(conn, ["--"])
+
+
+def _no_inventory(*_: object, **__: object) -> None:
+    raise FileNotFoundError("inventory/sources.yaml")
+
+
+@pytest.mark.db
+def test_the_website_shows_what_we_hold_beside_what_agencies_publish(agencies: _Agencies, monkeypatch: pytest.MonkeyPatch) -> None:
+    client = TestClient(create_app())
+    ask = {"q": "medicaid enroll"}
+    assert client.get("/api/datasets/search", params=ask).json()["listed"] == 0
+    agencies.load()
+    found = client.get("/api/datasets/search", params=ask).json()
+    assert [d["title"] for d in found["datasets"]] == ["Medicaid enrollment"] and found["listed"] == 11
+    assert client.get("/api/datasets/search", params={"q": "uninsured"}).json()["held"], "our own data is found by its field names"
+    assert client.get("/api/datasets/search", params={"q": "uninsured zebra"}).json()["held"] == [], "half a match is not shown as ours"
+    assert client.get("/api/datasets/search", params={"q": "--"}).status_code == 400
+    with monkeypatch.context() as patched:
+        patched.setattr("opendiscourse_research.web.api.find_datasets", _no_inventory)
+        installed = client.get("/api/datasets/search", params=ask).json()
+    assert installed["held"] is None and [d["title"] for d in installed["datasets"]] == ["Medicaid enrollment"], "an installed package has no inventory folder"
+    with connect() as conn:
+        conn.execute("DROP TABLE catalog.published_dataset")
+    missing = client.get("/api/datasets/search", params=ask)
+    assert missing.status_code == 503 and "load-dataset-lists" in missing.json()["detail"]

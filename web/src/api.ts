@@ -213,6 +213,28 @@ export interface CensusComparison {
   files: SourceFile[];
 }
 
+export interface PublishedDataset {
+  catalog: string;
+  record_key: string;
+  title: string;
+  publisher: string | null;
+  modified: string | null;
+  years: string | null;
+  page_url: string | null;
+  file_urls: string[] | null;
+  formats: string[] | null;
+  join_keys: string[] | null;
+}
+
+export interface DatasetsFound {
+  query: string;
+  /** null: this installation has no list of our own datasets. */
+  held: { id: string; title: string; state: string; state_means: string; tables: string[] }[] | null;
+  listed: number;
+  found: number;
+  datasets: PublishedDataset[];
+}
+
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
   if (!res.ok) {
@@ -256,6 +278,7 @@ export const apiClient = {
     fetchJson<{ bioguide: string; full_name: string | null; seats: CardSeat[] }>(`/api/report-card/${encodeURIComponent(bioguide)}`),
   findSeries: (q: string, limit = 25) =>
     fetchJson<{ query: string; series: SeriesInfo[] }>(`/api/series/search?q=${encodeURIComponent(q)}&limit=${limit}`),
+  findDatasets: (q: string, limit = 50) => fetchJson<DatasetsFound>(`/api/datasets/search?q=${encodeURIComponent(q)}&limit=${limit}`),
   getSeries: (id: string) => fetchJson<SeriesValues>(`/api/series/${encodeURIComponent(id)}?limit=100000`),
   findCensusFigures: (q: string, limit = 25) =>
     fetchJson<{ query: string; figures: CensusFigureFound[]; more: boolean }>(
