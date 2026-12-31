@@ -12,6 +12,10 @@ Every report that lobbying firms and organizations have filed since 1999: who lo
 - **Amendments and closing reports are separate filings.** Look at `filing_type` before adding up.
 - **The period changed:** half-years until 2007, quarters from 2008.
 - **Bill links are estimates** (`reliability_tier`). The number is read from free text and the Congress is taken from the filing year. Rows without a match stay, with `bill_link_status`.
+- **Reports go on naming the bills of the last Congress.** A bill introduced after the report was posted is never linked (`introduced_after_report`; about 2% of citations, and 22%
+  in the first quarter of a new Congress). `earlier_law_congress` marks links where the same number became law in one of the two Congresses before: "H.R. 5376" in a report of 2023
+  usually means the Inflation Reduction Act of 2022, not H.R. 5376 of the 118th. Where the filer wrote a title that could be compared, 10.7% of the marked links and 1.9% of the
+  others were wrong (5,545 reports read in December 2026). Leave the marked links out when a wrong one would matter.
 - **One client can have several numbers**, one per firm that registered it. Equal names are not proof of one organization.
 - **Lobbyists' names are not linked to anyone.**
 - `mart.mart_lobbying_filings` is a view over a very large table: filter by organization, or expect a whole year to take minutes.

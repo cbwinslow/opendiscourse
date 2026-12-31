@@ -1295,3 +1295,11 @@ checks:
       FROM fact.cbo_open_data_observation
       WHERE period_year IS NULL
       HAVING count(*) > 0
+  - id: lobbying-links-possible
+    dataset: senate.lda_lobbying
+    needs: "mart.mart_lobbying_bill_links"
+    title: No lobbying report is linked to a bill introduced after the report was posted
+    sql: |
+      SELECT l.filing_year::text AS item, count(*) || ' links lead to a bill introduced after the report' AS detail
+      FROM mart.mart_lobbying_bill_links l JOIN core.bill b USING (bill_id)
+      WHERE b.introduced_date > l.posted_on GROUP BY l.filing_year ORDER BY 1
