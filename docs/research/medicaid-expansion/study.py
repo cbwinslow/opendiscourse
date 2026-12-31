@@ -32,9 +32,10 @@ BLUE, ORANGE, GREY = "#2a6fbb", "#c8611a", "#6b7280"
 
 
 def same_files(connection: psycopg.Connection) -> None:
-    held = {row[0] for row in connection.execute("select checksum_sha256 from ingest.current_artifact where dataset_id = 'cms.medicaid_new_adult_group'")}
+    held = {row[0] for row in connection.execute(
+        "select a.checksum_sha256 from fact.statistics_file f join ingest.artifact a on a.artifact_id = f.source_artifact_id where f.product = 'medicaid_new_adult_group'")}
     if held != FILES:
-        raise SystemExit(f"the database holds other Medicaid files than this study used ({sorted(held)}): read what changed before trusting new results")
+        raise SystemExit(f"the loaded Medicaid figures come from other files than this study used ({sorted(held)}): read what changed before trusting new results")
 
 
 def spending(connection: psycopg.Connection) -> list[tuple[int, int, int, int]]:
@@ -153,8 +154,10 @@ def style(axis) -> None:
 def main() -> None:
     # One transaction per read, so that locks on the many parts of the survey table do not add up.
     with psycopg.connect(DSN, autocommit=True, options="-c default_transaction_read_only=on -c statement_timeout=60000") as connection:
-        same_files(connection)
-        months, spent = expansion_months(connection), spending(connection)
+        connection.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
+        with connection.transaction():  # one view of the data, so that no new release can come in between
+            same_files(connection)
+            months, spent = expansion_months(connection), spending(connection)
         names, rates, people, survey = read(connection)
     main_rates, poor = rates[3, "Updated"], people[3, "Updated"]
     states = sorted({s for s, _ in main_rates})
