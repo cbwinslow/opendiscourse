@@ -2781,6 +2781,16 @@ def load_openstates_people_records_command(
     typer.echo(json.dumps(load_people_records(again=again), indent=2, sort_keys=True))
 
 
+@app.command("load-openstates-vote-records")
+def load_openstates_vote_records_command(
+    again: bool = typer.Option(False, "--again", help="Read months that are loaded already too."),
+) -> None:
+    """Load every state vote as published, also where only the voter's name is printed, with notes, totals and sources."""
+    from .ingestion.openstates_kept import load_kept_tables
+
+    typer.echo(json.dumps(load_kept_tables("votes", again=again), indent=2, sort_keys=True))
+
+
 @app.command("promote-openstates")
 def promote_openstates_command(
     jurisdiction: list[str] = typer.Option(

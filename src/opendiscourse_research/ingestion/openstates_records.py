@@ -83,10 +83,10 @@ def printed_rows(path: Path, tables: Iterable[str]) -> Iterator[bytes]:
             raise RuntimeError(f"pg_restore could not read {path.name}: {errors.read().decode(errors='replace').strip()[-400:]}")
 
 
-def _take(cur: Any, lines: Iterator[bytes]) -> None:
+def take(cur: Any, lines: Iterator[bytes], tables: Iterable[str]) -> None:
     """Put the printed rows into temporary tables of text, one for each published table."""
     described = load_openstates_field_inventory() | load_unlinked_tables()[0]
-    missing = set(TABLES)
+    missing = set(tables)
     for line in lines:
         if not (head := _COPY.match(line.rstrip())):
             continue
@@ -171,12 +171,13 @@ def attach(cur: Any) -> dict[str, dict[str, int]]:
     return report
 
 
-def _loaded(conn: Any) -> dict[str, set[str]]:
-    """The months that are complete, each with the files it was read from."""
+def loaded_months(conn: Any, tables: Iterable[str]) -> dict[str, set[str]]:
+    """The months that are complete in all these tables of core, each with the files it was read from."""
+    targets = [f"core.{table}" for table in tables]
     rows = conn.execute(
         "SELECT month, array_agg(file) AS files FROM (SELECT t.coverage_key AS month, r.parameters->>'artifact_id' AS file FROM ingest.run_target t JOIN ingest.run r USING (run_id) "
         "WHERE r.dataset_id = %s AND r.status = 'succeeded' AND t.status = 'succeeded' AND t.target = ANY(%s) GROUP BY r.run_id, 1, 2 HAVING count(DISTINCT t.target) = %s) x GROUP BY 1",
-        (SOURCE_ID, [f"core.{t}" for t in RECORDS], len(RECORDS))).fetchall()
+        (SOURCE_ID, targets, len(targets))).fetchall()
     conn.commit()
     return {row["month"]: set(row["files"]) for row in rows}
 
@@ -188,7 +189,7 @@ def load_people_records(*, again: bool = False, read: Reader = printed_rows) -> 
     with connect() as conn:
         # One load at a time: a second one waits here, and then sees what the first has done. Closing the connection frees it.
         conn.execute("SELECT pg_advisory_lock(hashtextextended('openstates people records', 0))")
-        loaded = _loaded(conn)
+        loaded = loaded_months(conn, RECORDS)
         kept = {key[5:]: row for key, row in current_artifacts(SOURCE_ID).items() if key.startswith("data-") and row["local_path"]}
         if not kept:
             raise FileNotFoundError("no monthly OpenStates file is kept: run `research-db bootstrap openstates-dump --data` first")
@@ -204,7 +205,7 @@ def load_people_records(*, again: bool = False, read: Reader = printed_rows) -> 
                     raise ValueError(f"{path.name} is not the file that was downloaded")
                 with conn.transaction(), conn.cursor() as cur:
                     with span("parse", "openstates.records.read", month=month):
-                        _take(cur, read(path, TABLES))
+                        take(cur, read(path, TABLES), TABLES)
                     months[month] = {target: _store(cur, target, month, month >= latest, file) for target in RECORDS}
                 run.record_count = sum(counts["published"] for counts in months[month].values())
                 for target, counts in months[month].items():

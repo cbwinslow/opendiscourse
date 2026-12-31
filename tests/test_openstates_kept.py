@@ -1,0 +1,208 @@
+"""Votes as published, from the monthly OpenStates files."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable, Iterator
+from pathlib import Path
+from typing import Any
+from uuid import UUID, uuid4
+
+import pytest
+from db_cluster import cloned_database
+
+from opendiscourse_research import data_checks
+from opendiscourse_research.catalog import sync_inventory
+from opendiscourse_research.db import connect
+from opendiscourse_research.files import checksum
+from opendiscourse_research.ingestion import openstates_kept as kept
+from opendiscourse_research.ingestion.openstates_audit import load_openstates_field_inventory, load_unlinked_tables
+
+SOURCES = [source for source, _ in kept.KEPT["votes"].values()]
+FIELDS = load_openstates_field_inventory() | load_unlinked_tables()[0]
+Rows = dict[str, list[dict[str, str]]]
+
+
+def number(n: int) -> str:
+    return str(UUID(int=n))
+
+
+ANN, BO, EVENT = f"ocd-person/{number(1)}", f"ocd-person/{number(2)}", f"ocd-vote/{number(9)}"
+
+
+def printed(tables: Rows) -> list[bytes]:
+    lines = []
+    for table in SOURCES:
+        columns = sorted(FIELDS[table])
+        lines.append(f"COPY public.{table} ({', '.join(columns)}) FROM stdin;\n".encode())
+        lines += [("\t".join(row.get(c, "\\N") for c in columns) + "\n").encode() for row in tables.get(table, [])]
+        lines.append(b"\\.\n")
+    return lines
+
+
+def event(**changed: str) -> dict[str, str]:
+    stamp = "2026-07-01 00:00:00+00"
+    return {"id": EVENT, "identifier": "", "motion_text": "Pass", "motion_classification": "{passage}", "start_date": "2026-01-02", "result": "pass", "bill_id": f"ocd-bill/{number(7)}",
+            "legislative_session_id": number(8), "organization_id": "ocd-organization/house", "order": "0", "extras": "{}", "created_at": stamp, "updated_at": stamp} | changed
+
+
+def vote(n: int, voter: str = "\\N", **changed: str) -> dict[str, str]:
+    return {"id": number(n), "vote_event_id": EVENT, "voter_id": voter, "voter_name": "Smith", "option": "yes", "note": ""} | changed
+
+
+def month(*votes: dict[str, str], events: list[dict[str, str]] | None = None) -> Rows:
+    return {
+        "opencivicdata_voteevent": events or [event()], "opencivicdata_personvote": list(votes),
+        "opencivicdata_votecount": [{"id": number(50), "vote_event_id": EVENT, "option": "yes", "value": "2"}],
+        "opencivicdata_votesource": [{"id": number(60), "vote_event_id": EVENT, "url": "https://example.org/v", "note": ""}]}
+
+
+Files = Callable[..., dict[str, Any]]
+
+
+@pytest.fixture
+def load(tmp_path: Path) -> Iterator[Files]:
+    content: dict[str, list[bytes]] = {}
+
+    def read(path: Path, tables: Iterable[str]) -> Iterator[bytes]:
+        assert set(tables) == set(SOURCES)
+        yield from content[path.stem]
+
+    def run(again: bool = False, **months: Rows) -> dict[str, Any]:
+        for name, tables in months.items():
+            key = name[1:].replace("_", "-")
+            content[key] = printed(tables)
+            path = tmp_path / f"{key}.pgdump"
+            path.write_text(key)
+            with connect() as conn:
+                conn.execute(
+                    "INSERT INTO ingest.artifact (dataset_id, artifact_key, artifact_version, remote_url, local_path, checksum_sha256, status, downloaded_at) "
+                    "SELECT 'openstates.dump', %s, count(*) + 1, 'https://example.org/x', %s, %s, 'downloaded', now() FROM ingest.artifact WHERE artifact_key = %s",
+                    (f"data-{key}", str(path), checksum(path), f"data-{key}"))
+        return kept.load_kept_tables("votes", again=again, read=read)
+
+    with cloned_database():
+        sync_inventory()
+        yield run
+
+
+def rows(query: str, *values: Any) -> list[tuple[Any, ...]]:
+    with connect() as conn:
+        return [tuple(row.values()) for row in conn.execute(query, values or None)]
+
+
+def problems(name: str) -> list[tuple[Any, ...]]:
+    return rows(next(check.sql for check in data_checks.load_checks() if check.id == name))
+
+
+def test_every_published_column_is_taken() -> None:
+    for source, values in kept.KEPT["votes"].values():
+        taken = " ".join(values.values()).replace('"', "")
+        assert not [column for column in FIELDS[source] if f"s.{column}" not in taken], source
+
+
+@pytest.mark.db
+def test_votes_without_a_known_person_and_repeated_votes_are_kept(load: Files) -> None:
+    report = load(m2026_07=month(vote(11, ANN), vote(12, ANN, option="no"), vote(13, note="Changed later")))
+    assert report["months"]["2026-07"]["openstates_vote"] == {"published": 3, "new": 3, "changed": 0, "gone": 0}
+    assert report["linked"] == {"events": 1, "published": 1, "without_roll_call": 1}
+    assert rows("SELECT option, note, voter_number FROM core.openstates_vote ORDER BY openstates_id") == [("yes", None, UUID(int=1)), ("no", None, UUID(int=1)), ("yes", "Changed later", None)]
+    assert rows("SELECT motion_classification, extras, bill_number, position FROM core.openstates_vote_event") == [(["passage"], None, UUID(int=7), 0)]
+    assert rows("SELECT option, value FROM core.openstates_vote_count") == [("yes", 2)]
+    assert problems("openstates-votes-complete") == []
+    assert load()["months"] == {}
+
+
+@pytest.mark.db
+def test_the_first_month_puts_back_every_index_and_rule(load: Files) -> None:
+    made = """SELECT tablename, indexname, indexdef FROM pg_indexes WHERE schemaname = 'core' AND tablename = ANY(%s) ORDER BY 1, 2"""
+    rules = """SELECT conrelid::regclass::text AS t, conname, pg_get_constraintdef(oid) AS rule FROM pg_constraint WHERE conrelid = ANY(%s::regclass[]) ORDER BY 1, 2"""
+    tables = list(kept.KEPT["votes"])
+
+    def shape() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        with connect() as conn:
+            return conn.execute(made, (tables,)).fetchall(), conn.execute(rules, ([f"core.{t}" for t in tables],)).fetchall()
+
+    before = shape()
+    assert before[0] and before[1]
+    load(m2026_07=month(vote(1, ANN), vote(2)))
+    assert shape() == before
+
+
+def test_a_new_month_changes_only_what_changed(load: Files) -> None:
+    """Vote 11 loses its person, 12 stays, 13 goes away, 14 is new."""
+    load(m2026_07=month(vote(11, ANN), vote(12, BO), vote(13)))
+    report = load(m2026_12=month(vote(11), vote(12, BO), vote(14)))
+    assert report["months"]["2026-12"]["openstates_vote"] == {"published": 3, "new": 1, "changed": 1, "gone": 1}
+    assert report["months"]["2026-12"]["openstates_vote_event"] == {"published": 1, "new": 0, "changed": 0, "gone": 0}
+    expected = [(11, None, UUID(int=1), "2026-07", None), (12, UUID(int=2), None, "2026-07", None), (13, None, None, "2026-07", "2026-12"), (14, None, None, "2026-12", None)]
+    query = "SELECT openstates_id, voter_number, former_voter_number, first_month, gone_month FROM core.openstates_vote ORDER BY 1"
+    assert rows(query) == [(UUID(int=n), *rest) for n, *rest in expected]
+    load(m2027_01=month(vote(11, ANN), vote(12, BO), vote(13), vote(14)))
+    assert rows("SELECT gone_month FROM core.openstates_vote WHERE openstates_id = %s", number(13)) == [(None,)]
+
+
+@pytest.mark.db
+def test_an_older_month_adds_what_later_ones_lack(load: Files) -> None:
+    load(m2026_12=month(vote(11), vote(12, BO, option="no")))
+    load(m2026_07=month(vote(11, ANN), vote(12, BO), vote(13)))
+    assert rows("SELECT option, voter_number, former_voter_number, first_month, gone_month FROM core.openstates_vote ORDER BY openstates_id") == [
+        ("yes", None, UUID(int=1), "2026-07", None), ("no", UUID(int=2), None, "2026-07", None), ("yes", None, None, "2026-07", "2026-12")]
+    load(m2026_10=month(vote(11), vote(13)))
+    assert rows("SELECT gone_month FROM core.openstates_vote WHERE openstates_id = %s", number(13)) == [("2026-12",)]
+    assert problems("openstates-votes-complete") == []
+
+
+@pytest.mark.db
+def test_the_last_other_voter_is_kept_whatever_the_order_of_loading(load: Files) -> None:
+    files = {"m2026_07": number(1), "m2026_10": number(2), "m2026_11": number(3), "m2026_12": number(4)}
+    for order in (("m2026_12", "m2026_07", "m2026_11", "m2026_10"), tuple(sorted(files)), tuple(sorted(files, reverse=True))):
+        for name in order:
+            load(**{name: month(vote(11, f"ocd-person/{files[name]}"))})
+        assert rows("SELECT voter_number, former_voter_number, former_month, first_month, gone_month FROM core.openstates_vote") == [
+            (UUID(int=4), UUID(int=3), "2026-11", "2026-07", None)], order
+        with connect() as conn:
+            conn.execute("DELETE FROM core.openstates_vote")
+            conn.execute("DELETE FROM ingest.run_target WHERE run_id IN (SELECT run_id FROM ingest.run WHERE dataset_id = 'openstates.dump' AND parameters->>'step' = 'votes')")
+            conn.execute("DELETE FROM ingest.artifact WHERE dataset_id = 'openstates.dump' AND artifact_key LIKE 'data-%'")
+
+
+@pytest.mark.db
+def test_the_view_finds_the_person_by_number_and_leaves_undecided_pairs_alone(load: Files) -> None:
+    with connect() as conn:
+        ids = {}
+        for name, ocd in (("Ann", ANN), ("Bo", BO)):
+            ids[name] = conn.execute("INSERT INTO core.person (full_name) VALUES (%s) RETURNING person_id", (name,)).fetchone()["person_id"]
+            conn.execute("INSERT INTO core.person_identifier (person_id, namespace, external_id) VALUES (%s, 'openstates', %s)", (ids[name], ocd))
+    load(m2026_07=month(vote(11, ANN), vote(12, BO), vote(13)))
+    load(m2026_12=month(vote(11, BO), vote(12, BO), vote(13)))
+    query = "SELECT person_id FROM core.openstates_vote_detail ORDER BY openstates_id"
+    assert rows(query) == [(ids["Bo"],), (ids["Bo"],), (None,)]
+    with connect() as conn:
+        conn.execute("INSERT INTO ingest.identity_conflict (dataset_id, kind, subject, person_ids, identifiers) VALUES ('openstates.dump', 'multiple_owners', %s, %s::uuid[], '{}')", (BO, list(ids.values())))
+    assert rows(query) == [(ids["Ann"],), (None,), (None,)]
+
+
+@pytest.mark.db
+def test_an_event_points_at_our_roll_call(load: Files) -> None:
+    roll_call = uuid4()
+    with connect() as conn:
+        conn.execute("INSERT INTO core.roll_call (roll_call_id, jurisdiction, legislative_session, chamber, external_id, ocd_id) VALUES (%s, 'oh', '1', 'lower', 'x', %s)", (roll_call, EVENT))
+    assert load(m2026_07=month(vote(11)))["linked"]["without_roll_call"] == 0
+    assert rows("SELECT roll_call_id FROM core.openstates_vote_event") == [(roll_call,)]
+
+
+@pytest.mark.db
+def test_a_file_that_breaks_a_rule_stores_nothing(load: Files) -> None:
+    with pytest.raises(Exception, match="invalid input syntax for type uuid"):
+        load(m2026_07=month(vote(11, "ocd-organization/x")))
+    assert rows("SELECT count(*) FROM core.openstates_vote_event") == [(0,)]
+
+
+@pytest.mark.db
+def test_the_check_reports_votes_without_an_event_and_missing_rows(load: Files) -> None:
+    load(m2026_07=month(vote(11), vote(12)))
+    with connect() as conn:
+        conn.execute("DELETE FROM core.openstates_vote WHERE openstates_id = %s", (number(12),))
+        conn.execute("DELETE FROM core.openstates_vote_event")
+    found = dict(problems("openstates-votes-complete"))
+    assert found["core.openstates_vote"] == "1 held, 2 published in 2026-07" and "core.openstates_vote_event" in found and found["votes without their event"] == "1"

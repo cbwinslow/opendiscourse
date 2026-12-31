@@ -15,10 +15,11 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     Table,
     Text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.dialects.postgresql import UUID as PostgreSQLUUID
 from sqlmodel import SQLModel
 
@@ -84,4 +85,40 @@ core_openstates_person_source = _of_person("person_source", Column("url", Text, 
 #: Public contact addresses: capitol, district, ...
 core_openstates_person_office = _of_person(
     "person_office", Column("classification", Text), Column("name", Text), Column("address", Text), Column("voice", Text), Column("fax", Text)
+)
+
+
+def _kept(name: str, key: str, *columns: Column | Index) -> Table:
+    """A large table: ``first_month`` is the first monthly file with the row, ``gone_month`` the first one without it."""
+    return Table(
+        f"openstates_{name}", SQLModel.metadata, Column(key, PostgreSQLUUID(as_uuid=True), primary_key=True), *columns,
+        Column("first_month", Text, nullable=False), Column("gone_month", Text), schema="core")
+
+
+def _uuid(name: str, nullable: bool = True) -> Column:
+    return Column(name, PostgreSQLUUID(as_uuid=True), nullable=nullable)
+
+
+openstates_vote_event = _kept(
+    "vote_event", "vote_event_id",
+    Column("identifier", Text), Column("motion_text", Text), Column("motion_classification", ARRAY(Text)), Column("start_printed", Text), Column("result", Text),
+    _uuid("bill_number"), _uuid("bill_action_number"), _uuid("session_number"), Column("organization_ocd_id", Text, nullable=False), Column("position", Integer),
+    Column("dedupe_key", Text), Column("extras", JSONB), Column("publisher_created_at", DateTime(timezone=True)), Column("publisher_updated_at", DateTime(timezone=True)),
+    Column("roll_call_id", PostgreSQLUUID(as_uuid=True), ForeignKey("core.roll_call.roll_call_id", ondelete="SET NULL")),
+    Index("openstates_vote_event_roll_call_idx", "roll_call_id"), Index("openstates_vote_event_bill_idx", "bill_number"),
+)
+# No foreign key to the event: it would be checked for each of 54 million rows. The check openstates-votes-complete looks for votes without one.
+openstates_vote = _kept(
+    "vote", "openstates_id",
+    _uuid("vote_event_id", False), _uuid("voter_number"), _uuid("former_voter_number"), Column("former_month", Text), Column("voter_name", Text, nullable=False),
+    Column("option", Text, nullable=False), Column("note", Text),
+    Index("openstates_vote_event_idx", "vote_event_id"), Index("openstates_vote_voter_idx", "voter_number"),
+)
+openstates_vote_count = _kept(
+    "vote_count", "openstates_id", _uuid("vote_event_id", False), Column("option", Text, nullable=False), Column("value", Integer, nullable=False),
+    Index("openstates_vote_count_event_idx", "vote_event_id"),
+)
+openstates_vote_source = _kept(
+    "vote_source", "openstates_id", _uuid("vote_event_id", False), Column("url", Text, nullable=False), Column("note", Text),
+    Index("openstates_vote_source_event_idx", "vote_event_id"),
 )

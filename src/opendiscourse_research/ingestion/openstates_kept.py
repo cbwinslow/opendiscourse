@@ -1,0 +1,184 @@
+"""Large tables of the OpenStates copy, stored row for row as published, from the monthly files we keep: first the votes.
+
+``openstates_records`` reads the small tables about people. Here a month has tens of millions of rows of which few change, so a row names only the first
+file that held it (``first_month``) and, once the publisher drops it, the first file without it (``gone_month``). A month that repeats the one before
+writes nothing. A changed row takes the newest values; the older file keeps what was printed before.
+
+A vote keeps the number of its voter and the last other number that an earlier file printed, with that file's month, so for a vote that is still published the order of loading does
+not matter. Which person of ours that is, says the view ``core.openstates_vote_detail``.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from psycopg import sql
+
+from ..db import connect
+from ..feedback import spinner
+from ..openstatessnapshot import checksum
+from ..repositories.artifacts import current_artifacts
+from ..spans import span, traced
+from .base import IngestionRun
+from .openstates_records import SOURCE_ID, Reader, loaded_months, printed_rows, take
+
+
+def _number(column: str, kind: str) -> str:
+    """The UUID in a number such as ``ocd-vote/<uuid>``. Another kind of number is no UUID after the cut, and stops the load."""
+    return f"substr(NULLIF(s.{column}, ''), {len(kind) + 6})::uuid"
+
+
+def _text(column: str) -> str:
+    return f"NULLIF(s.{column}, '')"
+
+
+#: Group -> table in core -> the published table and, for each column, the published value. The first column is the key.
+KEPT: dict[str, dict[str, tuple[str, dict[str, str]]]] = {
+    "votes": {
+        "openstates_vote_event": ("opencivicdata_voteevent", {
+            "vote_event_id": _number("id", "vote"), "identifier": _text("identifier"), "motion_text": _text("motion_text"),
+            "motion_classification": "s.motion_classification::text[]", "start_printed": _text("start_date"), "result": _text("result"),
+            "bill_number": _number("bill_id", "bill"), "bill_action_number": "s.bill_action_id::uuid", "session_number": "s.legislative_session_id::uuid",
+            "organization_ocd_id": "s.organization_id", "position": 's."order"::integer', "dedupe_key": _text("dedupe_key"),
+            "extras": "NULLIF(s.extras::jsonb, '{}'::jsonb)", "publisher_created_at": "s.created_at::timestamptz", "publisher_updated_at": "s.updated_at::timestamptz",
+        }),
+        "openstates_vote": ("opencivicdata_personvote", {
+            "openstates_id": "s.id::uuid", "vote_event_id": _number("vote_event_id", "vote"), "voter_number": _number("voter_id", "person"),
+            "voter_name": "s.voter_name", "option": "s.option", "note": _text("note"),
+        }),
+        "openstates_vote_count": ("opencivicdata_votecount", {
+            "openstates_id": "s.id::uuid", "vote_event_id": _number("vote_event_id", "vote"), "option": "s.option", "value": "s.value::integer"}),
+        "openstates_vote_source": ("opencivicdata_votesource", {
+            "openstates_id": "s.id::uuid", "vote_event_id": _number("vote_event_id", "vote"), "url": "s.url", "note": _text("note")}),
+    },
+}
+#: The column of a table of which the last other value is kept too, as ``former_<column>`` with ``former_month``.
+FORMER = {"openstates_vote": "voter_number"}
+
+
+def _fill(cur: Any, target: str, names: list[str], month: str, after: str | None) -> int:
+    """Store the first month. Its indexes are built once at the end: kept up to date row by row, in random order, they took hours for the votes.
+
+    The rows are stored sorted by what they belong to, so that the lines of one vote or bill lie together."""
+    table = f"core.{target}"
+    indexes = cur.execute(
+        "SELECT x.indexrelid::regclass::text AS name, pg_get_indexdef(x.indexrelid) AS made, c.conname, pg_get_constraintdef(c.oid) AS rule "
+        "FROM pg_index x LEFT JOIN pg_constraint c ON c.conindid = x.indexrelid AND c.conrelid = x.indrelid WHERE x.indrelid = %s::regclass", (table,)).fetchall()
+    for index in indexes:
+        cur.execute(sql.SQL("ALTER TABLE {} DROP CONSTRAINT {}").format(sql.Identifier("core", target), sql.Identifier(index["conname"])) if index["conname"] else f"DROP INDEX {index['name']}")
+    cur.execute("SET LOCAL maintenance_work_mem = '1GB'")
+    cur.execute("SET LOCAL work_mem = '256MB'")
+    added = cur.execute(
+        f"INSERT INTO {table} ({', '.join(names)}, first_month, gone_month) SELECT {', '.join(names)}, %s, %s FROM _new ORDER BY {names[1]}, {names[0]}", (month, after)).rowcount
+    for index in indexes:
+        cur.execute(sql.SQL("ALTER TABLE {} ADD CONSTRAINT {} {}").format(sql.Identifier("core", target), sql.Identifier(index["conname"]), sql.SQL(index["rule"])) if index["conname"] else index["made"])
+    cur.execute(f"ANALYZE {table}")
+    return added
+
+
+def _merge(cur: Any, target: str, published: tuple[str, dict[str, str]], month: str, before: str | None, after: str | None) -> dict[str, int]:
+    """Bring one table to what the file of ``month`` prints and prove it. ``before`` and ``after`` are the loaded months next to it; without ``after`` it is the newest."""
+    source, values = published
+    names, key = list(values), next(iter(values))
+    cur.execute(f"CREATE TEMP TABLE _new ON COMMIT DROP AS SELECT {', '.join(f'{value} AS {name}' for name, value in values.items())} FROM _os_{source} s")
+    cur.execute(f"DROP TABLE _os_{source}")
+    cur.execute("ANALYZE _new")
+    count = cur.execute("SELECT count(*) AS n FROM _new").fetchone()["n"]
+    parameters = {"month": month, "before": before, "after": after}
+    if cur.execute(f"SELECT NOT EXISTS (SELECT 1 FROM core.{target}) AS empty").fetchone()["empty"]:
+        return _finish(cur, target, names, month, after, count, _fill(cur, target, names, month, after), changed=0)
+    other = " OR ".join(f"t.{n} IS DISTINCT FROM n.{n}" for n in names[1:])
+    column = FORMER.get(target)
+    if after is None:
+        kept = "" if column is None else (
+            f", former_{column} = CASE WHEN t.{column} IS DISTINCT FROM n.{column} AND t.{column} IS NOT NULL THEN t.{column} ELSE t.former_{column} END"
+            f", former_month = CASE WHEN t.{column} IS DISTINCT FROM n.{column} AND t.{column} IS NOT NULL THEN %(before)s ELSE t.former_month END")
+        changed = cur.execute(
+            f"UPDATE core.{target} t SET {', '.join(f'{n} = n.{n}' for n in names[1:])}{kept}, gone_month = NULL FROM _new n "
+            f"WHERE n.{key} = t.{key} AND (t.gone_month IS NOT NULL OR {other})", parameters).rowcount
+    else:
+        newer = f"t.{column} IS DISTINCT FROM n.{column} AND n.{column} IS NOT NULL AND (t.former_month IS NULL OR t.former_month < %(month)s)"
+        kept = "" if column is None else (
+            f", former_{column} = CASE WHEN {newer} THEN n.{column} ELSE t.former_{column} END, former_month = CASE WHEN {newer} THEN %(month)s ELSE t.former_month END")
+        more = "" if column is None else f" OR ({newer})"
+        changed = cur.execute(
+            f"UPDATE core.{target} t SET first_month = LEAST(t.first_month, %(month)s), gone_month = CASE WHEN t.gone_month <= %(month)s THEN %(after)s ELSE t.gone_month END{kept} "
+            f"FROM _new n WHERE n.{key} = t.{key} AND (t.first_month > %(month)s OR t.gone_month <= %(month)s{more})", parameters).rowcount
+    added = cur.execute(
+        f"INSERT INTO core.{target} ({', '.join(names)}, first_month, gone_month) SELECT {', '.join(f'n.{n}' for n in names)}, %(month)s, %(after)s FROM _new n "
+        f"WHERE NOT EXISTS (SELECT 1 FROM core.{target} t WHERE t.{key} = n.{key})", parameters).rowcount
+    return _finish(cur, target, names, month, after, count, added, changed)
+
+
+def _finish(cur: Any, target: str, names: list[str], month: str, after: str | None, count: int, added: int, changed: int) -> dict[str, int]:
+    """Mark what the newest file no longer has, and prove that every row of the file is stored as it is published."""
+    key, parameters = names[0], {"month": month}
+    gone = 0
+    if after is None:
+        gone = cur.execute(f"UPDATE core.{target} t SET gone_month = %(month)s WHERE t.gone_month IS NULL AND NOT EXISTS (SELECT 1 FROM _new n WHERE n.{key} = t.{key})", parameters).rowcount
+        equal = " AND ".join(f"t.{n} IS NOT DISTINCT FROM n.{n}" for n in names[1:])
+        same = cur.execute(f"SELECT count(*) AS n FROM _new n JOIN core.{target} t ON t.{key} = n.{key} AND t.gone_month IS NULL AND {equal}").fetchone()["n"]
+        held = cur.execute(f"SELECT count(*) AS n FROM core.{target} WHERE gone_month IS NULL").fetchone()["n"]
+    else:
+        same = held = cur.execute(
+            f"SELECT count(*) AS n FROM _new n JOIN core.{target} t ON t.{key} = n.{key} AND t.first_month <= %(month)s AND (t.gone_month IS NULL OR t.gone_month > %(month)s)",
+            parameters).fetchone()["n"]
+    if not count == same == held:
+        raise ValueError(f"{target}: the file of {month} has {count:,} rows, {same:,} are stored as published and {held:,} are held as current")
+    cur.execute("DROP TABLE _new")
+    return {"published": count, "new": added, "changed": changed, "gone": gone}
+
+
+def _link_votes(cur: Any) -> dict[str, int]:
+    """Point the vote events at our roll calls, by the publisher's number."""
+    cur.execute(
+        "UPDATE core.openstates_vote_event e SET roll_call_id = r.roll_call_id FROM core.roll_call r "
+        "WHERE r.ocd_id = 'ocd-vote/' || e.vote_event_id AND e.roll_call_id IS DISTINCT FROM r.roll_call_id")
+    return dict(cur.execute(
+        "SELECT count(*) AS events, count(*) FILTER (WHERE gone_month IS NULL) AS published, count(*) FILTER (WHERE roll_call_id IS NULL) AS without_roll_call "
+        "FROM core.openstates_vote_event").fetchone())
+
+
+LINK = {"votes": _link_votes}
+
+
+@traced()
+def load_kept_tables(group: str, *, again: bool = False, read: Reader = printed_rows) -> dict[str, Any]:
+    """Load every kept month of a group that is not loaded yet, or whose file was replaced, oldest first. ``again`` reads loaded months too."""
+    tables = KEPT[group]
+    sources = tuple(source for source, _ in tables.values())
+    months: dict[str, dict[str, dict[str, int]]] = {}
+    with connect() as conn:
+        # One load of a group at a time: a second one waits, and then sees what the first has done. Closing the connection frees it.
+        conn.execute("SELECT pg_advisory_lock(hashtextextended(%s, 0))", (f"openstates {group}",))
+        loaded = loaded_months(conn, tables)
+        kept = {key[5:]: row for key, row in current_artifacts(SOURCE_ID).items() if key.startswith("data-") and row["local_path"]}
+        if not kept:
+            raise FileNotFoundError("no monthly OpenStates file is kept: run `research-db bootstrap openstates-dump --data` first")
+        done = set(loaded)
+        for month, row in sorted(kept.items()):
+            file = str(row["artifact_id"])
+            if file in loaded.get(month, ()) and not again:
+                continue
+            path = Path(row["local_path"])
+            parameters = {"step": group, "snapshot_key": f"data-{month}", "artifact_id": file}
+            with IngestionRun(SOURCE_ID, parameters, mode="backfill") as run, spinner(f"OpenStates {month}: {group}"):
+                if checksum(path) != row["checksum_sha256"]:
+                    raise ValueError(f"{path.name} is not the file that was downloaded")
+                with conn.transaction(), conn.cursor() as cur:
+                    with span("parse", f"openstates.{group}.read", month=month):
+                        take(cur, read(path, sources), sources)
+                    before, after = max((m for m in done if m < month), default=None), min((m for m in done if m > month), default=None)
+                    counts = {}
+                    for target, published in tables.items():
+                        with span("promote", f"openstates.{group}.merge", month=month, table=target):
+                            counts[target] = _merge(cur, target, published, month, before, after)
+                months[month] = counts
+                run.record_count = sum(c["published"] for c in counts.values())
+                for target, c in counts.items():
+                    run.record_target(f"core.{target}", month, parsed=c["published"], inserted=c["new"], existing=c["published"] - c["new"])
+            done.add(month)
+        with conn.transaction(), conn.cursor() as cur:
+            linked = LINK[group](cur)
+    return {"months": months, "linked": linked}
