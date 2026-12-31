@@ -1,9 +1,10 @@
 """Read-only OpenStates FDW field-disposition & schema-drift gate (Story #100, CAP-2).
 
 Compares the columns currently exposed by the ``openstates_source`` Foreign Data
-Wrapper against ``inventory/fields/openstates.dump.yaml``. Fails closed whenever
-an upstream OpenStates monthly dump introduces an unmapped table or column, so
-no state legislative field is ever silently dropped during promotion.
+Wrapper against ``inventory/fields/openstates.dump.yaml``. It sees only the tables
+that were linked: 25 tables with rows went unnoticed until 2026-12-31. The rest of
+the publisher's copy is described there too (:func:`load_unlinked_tables`), and
+``openstates_restore.compare`` holds every table of a new month against the list.
 """
 
 from __future__ import annotations
@@ -43,6 +44,16 @@ def load_openstates_field_inventory(
             cols.add(col)
         inventory[str(table_name)] = cols
     return inventory
+
+
+def load_unlinked_tables(path: Path = DEFAULT_INVENTORY_PATH) -> tuple[dict[str, set[str]], set[str]]:
+    """Tables of the copy that the reader is not given: those waiting for a loader, with their columns, and those that are empty."""
+    raw = yaml.safe_load(path.read_text())
+    waiting = {str(table): {str(column) for column in entry["columns"]} for table, entry in (raw.get("waiting_tables") or {}).items()}
+    empty = {str(table) for table in raw.get("empty_tables") or []}
+    if twice := (waiting.keys() & empty) | ((waiting.keys() | empty) & raw["tables"].keys()):
+        raise ValueError(f"{path} lists {', '.join(sorted(twice))} more than once")
+    return waiting, empty
 
 
 def compare_fdw_columns(

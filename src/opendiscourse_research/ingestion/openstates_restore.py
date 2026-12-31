@@ -28,7 +28,7 @@ from ..openstatessnapshot import archive_tables, checksum, pg_restore_executable
 from ..repositories.artifacts import current_artifacts
 from ..spans import traced
 from .base import IngestionRun
-from .openstates_audit import load_openstates_field_inventory
+from .openstates_audit import load_openstates_field_inventory, load_unlinked_tables
 
 SOURCE_ID = "openstates.dump"
 ACTIVE = "openstates"
@@ -113,12 +113,22 @@ def _bills(conn: Any) -> dict[str, int]:
 
 @traced()
 def compare(candidate: str, active: str = ACTIVE) -> dict[str, Any]:
-    """Rows of every table the reader uses in both copies, and the reasons not to switch."""
-    needed = load_openstates_field_inventory()
+    """Rows of every table with data in both copies, and the reasons not to switch.
+
+    A table or column that the field list does not name is such a reason, whether or not the reader uses it: otherwise nobody learns of it.
+    """
+    waiting, empty = load_unlinked_tables()
+    needed = load_openstates_field_inventory() | waiting
     problems: list[str] = []
     counts: dict[str, dict[str, int]] = {}
     with _connect(candidate) as new, _connect(active) as old:
         shapes = {"new": _shape(new), "old": _shape(old)}
+        if unknown := sorted(shapes["new"].keys() - needed.keys() - empty):
+            problems.append(f"new tables that the field list does not describe: {', '.join(unknown)}")
+        for table in sorted(empty & shapes["new"].keys()):
+            query = sql.SQL("SELECT EXISTS (SELECT 1 FROM {}) AS n").format(sql.Identifier(table))
+            if new.execute(query).fetchone()["n"] and not (table in shapes["old"] and old.execute(query).fetchone()["n"]):  # type: ignore[index]
+                problems.append(f"{table} is listed as empty and now has rows")
         for table, columns in sorted(needed.items()):
             there = shapes["new"].get(table, {})
             if gone := sorted(columns - there.keys()):
@@ -130,8 +140,10 @@ def compare(candidate: str, active: str = ACTIVE) -> dict[str, Any]:
             if added := sorted(there.keys() - columns):
                 problems.append(f"{table} has new columns that the field list does not describe: {', '.join(added)}")
             query = sql.SQL("SELECT count(*) AS n FROM {}").format(sql.Identifier(table))
-            counts[table] = {side: conn.execute(query).fetchone()["n"] for side, conn in (("new", new), ("old", old))}  # type: ignore[index]
-            if counts[table]["new"] < counts[table]["old"] * (1 - MOST_LOST):
+            # The active copy can be older than a table that the publisher added.
+            counts[table] = {side: conn.execute(query).fetchone()["n"] if table in shapes[side] else 0 for side, conn in (("new", new), ("old", old))}  # type: ignore[index]
+            # A table that nothing reads yet is only counted: the publisher itself removed a tenth of the links of people in 2026-12.
+            if table not in waiting and counts[table]["new"] < counts[table]["old"] * (1 - MOST_LOST):
                 problems.append(f"{table} has {counts[table]['new']:,} rows, the active copy {counts[table]['old']:,}")
         if not problems:
             bills, held = _bills(new), _bills(old)
