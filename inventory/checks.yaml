@@ -1432,12 +1432,12 @@ checks:
       per_bill AS (SELECT 'core.bill_action' AS target, bill_id, source_artifact_id, count(*) AS n FROM core.bill_action WHERE source_artifact_id IN (SELECT artifact_id FROM files) GROUP BY 2, 3
         UNION ALL SELECT 'core.bill_sponsorship', bill_id, source_artifact_id, count(*) FROM core.bill_sponsorship WHERE source_artifact_id IN (SELECT artifact_id FROM files) GROUP BY 2, 3),
       several AS (SELECT target, bill_id FROM per_bill GROUP BY 1, 2 HAVING count(*) > 1),
-      told AS (SELECT DISTINCT ON (t.target, t.coverage_key) t.target, t.coverage_key AS jurisdiction_id, t.rows_parsed AS n, t.rows_inserted, a.artifact_id, a.artifact_key
+      told AS (SELECT DISTINCT ON (t.target, t.coverage_key) t.target, t.coverage_key AS jurisdiction_id, t.rows_parsed AS n, a.artifact_id, a.artifact_key
         FROM ingest.run_target t JOIN ingest.run r USING (run_id) JOIN ingest.current_artifact a ON a.dataset_id = r.dataset_id AND a.artifact_key = r.parameters->>'snapshot_key'
-        WHERE r.dataset_id = 'openstates.dump' AND t.status = 'succeeded' AND t.target IN ('core.bill_action', 'core.bill_sponsorship') ORDER BY t.target, t.coverage_key, t.recorded_at DESC),
+        WHERE r.dataset_id = 'openstates.dump' AND t.status = 'succeeded' AND t.target IN ('core.bill_action', 'core.bill_sponsorship') AND r.parameters->>'rows_counted' = 'true' ORDER BY t.target, t.coverage_key, t.recorded_at DESC),
       held AS (SELECT p.target, s.jurisdiction_id, p.source_artifact_id AS artifact_id, sum(p.n) AS n FROM per_bill p JOIN core.bill b USING (bill_id) JOIN core.legislative_session s USING (legislative_session_id) GROUP BY 1, 2, 3)
       SELECT target || ', ' || b.jurisdiction AS item, count(*) || ' bills hold the rows of more than one monthly file' AS detail FROM several JOIN core.bill b USING (bill_id) GROUP BY target, b.jurisdiction
-      UNION ALL SELECT t.target || ', ' || t.jurisdiction_id, coalesce(h.n, 0) || ' held, ' || t.n || ' read from ' || t.artifact_key FROM told t LEFT JOIN held h USING (target, jurisdiction_id, artifact_id) WHERE coalesce(h.n, 0) <> t.n AND NOT (t.n = 0 AND t.rows_inserted > 0) -- loads before 2027 did not note how many rows they read
+      UNION ALL SELECT t.target || ', ' || t.jurisdiction_id, coalesce(h.n, 0) || ' held, ' || t.n || ' read from ' || t.artifact_key FROM told t LEFT JOIN held h USING (target, jurisdiction_id, artifact_id) WHERE coalesce(h.n, 0) <> t.n
       ORDER BY 1
   - id: openstates-people-records-complete
     dataset: openstates.dump

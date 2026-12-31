@@ -280,6 +280,8 @@ def promote_openstates_jurisdiction(
                 "jurisdiction_id": jurisdiction_id,
                 "snapshot_key": snapshot_key,
                 "source_schema": source_schema,
+                # Loads before this did not note how many rows they read; the check leaves those out.
+                "rows_counted": True,
             },
         ) as run:
             counts = _promote_in_transaction(

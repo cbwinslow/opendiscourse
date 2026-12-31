@@ -386,3 +386,8 @@ def test_promote_openstates_jurisdiction_end_to_end_and_idempotent(os_db: None) 
     promote_openstates_jurisdiction(jur_id, snapshot_key="data-2026-12", source_schema=schema, check_drift=False)
     with connect() as conn:
         assert [row for row in conn.execute(sql_text).fetchall() if "zz" in row["item"]] == []
+        # A load from before the counts were noted says nothing either way.
+        conn.execute("UPDATE ingest.run SET parameters = parameters - 'rows_counted' WHERE parameters->>'jurisdiction_id' = %s", (jur_id,))
+        conn.execute("UPDATE ingest.run_target SET rows_parsed = 0, rows_inserted = 0 WHERE coverage_key = %s", (jur_id,))
+        assert [row for row in conn.execute(sql_text).fetchall() if "zz" in row["item"]] == []
+        conn.rollback()
