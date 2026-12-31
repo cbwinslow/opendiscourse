@@ -1,5 +1,11 @@
 # Project state and handoff
 
+**Offices, names, pages and contact offices of state and local officials can be loaded (2026-12-31, migration `b4e9c2d7f135`, [ADR 0017](adr/0017-openstates-records-from-the-file.md), issue 444, CLO-329; not loaded live yet).**
+`research-db load-openstates-people` reads five more OpenStates tables from every monthly file we keep into `core.openstates_membership`, `_person_name`, `_person_link`, `_person_source` and
+`_person_office`; the monthly refresh runs it. Full trial with the files of July, October and December (9.5 minutes): 112,948 seats, 36,378 names, 46,026 links, 101,897 sources and 16,677 offices,
+each month equal to its file. October repeats July. December dropped or renumbered 21,937 seats, so older records stay with `still_published = false`. 3,803 seats have no person of ours: the publisher names none, we do
+not hold the person, or it is one of the 53 undecided pairs. The seats of 18 people lost their person in December and keep the one named in July; 15 of these names exist again under a new number, which may be more double records. Nobody was merged.
+
 **Detailed race, ethnicity and tribe groups of 2020: loader written, not loaded yet (2026-12-30, `CLO-327`).** `load-statistics population_groups --year 2020` reads Census's Detailed DHC-A (people by sex and age) and DHC-B (kind of household, owned or rented):
 21,822,888 counts for 2,996 group codes in 119,412 areas down to the tract, into `fact.population_group_count` with `fact.population_group` and `fact.population_group_line` (migration `a6d3f8b1c472`; design in the addendum of ADR 0012).
 - Tested on the complete published files (23 minutes, 1.7 GB): every stored value equals the files, every area is one of the 2020 census, every group has a name, and the parts of each table add up to its total wherever no count is withheld.

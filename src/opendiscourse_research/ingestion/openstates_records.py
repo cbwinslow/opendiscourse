@@ -3,6 +3,7 @@
 Every kept month is read, oldest first, straight from its file (``pg_restore`` prints the rows; no database is made). A record is stored once and
 stays when the publisher drops it: between July and December 2026 about a fifth of the offices got another number or went away. People are found by
 OpenStates' number only. Where the publisher joined two people whom we keep apart, a record goes to the person its number named before, or to nobody.
+Where the publisher no longer names a person, it stays with the one it named before.
 """
 
 from __future__ import annotations
@@ -152,8 +153,8 @@ def attach(cur: Any) -> dict[str, dict[str, int]]:
             undecided AS (SELECT DISTINCT subject AS ocd FROM ingest.identity_conflict WHERE dataset_id = %(source)s AND kind = 'multiple_owners' AND resolved_at IS NULL),
             begin AS (SELECT min(first_month) AS month FROM core.{target}),
             found AS (
-              SELECT t.openstates_id, o.person_id FROM core.{target} t CROSS JOIN begin LEFT JOIN undecided u ON u.ocd = t.person_ocd_id
-              LEFT JOIN owner o ON o.ocd = CASE WHEN u.ocd IS NULL THEN t.person_ocd_id WHEN t.first_month = begin.month THEN coalesce(t.former_person_ocd_id, t.person_ocd_id) END)
+              SELECT t.openstates_id, o.person_id FROM core.{target} t CROSS JOIN begin LEFT JOIN undecided u ON u.ocd = coalesce(t.person_ocd_id, t.former_person_ocd_id)
+              LEFT JOIN owner o ON o.ocd = CASE WHEN u.ocd IS NULL THEN coalesce(t.person_ocd_id, t.former_person_ocd_id) WHEN t.first_month = begin.month THEN coalesce(t.former_person_ocd_id, t.person_ocd_id) END)
             UPDATE core.{target} t SET person_id = f.person_id FROM found f WHERE f.openstates_id = t.openstates_id AND t.person_id IS DISTINCT FROM f.person_id
             """,
             {"source": SOURCE_ID},

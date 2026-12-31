@@ -131,6 +131,15 @@ def test_records_of_an_undecided_pair_go_to_the_person_named_before_or_to_nobody
 
 
 @pytest.mark.db
+def test_a_record_stays_with_its_person_when_the_publisher_empties_the_name(load: Files) -> None:
+    """In December 2026 the seats of 18 people named nobody any more."""
+    ann = person("Ann", ANN)
+    load(m2026_07=month(seat("a", ANN)))
+    load(m2026_12=month(seat("a", "\\N")))
+    assert rows("SELECT person_id::text, person_ocd_id, former_person_ocd_id FROM core.openstates_membership") == [(ann, None, ANN)]
+
+
+@pytest.mark.db
 def test_every_field_is_kept_and_a_partial_date_stays_as_printed(load: Files) -> None:
     load(m2026_12=month(
         seat("a", ANN, start_date="2015-01", end_date="2027-11-30", extras='{"x": 1}', post_id="ocd-post/9"),
