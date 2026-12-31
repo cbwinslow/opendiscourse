@@ -361,7 +361,7 @@ STATISTICS: dict[str, Statistics] = {
         ("finance_history", "finance_history_functions", "finance_history_debt", "finance_history_government", "finance_history_id_change", "school_finance_early"),
         history_file, read_history, whole_history=True, check=check_history, national_file=True),
     "population_groups": Statistics(
-        ("population_group", "population_group_line", "population_group_count"), group_file, read_groups, check=check_groups, national_file=True, file_by_file=True),
+        ("population_group", "population_group_line", "population_group_count"), group_file, read_groups, check=check_groups, file_by_file=True),
     "jobs_and_wages_codes": Statistics(("jobs_and_wages_code",), code_file, read_codes, whole_history=True),
 }
 

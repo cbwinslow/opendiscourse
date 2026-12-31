@@ -24,6 +24,7 @@ from opendiscourse_research.db import connect
 from opendiscourse_research.files import DamagedFileError, Member, checksum
 from opendiscourse_research.ingestion import national_statistics as ns
 from opendiscourse_research.ingestion import population_groups as pg
+from opendiscourse_research.ingestion.census_files import products
 from opendiscourse_research.ingestion.connector import run_connector
 
 LIST = "2020-census-hispanic-origin-and-race-iterations-list.xlsx"
@@ -145,6 +146,9 @@ def archive(letter: str, **files: bytes) -> bytes:
 
 
 Keep = Callable[[str, bytes], None]
+#: Files that the product names and nothing reads.
+DOCUMENTS = [name for name in (file.rsplit("/", 1)[-1] for file in products()["population_groups"].folders_for(2020)[0]["files"] if isinstance(file, str))
+             if name.endswith(".pdf") or (name.endswith(".xlsx") and name != LIST)]
 
 
 @pytest.fixture
@@ -169,6 +173,8 @@ def keep(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Keep]:
         for letter in "ab":
             register(f"ddhc{letter}-variables.json", variables(letter))
             register(f"2020-ddhc-{letter}.zip", archive(letter))
+        for name in DOCUMENTS:
+            register(name, b"documentation")
         yield register
 
 
@@ -201,14 +207,34 @@ def test_all_tables_load_once_and_only_a_changed_file_is_read_again(keep: Keep) 
 @pytest.mark.parametrize(("files", "message"), [
     ({"T03003": b""}, "counts missing or too many in T03003"),
     ({"T03003": counts("T03003", group="1099")}, "no name for 1099"),
+    ({"variables": variables("b").replace(b"T03003_007N", b"T03003_008N")}, "descriptions missing or too many in T03003"),
 ])
 def test_an_incomplete_release_leaves_what_was_loaded(keep: Keep, files: dict[str, bytes], message: str) -> None:
     load()
     before = query("SELECT * FROM fact.population_group_count ORDER BY table_id, line_no")
-    keep("2020-ddhc-b.zip", archive("b", **files))
+    if "variables" in files:
+        keep("ddhcb-variables.json", files["variables"])
+    else:
+        keep("2020-ddhc-b.zip", archive("b", **files))
     with pytest.raises(Exception, match=message):
         load()
     assert query("SELECT * FROM fact.population_group_count ORDER BY table_id, line_no") == before
+
+
+@pytest.mark.db
+def test_a_download_that_stopped_halfway_is_completed(keep: Keep) -> None:
+    with connect() as conn:
+        conn.execute("DELETE FROM ingest.artifact WHERE artifact_key LIKE %s", ("%/2020-ddhc-b.zip",))
+    fetched: list[tuple[str, int]] = []
+
+    def fetch(product: str, year: int) -> None:
+        fetched.append((product, year))
+        keep("2020-ddhc-b.zip", archive("b"))
+
+    connector = ns.NationalStatisticsConnector("population_groups", 2020, fetch=fetch)
+    run_connector(connector)
+    assert fetched == [("population_groups", 2020)]
+    assert connector.result["rows"]["population_group_count"] == ROWS
 
 
 def problems(name: str, change: str = "") -> list[str]:
