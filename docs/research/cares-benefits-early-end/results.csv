@@ -1,0 +1,19 @@
+comparison,difference,low_95,high_95,places_with,places_without
+Jobs: July and August 2021 against April 2021,-0.45,-0.84,-0.08,18,25
+Before: 2020-10 against April 2021,0.31,-0.30,1.10,18,25
+Before: 2020-11 against April 2021,0.35,-0.16,0.94,18,25
+Before: 2020-12 against April 2021,0.92,0.43,1.42,18,25
+Before: 2021-01 against April 2021,0.77,0.36,1.20,18,25
+Before: 2021-02 against April 2021,0.35,0.04,0.72,18,25
+Before: 2021-03 against April 2021,0.29,0.06,0.55,18,25
+"Same months of 2018, nothing ended",0.25,0.09,0.41,18,25
+"Same months of 2019, nothing ended",0.08,-0.11,0.28,18,25
+"Same months of 2022, nothing ended",0.06,-0.17,0.27,18,25
+"Same months of 2023, nothing ended",-0.03,-0.21,0.15,18,25
+"Same months of 2024, nothing ended",0.03,-0.12,0.18,18,25
+"Jobs, at an equal gap to February 2020",-0.06,-0.44,0.32,18,25
+"Jobs, places weighted by jobs",-0.13,-0.74,0.34,18,25
+After the end everywhere: October to December 2021,-0.88,-1.48,-0.29,18,25
+Leisure and hospitality jobs,-4.51,-6.25,-2.96,18,25
+"Unemployment rate, points",0.18,-0.03,0.42,18,25
+"Share of people employed, points",-0.32,-0.51,-0.13,18,25
