@@ -1,0 +1,18 @@
+source_id: epa.tri
+status: loading          # 1987 and 2025 loaded and compared on 2026-12-31; 1988-2024 are in the load queue
+coverage:
+  vintages: ["Basic Plus files of every reporting year EPA lists, 1987-2025 (39), all states, DC and the territories in the files"]
+  publisher_limits: >-
+    File 3b exists for 1987-2010, 3c from 2011, 5 from 2005 and 6 from 2010 (EPA's own notice in the empty files). Only facilities that must report are in the data, and the chemicals and
+    industries that must report were widened over the years, so totals of early and late years do not cover the same things. In which year each was added is not listed here yet (unverified).
+grain: one row per record of each of ten file types and reporting year; in most files one form, which is one chemical at one facility
+keys: {person: none, organisation: "EPA facility number (TRIFID); FRS facility ID, RCRA and D-U-N-S numbers in payload; company names are never used to join", geography: "latitude and longitude, state, county name, ZIP", time: reporting year, legislation: none}
+entities: [facility, chemical]
+size_estimate_gb: 57     # in the database: 2.9 GB for the two loaded years (measured 2026-12-31) times 39/2; the kept ZIPs are 52 and 61 MB for those years
+licence_terms: "U.S. government work; terms page not read for this charter (unverified)"
+storage_tier: hot
+ingest: {connector: "research-db load-epa-tri", endpoint: "https://www.epa.gov/toxics-release-inventory-tri-program/tri-basic-plus-data-files-calendar-years-1987-present", resume: "each year is saved by itself; --year loads one", retry: "run the year again; a kept ZIP is used while EPA lists its address"}
+refresh: {cadence: "yearly, and EPA revises old years", freshness_check: "EPA's list of years, read at every load; epa-tri-years-listed reports a new or moved year"}
+verification: ["inventory/checks.yaml: epa-tri-complete (rows held equal rows read), epa-tri-years-listed (every year on EPA's list), epa-tri-columns-line-up, epa-tri-facility-geo-linked", "no total of EPA is compared yet"]
+reporting_uses: [toxic releases near a place, releases by facility and chemical over time, releases by county and district]
+risks: ["facilities estimate many figures", "a rising total can mean that more had to report", "a few lines hold an extra tab; what could not be repaired is counted in fact.epa_tri_file.notes", "units differ: dioxins are in grams, other chemicals in pounds (87. UNIT OF MEASURE; seen in 1987 and 2025)"]
