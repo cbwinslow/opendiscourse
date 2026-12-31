@@ -383,6 +383,6 @@ disclosures (small trial first), bill explanations, state data. Plan and fault r
 2. Then execute Stories 10.4 → 10.6 in order. Do not broaden to another source
    merely because its connector looks easy.
 3. Open `slice_proven` only after Story 10.6 is complete and recorded in
-   `docs/PROJECT-STATE.md`.
+   `docs/log/`.
 4. The OpenStates Story #100 audit remains a separate paused branch; FEC remains
    under its strict-gated programme. Do not start Epic 7.

@@ -224,6 +224,18 @@ checks:
       FROM kinds k CROSS JOIN generate_series(k.first, least(k.last, (extract(year FROM now() - interval '14 days')::int - 1789) / 2 + 1)) c
       LEFT JOIN held h ON h.target = k.target AND h.congress = c LEFT JOIN listed l ON l.target = k.target AND l.congress = c
       WHERE EXISTS (SELECT 1 FROM listed x WHERE x.target = k.target) AND (l.n IS NULL OR coalesce(h.n, 0) < l.n) ORDER BY k.kind, c
+  - id: amendments-listed-are-held
+    dataset: congress.congress_gov_amendments
+    needs: "core.amendment_text WHERE amendment_congress >= 108"
+    title: Every amendment that Congress.gov lists since the 108th Congress is held (GovInfo's bill files leave out those that amend a treaty)
+    sql: |
+      WITH listed AS MATERIALIZED (
+        SELECT DISTINCT split_part(artifact_key, '/', 2)::int AS congress, split_part(artifact_key, '/', 3) AS kind, split_part(artifact_key, '/', 4) AS number
+        FROM ingest.artifact WHERE dataset_id = 'congress.congress_gov_amendments' AND artifact_key LIKE 'amendment/%/text')
+      SELECT congress || ' ' || kind AS item, count(*) || ' amendments missing, the first ' || min(number::int) || ' (CLO-331: nothing loads them yet)' AS detail
+      FROM listed l WHERE congress >= 108
+        AND NOT EXISTS (SELECT 1 FROM core.bill_amendment b WHERE b.amendment_congress = l.congress AND lower(b.amendment_type) = l.kind AND b.amendment_number::text = l.number)
+      GROUP BY congress, kind ORDER BY 1
   - id: amendment-texts-asked
     dataset: congress.congress_gov_amendments
     needs: "core.amendment_text WHERE amendment_congress >= 108"

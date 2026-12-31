@@ -110,7 +110,7 @@ Before calling a source complete:
 
 1. Run source tests, including failure, repeat, resume, and provenance cases.
 2. Compare loaded counts with the publisher’s manifest or count.
-3. Record unresolved gaps in the run output and `docs/PROJECT-STATE.md`.
+3. Record unresolved gaps in the run output and a note in `docs/log/`.
 4. Update the field checklist; no unrecorded dropped fields are allowed.
 
 ## Future package shape

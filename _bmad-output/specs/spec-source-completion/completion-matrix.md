@@ -11,7 +11,7 @@ A source is complete only when all applicable checks pass:
 3. Rows carry source evidence; person joins use a provider-stated stable identifier.
 4. A field checklist accounts for every offered field as typed, whole-record-only, or intentionally out of scope.
 5. A source count or manifest comparison is recorded when one exists; otherwise the matrix names the best available basis and its limitation.
-6. `inventory/progress.yaml`, the live verification, and `docs/PROJECT-STATE.md` agree before the source is marked `loaded`.
+6. `inventory/progress.yaml`, the live verification, and the notes in `docs/log/` agree before the source is marked `loaded`.
 
 ## V1 delivery queue
 
@@ -56,4 +56,4 @@ This table tracks completion debt across the programme; it is **not** the agent 
 - Compare each `inventory/progress.yaml` state to a fresh read-only verification and the current project state before changing it.
 - Correct stale “ready” entries for live legislative sources, but preserve unresolved pages and malformed publisher files in `next`/validation text.
 - Add missing field checklists before claiming a non-legislative source complete.
-- Record every source decision and story status change in `docs/PROJECT-STATE.md`.
+- Record every source decision and story status change in a note in `docs/log/`.

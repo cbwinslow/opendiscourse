@@ -337,6 +337,20 @@ def test_later_amendments_get_only_their_texts_and_an_empty_answer_is_remembered
 
 
 @pytest.mark.db
+def test_an_amendment_congress_lists_but_no_bill_file_holds_is_named_until_it_is_held(congress: _Congress) -> None:
+    _Texts().load()  # two amendments of the 113th, the second without any text
+    [check] = [c for c in load_checks() if c.id == "amendments-listed-are-held"]
+    assert [(item, detail.split(" (")[0]) for item, detail in _query(check.sql)] == [("113 samdt", "2 amendments missing, the first 1")]
+    [(artifact,)] = _query("SELECT artifact_id FROM ingest.artifact LIMIT 1")
+    with connect() as conn:
+        for left, number in (("1 amendments missing, the first 2", "1"), (None, "2")):
+            conn.execute("INSERT INTO core.bill_amendment (amendment_congress, amendment_type, amendment_number, source_artifact_id, source_member, source_ordinal, treaty_congress, treaty_number) VALUES (113, 'SAMDT', %s, %s, 'x', %s, 112, 6)",
+                         (number, artifact, int(number)))
+            conn.commit()
+            assert [detail.split(" (")[0] for _, detail in _query(check.sql)] == ([left] if left else [])
+
+
+@pytest.mark.db
 def test_lost_texts_are_loaded_again_and_a_congress_never_asked_is_noticed(congress: _Congress) -> None:
     texts = _Texts()
     texts.load()

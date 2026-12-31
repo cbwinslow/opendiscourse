@@ -126,9 +126,9 @@ together: whatever is in the database can be downloaded, loaded, refreshed, chec
 
 Several AI sessions (Claude, Gemini/Antigravity) work on this repo at once. Every session:
 
-- Reads the top of `docs/PROJECT-STATE.md` and `gh pr list` before starting, and rebases on `origin/main` before a PR.
+- Reads the newest notes in `docs/log/` (`ls docs/log | tail`) and `gh pr list` before starting, and rebases on `origin/main` before a PR.
 - Works in its own `git worktree` on its own branch. Never switch branches, stash or discard edits in a checkout you did not create.
-- Adds a short dated entry to `docs/PROJECT-STATE.md` for what it changed, and keeps other sessions' entries in a conflict.
+- Adds one short note per change as a new file, `docs/log/YYYY-MM-DD-<subject>.md` (see `docs/log/README.md`), so parallel branches do not collide.
 - Does not start a second copy of a running load, or restart PostgreSQL. Check `systemctl --user list-units 'od-*'`.
 - Claude owns the whole project since 2026-12-23. The plan and state are in `docs/TAKEOVER-PLAN.md`.
 
@@ -149,8 +149,8 @@ Several AI sessions (Claude, Gemini/Antigravity) work on this repo at once. Ever
   Alembic baseline `d207df35ca10` onward
 - Upstream clones: `vendor/` (gitignored); refresh `uv run research-db bootstrap-upstream`
 - Planning index: `_bmad-output/README.md`
-- **Start with `docs/TAKEOVER-PLAN.md`: goals, decisions, state and ordered work.** `docs/PROJECT-STATE.md` is the dated log (large:
-  read the top, search the rest); add an entry when a decision or status changes.
+- **Start with `docs/TAKEOVER-PLAN.md`: goals, decisions, state and ordered work.** `docs/log/` holds the dated notes, one file each; add one
+  when a decision or status changes. `docs/PROJECT-STATE.md` is the log up to 2026-12-31 (large: search it, add nothing).
 - District/GIS programme: `_bmad-output/specs/spec-district-linked-context/SPEC.md`, its `stories.yaml`, `inventory/geography-vintages.yaml`, and `inventory/dataset-roadmap.yaml`. Follow story dependencies; a roadmap row alone is not authorization.
 
 ## Running and verifying
@@ -217,7 +217,7 @@ Several AI sessions (Claude, Gemini/Antigravity) work on this repo at once. Ever
 - Retained artifact files are evidence: never overwrite or delete one to fix an
   error. Wiping and re-ingesting untrustworthy *derived rows* is authorized by the
   operator; do it when it is the right fix, and record what you wiped in
-  `docs/PROJECT-STATE.md` or the run ledger. No need to ask first.
+  `docs/log/` or the run ledger. No need to ask first.
 - The 10-stage Connector is current (Story 2.3), not sacred; do not redesign
   it on the FRED branch. `docs/research/2026-09-15-chatgpt-architecture-rereview.md`
   and `docs/research/2026-09-17-chatgpt-schema-review.md` are research, not
@@ -253,5 +253,5 @@ Code, specs, ADRs and commit messages keep their normal precision; this rule is 
   - **Linear** project **`opendiscourse.com` (`P-CLO-1`)** when connected via MCP: create issues for new workstreams, keep statuses accurate (`Backlog` / `Todo` / `In Progress` / `Done`), use priorities, labels, milestones, relationships, and post short comments at **each verified milestone** (not only PR open/close) with PR links and verified counts.
 - **Tracking & validation logs.**
   - Repo plan log: `docs/TAKEOVER-PLAN.md` (goals, decisions, ordered work) + `inventory/dataset-roadmap.yaml`.
-  - Repo progress log: `docs/PROJECT-STATE.md` (dated entries of what changed and what was verified).
+  - Repo progress log: `docs/log/` (dated notes of what changed and what was verified).
   - Automated truth gate: `inventory/checks.yaml` → `ingest.data_check` and `ingest.command_run`.

@@ -143,7 +143,7 @@ stories:
       - Stable uniqueness, coverage status, source vintages and evidence drill-through tests pass.
       - A member term resolves through stable identifiers; no display-name join exists.
       - The mart documentation states that constituency outcomes are descriptive and not causal attribution.
-      - Completion is recorded in PROJECT-STATE; only then is gate slice_proven open.
+      - Completion is recorded in docs/log/; only then is gate slice_proven open.
     invoke_dev_with: >-
       Build the smallest complete vertical slice. Do not add CVAP, IRS, elections,
       crime, FEC, USAspending or other horizontal sources just to make the mart look

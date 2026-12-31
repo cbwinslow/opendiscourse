@@ -48,6 +48,11 @@ COVERED_ELSEWHERE = {
 
 
 def test_every_chartered_source_has_a_field_checklist() -> None:
-    charters = {p.stem for p in (FIELDS.parent / "charters").glob("[!_]*.yaml")}
+    # A researched charter comes before the code, so nothing is stored yet and there are no fields to list.
+    charters = {
+        p.stem
+        for p in (FIELDS.parent / "charters").glob("[!_]*.yaml")
+        if yaml.safe_load(p.read_text(encoding="utf-8"))["status"] != "researched"
+    }
     listed = {p.stem for p in CHECKLISTS}
     assert not {COVERED_ELSEWHERE.get(name, name) for name in charters} - listed, "add inventory/fields/<source>.yaml: what is stored, what is not, and why"

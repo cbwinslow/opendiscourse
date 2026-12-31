@@ -12,7 +12,7 @@ source-data download.
 
 ## Start with the real state
 
-Read `AGENTS.md`, `docs/PROJECT-STATE.md`, and
+Read `AGENTS.md`, the newest notes in `docs/log/`, and
 `_bmad-output/specs/spec-rebuild-kit/SPEC.md` before suggesting a command.
 Use `inventory/sources.yaml` for approved source definitions and
 `inventory/progress.yaml` for actual tracked state. A source transfer needs a

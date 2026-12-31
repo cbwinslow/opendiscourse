@@ -1,10 +1,6 @@
 # Project state and handoff
 
-**Offices, names, pages and contact offices of state and local officials can be loaded (2026-12-31, migration `b4e9c2d7f135`, [ADR 0017](adr/0017-openstates-records-from-the-file.md), issue 444, CLO-329; not loaded live yet).**
-`research-db load-openstates-people-records` reads five more OpenStates tables from every monthly file we keep into `core.openstates_membership`, `_person_name`, `_person_link`, `_person_source` and
-`_person_office`; the monthly refresh runs it. Full trial with the files of July, October and December (9.5 minutes): 112,948 seats, 36,378 names, 46,026 links, 101,897 sources and 16,677 offices,
-each month equal to its file. October repeats July. December dropped or renumbered 21,937 seats, so older records stay with `still_published = false`. 3,803 seats have no person of ours: the publisher names none, we do
-not hold the person, or it is one of the 53 undecided pairs. The seats of 18 people lost their person in December and keep the one named in July; 15 of these names exist again under a new number, which may be more double records. Nobody was merged.
+**New notes go in [`docs/log/`](log/), one file each, since 2026-12-31.** This file keeps the older ones; search it, and add nothing here.
 
 **Detailed race, ethnicity and tribe groups of 2020: loader written, not loaded yet (2026-12-30, `CLO-327`).** `load-statistics population_groups --year 2020` reads Census's Detailed DHC-A (people by sex and age) and DHC-B (kind of household, owned or rented):
 21,822,888 counts for 2,996 group codes in 119,412 areas down to the tract, into `fact.population_group_count` with `fact.population_group` and `fact.population_group_line` (migration `a6d3f8b1c472`; design in the addendum of ADR 0012).
@@ -18,7 +14,14 @@ not hold the person, or it is one of the 53 undecided pairs. The seats of 18 peo
 - Fault found in the old table: 41.2 million rows for parts of a state (urban, rural, in a metropolitan area) stood under the plain code of the state, so one state had many values for one field. The new tables keep them apart by `component`.
 - Migration `f3b8d6a1e924` refuses while the area tables lack a table of a release. The commands `acs-bulk-stage` and `acs-bulk-load` are gone (`load-area-tables` replaces them); `stage.acs_bulk_row` (5.6 GB) stays until the operator agrees.
 
+**Search 81,294 federal dataset records on this machine (2026-12-31; no schema change).** `scripts/search_catalogs.py` saves the dataset lists of 28 federal catalogs and searches titles, descriptions and keywords, without a key.
+It complements `scripts/discover_datagov.py`, which asks Data.gov ten records at a time. The same dataset can appear in two lists. Not covered: Treasury and HUD's main site (no list found); Homeland Security and Commerce (refused).
+
 **Summary File 1 of the 2010 census is loaded in full (2026-12-30).** All its 333 tables, 3,467,395,255 area rows. States, counties, tracts, block groups and blocks each add up to 308,745,538 people without Puerto Rico (`census-adds-up`), and every table has exactly the areas counted when it was proved (`census-values-match-list`). `census-tables-complete` now fails only for 2000, of which 5 of 286 tables are held: the operator still has to accept four median ages that the publisher's own files state differently. Other files of each census (2010: Summary File 2, the American Indian and Alaska Native file, the island areas and more) are not loaded; the list is in `docs/research/2026-12-25-census-completeness.md`.
+
+**Six new sources researched at the publisher, none loaded (2026-12-31).** Charters: Medicaid's new adult group, Medicare by county, FEMA disasters, road deaths, small-business loans and crop insurance.
+Files, years, sizes and keys were read from the publishers' own files; what could not be confirmed is marked `unverified` (the size of FEMA's flood policy file; most terms pages).
+A charter with status `researched` needs no field list until its loader is written (`tests/test_field_checklists.py`).
 
 **The field list of the state data now covers the whole copy (2026-12-31, issue 444, CLO-329).** The operator asked whether fields had been dropped. No decision says so, but
 25 of the 38 OpenStates tables with data were never loaded: the check of 2026-12-16 compared only the 13 linked tables and reported 133 of 133 columns. 11.9 million
@@ -135,6 +138,8 @@ bring them back. The new check `bills-numbered-without-gap` finds them. From the
 with the publisher). Votes since 1989: the ones without a bill are nominations, treaties, journal votes, quorum calls, adjournments, Speaker elections, impeachment motions and four vacated votes.
 Only Senate votes 1 and 8 of the 106th Congress name a resolution (S.Res. 16 and 30) and have no link.
 
+||||||| parent of 0f19bf66 (Do not link lobbying reports to bills introduced after them)
+||||||| parent of f6e510d1 (Check that no federal bill number is skipped)
 **The bill page shows the words of Senate amendments (2026-12-30, `CLO-311`).** On the timeline, an offered Senate amendment since the 104th Congress opens to its words from `core.amendment_words`, asked for one at a time and cut at 20,000 characters, with a link to the page of the Record.
 It says when no words were found (the issue of that day does not show them, or was not held), are not in the database, stand for a group, or may run on. The same from `/api/senate-amendment/{congress}/{number}/words` and the tool `get_amendment_words`.
 
