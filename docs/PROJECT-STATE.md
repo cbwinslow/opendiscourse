@@ -19,6 +19,10 @@ It complements `scripts/discover_datagov.py`, which asks Data.gov ten records at
 
 **Summary File 1 of the 2010 census is loaded in full (2026-12-30).** All its 333 tables, 3,467,395,255 area rows. States, counties, tracts, block groups and blocks each add up to 308,745,538 people without Puerto Rico (`census-adds-up`), and every table has exactly the areas counted when it was proved (`census-values-match-list`). `census-tables-complete` now fails only for 2000, of which 5 of 286 tables are held: the operator still has to accept four median ages that the publisher's own files state differently. Other files of each census (2010: Summary File 2, the American Indian and Alaska Native file, the island areas and more) are not loaded; the list is in `docs/research/2026-12-25-census-completeness.md`.
 
+**Six new sources researched at the publisher, none loaded (2026-12-31).** Charters: Medicaid's new adult group, Medicare by county, FEMA disasters, road deaths, small-business loans and crop insurance.
+Files, years, sizes and keys were read from the publishers' own files; what could not be confirmed is marked `unverified` (the size of FEMA's flood policy file; most terms pages).
+A charter with status `researched` needs no field list until its loader is written (`tests/test_field_checklists.py`).
+
 **The field list of the state data now covers the whole copy (2026-12-31, issue 444, CLO-329).** The operator asked whether fields had been dropped. No decision says so, but
 25 of the 38 OpenStates tables with data were never loaded: the check of 2026-12-16 compared only the 13 linked tables and reported 133 of 133 columns. 11.9 million
 votes with a printed name and no identified person were skipped, and 17 places named in the list did not exist. The list now names all 84 tables of the copy; a new month

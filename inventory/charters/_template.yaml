@@ -1,6 +1,6 @@
 # Dataset charter: written BEFORE code. Copy to <source_id>.yaml. Planning layer above contracts/ and fields/.
 source_id: ""            # e.g. fec.bulk
-status: planned          # planned | researched | approved | loading | complete | publisher_limited
+status: planned          # planned | researched | approved | loading | complete | publisher_limited. researched = no code yet, so no inventory/fields file is asked for
 coverage:
   vintages: []           # EVERY vintage/congress/cycle/year the publisher offers
   publisher_limits: ""   # the stated reason anything is missing; "unverified" if not confirmed
