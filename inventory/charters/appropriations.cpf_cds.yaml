@@ -1,0 +1,26 @@
+# Dataset charter, written before any code. Files read on 2026-12-31. Roadmap row: gao.cpf_cds.
+source_id: appropriations.cpf_cds
+status: researched
+coverage:
+  vintages:
+    - "House requests, one spreadsheet a year: FY2022 3,019 rows, FY2023 4,761, FY2024 5,067, FY2025 5,249, FY2026 5,414, FY2027 7,340"
+    - "House awards FY2027, one spreadsheet: 6,693 rows over eight bills"
+    - "Senate requests FY2022 to FY2027, web table of 25 rows a page: 323, 562, 771, 894, 560 and 536 pages"
+    - "Final and committee tables, one PDF per bill: FY2022, FY2023, FY2024 and FY2026 on the pages of both committees"
+  publisher_limits: "Congress returned to earmarks with FY2022; GAO states that none were designated in FY2025, so that year has requests only. Earmarks before 2011 are outside this charter and not looked into."
+grain: "one member's request for one project; one enacted or proposed project per bill, with one or more requesting members"
+keys: {person: "no member ID in any file. House requests FY2024 on: district and date. House FY2022 and FY2023: printed name only. Awards: surname, with the state in brackets where two House members share it. Senate: surname and state", organisation: "recipient name and address only, no UEI or EIN", geography: "House requests: member's district and recipient address; awards and Senate: place name and state", time: "fiscal year", legislation: "the appropriations act of the year and its bill title (subcommittee)"}
+entities: [person, organisation, geography, bill]
+size_estimate_gb: 0.1
+licence_terms: "unverified: neither committee states reuse terms on the pages read; they are committee publications"
+storage_tier: hot
+ingest: {connector: "BaseConnector", endpoint: "House: spreadsheets linked from https://appropriations.house.gov/fy27-information/fy27-community-project-funding and the earlier pages under /member-requests; FY2022 and FY2023 from https://democrats-appropriations.house.gov/transparency/fiscal-year-2022 and fiscal-year-2023. Senate: https://www.appropriations.senate.gov/legislation/cds-and-appropriations-requests/congressionally-directed-spending-requests/?f_fy=fy27&mr_page=2", resume: "per file; per page for the Senate table (3,646 pages)", retry: "no crawl delay is stated in either robots.txt; read the Senate pages one at a time and stop on 403 or 429"}
+refresh: {cadence: "requests once a year in spring; tables are replaced during the year ('Updated Table')", freshness_check: "file links and 'As of' dates on the year page"}
+verification: ["row counts above", "FY2022 to FY2024 together: 20,294 projects and $39 billion on GAO's Tracking the Funds page; FY2024 alone 8,098 projects and $14.6 billion", "Senate: page count times 25", "each PDF table against its printed total where it has one"]
+reporting_uses: ["what each member asked for, what was funded and where", "asked against received, by party, seniority and committee seat", "earmarks beside the member's vote on the same appropriations act"]
+risks:
+  - "Person link needs the operator's approval. Measured on the House files: district and date gave one member for 369 of 369 people (FY2024) and 389 of 391 (FY2026), and the printed surname agreed every time. The two misses are a member who had died before the test date and American Samoa, printed AQ. No name is needed to make this link; the surname only checks it."
+  - "GAO's own file (20,294 projects with requesting members) answers automated downloads with 403. It was not fetched and must not be worked around; the operator can download it by hand from https://www.gao.gov/tracking-funds."
+  - "Requested, committee-approved and enacted amounts are three different things and need a stage column"
+  - "Several members can request one project: adding up by member counts the money more than once"
+  - "Final tables exist only as PDF before FY2027; headings and column names change each year; House and Senate post the same final table"

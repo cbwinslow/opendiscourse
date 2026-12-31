@@ -1,0 +1,28 @@
+# Dataset charter, written before any code. Files read in full on 2026-12-31.
+source_id: omb.public_budget_database
+status: researched
+coverage:
+  vintages:
+    - "FY2027 edition, budget authority: 5,128 rows, FY1976 to FY2031 and the 1976 transition quarter"
+    - "FY2027 edition, outlays: 5,760 rows, FY1962 to FY2031 and the transition quarter"
+    - "FY2027 edition, receipts: 259 rows, FY1962 to FY2031 and the transition quarter"
+    - "FY2027 edition, object class by account: 11,088 rows, three years; unobligated balances: 1,316 rows; Federal Credit Supplement: 10 tables"
+    - "FY2027 edition, Historical Tables: one spreadsheet per table, linked from the historical tables page"
+    - "Earlier editions: GovInfo collection BUDGET lists FY1995 to FY2026 by year; its database files were not opened"
+  publisher_limits: "years after the last closed year are the President's estimates, not results; budget authority by account starts in 1976 and outlays in 1962"
+grain: "budget account x subfunction x budget category x on- or off-budget (outlays also grant or non-grant) x fiscal year"
+keys: {person: none, organisation: "OMB agency and bureau code", geography: none, time: "fiscal year; edition (budget year)", legislation: "none in the files"}
+entities: [agency, account]
+size_estimate_gb: 0.02
+licence_terms: "whitehouse.gov/copyright: 'Pursuant to federal law, government-produced materials appearing on this site are not copyright protected.'"
+storage_tier: hot
+ingest: {connector: "BaseConnector", endpoint: "links on https://www.whitehouse.gov/omb/information-resources/budget/supplemental-materials/ and .../historical-tables/ (names carry the edition, such as outlays_fy2027.xlsx). robots.txt blocks only search addresses", resume: "small files, loaded whole", retry: "waits as long as the server asks"}
+refresh: {cadence: "yearly with the President's budget; the date varies", freshness_check: "edition in the file name"}
+verification: ["outlays and receipts add up to Historical Table 1.1 within $1 million in all 64 years 1962 to 2025 and the transition quarter (checked)", "budget authority against its own Historical Table (not checked)", "row counts above"]
+reporting_uses: ["what every federal account was given and spent since 1962, by purpose", "what a President asked for against what Congress gave, from successive editions", "the long view behind USAspending awards, which start in 2007"]
+risks:
+  - "Account link: CGAC agency code and four-digit account make the federal account code we hold (such as 036-0167). In a small sample of 2024 awards 192 of 230 accounts were found; of 1,608 CBO account codes 1,377 were. The rest need a reason each before the join is approved"
+  - "Amounts are in thousands of dollars; Historical Tables are in millions"
+  - "Receipt rows have no account code, and some have blank agency codes; accounts repeat over subfunctions"
+  - "A new edition restates old years: keep the edition, never overwrite"
+  - "The object class file calls the Department of War the Department of Defense (its INFO sheet)"

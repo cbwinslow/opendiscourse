@@ -1,0 +1,33 @@
+# Dataset charter, written before any code. File list read through the publisher's own interface on 2026-12-31; five files opened.
+source_id: nces.ccd
+status: researched
+coverage:
+  vintages:
+    - "schools: every school year 1986-87 to 2025-26 (40)"
+    - "districts: every school year 1986-87 to 2025-26 (40)"
+    - "states: every school year 1986-87 to 2025-26 (40)"
+    - "state finance (NPEFS): 1986-87 to 2023-24 (38)"
+    - "district finance (F-33): 1989-90, 1991-92 and 1994-95 to 2023-24 (32 years; 1990-91, 1992-93 and 1993-94 are not listed)"
+    - "school finance (SLFS): 2021-22 and 2022-23"
+  publisher_limits: "public schools only; the 2025-26 files are the first release (1a), without dropouts and graduates yet"
+grain: "school x year; district x year; from recent years also x grade x race x sex (membership), x staff type, x lunch programme"
+keys: {person: none, organisation: "NCESSCH (12 digits, school) and LEAID (7 digits, district)", geography: "FIPST; address and ZIP. Point, county and congressional district come from the separate EDGE files", time: "school year", legislation: none}
+entities: [school, school_district, geography]
+size_estimate_gb: 9
+licence_terms: "IES states that information on its website is in the public domain unless stated otherwise and may be used without permission; the statement names ies.ed.gov"
+storage_tier: hot
+ingest: {connector: "BaseConnector", endpoint: "https://nces.ed.gov/ccd/datatables/api/File/0/0/0/0/0/0 lists every file with year, level, part, version and address", resume: "per file", retry: "no crawl delay in robots.txt; /ccd/schoolsearch/ and /ccd/districtsearch/ are closed to programs and are not needed"}
+refresh: {cadence: "yearly; later versions replace earlier ones", freshness_check: "version and date in the file list"}
+verification:
+  - "2025-26 school directory: 102,124 rows, one per NCESSCH, 65 columns, 57 areas"
+  - "2025-26 district directory: 19,724 rows, one per LEAID, 58 columns"
+  - "2025-26 lunch file: 463,905 rows for 92,781 schools; 2024-25 district graduates 354,929 rows, dropouts 205,938"
+  - "pupils by school against the publisher's state file for the same year"
+reporting_uses: ["pupils, teachers and poverty by school and district since 1986", "effects of education laws, and of state funding, by district", "schools as places in the district profiles"]
+risks:
+  - "Size is an upper limit: the list adds up to about 8.8 GB as printed, but each archive holds the same data twice (CSV and SAS), and the page overstates some sizes (627 MB printed for a 64 MB file). Read the CSV only"
+  - "F-33 is the survey we already hold from the Census Bureau (fact.school_finance 1992-2024 with 485,576 of 487,470 rows carrying the NCES ID; fact.school_finance_early 1987-1991). Compare record by record and load only what is fuller"
+  - "Several versions per year stay listed (1a, 2a); supplements repeat rows. Take the newest and keep the version"
+  - "Membership files carry totals beside the parts (TOTAL_INDICATOR): never add them together"
+  - "File layout changes: fixed width in early years, one wide file later, long files recently"
+  - "Schools need nces.edge for a location: public school points are listed from 2015-16 on. Charter it with this source"

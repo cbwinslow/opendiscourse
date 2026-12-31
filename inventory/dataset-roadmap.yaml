@@ -500,8 +500,10 @@ datasets:
     verified: false
     connector: new
     notes: >-
-      Requesting member plus project, agency, amount, FY2022-2024 per research. The
-      only dataset that attributes money to a member directly. Joins on BioGuide, never name.
+      Requesting member plus project, agency, amount. The only dataset that attributes money to a
+      member directly. Checked 2026-12-31: no file carries a member ID, and GAO's own file refuses
+      automated downloads. Charter: inventory/charters/appropriations.cpf_cds.yaml (both committees,
+      FY2022-2027). House requests link by district and date; the rest needs the operator's decision.
 
   # ---- Stage 11: elections (Epic 7) ----
   - id: fec.election_results
