@@ -267,7 +267,8 @@ def test_asking_for_the_code_version_never_writes_to_the_git_index(tmp_path, mon
     before = (tmp_path / ".git" / "index").read_bytes()
     monkeypatch.setattr(ct, "PROJECT_ROOT", tmp_path)
     monkeypatch.delenv("OPENDISCOURSE_CODE_VERSION", raising=False)
-    assert len(ct.code_version.__wrapped__()) == 12 and len(base.code_version.__wrapped__(tmp_path)) == 40
+    head = subprocess.run(["git", "-C", str(tmp_path), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+    assert head.startswith(ct.code_version.__wrapped__()) and base.code_version.__wrapped__(tmp_path) == head
     assert (tmp_path / ".git" / "index").read_bytes() == before
 
 
