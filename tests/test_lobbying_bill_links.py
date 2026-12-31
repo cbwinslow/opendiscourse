@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 from db_cluster import cloned_database
@@ -74,3 +75,45 @@ def test_citations_resolve_to_the_right_congress(
         for r in rows
     )
     assert found == expected
+
+
+def _report(conn: Any, artifact: Any, key: str, year: int, posted: str, description: str) -> None:
+    conn.execute(
+        "INSERT INTO core.document (document_type, source_key, artifact_id, published_at, metadata) VALUES ('senate_lda_filing', %s, %s, %s, %s)",
+        (key, artifact, posted, Jsonb({"filing_year": year, "raw": {"lobbying_activities": [{"description": description}]}})),
+    )
+
+
+@pytest.mark.db
+def test_reports_that_still_name_the_bills_of_the_last_congress(links_db: None) -> None:
+    with connect() as conn:
+        artifact = register_artifact("senate.lda_lobbying", "https://example.invalid/b", "/nonexistent/b.xml", "b", conn=conn)["artifact_id"]
+        bills = {}
+        for congress, number, introduced in ((117, "5376", "2021-09-27"), (118, "5376", "2023-09-08"), (118, "7", "2023-01-09"), (117, "3076", "2021-05-11"), (118, "3076", "2023-05-05"), (118, "8", None)):
+            bills[congress, number] = conn.execute(
+                "INSERT INTO core.bill (jurisdiction, legislative_session, bill_type, bill_number, introduced_date) VALUES ('us', %s, 'hr', %s, %s) RETURNING bill_id",
+                (str(congress), number, introduced),
+            ).fetchone()["bill_id"]
+        for n, law in enumerate(((117, "5376"), (117, "3076"), (118, "3076"))):
+            conn.execute(
+                "INSERT INTO core.bill_law (bill_id, source_artifact_id, source_member, source_ordinal, law_type, law_number) VALUES (%s, %s, 'm', %s, 'Public Law', %s)",
+                (bills[law], artifact, n, f"{law[0]}-{n + 1}"),
+            )
+        # posted_at is UTC: 02:00 on the 8th is still the 7th in Washington
+        _report(conn, artifact, "early", 2023, "2023-09-08T02:00:00+00:00", "H.R. 5376, Inflation Reduction Act; H.R. 7; H.R. 8")
+        _report(conn, artifact, "same day", 2023, "2023-09-08T15:00:00+00:00", "H.R. 5376; H.R. 3076")
+        _report(conn, artifact, "stated", 2023, "2023-10-20T15:00:00+00:00", "H.R. 5376 (118th Congress)")
+        _report(conn, artifact, "in time", 2022, "2022-10-20T15:00:00+00:00", "H.R. 5376")
+        rows = conn.execute(_mart_query()).fetchall()
+        conn.rollback()
+    found = {(r["filing_uuid"], r["bill_number"]): (r["bill_id"], r["bill_link_status"], r["earlier_law_congress"]) for r in rows}
+    linked = "matched_by_identifier"
+    assert found == {
+        ("early", 5376): (None, "introduced_after_report", 117),
+        ("early", 7): (bills[118, "7"], linked, None),
+        ("early", 8): (bills[118, "8"], linked, None),
+        ("same day", 5376): (bills[118, "5376"], linked, 117),
+        ("same day", 3076): (bills[118, "3076"], linked, None),
+        ("stated", 5376): (bills[118, "5376"], linked, None),
+        ("in time", 5376): (bills[117, "5376"], linked, None),
+    }
