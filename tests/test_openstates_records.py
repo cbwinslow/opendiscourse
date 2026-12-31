@@ -181,6 +181,15 @@ def test_the_newest_decided_number_wins_whatever_the_order_of_loading(load: File
 
 
 @pytest.mark.db
+def test_an_undecided_number_names_nobody_when_the_first_file_named_nobody(load: Files) -> None:
+    ann, bo = person("Ann", ANN, NEW), person("Bo", BO)
+    with connect() as conn:
+        conn.execute("INSERT INTO ingest.identity_conflict (dataset_id, kind, subject, person_ids, identifiers) VALUES ('openstates.dump', 'multiple_owners', %s, %s::uuid[], '{}')", (NEW, [ann, bo]))
+    load(m2026_07=month(seat("a", "\\N")), m2026_12=month(seat("a", NEW)))
+    assert rows("SELECT person_id FROM core.openstates_membership") == [(None,)]
+
+
+@pytest.mark.db
 def test_a_seat_loses_the_organization_that_it_no_longer_names(load: Files) -> None:
     organization = uuid4()
     with connect() as conn:

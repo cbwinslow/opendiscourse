@@ -157,10 +157,10 @@ def attach(cur: Any) -> dict[str, dict[str, int]]:
             begin AS (SELECT min(first_month) AS month FROM core.{target}),
             found AS (
               SELECT t.openstates_id, o.person_id FROM core.{target} t CROSS JOIN begin
-              -- The newest printed number that is decided. Else the oldest, if our first file has it: there it still meant one person.
+              -- The newest printed number that is decided. Else the one in our first file, where it still meant one person.
               LEFT JOIN owner o ON o.ocd = coalesce(
                 (SELECT x.ocd FROM jsonb_each_text(t.person_by_month) x (month, ocd) WHERE NOT EXISTS (SELECT 1 FROM undecided u WHERE u.ocd = x.ocd) ORDER BY x.month DESC LIMIT 1),
-                CASE WHEN t.first_month = begin.month THEN (SELECT x.ocd FROM jsonb_each_text(t.person_by_month) x (month, ocd) ORDER BY x.month LIMIT 1) END))
+                t.person_by_month ->> begin.month))
             UPDATE core.{target} t SET person_id = f.person_id FROM found f WHERE f.openstates_id = t.openstates_id AND t.person_id IS DISTINCT FROM f.person_id
             """,
             {"source": SOURCE_ID},
