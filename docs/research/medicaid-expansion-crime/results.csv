@@ -1,0 +1,18 @@
+comparison,difference,low_95,high_95,places_with,places_without
+Violent crime: 2015-2019 against 2010-2013,-2.82,-39.41,35.14,26,10
+Weighted by 2013 population,16.80,-25.98,59.19,26,10
+Start average 2011-2013,1.39,-30.62,35.15,26,10
+Start average 2008-2013,3.46,-40.07,49.05,26,10
+Including 2014 in the after-period,-3.82,-36.04,29.78,26,10
+Property crime (second outcome),202.29,42.54,366.28,26,10
+"Property crime, falsification: 2011-2012 against 2008-2010",106.71,-3.13,216.62,26,10
+"Property crime, before the start: 2009 against 2013",-204.73,-358.31,-56.62,26,10
+"Property crime, before the start: 2010 against 2013",-174.01,-307.81,-35.16,26,10
+"Property crime, before the start: 2011 against 2013",-145.18,-239.32,-46.93,26,10
+"Property crime, before the start: 2012 against 2013",-36.47,-112.38,33.04,26,10
+Without the District of Columbia,3.62,-30.22,39.36,25,10
+"Falsification, no expansion yet: 2011-2012 against 2008-2010",0.75,-30.49,30.13,26,10
+Before the start: 2009 against 2013,-13.02,-52.42,24.92,26,10
+Before the start: 2010 against 2013,10.06,-20.73,44.78,26,10
+Before the start: 2011 against 2013,-9.89,-31.76,10.23,26,10
+Before the start: 2012 against 2013,-10.45,-25.30,2.93,26,10
