@@ -9,7 +9,7 @@ Bills, actions, sponsors, votes and legislators of the states, DC and Puerto Ric
 - **People** are linked by OpenStates' own number (`namespace = 'ocd'`), never by name. `mart.mart_state_member_voting_profile` summarizes a legislator per session.
 
 ## Offices, names and contacts of people
-`research-db load-openstates-people` reads them from every monthly file we keep ([why](../adr/0017-openstates-records-from-the-file.md)); `refresh-openstates` runs it.
+`research-db load-openstates-people-records` reads them from every monthly file we keep ([why](../adr/0017-openstates-records-from-the-file.md)); `refresh-openstates` runs it.
 
 | Table | Holds |
 |---|---|

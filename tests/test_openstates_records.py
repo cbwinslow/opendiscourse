@@ -133,7 +133,7 @@ def test_the_order_of_loading_makes_no_difference(load: Files) -> None:
         with connect() as conn:
             conn.execute("DELETE FROM core.openstates_membership")
             conn.execute("DELETE FROM ingest.artifact a WHERE artifact_key LIKE 'data-%' AND NOT EXISTS (SELECT 1 FROM core.openstates_person_name)")
-            conn.execute("DELETE FROM ingest.run_target")
+            conn.execute("DELETE FROM ingest.run_target WHERE run_id IN (SELECT run_id FROM ingest.run WHERE dataset_id = 'openstates.dump' AND parameters->>'step' = 'people records')")
 
 
 @pytest.mark.db

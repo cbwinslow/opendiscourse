@@ -2693,7 +2693,7 @@ def activate_openstates_command(
     typer.echo(json.dumps(report, indent=2, sort_keys=True))
 
 
-@app.command("load-openstates-people")
+@app.command("load-openstates-people-records")
 def load_openstates_people_records_command(
     again: bool = typer.Option(False, "--again", help="Read months that are loaded already too."),
 ) -> None:

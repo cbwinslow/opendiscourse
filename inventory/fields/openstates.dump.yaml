@@ -181,7 +181,7 @@ tables:
     - {column: option, status: typed, where: fact.member_vote.position + position_raw}
     - {column: voter_name, status: typed, where: fact.member_vote.name_at_vote (label only)}
     - {column: note, status: not_stored}
-kept_tables:  # read from the monthly file itself by load-openstates-people; the reader of the restored copy does not see them
+kept_tables:  # read from the monthly file itself by load-openstates-people-records; the reader of the restored copy does not see them
   opencivicdata_membership:
     - {column: created_at, status: typed, where: core.openstates_membership.publisher_created_at}
     - {column: updated_at, status: typed, where: core.openstates_membership.publisher_updated_at}

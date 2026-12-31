@@ -111,7 +111,7 @@ def build_openstates_refresh_plan(
         OpenStatesRefreshStep("activate_copy", (*cli, "activate-openstates"), network=False),
         OpenStatesRefreshStep("drift_check", drift_argv, network=False),
         OpenStatesRefreshStep("promote_states", tuple(promote_args), network=False),
-        OpenStatesRefreshStep("people_records", (*cli, "load-openstates-people"), network=False),
+        OpenStatesRefreshStep("people_records", (*cli, "load-openstates-people-records"), network=False),
         OpenStatesRefreshStep("rebuild_marts", dbt_argv, network=False),
     ]
     skip_set = set(skip)
