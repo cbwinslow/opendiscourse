@@ -124,7 +124,7 @@ export function DatasetResults({ query }: { query: string }) {
   return (
     <div className={`space-y-6 ${loading ? "opacity-60" : ""}`}>
       <section className="space-y-2">
-        <h2 className={title}>In this database</h2>
+        <h2 className={title}>Held or planned here</h2>
         {!data.held.length && <p className="text-sm text-[var(--ink-muted)]">Nothing we hold or plan has all the words of "{data.query}".</p>}
         {data.held.map((d) => (
           <div key={d.id} className={CARD}>
