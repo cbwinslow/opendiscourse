@@ -22,7 +22,7 @@ compared, all described. No data moved. Next: offices, names, links and contact 
 
 **Second study: the $10,000 cap on state and local tax deductions (2026-12-31, `CLO-355`; no schema change).** [The note](research/2026-12-31-state-tax-deduction-cap.md) fixes its method first. Federal tax fell from 2017 to 2018 also in the
 districts that used the deduction most, but less than elsewhere (1.1 against 1.5 points of income). 10 of the 12 Republican no votes came from the top fifth of Republican districts by use.
-- Missing: IRS district data of 2017 is published but not loaded, and is the only year before the law. Its income classes are written as words.
+- Missing: IRS district data of 2017 is published but not loaded, and is the only year before the law. Its income classes are written as words (CLO-356).
 
 **The four median ages of 2000 are accepted (operator, 2026-12-30), so the 2000 census can load.** In Summary File 1 of 2000, 454 median ages of 418 area rows are printed otherwise in a state's file than in the national file, all in tables `P013` and `P013A` to `P013I`
 and all one of four pairs (32.1/32.0, 32.6/32.5, 16.2/16.1 and 0.5/1.0; state first). The national figure is stored. `median_pairs` in `inventory/census_2000.yaml` names them; any other pair, table or part still stops the load. All 39 parts were compared on 2026-12-29.

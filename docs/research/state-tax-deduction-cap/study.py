@@ -192,7 +192,7 @@ def main() -> None:
     values, where = np.array([u for _, u, _, _ in cast]), np.array([s for _, _, s, _ in cast])
     results = [["Republicans voting yes / no", f"{(~no).sum()} / {no.sum()}", "", ""],
                ["Average use, yes / no", f"{values[~no].mean():.0f} / {values[no].mean():.0f}", "", ""]]
-    for label, within in (("Difference, all Republicans", None), ("Difference within a state", where)):
+    for label, within in (("Difference, all Republicans", None), ("No voters above the average of their own state's Republicans", where)):
         observed, chance = shuffled(values, no, within)
         results.append([label, f"{observed:.0f}", f"{chance:.5f}", ""])
     order = np.argsort(np.argsort(values)) * 5 // len(values)
