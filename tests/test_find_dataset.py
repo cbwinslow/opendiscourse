@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -24,7 +25,9 @@ def _tree(root: Path) -> Path:
     write("dataset-roadmap.yaml", {"datasets": [{"id": "x.planned", "title": "Poverty by county, planned", "status": "planned"}]})
     write("candidate-datasets.yaml", {"candidates": [{"id": "y.idea", "what": "county jails"}], "excluded": []})
     write("fields/census.poor.yaml", {"dataset": "census.poor", "fields": [
-        {"name": "median household income", "where": "fact.poverty_estimate"}, {"name": "people_in_poverty", "where": "fact.poverty_estimate and fact.poverty_school"}, {"name": "file date", "status": "not_stored"}]})
+        {"name": "median household income", "where": "fact.poverty_estimate"}, {"name": "people_in_poverty", "where": "fact.poverty_estimate and fact.poverty_school"}, {"name": "phone_number", "status": "not_stored", "where": "fact.wrong"},
+        {"name": "treasurer", "status": "whole_record_only", "reason": "Kept in stage.poor_row."}, {"name": "postal code", "status": "whole_record_only"}, {"name": "footnote", "status": "typed", "where": "the file"}],
+        "capture": {"whole_record": "stage.poor_record.raw"}})
     write("charters/z.loans.yaml", {"source_id": "z.loans", "grain": "one row per loan", "coverage": {"vintages": ["Paycheck Protection Program"]}})
     write("charters/_template.yaml", {"source_id": "template", "grain": "paycheck"})
     (guides / "statistics.md").write_text("# Statistics\n\nUse `fact.poverty_estimate` and `fact.poverty_school`.\nChild poverty in each county, 2024.\n")
@@ -36,10 +39,23 @@ def test_the_best_match_comes_first_and_stored_data_with_its_table_and_guide(tmp
     found = find_datasets(["poverty", "county"], _tree(tmp_path))
     assert [(d["id"], d["state"]) for d in found["datasets"]] == [("x.planned", "needs_source"), ("census.poor", "stored"), ("census.other", "registered")], "words in the title count most"
     poor = found["datasets"][1]
-    assert poor["fields"] == ["people_in_poverty"] and poor["tables"] == ["fact.poverty_estimate", "fact.poverty_school"] and poor["guides"] == ["docs/datasets/statistics.md"]
+    assert [f["name"] for f in poor["fields"]] == ["people_in_poverty"] and poor["tables"] == ["fact.poverty_estimate", "fact.poverty_school"] and poor["guides"] == ["docs/datasets/statistics.md"]
     assert [(g["path"], g["line"]) for g in found["guides"]] == [("docs/datasets/statistics.md", "Child poverty in each county, 2024.")]
-    text = render_text(found, 10)
+    text = render_text(found)
     assert "    planned\n" in text and "not confirmed as stored" in text and "stored in fact.poverty_estimate, fact.poverty_school" in text
+
+
+def test_a_field_is_never_given_a_table_that_does_not_hold_it(tmp_path: Path) -> None:
+    root = _tree(tmp_path)
+
+    def tables(word: str) -> list[str]:
+        return find_datasets([word], root)["datasets"][0]["tables"]
+
+    assert tables("treasurer") == ["stage.poor_row"] and tables("postal") == ["stage.poor_record"], "the table the reason names, else that of the whole record"
+    assert tables("phone") == [] and tables("footnote") == []
+    text = render_text(find_datasets(["phone"], root))
+    assert "fields we do not store: phone_number" in text and "fact." not in text
+    assert "names no table" in render_text(find_datasets(["footnote"], root))
 
 
 def test_a_word_matches_at_its_start_and_a_field_name_with_underscores(tmp_path: Path) -> None:
@@ -52,8 +68,10 @@ def test_a_word_matches_at_its_start_and_a_field_name_with_underscores(tmp_path:
 def test_what_holds_only_some_of_the_words_is_said_to(tmp_path: Path) -> None:
     root = _tree(tmp_path)
     some = find_datasets(["paycheck", "zebra"], root)
-    assert some["words_matched"] == 1 and render_text(some, 5).startswith("Nothing holds all of these words. These hold 1 of the 2:")
-    none = render_text(find_datasets(["zebra"], root), 5)
+    assert some["words_matched"] == 1 and render_text(some).startswith("Nothing holds all of these words. These hold 1 of the 2:")
+    guide_only = find_datasets(["2024", "zebra"], root)
+    assert guide_only["datasets"] == [] and guide_only["guides"] and render_text(guide_only).startswith("Nothing holds all")
+    none = render_text(find_datasets(["zebra"], root))
     assert none.startswith("Nothing here holds 'zebra'") and "search_catalogs.py search zebra" in none
     with pytest.raises(ValueError, match="at least one word"):
         find_datasets([" "], root)
@@ -66,3 +84,5 @@ def test_the_real_lists_answer_common_questions() -> None:
 
     result = CliRunner().invoke(app, ["find-dataset", "uninsured", "--json"])
     assert result.exit_code == 0 and "fact.health_insurance_estimate" in result.output
+    capped = json.loads(CliRunner().invoke(app, ["find-dataset", "poverty", "county", "--limit", "1", "--json"]).output)
+    assert len(capped["datasets"]) == len(capped["guides"]) == 1 < capped["datasets_found"]
