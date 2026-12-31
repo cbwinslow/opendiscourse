@@ -72,7 +72,7 @@ def test_what_holds_only_some_of_the_words_is_said_to(tmp_path: Path) -> None:
     guide_only = find_datasets(["2024", "zebra"], root)
     assert guide_only["datasets"] == [] and guide_only["guides"] and render_text(guide_only).startswith("Nothing holds all")
     none = render_text(find_datasets(["zebra"], root))
-    assert none.startswith("Nothing here holds 'zebra'") and "search_catalogs.py search zebra" in none
+    assert none.startswith("Nothing here holds 'zebra'") and "find-dataset --published zebra" in none
     with pytest.raises(ValueError, match="at least one word"):
         find_datasets([" "], root)
 

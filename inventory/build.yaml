@@ -18,6 +18,7 @@ steps:
   - {id: senate-votes, title: Senate votes since 1989, group: congress, profile: core, needs: [members], run: "sync-votes --chamber senate --congress {n}", each: {from: this_congress, to: 101}, refresh_days: 1, gb: 2, gaps: true}
   - {id: voteview, title: Voteview ideology scores and vote index, group: congress, profile: core, needs: [members], run: sync-voteview, refresh_days: 30, gb: 1, gaps: true}
   - {id: district-maps, title: Current congressional and state legislative district maps, group: geography, profile: core, run: load-boundaries --package districts --year 2024, gb: 3}
+  - {id: dataset-lists, title: "Lists of the datasets that federal agencies publish", group: organizations, profile: standard, run: load-dataset-lists, refresh_days: 7, gb: 0.5, gaps: true}
 
   - {id: bill-text, title: Bill text since 2013, group: congress, profile: standard, needs: [bills], run: "sync-bill-text --congress {n}", each: {from: this_congress, to: 113}, refresh_days: 7, gb: 5, gaps: true}
   - {id: bills-2000, title: "Bills, 1999-2002", group: congress, profile: standard, needs: [members], key: CONGRESS_API_KEY, run: "sync-congress-bills --congress {n}", each: {from: 107, to: 106}, gb: 1, gaps: true}

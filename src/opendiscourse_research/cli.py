@@ -1335,14 +1335,25 @@ def find_dataset_command(
     words: list[str] = typer.Argument(..., help="Words to look for, for example: poverty county. All must match; the start of a word is enough."),
     limit: int = typer.Option(10, "--limit", min=1, max=200, help="Datasets and guides to list."),
     as_json: bool = typer.Option(False, "--json", help="JSON instead of text."),
+    published: bool = typer.Option(False, "--published", help="Search what federal agencies publish instead, held by us or not. Reads the database."),
 ) -> None:
     """Find which data we hold on a subject, its table and its guide (no network, no database)."""
-    from .find_dataset import find_datasets, render_text
+    from .find_dataset import find_datasets, render_published, render_text
 
     try:
+        if published:
+            from .repositories.published_datasets import search_published
+
+            with connect() as conn:
+                found = search_published(conn, words, limit=limit)
+            typer.echo(json.dumps(found, indent=2) if as_json else render_published(found))
+            return
         found = find_datasets(words, limit=limit)
     except ValueError as exc:
         raise typer.BadParameter(str(exc)) from None
+    except psycopg.Error as exc:
+        typer.secho(f"find-dataset failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
     typer.echo(json.dumps(found, indent=2) if as_json else render_text(found))
 
 
@@ -1972,6 +1983,27 @@ def load_cdc_places_command(
         typer.secho(f"load-cdc-places failed: {exc}", err=True, fg=typer.colors.RED)
         raise typer.Exit(1) from None
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True))
+
+
+@app.command("load-dataset-lists")
+def load_dataset_lists_command(
+    catalogs: list[str] | None = typer.Option(None, "--catalog", help="Agency list to load, such as cms. Defaults to all."),
+    accept_short: bool = typer.Option(False, "--accept-short", help="Believe a list that names far fewer datasets than before, and mark the rest as removed."),
+) -> None:
+    """Load the lists of datasets that federal agencies publish: new, changed and removed ones. Exit 2 when a list is missing or cut off."""
+    from .ingestion.published_datasets import PublishedDatasetsConnector
+
+    try:
+        with render_spinner("Loading the agencies' dataset lists") as update:
+            connector = PublishedDatasetsConnector(tuple(catalogs or ()), accept_short=accept_short, report=update)
+            run_connector(connector)
+    except (OSError, RuntimeError, ValueError, psycopg.Error) as exc:
+        typer.secho(f"load-dataset-lists failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True))
+    if connector.result["problems"]:
+        typer.secho(f"Loaded with gaps: {', '.join(connector.result['problems'])}. Run the same command again; what was loaded stays.", err=True, fg=typer.colors.YELLOW)
+        raise typer.Exit(2)
 
 
 @app.command("load-cdc-mortality")

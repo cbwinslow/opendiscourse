@@ -55,7 +55,7 @@ search, or export code. Wrap behind provenance.
 | Parquet/DuckDB "normalized lake" | Benchmark story planned (size); if it wins, a derived rebuildable layer, never the authority (ADR-0004) |
 | `pyfixest` (MIT, active), `differences` (GPL-3.0) | NOT USED 2026-12-31 for `studykit.py`: the difference of two groups' mean changes needs only `numpy`. Take `pyfixest` when a study needs a regression with fixed effects. Judged from their descriptions, not run |
 | Data.gov | Discovery only; ingest from the publisher's endpoint |
-| DCAT-US dataset lists (`data.json`) | OWN READER 2026-12-31 (`scripts/search_catalogs.py`, standard library): one JSON download for each publisher and a word search. No search for a maintained reader was made; make one before this grows into a database table (CLO-353) |
+| DCAT-US dataset lists (`data.json`) | OWN READER 2026-12-31 (`scripts/search_catalogs.py`, standard library): one JSON download for each publisher and a word search. The database table `catalog.published_dataset` uses the same reader. Looked at on 2026-12-31 and not used: `GSA/datagov-harvester` (maintained, public domain) is a web service with its own database, OpenSearch and Cloud Foundry clients, and `GSA/ckanext-datajson` needs a CKAN server; a list is one JSON file, so either costs more than it saves |
 
 ## Adopted for storage
 
