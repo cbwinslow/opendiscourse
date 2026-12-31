@@ -8,7 +8,7 @@ Date: 2026-12-31. Data read from the live database on this day. The measures wer
 For the 119th Congress (2025-2026), the typical member of the House or Senate voted with their own party
 on almost every vote that split the parties (96% to 99.6% in the middle of each party), missed about 2%
 of recorded votes, and had no bill become law at the median (the middle Senate Republican had one).
-Most campaign money came from individuals: 49% to 80% at the middle of each group, depending on
+About half or more of campaign money came from individuals: 49% to 80% at the middle of each group, depending on
 chamber and party, with PACs supplying most of the rest in the House and much less in the Senate.
 
 There is **no total score, grade or rank**. Each number is a fact about one Congress, defined once and

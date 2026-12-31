@@ -60,7 +60,7 @@ name. Among the 1,055 reports filed from 3 January 2025 through 31 December 2026
   official ID, so we do not link them to senators.
 - **Printed count against lines read:** all 11,000 lines come from reports where the two agree
   (`read_status = 'read'`).
-- **Duplicates:** 244 groups of lines repeat within the same report (same person, asset, date, type,
+- **Duplicates:** 245 groups of lines repeat within the same report (same person, asset, date, type,
   owner and amount). 18 groups repeat across two documents and 1 group across four, likely amended
   filings. Lines are counted as filed; repeats were not removed.
 - **Date typos:** 6 lines have a trade date later than the filing date (for example a trade dated

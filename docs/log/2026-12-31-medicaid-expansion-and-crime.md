@@ -4,7 +4,8 @@
 
 - [The note](../research/2026-12-31-medicaid-expansion-and-crime.md) compares the 26 places that expanded
   Medicaid in 2014 with the 10 states that never expanded through 2019, using FBI UCR state figures
-  (`fact.fbi_crime_monthly`). Method committed first.
+  (`fact.fbi_crime_monthly`). Method written before the comparison
+  was computed; on this branch the method and the results were saved in the same commit.
 - Violent crime fell 3.9 per 100,000 in expansion states and 1.1 in never-expanded states from 2010-2013
   to 2015-2019: difference -2.8 (middle 95% range -39.4 to +35.1). No clear difference.
 - Property crime fell less in expansion states (difference +202, range +42.5 to +366.3), but the same

@@ -15,6 +15,6 @@
   forms, 15 could not be linked to one member and 1 is not a member's filing. Senate trades are not linked (no
   official ID in `fact.senate_trade_report`). Per the approved report-card rule, trades are not a
   measure to compare members by and no member is ranked.
-- Checked: duplicate lines (244 groups within a report, 19 across documents), 6 lines with a trade date
+- Checked: duplicate lines (245 groups within a report, 19 across documents), 6 lines with a trade date
   after the filing date, 13 lines with no upper bound.
 - Not done: Senate trades; scanned paper forms; linking trades to holdings or prices.

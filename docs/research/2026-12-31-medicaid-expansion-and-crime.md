@@ -1,7 +1,8 @@
 # Did the Medicaid expansion make communities safer?
 
-Date: 2026-12-31. The question and method were written and committed before the comparison was
-computed: [method](medicaid-expansion-crime/method.md), [script](medicaid-expansion-crime/study.py).
+Date: 2026-12-31. The question and method were written before the comparison was computed;
+on this branch the method and the results were saved in the same commit:
+[method](medicaid-expansion-crime/method.md), [script](medicaid-expansion-crime/study.py).
 One correction was made after the first run saw that the method named the wrong population column;
 it is recorded in the method addendum.
 
@@ -99,6 +100,4 @@ enough to matter to a person's risk; anything about individuals.
 
 ## Other work on this question
 
-The published literature is mixed. Some studies find reductions in crime after Medicaid expansion and
-others find none. A search of the published work was not done for this note; this is a check of what our
-own data can carry, not a systematic review.
+A search of the published work was not done for this note; this is a check of what our own data can carry, not a systematic review.

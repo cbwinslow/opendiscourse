@@ -58,7 +58,8 @@ has many causes. Nothing here speaks about individuals.
 
 ## Addendum: corrected denominator (made after seeing the first results)
 
-The method above was written and committed before any comparison was computed, but it named the wrong
+The method above was written before any comparison was computed (on this branch the method and the results
+were saved in the same commit), but it named the wrong
 column for the population: it said the mean of the monthly `population` values, which is the total
 resident population of the state. The table's `coverage_pct` and a first look at Mississippi showed that
 reporting agencies covered only 54-69% of residents there, and the publisher's own `offense_rate` divides
