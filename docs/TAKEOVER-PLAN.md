@@ -122,7 +122,7 @@ script source `meta/quiet.sh` and call `wait_calm` first.
 - Design: `docs/superpowers/specs/2026-12-23-census-overhaul-design.md`. The whole country and every record, never a part or a sample.
 - Survey records: loaded and proven; guide `docs/datasets/census.acs_housing_archive.md`. The five-year survey files (about 770 GB as CSV) are kept and not loaded: they repeat the one-year records, except Puerto Rico's
   2020 records, which the loader takes from them. Ask before loading more.
-- Area tables (ADR 0010) and the older formats: section 0, steps 2 and 5. Loaded in full: Summary File 1 of 2000 and 2010, and of 2020 the Demographic and Housing Characteristics, the redistricting file and the files for the 118th and 119th Congress. Summary File 1 of 2000 waits for a decision on four median ages. Not loaded: detailed DHC-A and DHC-B and the island areas of 2020, Summary Files 2 to 4 and the other products in `docs/research/2026-12-25-census-completeness.md`.
+- Area tables (ADR 0010) and the older formats: section 0, steps 2 and 5. Loaded in full: Summary File 1 of 2000 and 2010, and of 2020 the Demographic and Housing Characteristics, the redistricting file, the detailed groups (DHC-A and DHC-B) and the files for the 118th and 119th Congress. Not loaded: the island areas of 2020, Summary Files 2 to 4 and the other products in `docs/research/2026-12-25-census-completeness.md`.
 
 ### 5.2 FEC individual donations in PostgreSQL
 - `load-fec-indiv --cycle N` (ADR 0011); guide `docs/datasets/fec.individual_contributions.md`. The operator approved all cycles; those of 1982-2014 are the last step of the `disk` lane.
