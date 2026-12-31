@@ -1683,6 +1683,35 @@ def member_report_command(
         raise typer.Exit(1) from None
 
 
+@app.command("law-dossier")
+def law_dossier_command(
+    law: str = typer.Argument(..., help="Public law as Congress and number, for example 111-148."),
+    limit: int = typer.Option(25, "--limit", min=1, max=200, help="Rows in the lists of lobbying clients and rules."),
+    output: Path | None = typer.Option(None, "--output", help="Write to this file instead of the screen."),
+    as_json: bool = typer.Option(False, "--json", help="JSON instead of Markdown."),
+) -> None:
+    """One law's passage, votes by party, lobbying, Code sections, rules and cost estimates on one page. Reads only."""
+    from .law_dossier import build_law_dossier, render_markdown
+
+    try:
+        with connect() as conn:
+            conn.execute("SET TRANSACTION READ ONLY")
+            conn.execute("SET LOCAL statement_timeout = '120s'")
+            dossier = build_law_dossier(conn, law, limit)
+        text = json.dumps(dossier, indent=2, default=str) if as_json else render_markdown(dossier)
+        if output:
+            output.write_text(text, encoding="utf-8")
+            typer.echo(f"wrote {output}")
+        else:
+            typer.echo(text)
+    except (LookupError, OSError, ValueError, psycopg.Error) as exc:
+        typer.secho(f"law-dossier failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    if dossier["problems"]:
+        typer.secho(f"Not everything could be read: {', '.join(dossier['problems'])}. The dossier says why.", err=True, fg=typer.colors.YELLOW)
+        raise typer.Exit(2)
+
+
 @app.command("load-govinfo-record")
 def load_govinfo_record_command(
     year: int = typer.Option(2024, "--year", min=1994, max=2100, help="Congressional Record year."),
