@@ -122,7 +122,7 @@ resolver idempotency; a concurrent-resolver test; the trigger guard; the fail-cl
 Do not source assertions from `stage.*`: the rebuild kit drops the roughly 37 GB stage duplicates, including
 `tiger_feature`. Make each loader write assertions idempotently and **rerun the loaders as the backfill**, before any
 stage drop. Save a pre-image CSV of changed rows, run `resolve --dry-run`, assert the expected diff (the 246 people; no
-geography name changes; `full_name` added), then apply and record it in the run ledger and `PROJECT-STATE.md`. Rollback is
+geography name changes; `full_name` added), then apply and record it in the run ledger and a note in `docs/log/`. Rollback is
 a precedence flip: ranking OpenStates above legislators reproduces today's live names. That restores *values*, not the
 old schema or old-loader compatibility: the migration is expand/contract and forward-only, with a guarded downgrade and a
 documented restore from the nightly dump plus the pre-image CSV. The expected diff is 246 person names and the addition
