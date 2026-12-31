@@ -232,7 +232,7 @@ checks:
       WITH listed AS MATERIALIZED (
         SELECT DISTINCT split_part(artifact_key, '/', 2)::int AS congress, split_part(artifact_key, '/', 3) AS kind, split_part(artifact_key, '/', 4) AS number
         FROM ingest.artifact WHERE dataset_id = 'congress.congress_gov_amendments' AND artifact_key LIKE 'amendment/%/text')
-      SELECT congress || ' ' || kind AS item, count(*) || ' amendments missing, the first ' || min(number::int) || ' (CLO-331: nothing loads them yet)' AS detail
+      SELECT congress || ' ' || kind AS item, count(*) || ' amendments missing, the first ' || min(number::int) || ' (run `research-db sync-executive-business amendment --congress ' || congress || '`)' AS detail
       FROM listed l WHERE congress >= 108
         AND NOT EXISTS (SELECT 1 FROM core.bill_amendment b WHERE b.amendment_congress = l.congress AND lower(b.amendment_type) = l.kind AND b.amendment_number::text = l.number)
       GROUP BY congress, kind ORDER BY 1
