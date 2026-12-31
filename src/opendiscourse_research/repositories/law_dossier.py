@@ -6,9 +6,10 @@ BILLS = (
     "FROM core.bill_law l JOIN core.bill b USING (bill_id) WHERE l.law_number = %(law)s AND l.law_type = 'Public Law' "
     "AND b.jurisdiction = 'us' AND b.legislative_session = split_part(l.law_number, '-', 1) ORDER BY b.bill_type, b.bill_number"
 )
+# A sponsor not linked to a person keeps the printed name; the loaders store it under one of two keys.
 SPONSORS = (
-    "SELECT role, count(DISTINCT member_external_id) AS members, CASE role WHEN 'sponsor' THEN min(p.full_name) END AS name "
-    "FROM core.bill_sponsorship LEFT JOIN core.person p USING (person_id) WHERE bill_id = %(bill)s GROUP BY role ORDER BY role DESC"
+    "SELECT role, count(DISTINCT member_external_id) AS members, CASE role WHEN 'sponsor' THEN min(coalesce(p.full_name, s.metadata->>'full_name', s.metadata->>'name', s.member_external_id)) END AS name "
+    "FROM core.bill_sponsorship s LEFT JOIN core.person p USING (person_id) WHERE bill_id = %(bill)s GROUP BY role ORDER BY role DESC"
 )
 # The numeric codes are the Library of Congress's own marks for passage, agreement between the chambers, the President and the law.
 STEPS = (

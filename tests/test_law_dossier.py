@@ -38,6 +38,9 @@ def _load(conn: Any) -> None:
     step = "INSERT INTO core.bill_action (bill_action_id, bill_id, source_artifact_id, action_date, description, metadata) VALUES (gen_random_uuid(), %s, gen_random_uuid(), %s, %s, jsonb_build_object('action_code', %s::text))"
     for row in (("2020-03-27", "House agreed by voice vote.", "19500"), ("2020-03-27", "House agreed by voice vote. (long)", "H41610"), ("2020-03-27", "Became Public Law No: 116-136.", "36000")):
         conn.execute(step, (BILL, *row))
+    for member, role in (("S1", "sponsor"), ("C1", "cosponsor"), ("C2", "cosponsor")):
+        conn.execute("INSERT INTO core.bill_sponsorship (bill_sponsorship_id, bill_id, member_namespace, member_external_id, role, source_artifact_id, source_member, metadata) "
+                     "VALUES (gen_random_uuid(), %s, 'bioguide', %s, %s, gen_random_uuid(), 'x', jsonb_build_object('full_name', 'Rep. ' || %s::text))", (BILL, member, role, member))
     for n, url in enumerate(("http://www.cbo.gov/publication/1", "https://www.cbo.gov/publication/1", "https://www.cbo.gov/publication/2")):
         conn.execute("INSERT INTO core.bill_cbo_cost_estimate (bill_cbo_cost_estimate_id, bill_id, source_artifact_id, source_member, source_ordinal, published_at, title, source_url, description) "
                      "VALUES (gen_random_uuid(), %s, gen_random_uuid(), 'x', %s, '2020-04-16', 'T', %s, '<p>As enacted</p>')", (BILL, n, url))
@@ -61,6 +64,7 @@ def test_a_law_shows_each_passage_vote_with_the_title_of_that_day(monkeypatch: p
     assert (senate["title_then"], senate["voted_on"]) == ("A bill on health taxes", dt.date(2020, 3, 25)), "the published day, not the day in UTC"
     assert house["parties"] == [{"party": "D", "yes": 1, "no": 0, "other": 0}, {"party": "R", "yes": 1, "no": 1, "other": 0}] and house["members_match_total"]
     assert senate["parties"][1] == {"party": "not recorded", "yes": 0, "no": 0, "other": 1} and not senate["members_match_total"]
+    assert "- Sponsor: Rep. S1; cosponsors: 2" in render_markdown(dossier), "the printed name, when no person is linked"
     assert dossier["other_votes"] == {"procedural": 1}
     assert [s["description"] for s in dossier["steps"]] == ["House agreed by voice vote.", "Became Public Law No: 116-136."]
     assert [(e["source_url"], e["description"]) for e in dossier["cost_estimates"]] == [("https://www.cbo.gov/publication/1", "As enacted"), ("https://www.cbo.gov/publication/2", "As enacted")]
@@ -94,3 +98,21 @@ def test_only_a_law_number_is_accepted_and_a_failure_is_told() -> None:
     with pytest.raises(ValueError, match="for example 111-148"):
         build_law_dossier(None, "Affordable Care Act")  # type: ignore[arg-type]
     assert "One law's passage" in CliRunner().invoke(app, ["law-dossier", "--help"]).output
+
+
+@pytest.mark.parametrize("as_json", [False, True])
+def test_a_report_with_an_unread_section_is_printed_and_exits_with_2(monkeypatch: pytest.MonkeyPatch, as_json: bool) -> None:
+    from contextlib import nullcontext
+    from unittest.mock import MagicMock
+
+    from opendiscourse_research import cli
+
+    partial = {"law_number": "116-136", "problems": {"lobbying": "table missing"}}
+    monkeypatch.setattr(cli, "connect", lambda: nullcontext(MagicMock()))
+    monkeypatch.setattr(law_dossier, "build_law_dossier", lambda *a, **k: partial)
+    monkeypatch.setattr(law_dossier, "render_markdown", lambda dossier: "# The page")
+    result = CliRunner().invoke(cli.app, ["law-dossier", "116-136", *(["--json"] if as_json else [])])
+    assert result.exit_code == 2 and "Not everything could be read: lobbying" in result.output
+    assert ('"lobbying": "table missing"' if as_json else "# The page") in result.output
+    partial["problems"] = {}
+    assert CliRunner().invoke(cli.app, ["law-dossier", "116-136"]).exit_code == 0
