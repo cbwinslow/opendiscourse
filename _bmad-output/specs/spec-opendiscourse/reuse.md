@@ -54,6 +54,7 @@ search, or export code. Wrap behind provenance.
 | Pandera | Adopt when the first loader needs frame validation before promotion |
 | Parquet/DuckDB "normalized lake" | Benchmark story planned (size); if it wins, a derived rebuildable layer, never the authority (ADR-0004) |
 | Data.gov | Discovery only; ingest from the publisher's endpoint |
+| DCAT-US dataset lists (`data.json`) | OWN READER 2026-12-31 (`scripts/search_catalogs.py`, standard library): one JSON download for each publisher and a word search. No search for a maintained reader was made; make one before this grows into a database table (CLO-353) |
 
 ## Adopted for storage
 

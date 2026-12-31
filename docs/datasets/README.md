@@ -60,3 +60,7 @@ Related: the [source registry](../../inventory/sources.yaml), [field lists](../.
 [data checks](../../inventory/checks.yaml), [load order](../../inventory/build.yaml), the
 [budget, spending & discovery architecture](../research/2026-12-28-budget-spending-and-discovery.md), and the
 [Data.gov Catalog API v4 scanner](../../scripts/discover_datagov.py).
+
+**Finding a dataset we do not hold.** [`scripts/search_catalogs.py`](../../scripts/search_catalogs.py) saves the dataset lists that federal agencies publish and searches every title,
+description and keyword in them, without a key: `python3 scripts/search_catalogs.py fetch`, then `python3 scripts/search_catalogs.py search medicaid enrollment --key state`.
+A match is a lead: confirm size, years, keys and licence at the publisher and write a charter before loading.
