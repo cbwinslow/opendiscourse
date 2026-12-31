@@ -2,7 +2,7 @@
 
 Updated 2026-12-25 (15:00 UTC) for a Claude session starting with an empty context. It holds the operator's goals and decisions, the
 exact state, and the ordered work. Read this file and `AGENTS.md`; that is enough to start. **Do not read `docs/PROJECT-STATE.md` whole
-(very large)**: read its first 40 lines and search the rest. Keep section 4 and 5 current as work finishes; delete what is done.
+(very large)**: read the newest notes in `docs/log/`, and search the old file. Keep section 4 and 5 current as work finishes; delete what is done.
 
 ## 1. What the operator wants
 
