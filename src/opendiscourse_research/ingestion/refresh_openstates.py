@@ -7,7 +7,8 @@ Ties together the decoupled, portable OpenStates pipeline steps in strict order:
 3. ``activate_copy`` — rename it to ``openstates``; the previous copy is kept under another name
 4. ``drift_check`` — run the fail-closed 133-column FDW drift gate (``openstates_audit``)
 5. ``promote_states`` — idempotently promote all 56 U.S. states/territories into ``core``/``fact``
-6. ``rebuild_marts`` — rebuild and test state & Governor dbt marts
+6. ``people_records`` — add offices, names, pages and contact offices of people from the kept files (``openstates_records``)
+7. ``rebuild_marts`` — rebuild and test state & Governor dbt marts
 
 Designed to run identically on any citizen's checkout (using ``sys.executable``
 and zero machine-specific paths). Supports ``--dry-run`` to preview the exact
@@ -30,6 +31,7 @@ OPENSTATES_STEP_ORDER: tuple[str, ...] = (
     "activate_copy",
     "drift_check",
     "promote_states",
+    "people_records",
     "rebuild_marts",
 )
 
@@ -109,6 +111,7 @@ def build_openstates_refresh_plan(
         OpenStatesRefreshStep("activate_copy", (*cli, "activate-openstates"), network=False),
         OpenStatesRefreshStep("drift_check", drift_argv, network=False),
         OpenStatesRefreshStep("promote_states", tuple(promote_args), network=False),
+        OpenStatesRefreshStep("people_records", (*cli, "load-openstates-people"), network=False),
         OpenStatesRefreshStep("rebuild_marts", dbt_argv, network=False),
     ]
     skip_set = set(skip)

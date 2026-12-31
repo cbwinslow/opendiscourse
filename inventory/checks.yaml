@@ -1326,3 +1326,27 @@ checks:
       FROM fact.cbo_open_data_observation
       WHERE period_year IS NULL
       HAVING count(*) > 0
+  - id: openstates-people-records-complete
+    dataset: openstates.dump
+    needs: "core.openstates_membership"
+    title: Every office, name, page and contact office of a person in the newest OpenStates file is held
+    sql: |
+      WITH told AS (SELECT DISTINCT ON (t.target) t.target, t.coverage_key AS month, t.rows_parsed AS n FROM ingest.run_target t JOIN ingest.run r USING (run_id)
+        WHERE r.dataset_id = 'openstates.dump' AND t.status = 'succeeded' AND t.target LIKE 'core.openstates\_%' ORDER BY t.target, t.coverage_key DESC, t.recorded_at DESC),
+      held AS (SELECT 'core.openstates_membership' AS target, count(*) AS n FROM core.openstates_membership WHERE still_published
+        UNION ALL SELECT 'core.openstates_person_name', count(*) FROM core.openstates_person_name WHERE still_published
+        UNION ALL SELECT 'core.openstates_person_link', count(*) FROM core.openstates_person_link WHERE still_published
+        UNION ALL SELECT 'core.openstates_person_source', count(*) FROM core.openstates_person_source WHERE still_published
+        UNION ALL SELECT 'core.openstates_person_office', count(*) FROM core.openstates_person_office WHERE still_published)
+      SELECT target AS item, coalesce(h.n, 0) || ' held, ' || t.n || ' published in ' || t.month AS detail FROM told t LEFT JOIN held h USING (target) WHERE coalesce(h.n, 0) <> t.n
+      ORDER BY 1
+  - id: openstates-legislators-have-an-office
+    dataset: openstates.dump
+    needs: "core.openstates_membership"
+    title: Every state person we hold from OpenStates has at least one office or seat, unless the person is one of an undecided pair
+    sql: |
+      SELECT i.external_id AS item, p.full_name || ' has no office' AS detail FROM core.person_identifier i JOIN core.person p USING (person_id)
+      WHERE i.namespace = 'openstates' AND i.external_id LIKE 'ocd-person/%' AND EXISTS (SELECT 1 FROM core.openstates_membership)
+        AND NOT EXISTS (SELECT 1 FROM core.openstates_membership m WHERE m.person_id = i.person_id AND m.organization_type <> 'party')
+        AND NOT EXISTS (SELECT 1 FROM ingest.identity_conflict c WHERE c.resolved_at IS NULL AND i.person_id = ANY(c.person_ids))
+      ORDER BY 1
