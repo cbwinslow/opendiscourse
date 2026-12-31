@@ -438,3 +438,39 @@ def test_a_large_month_is_compared_by_whole_tables(load: Files) -> None:
             assert kept._merge(cur, target, kept.KEPT["votes"][target], name, loaded, **options)["published"] == 40001 - first
             loaded.append(name)
         conn.rollback()
+
+
+
+
+
+
+def event_month(*bills: int, start: str = "2026-01-02T15:00:00+00:00") -> Rows:
+    meeting, item = f"ocd-event/{number(70)}", number(71)
+    stamp = "2026-07-01 00:00:00+00"
+    return {
+        "opencivicdata_event": [{"id": meeting, "jurisdiction_id": "ocd-jurisdiction/country:us/state:nj/government", "name": "Health", "description": "", "classification": "committee-meeting",
+            "start_date": start, "end_date": "", "all_day": "f", "status": "confirmed", "deleted": "t", "location_id": number(72), "upstream_id": "", "links": "[]",
+            "sources": '[{"url": "https://example.org"}]', "extras": "{}", "created_at": stamp, "updated_at": stamp}],
+        "opencivicdata_eventlocation": [{"id": number(72), "jurisdiction_id": "ocd-jurisdiction/country:us/state:nj/government", "name": "Room 1", "url": ""}],
+        "opencivicdata_eventagendaitem": [{"id": item, "event_id": meeting, "order": "0", "description": "Bills", "classification": "{}", "subjects": "{Health}", "notes": "{}", "extras": "{}"}],
+        "opencivicdata_eventparticipant": [{"id": number(73), "event_id": meeting, "name": "Ann", "entity_type": "person", "note": "speaker"}],
+        "opencivicdata_eventrelatedentity": [
+            {"id": number(80 + n), "agenda_item_id": item, "name": f"A{n}", "entity_type": "bill", "note": "consideration"} | ({"bill_id": f"ocd-bill/{number(n)}"} if n else {}) for n in bills]}
+
+
+@pytest.mark.db
+def test_bills_on_an_agenda_are_joined_with_our_bill(load: Files) -> None:
+    with connect() as conn:
+        conn.execute("INSERT INTO core.bill (jurisdiction, legislative_session, bill_type, bill_number, ocd_id) VALUES ('nj', '217', 'a', '1', %s)", (f"ocd-bill/{number(7)}",))
+    report = load(group="events", m2026_07=event_month(0, 7, 8))
+    assert report["linked"] == {"bills_on_agendas": 3, "only_in_print": 1, "without_bill": 1}
+    assert rows("SELECT bill_printed, bill_id IS NOT NULL AS ours, starts_at IS NOT NULL AS timed, location, deleted, gone_month FROM core.openstates_event_bill ORDER BY 1") == [
+        ("A0", False, True, "Room 1", True, None), ("A7", True, True, "Room 1", True, None), ("A8", False, True, "Room 1", True, None)]
+    load(group="events", m2026_12=event_month(7, start="2026-01-02"))
+    assert rows("SELECT bill_printed, start_printed, starts_at, gone_month FROM core.openstates_event_bill ORDER BY 1") == [
+        ("A0", "2026-01-02", None, "2026-12"), ("A7", "2026-01-02", None, None), ("A8", "2026-01-02", None, "2026-12")]
+    assert rows("SELECT subjects, classification FROM core.openstates_event_agenda_item") == [(["Health"], None)]
+    assert problems("openstates-events-complete") == []
+    with connect() as conn:
+        conn.execute("DELETE FROM core.openstates_event_participant")
+    assert problems("openstates-events-complete") == [("core.openstates_event_participant", "0 held, 1 published in 2026-12")]

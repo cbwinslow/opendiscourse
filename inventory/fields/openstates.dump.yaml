@@ -31,6 +31,9 @@ fields:
   - name: abstracts, other titles and numbers, sources, versions, web copies and related bills, and who an action names, from every kept month
     status: typed
     where: core.openstates_bill_*
+  - name: hearings and other events with agendas, bills, participants, papers, recordings and places, from every kept month
+    status: typed
+    where: core.openstates_event*
   - name: extras, citations, links, sources and other_names
     status: whole_record_only
     reason: lists and state-specific extras, kept in the metadata of the row; contact fields are never person-join keys
@@ -184,7 +187,7 @@ tables:
     - {column: option, status: typed, where: fact.member_vote.position + position_raw}
     - {column: voter_name, status: typed, where: core.openstates_vote.voter_name; fact.member_vote.name_at_vote (label only)}
     - {column: note, status: typed, where: core.openstates_vote.note}
-kept_tables:  # read from the monthly file itself by load-openstates-people-records, load-openstates-vote-records and load-openstates-bill-details; the reader of the restored copy does not see them
+kept_tables:  # read from the monthly file itself by load-openstates-people-records, load-openstates-vote-records, load-openstates-bill-details and load-openstates-events; the reader of the restored copy does not see them
   opencivicdata_membership:
     - {column: created_at, status: typed, where: core.openstates_membership.publisher_created_at}
     - {column: updated_at, status: typed, where: core.openstates_membership.publisher_updated_at}
@@ -282,15 +285,82 @@ kept_tables:  # read from the monthly file itself by load-openstates-people-reco
     - {column: action_id, status: typed, where: core.openstates_bill_action_entity.action_number}
     - {column: organization_id, status: typed, where: core.openstates_bill_action_entity.organization_ocd_id}
     - {column: person_id, status: typed, where: core.openstates_bill_action_entity.person_number}
+  opencivicdata_event:
+    - {column: id, status: typed, where: core.openstates_event.event_number}
+    - {column: jurisdiction_id, status: typed, where: core.openstates_event.jurisdiction_ocd_id}
+    - {column: name, status: typed, where: core.openstates_event.name}
+    - {column: description, status: typed, where: core.openstates_event.description}
+    - {column: classification, status: typed, where: core.openstates_event.classification}
+    - {column: start_date, status: typed, where: core.openstates_event.start_printed}
+    - {column: end_date, status: typed, where: core.openstates_event.end_printed}
+    - {column: all_day, status: typed, where: core.openstates_event.all_day}
+    - {column: status, status: typed, where: core.openstates_event.status}
+    - {column: deleted, status: typed, where: core.openstates_event.deleted}
+    - {column: location_id, status: typed, where: core.openstates_event.location_number}
+    - {column: dedupe_key, status: typed, where: core.openstates_event.dedupe_key}
+    - {column: upstream_id, status: typed, where: core.openstates_event.upstream_id}
+    - {column: links, status: typed, where: core.openstates_event.links}
+    - {column: sources, status: typed, where: core.openstates_event.sources}
+    - {column: extras, status: typed, where: core.openstates_event.extras}
+    - {column: created_at, status: typed, where: core.openstates_event.publisher_created_at}
+    - {column: updated_at, status: typed, where: core.openstates_event.publisher_updated_at}
+  opencivicdata_eventlocation:
+    - {column: id, status: typed, where: core.openstates_event_location.openstates_id}
+    - {column: jurisdiction_id, status: typed, where: core.openstates_event_location.jurisdiction_ocd_id}
+    - {column: name, status: typed, where: core.openstates_event_location.name}
+    - {column: url, status: typed, where: core.openstates_event_location.url}
+    - {column: coordinates, status: typed, where: core.openstates_event_location.coordinates_printed}
+  opencivicdata_eventagendaitem:
+    - {column: id, status: typed, where: core.openstates_event_agenda_item.openstates_id}
+    - {column: event_id, status: typed, where: core.openstates_event_agenda_item.event_number}
+    - {column: order, status: typed, where: core.openstates_event_agenda_item.position}
+    - {column: description, status: typed, where: core.openstates_event_agenda_item.description}
+    - {column: classification, status: typed, where: core.openstates_event_agenda_item.classification}
+    - {column: subjects, status: typed, where: core.openstates_event_agenda_item.subjects}
+    - {column: notes, status: typed, where: core.openstates_event_agenda_item.notes}
+    - {column: extras, status: typed, where: core.openstates_event_agenda_item.extras}
+  opencivicdata_eventagendamedia:
+    - {column: id, status: typed, where: core.openstates_event_agenda_media.openstates_id}
+    - {column: agenda_item_id, status: typed, where: core.openstates_event_agenda_media.agenda_item_number}
+    - {column: offset, status: typed, where: core.openstates_event_agenda_media.offset_seconds}
+    - {column: note, status: typed, where: core.openstates_event_agenda_media.note}
+    - {column: date, status: typed, where: core.openstates_event_agenda_media.date_printed}
+    - {column: classification, status: typed, where: core.openstates_event_agenda_media.classification}
+    - {column: links, status: typed, where: core.openstates_event_agenda_media.links}
+  opencivicdata_eventdocument:
+    - {column: id, status: typed, where: core.openstates_event_document.openstates_id}
+    - {column: event_id, status: typed, where: core.openstates_event_document.event_number}
+    - {column: note, status: typed, where: core.openstates_event_document.note}
+    - {column: date, status: typed, where: core.openstates_event_document.date_printed}
+    - {column: classification, status: typed, where: core.openstates_event_document.classification}
+    - {column: links, status: typed, where: core.openstates_event_document.links}
+  opencivicdata_eventmedia:
+    - {column: id, status: typed, where: core.openstates_event_media.openstates_id}
+    - {column: event_id, status: typed, where: core.openstates_event_media.event_number}
+    - {column: offset, status: typed, where: core.openstates_event_media.offset_seconds}
+    - {column: note, status: typed, where: core.openstates_event_media.note}
+    - {column: date, status: typed, where: core.openstates_event_media.date_printed}
+    - {column: classification, status: typed, where: core.openstates_event_media.classification}
+    - {column: links, status: typed, where: core.openstates_event_media.links}
+  opencivicdata_eventparticipant:
+    - {column: id, status: typed, where: core.openstates_event_participant.openstates_id}
+    - {column: event_id, status: typed, where: core.openstates_event_participant.event_number}
+    - {column: name, status: typed, where: core.openstates_event_participant.name}
+    - {column: entity_type, status: typed, where: core.openstates_event_participant.entity_type}
+    - {column: note, status: typed, where: core.openstates_event_participant.note}
+    - {column: organization_id, status: typed, where: core.openstates_event_participant.organization_ocd_id}
+    - {column: person_id, status: typed, where: core.openstates_event_participant.person_number}
+  opencivicdata_eventrelatedentity:
+    - {column: id, status: typed, where: core.openstates_event_agenda_entity.openstates_id}
+    - {column: agenda_item_id, status: typed, where: core.openstates_event_agenda_entity.agenda_item_number}
+    - {column: name, status: typed, where: core.openstates_event_agenda_entity.name}
+    - {column: entity_type, status: typed, where: core.openstates_event_agenda_entity.entity_type}
+    - {column: note, status: typed, where: core.openstates_event_agenda_entity.note}
+    - {column: bill_id, status: typed, where: core.openstates_event_agenda_entity.bill_number}
+    - {column: organization_id, status: typed, where: core.openstates_event_agenda_entity.organization_ocd_id}
+    - {column: person_id, status: typed, where: core.openstates_event_agenda_entity.person_number}
+    - {column: vote_event_id, status: typed, where: core.openstates_event_agenda_entity.vote_event_number}
 waiting_tables:  # step: the pull request of issue 444 that loads the table
-  opencivicdata_event: {step: 5, columns: [created_at, updated_at, extras, id, name, description, classification, start_date, end_date, all_day, status, jurisdiction_id, location_id, dedupe_key, deleted, upstream_id, links, sources]}
-  opencivicdata_eventagendaitem: {step: 5, columns: [id, description, classification, order, subjects, notes, event_id, extras]}
-  opencivicdata_eventagendamedia: {step: 5, columns: [id, note, date, offset, agenda_item_id, classification, links]}
-  opencivicdata_eventdocument: {step: 5, columns: [id, note, date, event_id, classification, links]}
-  opencivicdata_eventlocation: {step: 5, columns: [id, name, url, coordinates, jurisdiction_id]}
-  opencivicdata_eventmedia: {step: 5, columns: [id, note, date, offset, event_id, classification, links]}
-  opencivicdata_eventparticipant: {step: 5, columns: [id, name, entity_type, note, event_id, organization_id, person_id]}
-  opencivicdata_eventrelatedentity: {step: 5, columns: [id, name, entity_type, note, agenda_item_id, bill_id, organization_id, person_id, vote_event_id]}
   opencivicdata_searchablebill: {step: 6, columns: [id, search_vector, all_titles, raw_text, is_error, created_at, bill_id, version_link_id]}
 empty_tables:  # accounts, API keys, scraper runs and page settings of the publisher's web site; no rows in the copy of 2026-12, or only its own bookkeeping
   [account_emailaddress, account_emailconfirmation, auth_group, auth_group_permissions, auth_permission, auth_user, auth_user_groups,

@@ -1501,3 +1501,21 @@ checks:
         UNION ALL SELECT 'core.openstates_bill_action_entity', count(*) FROM core.openstates_bill_action_entity WHERE gone_month IS NULL)
       SELECT target AS item, coalesce(h.n, 0) || ' held, ' || t.n || ' published in ' || t.month AS detail FROM told t LEFT JOIN held h USING (target) WHERE coalesce(h.n, 0) <> t.n
       ORDER BY 1
+  - id: openstates-events-complete
+    dataset: openstates.dump
+    needs: "core.openstates_event"
+    slow: true
+    title: Every event, agenda item, bill on an agenda, participant, paper, recording and place in the newest OpenStates file is held
+    sql: |
+      WITH told AS (SELECT DISTINCT ON (t.target) t.target, t.coverage_key AS month, t.rows_parsed AS n FROM ingest.run_target t JOIN ingest.run r USING (run_id)
+        WHERE r.dataset_id = 'openstates.dump' AND t.status = 'succeeded' AND t.target LIKE 'core.openstates\_event%' ORDER BY t.target, t.coverage_key DESC, t.recorded_at DESC),
+      held AS (SELECT 'core.openstates_event' AS target, count(*) AS n FROM core.openstates_event WHERE gone_month IS NULL
+        UNION ALL SELECT 'core.openstates_event_location', count(*) FROM core.openstates_event_location WHERE gone_month IS NULL
+        UNION ALL SELECT 'core.openstates_event_agenda_item', count(*) FROM core.openstates_event_agenda_item WHERE gone_month IS NULL
+        UNION ALL SELECT 'core.openstates_event_agenda_media', count(*) FROM core.openstates_event_agenda_media WHERE gone_month IS NULL
+        UNION ALL SELECT 'core.openstates_event_document', count(*) FROM core.openstates_event_document WHERE gone_month IS NULL
+        UNION ALL SELECT 'core.openstates_event_media', count(*) FROM core.openstates_event_media WHERE gone_month IS NULL
+        UNION ALL SELECT 'core.openstates_event_participant', count(*) FROM core.openstates_event_participant WHERE gone_month IS NULL
+        UNION ALL SELECT 'core.openstates_event_agenda_entity', count(*) FROM core.openstates_event_agenda_entity WHERE gone_month IS NULL)
+      SELECT target AS item, coalesce(h.n, 0) || ' held, ' || t.n || ' published in ' || t.month AS detail FROM told t LEFT JOIN held h USING (target) WHERE coalesce(h.n, 0) <> t.n
+      ORDER BY 1
