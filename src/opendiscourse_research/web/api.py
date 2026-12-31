@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field
 
 from ..find_dataset import find_datasets
 from ..repositories.published_datasets import search_published
-from . import brief, census, queries, series
+from . import brief, census, queries, series, studies
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -249,13 +249,15 @@ def create_app(
                 result = queries.get_bill_dossier(
                     conn, congress, bill_type, bill_number, limit=limit
                 )
+                reason = queries.why_bill_is_absent(conn, congress, bill_type) if result["status"] == "unresolved" else ""
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from None
         if result["status"] == "unresolved":
             raise HTTPException(
                 status_code=404,
-                detail=f"No federal bill found for {congress} {bill_type} {bill_number}",
+                detail=f"No federal bill found for {congress} {bill_type} {bill_number}.{reason}",
             )
+        result["studies"] = studies.studies_of_bill(congress, bill_type, bill_number)
         return result
 
     @app.get("/api/bill-timeline/{bill_id}")

@@ -133,6 +133,40 @@ def test_api_search_rejects_invalid_type_and_returns_canonical_ids() -> None:
 
 
 @pytest.mark.unit
+def test_known_gaps_come_from_the_newest_failed_checks() -> None:
+    def rows(status: str, problems: list[str], count: int) -> list[list[dict[str, Any]]]:
+        return [[{"check_id": "bills-numbered-without-gap", "status": status, "problem_count": count, "problems": problems, "checked_on": "2026-12-31"}]]
+
+    found = ["94 s: 64 numbers missing, the first 284 (run `x`)"]
+    said = queries.get_known_gaps(_FakeConn(rows("fail", found, 1)))
+    assert said == ["64 federal bills are known to be missing, by Congress and kind: 94 S (64). Checked 2026-12-31."]
+    assert queries.get_known_gaps(_FakeConn(rows("fail", found, 25)))[0].startswith("At least 64 federal bills")
+    assert queries.get_known_gaps(_FakeConn(rows("pass", [], 0))) == []  # loaded since
+    amendments = [[{"check_id": "amendments-listed-are-held", "status": "fail", "problem_count": 1, "problems": ["111 samdt: 69 amendments missing, the first 4683 (CLO-331: nothing loads them yet)"], "checked_on": "2026-12-31"}]]
+    assert queries.get_known_gaps(_FakeConn(amendments)) == ["69 amendments are known to be missing, by Congress and kind: 111 SAMDT (69). Checked 2026-12-31."]
+    assert queries.get_known_gaps(_FakeConn(rows("fail", ["the check could not run"], 1))) == []
+
+
+@pytest.mark.unit
+def test_a_missing_bill_says_why_only_when_its_kind_is_known_to_be_incomplete() -> None:
+    check = [{"status": "fail", "problem_count": 1, "problems": ["93 hr: 33 numbers missing, the first 79 (run `x`)"], "checked_on": "2026-12-31"}]
+
+    def answer(url: str, found: list[dict[str, Any]]) -> str:
+        @contextmanager
+        def open_conn():
+            yield _FakeConn([[], found])
+
+        response = TestClient(api.create_app(conn_factory=open_conn)).get(url)
+        assert response.status_code == 404
+        return str(response.json()["detail"])
+
+    assert "33 are known to be missing here (checked 2026-12-31)" in answer("/api/bills/93/hr/79", check)
+    assert "the stored list is cut short" in answer("/api/bills/119/hr/79", [{**check[0], "problem_count": 21}])
+    for url, found in (("/api/bills/93/s/79", check), ("/api/bills/94/hr/79", check), ("/api/bills/93/hr/79", [{**check[0], "status": "pass"}]), ("/api/bills/93/hr/79", [])):
+        assert answer(url, found).endswith("79.")
+
+
+@pytest.mark.unit
 def test_a_bill_page_opens_when_the_lobbying_table_is_older_than_the_code() -> None:
     class _OldTable(_FakeConn):
         def execute(self, sql: str, params: tuple[Any, ...] = ()) -> _FakeResult:

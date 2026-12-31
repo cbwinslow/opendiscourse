@@ -66,6 +66,7 @@ export interface SearchResponse {
     canonical_url?: string | null;
     reliability_tier: string;
   }>;
+  known_gaps: string[];
   total_results: number;
 }
 
