@@ -188,6 +188,22 @@ def test_a_vote_missing_from_a_month_keeps_its_last_values_and_the_month_that_pr
 
 
 @pytest.mark.db
+def test_a_corrected_file_of_a_loaded_month_may_leave_out_and_change_votes(load: Files) -> None:
+    held = "SELECT voter_number, former_voter_number, former_month, first_month, gone_month FROM core.openstates_vote ORDER BY openstates_id"
+    load(m2026_07=month(vote(1)))
+    load(m2026_12=month(vote(1), vote(2), vote(3, ANN)))
+    load(m2026_12=month(vote(1), vote(3, BO)))
+    assert rows(held) == [(None, None, None, "2026-07", None), (None, None, None, "2026-12", "2026-12"), (UUID(int=2), UUID(int=1), "2026-12", "2026-12", None)]
+    assert problems("openstates-votes-complete") == []
+    load(m2026_07=month(vote(4)))
+    assert rows("SELECT openstates_id, first_month, gone_month FROM core.openstates_vote WHERE openstates_id IN (%s, %s) ORDER BY 1", number(1), number(4)) == [
+        (UUID(int=1), "2026-07", None), (UUID(int=4), "2026-07", "2026-12")]
+    load(m2026_07=month(vote(5)))
+    assert rows("SELECT openstates_id, first_month, gone_month FROM core.openstates_vote WHERE openstates_id IN (%s, %s) ORDER BY 1", number(4), number(5)) == [
+        (UUID(int=4), "2026-07", "2026-07"), (UUID(int=5), "2026-07", "2026-12")]
+
+
+@pytest.mark.db
 def test_the_order_of_loading_does_not_matter(load: Files) -> None:
     """Votes that come, go, come back and change their voter and choice, in every order of four months."""
     chance, names = random.Random(7), ("m2026_07", "m2026_09", "m2026_10", "m2026_12")

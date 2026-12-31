@@ -94,7 +94,7 @@ def _merge(cur: Any, target: str, published: tuple[str, dict[str, str]], month: 
     """Bring one table to what the file of ``month`` prints and prove it. ``loaded`` are the months stored so far, in any order of loading.
 
     A row holds the values of the last month that has it. ``gone_month`` is the loaded month after that one, so the last month that has a
-    row is the one before ``gone_month``, or the newest where that is empty."""
+    row is the one before ``gone_month``, or the newest where that is empty. A row that only a replaced file of a month had is gone in that same month."""
     source, values = published
     names, key = list(values), next(iter(values))
     after = min((m for m in loaded if m > month), default=None)
@@ -112,8 +112,8 @@ def _merge(cur: Any, target: str, published: tuple[str, dict[str, str]], month: 
     differs = "t.gone_month IS NOT NULL OR " + other if after is None else f"t.first_month > %(month)s OR t.gone_month < %(after)s OR (t.gone_month = %(after)s AND ({other}))"
     put = f"{', '.join(f'{n} = CASE WHEN {last} THEN n.{n} ELSE t.{n} END' for n in names[1:])}, first_month = LEAST(t.first_month, %(month)s), gone_month = CASE WHEN {last} THEN %(after)s ELSE t.gone_month END"
     if column := FORMER.get(target):
-        # The month that printed what the row holds, which may lie before a month without the row.
-        held_in = "(SELECT max(m) FROM unnest(%(loaded)s::text[]) m WHERE t.gone_month IS NULL OR m < t.gone_month)"
+        # The month that printed what the row holds: the last before it went away. Where only a replaced file of this month had it, this month.
+        held_in = "GREATEST(t.first_month, (SELECT max(m) FROM unnest(%(loaded)s::text[]) m WHERE t.gone_month IS NULL OR m < t.gone_month))"
         replaced = f"({last} AND t.{column} IS DISTINCT FROM n.{column} AND t.{column} IS NOT NULL)"
         newer = f"(NOT {last} AND t.{column} IS DISTINCT FROM n.{column} AND n.{column} IS NOT NULL AND (t.former_month IS NULL OR t.former_month < %(month)s))"
         put += (f", former_{column} = CASE WHEN {replaced} THEN t.{column} WHEN {newer} THEN n.{column} ELSE t.former_{column} END"
@@ -136,7 +136,7 @@ def _finish(cur: Any, target: str, names: list[str], month: str, after: str | No
     key, parameters = names[0], {"month": month, "after": after}
     equal = " AND ".join(f"t.{n} IS NOT DISTINCT FROM n.{n}" for n in names[1:])
     gone = cur.execute(
-        f"UPDATE core.{target} t SET gone_month = %(month)s WHERE t.gone_month IS NOT DISTINCT FROM %(after)s AND t.first_month < %(month)s "
+        f"UPDATE core.{target} t SET gone_month = %(month)s WHERE t.gone_month IS NOT DISTINCT FROM %(after)s "
         f"AND NOT EXISTS (SELECT 1 FROM _new n WHERE n.{key} = t.{key})", parameters).rowcount
     if after is None:
         same = cur.execute(f"SELECT count(*) AS n FROM _new n JOIN core.{target} t ON t.{key} = n.{key} AND t.gone_month IS NULL AND {equal}").fetchone()["n"]
