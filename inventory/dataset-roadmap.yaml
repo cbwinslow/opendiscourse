@@ -605,6 +605,17 @@ datasets:
     gate: epic7
     status: planned
     verified: false
+  - id: cms.medicaid_new_adult_group
+    existing: cms.medicaid_new_adult_group
+    priority: P1
+    stage: 13
+    native: [nation, state]
+    rule: direct
+    gate: slice_proven
+    status: loading
+    verified: true
+    connector: ingestion/medicaid_new_adults.py
+    notes: Opened 2026-12-31 for the first study of a law (docs/research/medicaid-expansion).
   - id: cdc.places
     priority: P1
     stage: 13

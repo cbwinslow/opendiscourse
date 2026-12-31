@@ -46,6 +46,7 @@ from .federal_reserve import check_reserve, read_reserve, reserve_file
 from .finance_history import check_history, history_file, read_history
 from .government_finance import check_finance, finance_file, read_finance
 from .jobs_and_wages import check_jobs, code_file, jobs_file, load_jobs, read_codes
+from .medicaid_new_adults import adult_file, check_adults, read_adults
 from .national_accounts import accounts_file, check_accounts, read_accounts
 from .population_groups import check_groups, group_file, read_groups
 from .school_finance import check_schools, read_schools, school_file
@@ -362,6 +363,9 @@ STATISTICS: dict[str, Statistics] = {
         history_file, read_history, whole_history=True, check=check_history, national_file=True),
     "population_groups": Statistics(
         ("population_group", "population_group_line", "population_group_count"), group_file, read_groups, check=check_groups, file_by_file=True),
+    "medicaid_new_adult_group": Statistics(
+        ("medicaid_new_adult_enrollment", "medicaid_new_adult_enrollment_nation", "medicaid_new_adult_spending", "medicaid_new_adult_spending_nation"),
+        adult_file, read_adults, whole_history=True, check=check_adults, national_file=True),
     "jobs_and_wages_codes": Statistics(("jobs_and_wages_code",), code_file, read_codes, whole_history=True),
 }
 

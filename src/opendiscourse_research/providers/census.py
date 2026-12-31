@@ -140,6 +140,25 @@ def remote_entry(url: str, name: str | None = None) -> DirectoryEntry:
     return DirectoryEntry(name or url.rsplit("/", 1)[-1], url, int(size) if size else None)
 
 
+def catalog_entries(catalog_url: str, wanted: dict[str, str]) -> list[DirectoryEntry]:
+    """The current CSV file of datasets in a publisher's ``data.json``, for files whose address changes with each release.
+
+    ``wanted`` gives the catalog's identifier of each dataset and the lasting name to keep its file under, so that a new release becomes
+    a new version of the same file. A dataset that is gone, or a file on another site, stops the download."""
+    listed = {entry.get("identifier"): entry for entry in _polite("GET", catalog_url).json()["dataset"]}
+    site = ".".join((urlparse(catalog_url).hostname or "").split(".")[-2:])
+    entries = []
+    for identifier, name in wanted.items():
+        files = [d["downloadURL"] for d in listed.get(identifier, {}).get("distribution", []) if d.get("downloadURL") and d.get("format", "").lower() == "csv"]
+        if len(files) != 1:
+            raise ValueError(f"{catalog_url} lists {len(files)} CSV files for {identifier} ({name}), expected one")
+        address = urlparse(files[0])
+        if address.scheme != "https" or not f".{address.hostname}".endswith(f".{site}"):
+            raise ValueError(f"{catalog_url} gives {files[0]} for {name}, which is not on {site}")
+        entries.append(remote_entry(files[0], name))
+    return entries
+
+
 @dataclass(frozen=True)
 class ArchiveIndex:
     """One official directory plus the release identity it describes."""
