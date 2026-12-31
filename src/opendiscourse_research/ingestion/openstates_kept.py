@@ -126,6 +126,8 @@ def _merge(cur: Any, target: str, published: tuple[str, dict[str, str]], month: 
     names, key = list(values), next(iter(values))
     after = min((m for m in loaded if m > month), default=None)
     cur.execute("SET LOCAL work_mem = '256MB'")  # with the usual 4 MB, comparing 48 million votes wrote its sorting to disk again and again
+    # Every join here is between whole months by key. For ``gone_month IS NOT DISTINCT FROM NULL`` the planner expects one row, also where all match, and a nested loop took hours.
+    cur.execute("SET LOCAL enable_nestloop = off")
     cur.execute(f"CREATE TEMP TABLE _new ON COMMIT DROP AS SELECT {', '.join(f'{value} AS {name}' for name, value in values.items())} FROM _os_{source} s")
     cur.execute(f"DROP TABLE _os_{source}")
     cur.execute("ANALYZE _new")
