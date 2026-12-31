@@ -22,17 +22,40 @@ function Heading({ text, onDownload }: { text: string; onDownload?: () => void }
   );
 }
 
+type Regulation = LawEffects["regulations"][number] & { sections?: string[] };
+
+function Regulations({ list, verb }: { list: Regulation[]; verb: string }) {
+  return (
+    <ul className="divide-y divide-[var(--border)] text-xs">
+      {list.map((r) => (
+        <li key={`${r.cfr_title}-${r.cfr_part}`} className="flex flex-wrap items-baseline gap-x-3 px-4 py-2">
+          <span className="font-mono-id font-semibold">
+            {r.cfr_title} CFR {r.cfr_part}
+          </span>
+          <span>{r.heading}</span>
+          <span className="text-[10px] text-[var(--ink-muted)]">
+            {verb} in the {r.first_edition === r.last_edition ? `${r.first_edition} edition` : `${r.first_edition}–${r.last_edition} editions`}
+            {r.sections && `: ${r.sections.slice(0, 6).join(", ")}${r.sections.length > 6 ? ` and ${r.sections.length - 6} more` : ""}`}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** What one public law did: the sections of the U.S. Code whose credit names it, the regulations that name it as their authority, and the rules that change those. */
 export function LawEffectsPanel({ law }: { law: string }) {
   const [effects, setEffects] = useState<LawEffects | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [all, setAll] = useState(false);
+  const [allParts, setAllParts] = useState(false);
 
   useEffect(() => {
     let current = true;
     setEffects(null);
     setError(null);
     setAll(false);
+    setAllParts(false);
     apiClient
       .getLawEffects(law)
       .then((found) => current && setEffects(found))
@@ -44,7 +67,7 @@ export function LawEffectsPanel({ law }: { law: string }) {
 
   if (error) return <p className="rounded-lg border border-red-500/40 bg-red-500/10 p-4 text-sm text-red-300">{error}</p>;
   if (!effects) return <p className="py-10 text-center text-xs text-[var(--ink-muted)]">Loading what Public Law {law} changed...</p>;
-  const { sections, regulations, rules, rule_totals: totals } = effects;
+  const { sections, regulations, regulations_by_section: bySection, rules, rule_totals: totals } = effects;
   const card = "rounded-lg border border-[var(--border)] bg-[var(--surface)]";
   const empty = "px-4 py-3 text-xs text-[var(--ink-muted)]";
 
@@ -74,20 +97,8 @@ export function LawEffectsPanel({ law }: { law: string }) {
 
       <section className={card}>
         <Heading text={`Federal regulations that name this law as their authority (${fmtNum(regulations.length)})`} />
-        {!regulations.length && <p className={empty}>No part of the regulations names this law itself. Many rest on it through a section of the Code instead.</p>}
-        <ul className="divide-y divide-[var(--border)] text-xs">
-          {regulations.map((r) => (
-            <li key={`${r.cfr_title}-${r.cfr_part}`} className="flex flex-wrap items-baseline gap-x-3 px-4 py-2">
-              <span className="font-mono-id font-semibold">
-                {r.cfr_title} CFR {r.cfr_part}
-              </span>
-              <span>{r.heading}</span>
-              <span className="text-[10px] text-[var(--ink-muted)]">
-                named in the {r.first_edition === r.last_edition ? r.first_edition : `${r.first_edition}–${r.last_edition}`} edition{r.first_edition === r.last_edition ? "" : "s"}
-              </span>
-            </li>
-          ))}
-        </ul>
+        {!regulations.length && <p className={empty}>No part of the regulations names this law itself.</p>}
+        <Regulations list={regulations} verb="named" />
       </section>
 
       {totals.documents > 0 && (
@@ -115,6 +126,20 @@ export function LawEffectsPanel({ law }: { law: string }) {
           </ul>
         </section>
       )}
+
+      <section className={card}>
+        <Heading
+          text={`Federal regulations that cite a section this law created (${fmtNum(bySection.length)})`}
+          onDownload={bySection.length ? () => saveCsv(`law-${law}-regulations-by-section`, bySection.map((r) => ({ ...r, sections: r.sections.join("; ") }))) : undefined}
+        />
+        {!bySection.length && <p className={empty}>No part of the regulations held cites a section this law created.</p>}
+        <Regulations list={allParts ? bySection : bySection.slice(0, FIRST)} verb="cited" />
+        {bySection.length > FIRST && (
+          <button type="button" onClick={() => setAllParts(!allParts)} className="no-print px-4 py-3 text-xs font-medium text-[var(--accent)] cursor-pointer">
+            {allParts ? `Show the first ${FIRST}` : `Show all ${fmtNum(bySection.length)}`}
+          </button>
+        )}
+      </section>
 
       <ul className="list-disc space-y-1 px-8 text-[11px] text-[var(--ink-muted)]">
         {effects.notes.map((note) => (
