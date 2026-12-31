@@ -22,6 +22,20 @@ Option 3, read from the file with `pg_restore`. Tables are named `core.openstate
   In December the publisher emptied the person of some seats that July names; they stay with that person, and `person_ocd_id` shows that the newest file names none.
 - A load compares each month with the file, column by column, and stores nothing when a value or a count differs.
 
+### Votes (added 2026-12-31)
+A month has about 54 million votes. `fact.member_vote` holds one position for each roll call and known person, so it leaves out votes with only a printed name,
+the notes, and a second row for the same person. Three ways were weighed:
+
+1. **Store only what `fact.member_vote` lacks.** Smallest, but the border moves: some votes that name a person in July name none in December, so a vote would be in both or in neither.
+2. **Loosen the key of `fact.member_vote`.** One table, but every reader that counts votes would change its result.
+3. **Store every vote as published in a table of its own** and leave `fact.member_vote` as it is. Costs a second copy, but it can be compared with the file row by row.
+
+Option 3. `core.openstates_vote` with `_vote_event`, `_vote_count` and `_vote_source`:
+- In a sample of 2,595 vote events of July, 98% were still there in December. An event kept all its vote numbers or, in 5% of the cases, got new ones for all; under the same
+  number only the person ever differed. So a row is stored once, with the first file that held it and, when it goes away, the first file without it. A month that repeats the last writes nothing.
+- The person is looked up in the view `core.openstates_vote_detail` by the publisher's number, never by name. Merging two people then rewrites no votes.
+- Notes stay as printed. In Congress they look like BioGuide numbers, in Georgia like districts; using them to find people needs its own measurement first.
+
 ## Consequences
 - A new month needs no extra rights and no restored copy for these tables; reading the 11 GB file takes minutes.
 - A renumbered seat appears twice, once as no longer published. For the offices of today, filter on `still_published`.

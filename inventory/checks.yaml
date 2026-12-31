@@ -1428,7 +1428,7 @@ checks:
     title: Every office, name, page and contact office of a person in the newest OpenStates file is held
     sql: |
       WITH told AS (SELECT DISTINCT ON (t.target) t.target, t.coverage_key AS month, t.rows_parsed AS n FROM ingest.run_target t JOIN ingest.run r USING (run_id)
-        WHERE r.dataset_id = 'openstates.dump' AND t.status = 'succeeded' AND t.target LIKE 'core.openstates\_%' ORDER BY t.target, t.coverage_key DESC, t.recorded_at DESC),
+        WHERE r.dataset_id = 'openstates.dump' AND t.status = 'succeeded' AND t.target = ANY('{core.openstates_membership,core.openstates_person_name,core.openstates_person_link,core.openstates_person_source,core.openstates_person_office}') ORDER BY t.target, t.coverage_key DESC, t.recorded_at DESC),
       held AS (SELECT 'core.openstates_membership' AS target, count(*) AS n FROM core.openstates_membership WHERE still_published
         UNION ALL SELECT 'core.openstates_person_name', count(*) FROM core.openstates_person_name WHERE still_published
         UNION ALL SELECT 'core.openstates_person_link', count(*) FROM core.openstates_person_link WHERE still_published
@@ -1467,3 +1467,18 @@ checks:
       LEFT JOIN ingest.run_target t ON t.target = 'catalog.published_dataset' AND t.status = 'succeeded' AND t.coverage_key = c.catalog
       WHERE EXISTS (SELECT 1 FROM catalog.published_dataset)
       GROUP BY c.catalog HAVING coalesce(max(t.recorded_at), '-infinity') < now() - interval '21 days' ORDER BY 1
+  - id: openstates-votes-complete
+    dataset: openstates.dump
+    needs: "core.openstates_vote_event"
+    slow: true
+    title: Every vote, vote event, total and source in the newest OpenStates file is held, and every vote has its event
+    sql: |
+      WITH told AS (SELECT DISTINCT ON (t.target) t.target, t.coverage_key AS month, t.rows_parsed AS n FROM ingest.run_target t JOIN ingest.run r USING (run_id)
+        WHERE r.dataset_id = 'openstates.dump' AND t.status = 'succeeded' AND t.target LIKE 'core.openstates\_vote%' ORDER BY t.target, t.coverage_key DESC, t.recorded_at DESC),
+      held AS (SELECT 'core.openstates_vote_event' AS target, count(*) AS n FROM core.openstates_vote_event WHERE gone_month IS NULL
+        UNION ALL SELECT 'core.openstates_vote', count(*) FROM core.openstates_vote WHERE gone_month IS NULL
+        UNION ALL SELECT 'core.openstates_vote_count', count(*) FROM core.openstates_vote_count WHERE gone_month IS NULL
+        UNION ALL SELECT 'core.openstates_vote_source', count(*) FROM core.openstates_vote_source WHERE gone_month IS NULL)
+      SELECT target AS item, coalesce(h.n, 0) || ' held, ' || t.n || ' published in ' || t.month AS detail FROM told t LEFT JOIN held h USING (target) WHERE coalesce(h.n, 0) <> t.n
+      UNION ALL SELECT 'votes without their event', count(*)::text FROM core.openstates_vote v WHERE NOT EXISTS (SELECT 1 FROM core.openstates_vote_event e WHERE e.vote_event_id = v.vote_event_id) HAVING count(*) > 0
+      ORDER BY 1

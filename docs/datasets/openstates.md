@@ -27,6 +27,24 @@ SELECT organization_name, post_role, post_label, start_date, end_date FROM core.
 WHERE person_name = 'Mike Dunleavy' AND organization_type <> 'party' ORDER BY start_date;
 ```
 
+## Every vote as published
+`research-db load-openstates-vote-records` stores each printed vote, also the roughly one in five where OpenStates prints a name but identifies no person.
+
+| Table | Holds |
+|---|---|
+| `core.openstates_vote_detail` (view: start here) | Each vote with the printed name, our person and our roll call where known |
+| `core.openstates_vote`, `core.openstates_vote_event` | The votes and the events they belong to, as published |
+| `core.openstates_vote_count`, `core.openstates_vote_source` | The totals that the state printed, and the pages read |
+
+- **For the votes of today, filter on `gone_month IS NULL`.** Votes that a later file dropped stay, and an event can return under new numbers.
+- `person_id` is found by OpenStates' number, never by name. Empty means unknown: read `voter_name`, and remember that two members can share a last name.
+- `fact.member_vote` holds only votes of known persons, one for each roll call. To add up a roll call, use these tables and compare with the printed totals.
+
+```sql
+SELECT voter_name, option, person_id IS NOT NULL AS known FROM core.openstates_vote_detail
+WHERE roll_call_id = '…' AND gone_month IS NULL ORDER BY voter_name;
+```
+
 ## Traps
 - **States differ.** Bill types, sessions and what counts as a recorded vote are each state's own. Compare within a state, or read its rules first.
 - **Votes are uneven.** Some states publish few or no votes by name, so a missing vote is not an absence.
@@ -40,8 +58,8 @@ WHERE jurisdiction = 'md' ORDER BY introduced_date DESC NULLS LAST LIMIT 5;
 ```
 
 ## Not loaded yet
-The copy has 38 tables with legislative data and 18 are loaded. Waiting ([issue 444](https://github.com/cbwinslow/opendiscourse/issues/444)): vote totals; bill
-versions, abstracts, sources and related bills; hearings and events; and the text of bills. **About 12 million votes are missing** from `fact.member_vote`: OpenStates prints a name for them but identifies no person.
-So do not count a legislator's absences, or add up a roll call, from this table.
+The copy has 38 tables with legislative data and 20 are loaded. Waiting ([issue 444](https://github.com/cbwinslow/opendiscourse/issues/444)): bill
+versions, abstracts, sources and related bills; hearings and events; and the text of bills.
+`fact.member_vote` leaves out votes without a known person: do not count absences or add up a roll call from that table.
 
 [Field list](../../inventory/fields/openstates.dump.yaml): every table and column of the copy, and which are stored.

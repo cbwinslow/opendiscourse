@@ -2,7 +2,7 @@
 
 Status: implemented 2026-12-25 in `ingestion/openstates_restore.py`; the operator approved the update that day.
 Commands, in order: `research-db bootstrap openstates-dump --data`, `restore-openstates`, `activate-openstates`,
-`promote-openstates --all-states`, `load-openstates-people-records`; `refresh-openstates` runs them all, and a timer does so on the 5th of each month.
+`promote-openstates --all-states`, `load-openstates-people-records`, `load-openstates-vote-records`; `refresh-openstates` runs them all, and a timer does so on the 5th of each month.
 Differences from the design below: the fingerprint is the row count of every table with data plus column types,
 kept as a comment on the restored database itself; a copy is refused when a needed table, or one state's bills, lost
 more than 2% of its rows, or when a needed table has a new, missing or retyped column. Nested JSON paths are not compared.
