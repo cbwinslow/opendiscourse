@@ -2,6 +2,8 @@
 
 One guide per subject: what a row is, how to load and join it, its traps and gaps, and an example that was run on the live database.
 
+Not sure where to look? `uv run research-db find-dataset poverty county` names the datasets, tables and guides that hold every word you give.
+
 **People and laws**
 
 | Guide | About |

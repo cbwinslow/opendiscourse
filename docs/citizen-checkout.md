@@ -27,6 +27,7 @@ uv run research-db chunk-bills --congress 119 --limit 500
 DBT_ALLOW_EXPERIMENTAL_ADAPTERS=true dbt run --project-dir dbt --profiles-dir dbt
 
 # 4. Look up or export evidence by OFFICIAL identifier (never a name).
+uv run research-db find-dataset poverty county         # which data we hold on a subject, its table and its guide
 uv run research-db member-report S000148              # one page: votes, bills, money, lobbying, district
 uv run research-db law-dossier 111-148                 # one law: passage votes by party, lobbying, Code sections, rules
 uv run research-db entity-profile --person bioguide:S000148
