@@ -15,6 +15,8 @@ HISTORY = ("archive", "log", "research", "superpowers", "schema-snapshot")  # th
 CURRENT = [ROOT / name for name in ("README.md", "CONTRIBUTING.md", "AGENTS.md")] + sorted(
     path for path in (ROOT / "docs").rglob("*.md") if path.relative_to(ROOT / "docs").parts[0] not in HISTORY
 )
+STUDIES = ROOT / "docs" / "research" / "README.md"
+CURRENT.append(STUDIES)
 LINK = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
 
 
@@ -28,6 +30,11 @@ def test_the_index_lists_every_document() -> None:
     index = ROOT / "docs" / "README.md"
     listed = set(LINK.findall(index.read_text(encoding="utf-8")))
     assert {path.name for path in (ROOT / "docs").glob("*.md")} - {"README.md"} - listed == set()
+
+
+def test_the_list_of_studies_names_every_study_folder() -> None:
+    listed = {target.rstrip("/") for target in LINK.findall(STUDIES.read_text(encoding="utf-8"))}
+    assert {path.name for path in STUDIES.parent.iterdir() if path.is_dir()} - listed == set()
 
 
 def test_every_command_named_exists() -> None:

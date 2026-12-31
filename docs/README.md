@@ -51,6 +51,7 @@
 | Open tasks, decisions made alone, questions for the operator | [Night work](NIGHT-WORK.md) |
 | What changed, by date | [Log](log/), one note per change; up to 2026-12-31 in [Project state](PROJECT-STATE.md) |
 | Design decisions that are hard to undo | [Decision records](adr/) |
+| Studies made with the data | [List of studies](research/README.md) |
 | Designs and research behind them | [Designs](superpowers/specs/), [research](research/) |
 | Finished handoffs, audits and older plans | [Archive](archive/) |
 
