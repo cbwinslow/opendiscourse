@@ -7,7 +7,7 @@ coverage:
 grain: "one dataset in one agency's list"
 keys: {person: none, organisation: none, geography: none, time: "years as printed by the agency", legislation: none}
 entities: []
-size_estimate_gb: 0.5
+size_estimate_gb: 0.5  # measured 2026-12-31: 387 MB in the database, 28.7 MB kept for one set of lists
 licence_terms: "The lists describe public government data; each dataset states its own licence, which is stored as printed. Terms for the lists themselves: unverified"
 storage_tier: hot
 ingest:
