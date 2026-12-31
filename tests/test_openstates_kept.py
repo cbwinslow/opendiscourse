@@ -452,8 +452,38 @@ def test_details_of_bills_are_stored_and_joined_with_our_bill(load: Files) -> No
 
 BILL, N = f"ocd-bill/{number(7)}", UUID
 MEETING, NJ = f"ocd-event/{number(70)}", "ocd-jurisdiction/country:us/state:nj/government"
+MADE = {"created_at": "2026-01-01 00:00:00+00", "updated_at": "2026-01-02 00:00:00+00"}
+STAMPS = {"publisher_created_at": datetime(2026, 1, 1, tzinfo=UTC), "publisher_updated_at": datetime(2026, 1, 2, tzinfo=UTC)}
+CAMDEN, HOUSE = "ocd-division/country:us/state:nj/place:camden", f"ocd-organization/{number(31)}"
+AREA = {f"{kind}{i}": f"{kind}-{i}" for i in range(1, 8) for kind in ("subtype", "subid")}
 #: Published table -> a row with every column filled, and what each column of our table must hold.
-FILLED: dict[str, dict[str, tuple[dict[str, str], dict[str, Any]]]] = {"bill-records": {
+FILLED: dict[str, dict[str, tuple[dict[str, str], dict[str, Any]]]] = {"register": {
+    "opencivicdata_jurisdiction": (
+        {"id": NJ, "name": "New Jersey", "url": "https://example.org/nj", "classification": "state", "division_id": CAMDEN, "extras": '{"a": 1}',
+         "latest_bill_update": "2026-01-01 00:00:00+00", "latest_people_update": "2026-01-02 00:00:00+00"} | MADE,
+        {"jurisdiction_ocd_id": NJ, "name": "New Jersey", "url": "https://example.org/nj", "classification": "state", "division_ocd_id": CAMDEN,
+         "latest_bill_update": datetime(2026, 1, 1, tzinfo=UTC), "latest_people_update": datetime(2026, 1, 2, tzinfo=UTC), "extras": {"a": 1}} | STAMPS),
+    "opencivicdata_division": (
+        {"id": CAMDEN, "name": "Camden", "country": "us", "redirect_id": "ocd-division/country:us"} | AREA,
+        {"division_ocd_id": CAMDEN, "name": "Camden", "country": "us"} | AREA | {"redirect_ocd_id": "ocd-division/country:us"}),
+    "opencivicdata_organization": (
+        {"id": HOUSE, "name": "Assembly", "classification": "lower", "jurisdiction_id": NJ, "parent_id": "ocd-organization/x", "links": '[{"url": "l"}]', "sources": '[{"url": "s"}]',
+         "other_names": '[{"name": "o"}]', "extras": '{"a": 1}'} | MADE,
+        {"organization_ocd_id": HOUSE, "name": "Assembly", "classification": "lower", "jurisdiction_ocd_id": NJ, "parent_ocd_id": "ocd-organization/x", "links": [{"url": "l"}],
+         "sources": [{"url": "s"}], "other_names": [{"name": "o"}], "extras": {"a": 1}} | STAMPS),
+    "opencivicdata_post": (
+        {"id": "ocd-post/1", "label": "5", "role": "Member", "division_id": CAMDEN, "organization_id": HOUSE, "maximum_memberships": "2", "extras": '{"a": 1}'} | MADE,
+        {"post_ocd_id": "ocd-post/1", "label": "5", "role": "Member", "division_ocd_id": CAMDEN, "organization_ocd_id": HOUSE, "maximum_memberships": 2, "extras": {"a": 1}} | STAMPS),
+    "opencivicdata_person": (
+        {"id": ANN, "name": "Ann Smith", "family_name": "Smith", "given_name": "Ann", "image": "https://example.org/i", "gender": "Female", "biography": "b", "birth_date": "1960",
+         "death_date": "2025-01-02", "primary_party": "Independent", "current_jurisdiction_id": NJ, "current_role": '{"district": 5}', "email": "ann@example.org", "extras": '{"a": 1}'} | MADE,
+        {"person_number": N(int=1), "name": "Ann Smith", "family_name": "Smith", "given_name": "Ann", "image": "https://example.org/i", "gender": "Female", "biography": "b",
+         "birth_printed": "1960", "death_printed": "2025-01-02", "primary_party": "Independent", "current_jurisdiction_ocd_id": NJ, "role_now": {"district": 5}, "email": "ann@example.org",
+         "extras": {"a": 1}} | STAMPS),
+    "opencivicdata_personidentifier": (
+        {"id": number(90), "person_id": ANN, "identifier": "NJL1", "scheme": "legacy_openstates"},
+        {"openstates_id": N(int=90), "person_number": N(int=1), "identifier": "NJL1", "scheme": "legacy_openstates"}),
+}, "bill-records": {
     "opencivicdata_legislativesession": (
         {"id": number(8), "jurisdiction_id": NJ, "identifier": "217", "name": "217th", "classification": "primary", "start_date": "2026-01-01", "end_date": "2027-12-31", "active": "t"},
         {"session_number": N(int=8), "jurisdiction_ocd_id": NJ, "identifier": "217", "name": "217th", "classification": "primary", "start_printed": "2026-01-01", "end_printed": "2027-12-31", "active": True}),
@@ -616,3 +646,20 @@ def test_rows_that_only_went_away_count_as_changes(load: Files, monkeypatch: pyt
     assert dropped == ["openstates_vote"]
     assert rows("SELECT count(*) FILTER (WHERE gone_month = '2026-10') AS gone, count(*) AS held FROM core.openstates_vote") == [(2, 3)]
     assert rows("SELECT indexdef FROM pg_indexes WHERE schemaname = 'core' AND tablename = 'openstates_vote' ORDER BY 1") == before
+
+
+
+
+@pytest.mark.db
+def test_a_removed_seat_and_the_last_values_of_a_body_are_kept(load: Files) -> None:
+    """Rows with a number that is no UUID follow the same rules, and the load counts who is missing in the shared tables."""
+    july = {source: [row] for source, (row, _) in FILLED["register"].items()}
+    renamed = july["opencivicdata_organization"][0] | {"name": "General Assembly", "parent_id": "\\N"}
+    done = load(group="register", m2026_07=july, m2026_12=july | {"opencivicdata_organization": [renamed], "opencivicdata_post": []})
+    assert rows("SELECT name, parent_ocd_id, first_month, gone_month FROM core.openstates_organization") == [("General Assembly", None, "2026-07", None)]
+    assert rows("SELECT post_ocd_id, first_month, gone_month FROM core.openstates_post") == [("ocd-post/1", "2026-07", "2026-12")]
+    assert done["linked"] == {"people": 1, "people_not_in_core": 1, "organizations": 1, "organizations_not_in_core": 1}
+    assert problems("openstates-register-complete") == []
+    with connect() as conn:
+        conn.execute("DELETE FROM core.openstates_person")
+    assert problems("openstates-register-complete") == [("core.openstates_person", "0 held, 1 published in 2026-12")]

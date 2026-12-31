@@ -1,4 +1,4 @@
-"""Large tables of the OpenStates copy, stored row for row as published, from the monthly files we keep: votes, bills with their steps and sponsors, and events.
+"""Large tables of the OpenStates copy, stored row for row as published, from the monthly files we keep: people and bodies, votes, bills with their steps and sponsors, and events.
 
 ``openstates_records`` reads the small tables about people. Here a month has tens of millions of rows of which few change, so a row names only the first
 file that held it (``first_month``) and, once the publisher drops it, the first file without it (``gone_month``). A month that repeats the one before
@@ -62,6 +62,20 @@ KEPT: dict[str, dict[str, tuple[str, dict[str, str]]]] = {
             "openstates_id": "s.id::uuid", "vote_event_id": _number("vote_event_id", "vote"), "option": "s.option", "value": "s.value::integer"}),
         "openstates_vote_source": ("opencivicdata_votesource", {
             "openstates_id": "s.id::uuid", "vote_event_id": _number("vote_event_id", "vote"), "url": "s.url", "note": _text("note")}),
+    },
+    "register": {
+        "openstates_jurisdiction": ("opencivicdata_jurisdiction", {
+            "jurisdiction_ocd_id": "s.id", "name": "s.name", "url": _text("url"), "classification": _text("classification"), "division_ocd_id": _text("division_id"), "latest_bill_update": "s.latest_bill_update::timestamptz", "latest_people_update": "s.latest_people_update::timestamptz", "extras": "NULLIF(s.extras::jsonb, '{}'::jsonb)", "publisher_created_at": "s.created_at::timestamptz", "publisher_updated_at": "s.updated_at::timestamptz"}),
+        "openstates_division": ("opencivicdata_division", {
+            "division_ocd_id": "s.id", "name": "s.name", "country": _text("country"), "subtype1": _text("subtype1"), "subid1": _text("subid1"), "subtype2": _text("subtype2"), "subid2": _text("subid2"), "subtype3": _text("subtype3"), "subid3": _text("subid3"), "subtype4": _text("subtype4"), "subid4": _text("subid4"), "subtype5": _text("subtype5"), "subid5": _text("subid5"), "subtype6": _text("subtype6"), "subid6": _text("subid6"), "subtype7": _text("subtype7"), "subid7": _text("subid7"), "redirect_ocd_id": _text("redirect_id")}),
+        "openstates_organization": ("opencivicdata_organization", {
+            "organization_ocd_id": "s.id", "name": "s.name", "classification": _text("classification"), "jurisdiction_ocd_id": _text("jurisdiction_id"), "parent_ocd_id": _text("parent_id"), "links": "NULLIF(s.links::jsonb, '[]'::jsonb)", "sources": "NULLIF(s.sources::jsonb, '[]'::jsonb)", "other_names": "NULLIF(s.other_names::jsonb, '[]'::jsonb)", "extras": "NULLIF(s.extras::jsonb, '{}'::jsonb)", "publisher_created_at": "s.created_at::timestamptz", "publisher_updated_at": "s.updated_at::timestamptz"}),
+        "openstates_post": ("opencivicdata_post", {
+            "post_ocd_id": "s.id", "label": _text("label"), "role": _text("role"), "division_ocd_id": _text("division_id"), "organization_ocd_id": "s.organization_id", "maximum_memberships": "s.maximum_memberships::integer", "extras": "NULLIF(s.extras::jsonb, '{}'::jsonb)", "publisher_created_at": "s.created_at::timestamptz", "publisher_updated_at": "s.updated_at::timestamptz"}),
+        "openstates_person": ("opencivicdata_person", {
+            "person_number": _number("id", "person"), "name": "s.name", "family_name": _text("family_name"), "given_name": _text("given_name"), "image": _text("image"), "gender": _text("gender"), "biography": _text("biography"), "birth_printed": _text("birth_date"), "death_printed": _text("death_date"), "primary_party": _text("primary_party"), "current_jurisdiction_ocd_id": _text("current_jurisdiction_id"), "role_now": "NULLIF(s.current_role::jsonb, '{}'::jsonb)", "email": _text("email"), "extras": "NULLIF(s.extras::jsonb, '{}'::jsonb)", "publisher_created_at": "s.created_at::timestamptz", "publisher_updated_at": "s.updated_at::timestamptz"}),
+        "openstates_person_identifier": ("opencivicdata_personidentifier", {
+            "openstates_id": "s.id::uuid", "person_number": _number("person_id", "person"), "identifier": "s.identifier", "scheme": "s.scheme"}),
     },
     "bill-records": {
         "openstates_session": ("opencivicdata_legislativesession", {
@@ -242,6 +256,17 @@ def _link_votes(cur: Any) -> dict[str, int]:
         "FROM core.openstates_vote_event").fetchone())
 
 
+def _count_register(cur: Any) -> dict[str, int]:
+    """How many published people and organizations the tables shared with federal data do not have."""
+    return dict(cur.execute(
+        "SELECT (SELECT count(*) FROM core.openstates_person WHERE gone_month IS NULL) AS people, "
+        "(SELECT count(*) FROM core.openstates_person p WHERE gone_month IS NULL AND NOT EXISTS (SELECT 1 FROM core.person_identifier i "
+        "WHERE i.namespace IN ('openstates', 'ocd') AND i.external_id = 'ocd-person/' || p.person_number)) AS people_not_in_core, "
+        "(SELECT count(*) FROM core.openstates_organization WHERE gone_month IS NULL) AS organizations, "
+        "(SELECT count(*) FROM core.openstates_organization o WHERE gone_month IS NULL AND NOT EXISTS (SELECT 1 FROM core.organization_identifier i "
+        "WHERE i.namespace = 'ocd' AND i.external_id = o.organization_ocd_id)) AS organizations_not_in_core").fetchone())
+
+
 def _link_bills(cur: Any) -> dict[str, int]:
     """Point the published bills at ours: by the publisher's number, else by legislature, session, type and number as ``promote-openstates`` reads them.
 
@@ -289,7 +314,7 @@ def _count_events(cur: Any) -> dict[str, int]:
         "FROM core.openstates_event_agenda_entity e WHERE entity_type = 'bill' AND gone_month IS NULL").fetchone())
 
 
-LINK = {"votes": _link_votes, "bill-records": _link_bills, "bills": _count_bills, "events": _count_events}
+LINK = {"register": _count_register, "votes": _link_votes, "bill-records": _link_bills, "bills": _count_bills, "events": _count_events}
 
 
 #: Month -> file -> when that file was first and last loaded, for months that are complete.

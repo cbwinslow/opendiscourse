@@ -45,6 +45,19 @@ SELECT voter_name, option, person_id IS NOT NULL AS known FROM core.openstates_v
 WHERE roll_call_id = '…' AND gone_month IS NULL ORDER BY voter_name;
 ```
 
+## People and bodies as published
+`research-db load-openstates-register` stores six tables with every published field, from every kept month:
+
+| Table | Holds |
+|---|---|
+| `core.openstates_jurisdiction`, `core.openstates_division` | States, counties and cities with a legislature or council; districts and other areas by their Open Civic Data number |
+| `core.openstates_organization`, `core.openstates_post` | Chambers, committees and offices with the body they belong to (`parent_ocd_id`); seats with their district |
+| `core.openstates_person`, `core.openstates_person_identifier` | People as printed; their numbers elsewhere, such as BioGuide |
+
+- `core.person`, `core.organization` and `core.post` are the tables to research with: there a person is one record across federal and state data. Join a published person with `core.person_identifier.external_id = 'ocd-person/' || person_number`.
+- City and county bodies and their people are in these tables, and most of them are not in the shared ones yet.
+- The last bill and people updates of a legislature change every month; only the newest is held.
+
 ## Bills in every month
 `research-db load-openstates-bill-records` stores bills as published, from every kept month:
 

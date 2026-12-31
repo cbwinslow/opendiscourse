@@ -8,6 +8,8 @@ person, or when the publisher joined two people whom we keep apart (``ingest.ide
 
 from __future__ import annotations
 
+from typing import Any
+
 from sqlalchemy import (
     Boolean,
     Column,
@@ -88,10 +90,10 @@ core_openstates_person_office = _of_person(
 )
 
 
-def _kept(name: str, key: str, *columns: Column | Index) -> Table:
+def _kept(name: str, key: str, *columns: Column | Index, key_type: Any = None) -> Table:
     """A large table: ``first_month`` is the first monthly file with the row, ``gone_month`` the first one without it."""
     return Table(
-        f"openstates_{name}", SQLModel.metadata, Column(key, PostgreSQLUUID(as_uuid=True), primary_key=True), *columns,
+        f"openstates_{name}", SQLModel.metadata, Column(key, key_type or PostgreSQLUUID(as_uuid=True), primary_key=True), *columns,
         Column("first_month", Text, nullable=False), Column("gone_month", Text), schema="core")
 
 
@@ -219,4 +221,35 @@ openstates_bill_sponsorship = _kept(
 openstates_bill_document = _kept(
     "bill_document", "openstates_id", _uuid("bill_number", False), Column("note", Text), Column("date_printed", Text), Column("classification", Text), Column("extras", JSONB),
     Index("openstates_bill_document_parent_idx", "bill_number"),
+)
+
+# Who and where, as published: legislatures and councils, districts, chambers and committees, seats, people and their numbers elsewhere.
+openstates_jurisdiction = _kept(
+    "jurisdiction", "jurisdiction_ocd_id", Column("name", Text, nullable=False), Column("url", Text), Column("classification", Text), Column("division_ocd_id", Text), Column("latest_bill_update", DateTime(timezone=True)), Column("latest_people_update", DateTime(timezone=True)), Column("extras", JSONB), Column("publisher_created_at", DateTime(timezone=True)), Column("publisher_updated_at", DateTime(timezone=True)),
+    key_type=Text(),
+)
+openstates_division = _kept(
+    "division", "division_ocd_id", Column("name", Text, nullable=False), Column("country", Text), Column("subtype1", Text), Column("subid1", Text), Column("subtype2", Text), Column("subid2", Text), Column("subtype3", Text), Column("subid3", Text), Column("subtype4", Text), Column("subid4", Text), Column("subtype5", Text), Column("subid5", Text), Column("subtype6", Text), Column("subid6", Text), Column("subtype7", Text), Column("subid7", Text), Column("redirect_ocd_id", Text),
+    key_type=Text(),
+)
+openstates_organization = _kept(
+    "organization", "organization_ocd_id", Column("name", Text, nullable=False), Column("classification", Text), Column("jurisdiction_ocd_id", Text), Column("parent_ocd_id", Text), Column("links", JSONB), Column("sources", JSONB), Column("other_names", JSONB), Column("extras", JSONB), Column("publisher_created_at", DateTime(timezone=True)), Column("publisher_updated_at", DateTime(timezone=True)),
+    Index("openstates_organization_jurisdiction_idx", "jurisdiction_ocd_id"),
+    Index("openstates_organization_parent_idx", "parent_ocd_id"),
+    key_type=Text(),
+)
+openstates_post = _kept(
+    "post", "post_ocd_id", Column("label", Text), Column("role", Text), Column("division_ocd_id", Text), Column("organization_ocd_id", Text, nullable=False), Column("maximum_memberships", Integer), Column("extras", JSONB), Column("publisher_created_at", DateTime(timezone=True)), Column("publisher_updated_at", DateTime(timezone=True)),
+    Index("openstates_post_organization_idx", "organization_ocd_id"),
+    Index("openstates_post_division_idx", "division_ocd_id"),
+    key_type=Text(),
+)
+openstates_person = _kept(
+    "person", "person_number", Column("name", Text, nullable=False), Column("family_name", Text), Column("given_name", Text), Column("image", Text), Column("gender", Text), Column("biography", Text), Column("birth_printed", Text), Column("death_printed", Text), Column("primary_party", Text), Column("current_jurisdiction_ocd_id", Text), Column("role_now", JSONB), Column("email", Text), Column("extras", JSONB), Column("publisher_created_at", DateTime(timezone=True)), Column("publisher_updated_at", DateTime(timezone=True)),
+    Index("openstates_person_jurisdiction_idx", "current_jurisdiction_ocd_id"),
+)
+openstates_person_identifier = _kept(
+    "person_identifier", "openstates_id", _uuid("person_number", False), Column("identifier", Text, nullable=False), Column("scheme", Text, nullable=False),
+    Index("openstates_person_identifier_person_idx", "person_number"),
+    Index("openstates_person_identifier_scheme_idx", "scheme", "identifier"),
 )
