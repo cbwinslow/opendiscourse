@@ -122,3 +122,42 @@ openstates_vote_source = _kept(
     "vote_source", "openstates_id", _uuid("vote_event_id", False), Column("url", Text, nullable=False), Column("note", Text),
     Index("openstates_vote_source_event_idx", "vote_event_id"),
 )
+
+
+# Details of bills. ``bill_number`` is the UUID in ``core.bill.ocd_id``.
+openstates_bill_abstract = _kept(
+    "bill_abstract", "openstates_id", _uuid("bill_number", False), Column("abstract", Text, nullable=False), Column("note", Text),
+    Index("openstates_bill_abstract_parent_idx", "bill_number"),
+)
+openstates_bill_identifier = _kept(
+    "bill_identifier", "openstates_id", _uuid("bill_number", False), Column("identifier", Text, nullable=False),
+    Index("openstates_bill_identifier_parent_idx", "bill_number"),
+)
+openstates_bill_source = _kept(
+    "bill_source", "openstates_id", _uuid("bill_number", False), Column("url", Text, nullable=False), Column("note", Text),
+    Index("openstates_bill_source_parent_idx", "bill_number"),
+)
+openstates_bill_title = _kept(
+    "bill_title", "openstates_id", _uuid("bill_number", False), Column("title", Text, nullable=False), Column("note", Text),
+    Index("openstates_bill_title_parent_idx", "bill_number"),
+)
+openstates_bill_version = _kept(
+    "bill_version", "openstates_id", _uuid("bill_number", False), Column("note", Text), Column("date_printed", Text), Column("classification", Text), Column("extras", JSONB),
+    Index("openstates_bill_version_parent_idx", "bill_number"),
+)
+openstates_bill_version_link = _kept(
+    "bill_version_link", "openstates_id", _uuid("version_number", False), Column("media_type", Text), Column("url", Text, nullable=False),
+    Index("openstates_bill_version_link_parent_idx", "version_number"),
+)
+openstates_bill_document_link = _kept(
+    "bill_document_link", "openstates_id", _uuid("document_number", False), Column("media_type", Text), Column("url", Text, nullable=False),
+    Index("openstates_bill_document_link_parent_idx", "document_number"),
+)
+openstates_bill_relation = _kept(
+    "bill_relation", "openstates_id", _uuid("bill_number", False), Column("identifier", Text, nullable=False), Column("legislative_session", Text, nullable=False), Column("relation_type", Text, nullable=False), _uuid("related_bill_number"),
+    Index("openstates_bill_relation_parent_idx", "bill_number"),
+)
+openstates_bill_action_entity = _kept(
+    "bill_action_entity", "openstates_id", _uuid("action_number", False), Column("name", Text, nullable=False), Column("entity_type", Text), Column("organization_ocd_id", Text), _uuid("person_number"),
+    Index("openstates_bill_action_entity_parent_idx", "action_number"),
+)

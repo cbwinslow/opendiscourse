@@ -28,6 +28,9 @@ fields:
   - name: every vote as published, also those with only a printed name, with notes, totals and sources, from every kept month
     status: typed
     where: core.openstates_vote, core.openstates_vote_event, core.openstates_vote_count, core.openstates_vote_source
+  - name: abstracts, other titles and numbers, sources, versions, web copies and related bills, and who an action names, from every kept month
+    status: typed
+    where: core.openstates_bill_*
   - name: extras, citations, links, sources and other_names
     status: whole_record_only
     reason: lists and state-specific extras, kept in the metadata of the row; contact fields are never person-join keys
@@ -181,7 +184,7 @@ tables:
     - {column: option, status: typed, where: fact.member_vote.position + position_raw}
     - {column: voter_name, status: typed, where: core.openstates_vote.voter_name; fact.member_vote.name_at_vote (label only)}
     - {column: note, status: typed, where: core.openstates_vote.note}
-kept_tables:  # read from the monthly file itself by load-openstates-people-records and load-openstates-vote-records; the reader of the restored copy does not see them
+kept_tables:  # read from the monthly file itself by load-openstates-people-records, load-openstates-vote-records and load-openstates-bill-details; the reader of the restored copy does not see them
   opencivicdata_membership:
     - {column: created_at, status: typed, where: core.openstates_membership.publisher_created_at}
     - {column: updated_at, status: typed, where: core.openstates_membership.publisher_updated_at}
@@ -229,16 +232,57 @@ kept_tables:  # read from the monthly file itself by load-openstates-people-reco
     - {column: note, status: typed, where: core.openstates_vote_source.note}
     - {column: url, status: typed, where: core.openstates_vote_source.url}
     - {column: vote_event_id, status: typed, where: core.openstates_vote_source.vote_event_id}
+  opencivicdata_billabstract:
+    - {column: id, status: typed, where: core.openstates_bill_abstract.openstates_id}
+    - {column: abstract, status: typed, where: core.openstates_bill_abstract.abstract}
+    - {column: note, status: typed, where: core.openstates_bill_abstract.note}
+    - {column: bill_id, status: typed, where: core.openstates_bill_abstract.bill_number}
+  opencivicdata_billidentifier:
+    - {column: id, status: typed, where: core.openstates_bill_identifier.openstates_id}
+    - {column: identifier, status: typed, where: core.openstates_bill_identifier.identifier}
+    - {column: bill_id, status: typed, where: core.openstates_bill_identifier.bill_number}
+  opencivicdata_billsource:
+    - {column: id, status: typed, where: core.openstates_bill_source.openstates_id}
+    - {column: note, status: typed, where: core.openstates_bill_source.note}
+    - {column: url, status: typed, where: core.openstates_bill_source.url}
+    - {column: bill_id, status: typed, where: core.openstates_bill_source.bill_number}
+  opencivicdata_billtitle:
+    - {column: id, status: typed, where: core.openstates_bill_title.openstates_id}
+    - {column: title, status: typed, where: core.openstates_bill_title.title}
+    - {column: note, status: typed, where: core.openstates_bill_title.note}
+    - {column: bill_id, status: typed, where: core.openstates_bill_title.bill_number}
+  opencivicdata_billversion:
+    - {column: id, status: typed, where: core.openstates_bill_version.openstates_id}
+    - {column: note, status: typed, where: core.openstates_bill_version.note}
+    - {column: date, status: typed, where: core.openstates_bill_version.date_printed}
+    - {column: bill_id, status: typed, where: core.openstates_bill_version.bill_number}
+    - {column: extras, status: typed, where: core.openstates_bill_version.extras}
+    - {column: classification, status: typed, where: core.openstates_bill_version.classification}
+  opencivicdata_billversionlink:
+    - {column: id, status: typed, where: core.openstates_bill_version_link.openstates_id}
+    - {column: media_type, status: typed, where: core.openstates_bill_version_link.media_type}
+    - {column: url, status: typed, where: core.openstates_bill_version_link.url}
+    - {column: version_id, status: typed, where: core.openstates_bill_version_link.version_number}
+  opencivicdata_billdocumentlink:
+    - {column: id, status: typed, where: core.openstates_bill_document_link.openstates_id}
+    - {column: media_type, status: typed, where: core.openstates_bill_document_link.media_type}
+    - {column: url, status: typed, where: core.openstates_bill_document_link.url}
+    - {column: document_id, status: typed, where: core.openstates_bill_document_link.document_number}
+  opencivicdata_relatedbill:
+    - {column: id, status: typed, where: core.openstates_bill_relation.openstates_id}
+    - {column: identifier, status: typed, where: core.openstates_bill_relation.identifier}
+    - {column: legislative_session, status: typed, where: core.openstates_bill_relation.legislative_session}
+    - {column: relation_type, status: typed, where: core.openstates_bill_relation.relation_type}
+    - {column: bill_id, status: typed, where: core.openstates_bill_relation.bill_number}
+    - {column: related_bill_id, status: typed, where: core.openstates_bill_relation.related_bill_number}
+  opencivicdata_billactionrelatedentity:
+    - {column: id, status: typed, where: core.openstates_bill_action_entity.openstates_id}
+    - {column: name, status: typed, where: core.openstates_bill_action_entity.name}
+    - {column: entity_type, status: typed, where: core.openstates_bill_action_entity.entity_type}
+    - {column: action_id, status: typed, where: core.openstates_bill_action_entity.action_number}
+    - {column: organization_id, status: typed, where: core.openstates_bill_action_entity.organization_ocd_id}
+    - {column: person_id, status: typed, where: core.openstates_bill_action_entity.person_number}
 waiting_tables:  # step: the pull request of issue 444 that loads the table
-  opencivicdata_billabstract: {step: 4, columns: [id, abstract, note, bill_id]}
-  opencivicdata_billactionrelatedentity: {step: 4, columns: [id, name, entity_type, action_id, organization_id, person_id]}
-  opencivicdata_billdocumentlink: {step: 4, columns: [id, media_type, url, document_id]}
-  opencivicdata_billidentifier: {step: 4, columns: [id, identifier, bill_id]}
-  opencivicdata_billsource: {step: 4, columns: [id, note, url, bill_id]}
-  opencivicdata_billtitle: {step: 4, columns: [id, title, note, bill_id]}
-  opencivicdata_billversion: {step: 4, columns: [id, note, date, bill_id, extras, classification]}
-  opencivicdata_billversionlink: {step: 4, columns: [id, media_type, url, version_id]}
-  opencivicdata_relatedbill: {step: 4, columns: [id, identifier, legislative_session, relation_type, bill_id, related_bill_id]}
   opencivicdata_event: {step: 5, columns: [created_at, updated_at, extras, id, name, description, classification, start_date, end_date, all_day, status, jurisdiction_id, location_id, dedupe_key, deleted, upstream_id, links, sources]}
   opencivicdata_eventagendaitem: {step: 5, columns: [id, description, classification, order, subjects, notes, event_id, extras]}
   opencivicdata_eventagendamedia: {step: 5, columns: [id, note, date, offset, agenda_item_id, classification, links]}

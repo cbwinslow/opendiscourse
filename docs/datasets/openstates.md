@@ -45,6 +45,20 @@ SELECT voter_name, option, person_id IS NOT NULL AS known FROM core.openstates_v
 WHERE roll_call_id = '…' AND gone_month IS NULL ORDER BY voter_name;
 ```
 
+## Details of bills
+`research-db load-openstates-bill-details` stores what the publisher lists for each bill, as published:
+
+| Table | Holds |
+|---|---|
+| `core.openstates_bill_version_detail` (view) | Versions of a bill's text with the address of each web copy, and our `bill_id` |
+| `core.openstates_bill_abstract`, `core.openstates_bill_title`, `core.openstates_bill_identifier` | Summaries, other titles and other numbers |
+| `core.openstates_bill_relation` | Companion, replaced and earlier bills. `related_bill_number` is empty where the publisher found no bill; then only the printed number says which it is |
+| `core.openstates_bill_source`, `core.openstates_bill_document_link` | Pages the publisher read, and web copies of other papers such as fiscal notes |
+| `core.openstates_bill_action_entity` | Committees and people whom an action names |
+
+- **Joining:** `core.bill.ocd_id = 'ocd-bill/' || bill_number`. For the rows of today, filter on `gone_month IS NULL`.
+- The version tables hold addresses, not words. A state may have moved the page since.
+
 ## Traps
 - **States differ.** Bill types, sessions and what counts as a recorded vote are each state's own. Compare within a state, or read its rules first.
 - **Votes are uneven.** Some states publish few or no votes by name, so a missing vote is not an absence.
@@ -58,8 +72,8 @@ WHERE jurisdiction = 'md' ORDER BY introduced_date DESC NULLS LAST LIMIT 5;
 ```
 
 ## Not loaded yet
-The copy has 38 tables with legislative data and 20 are loaded. Waiting ([issue 444](https://github.com/cbwinslow/opendiscourse/issues/444)): bill
-versions, abstracts, sources and related bills; hearings and events; and the text of bills.
+The copy has 38 tables with legislative data and 29 are loaded. Waiting ([issue 444](https://github.com/cbwinslow/opendiscourse/issues/444)):
+hearings and events, and the text of bills.
 `fact.member_vote` leaves out votes without a known person: do not count absences or add up a roll call from that table.
 
 [Field list](../../inventory/fields/openstates.dump.yaml): every table and column of the copy, and which are stored.

@@ -9,7 +9,8 @@ Ties together the decoupled, portable OpenStates pipeline steps in strict order:
 5. ``promote_states`` — idempotently promote all 56 U.S. states/territories into ``core``/``fact``
 6. ``people_records`` — add offices, names, pages and contact offices of people from the kept files (``openstates_records``)
 7. ``vote_records`` — add every vote as published from the same files, also those without a known person (``openstates_kept``)
-8. ``rebuild_marts`` — rebuild and test state & Governor dbt marts
+8. ``bill_details`` — add abstracts, titles, sources, versions and related bills from the same files
+9. ``rebuild_marts`` — rebuild and test state & Governor dbt marts
 
 Designed to run identically on any citizen's checkout (using ``sys.executable``
 and zero machine-specific paths). Supports ``--dry-run`` to preview the exact
@@ -34,6 +35,7 @@ OPENSTATES_STEP_ORDER: tuple[str, ...] = (
     "promote_states",
     "people_records",
     "vote_records",
+    "bill_details",
     "rebuild_marts",
 )
 
@@ -115,6 +117,7 @@ def build_openstates_refresh_plan(
         OpenStatesRefreshStep("promote_states", tuple(promote_args), network=False),
         OpenStatesRefreshStep("people_records", (*cli, "load-openstates-people-records"), network=False),
         OpenStatesRefreshStep("vote_records", (*cli, "load-openstates-vote-records"), network=False),
+        OpenStatesRefreshStep("bill_details", (*cli, "load-openstates-bill-details"), network=False),
         OpenStatesRefreshStep("rebuild_marts", dbt_argv, network=False),
     ]
     skip_set = set(skip)

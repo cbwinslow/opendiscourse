@@ -19,7 +19,6 @@ from opendiscourse_research.files import checksum
 from opendiscourse_research.ingestion import openstates_kept as kept
 from opendiscourse_research.ingestion.openstates_audit import load_openstates_field_inventory, load_unlinked_tables
 
-SOURCES = [source for source, _ in kept.KEPT["votes"].values()]
 FIELDS = load_openstates_field_inventory() | load_unlinked_tables()[0]
 Rows = dict[str, list[dict[str, str]]]
 
@@ -31,9 +30,9 @@ def number(n: int) -> str:
 ANN, BO, EVENT = f"ocd-person/{number(1)}", f"ocd-person/{number(2)}", f"ocd-vote/{number(9)}"
 
 
-def printed(tables: Rows) -> list[bytes]:
+def printed(tables: Rows, group: str) -> list[bytes]:
     lines = []
-    for table in SOURCES:
+    for table, _ in kept.KEPT[group].values():
         columns = sorted(FIELDS[table])
         lines.append(f"COPY public.{table} ({', '.join(columns)}) FROM stdin;\n".encode())
         lines += [("\t".join(row.get(c, "\\N") for c in columns) + "\n").encode() for row in tables.get(table, [])]
@@ -66,13 +65,12 @@ def load(tmp_path: Path) -> Iterator[Files]:
     content: dict[str, list[bytes]] = {}
 
     def read(path: Path, tables: Iterable[str]) -> Iterator[bytes]:
-        assert set(tables) == set(SOURCES)
         yield from content[path.stem]
 
-    def run(again: bool = False, **months: Rows) -> dict[str, Any]:
+    def run(again: bool = False, group: str = "votes", **months: Rows) -> dict[str, Any]:
         for name, tables in months.items():
             key = name[1:].replace("_", "-")
-            content[key] = printed(tables)
+            content[key] = printed(tables, group)
             path = tmp_path / f"{key}.pgdump"
             path.write_text(key)
             with connect() as conn:
@@ -80,7 +78,7 @@ def load(tmp_path: Path) -> Iterator[Files]:
                     "INSERT INTO ingest.artifact (dataset_id, artifact_key, artifact_version, remote_url, local_path, checksum_sha256, status, downloaded_at) "
                     "SELECT 'openstates.dump', %s, count(*) + 1, 'https://example.org/x', %s, %s, 'downloaded', now() FROM ingest.artifact WHERE artifact_key = %s",
                     (f"data-{key}", str(path), checksum(path), f"data-{key}"))
-        return kept.load_kept_tables("votes", again=again, read=read)
+        return kept.load_kept_tables(group, again=again, read=read)
 
     with cloned_database():
         sync_inventory()
@@ -96,8 +94,9 @@ def problems(name: str) -> list[tuple[Any, ...]]:
     return rows(next(check.sql for check in data_checks.load_checks() if check.id == name))
 
 
-def test_every_published_column_is_taken() -> None:
-    for source, values in kept.KEPT["votes"].values():
+@pytest.mark.parametrize("group", kept.KEPT)
+def test_every_published_column_is_taken(group: str) -> None:
+    for source, values in kept.KEPT[group].values():
         taken = " ".join(values.values()).replace('"', "")
         assert not [column for column in FIELDS[source] if f"s.{column}" not in taken], source
 
@@ -216,7 +215,7 @@ def test_the_order_of_loading_does_not_matter(load: Files) -> None:
             loaded: set[str] = set()
             with conn.cursor() as cur:
                 for name in order:
-                    kept.take(cur, iter(printed(files[name])), sources)
+                    kept.take(cur, iter(printed(files[name], "votes")), sources)
                     kept._merge(cur, "openstates_vote", kept.KEPT["votes"]["openstates_vote"], name[1:].replace("_", "-"), loaded)
                     cur.execute(f"DROP TABLE IF EXISTS {', '.join('_os_' + source for source in sources)}")
                     loaded.add(name[1:].replace("_", "-"))
@@ -285,7 +284,7 @@ def test_random_histories_with_late_and_replaced_files_end_as_the_files_say(load
                     todo = kept.months_to_read(versions, history)
                     stopped = chance.randrange(len(todo)) if chance.random() < 0.3 else len(todo)
                     for name, repair in todo[:stopped]:
-                        kept.take(cur, iter(printed(month(*(vote(n, f"ocd-person/{number(who)}", option=choice) for n, (who, choice) in files[name].items())))), sources)
+                        kept.take(cur, iter(printed(month(*(vote(n, f"ocd-person/{number(who)}", option=choice) for n, (who, choice) in files[name].items())), "votes")), sources)
                         kept._merge(cur, "openstates_vote", kept.KEPT["votes"]["openstates_vote"], name, set(history), repair=repair,
                                     replaced_file=name in history and versions[name] not in history[name])
                         cur.execute(f"DROP TABLE IF EXISTS {', '.join('_os_' + source for source in sources)}")
@@ -353,3 +352,74 @@ def test_the_check_reports_votes_without_an_event_and_missing_rows(load: Files) 
         conn.execute("DELETE FROM core.openstates_vote_event")
     found = dict(problems("openstates-votes-complete"))
     assert found["core.openstates_vote"] == "1 held, 2 published in 2026-07" and "core.openstates_vote_event" in found and found["votes without their event"] == "1"
+
+
+def bill_month(*versions: int) -> Rows:
+    bill = f"ocd-bill/{number(7)}"
+    return {
+        "opencivicdata_billabstract": [{"id": number(20), "bill_id": bill, "abstract": "What it does", "note": "summary"}],
+        "opencivicdata_billversion": [{"id": number(n), "bill_id": bill, "note": "Enrolled", "date": "2026", "classification": "", "extras": "{}"} for n in versions],
+        "opencivicdata_billversionlink": [{"id": number(n + 100), "version_id": number(n), "media_type": "text/html", "url": f"https://example.org/{n}"} for n in versions],
+        "opencivicdata_relatedbill": [{"id": number(40), "bill_id": bill, "identifier": "S1", "legislative_session": "217", "relation_type": "companion"}],
+        "opencivicdata_billactionrelatedentity": [{"id": number(41), "action_id": number(42), "name": "Health", "entity_type": "organization"}]}
+
+
+@pytest.mark.db
+def test_details_of_bills_are_stored_and_joined_with_our_bill(load: Files) -> None:
+    report = load(group="bills", m2026_07=bill_month(31, 32))
+    assert report["linked"] == {"versions": 2, "without_bill": 2}
+    with connect() as conn:
+        conn.execute("INSERT INTO core.bill (jurisdiction, legislative_session, bill_type, bill_number, ocd_id) VALUES ('nj', '217', 'a', '1', %s)", (f"ocd-bill/{number(7)}",))
+    report = load(group="bills", m2026_12=bill_month(32))
+    assert report["linked"] == {"versions": 1, "without_bill": 0}
+    assert report["months"]["2026-12"]["openstates_bill_version_link"] == {"published": 1, "new": 0, "changed": 0, "gone": 1}
+    assert rows("SELECT jurisdiction, note, date_printed, classification, url, gone_month FROM core.openstates_bill_version_detail ORDER BY url") == [
+        ("nj", "Enrolled", "2026", None, "https://example.org/31", "2026-12"), ("nj", "Enrolled", "2026", None, "https://example.org/32", None)]
+    assert rows("SELECT identifier, related_bill_number FROM core.openstates_bill_relation") == [("S1", None)]
+    assert problems("openstates-bill-details-complete") == []
+    with connect() as conn:
+        conn.execute("DELETE FROM core.openstates_bill_abstract")
+    assert problems("openstates-bill-details-complete") == [("core.openstates_bill_abstract", "0 held, 1 published in 2026-12")]
+
+
+BILL, N = f"ocd-bill/{number(7)}", UUID
+#: Published table -> a row with every column filled, and what each column of our table must hold.
+FILLED: dict[str, dict[str, tuple[dict[str, str], dict[str, Any]]]] = {"bills": {
+    "opencivicdata_billabstract": (
+        {"id": number(20), "bill_id": BILL, "abstract": "What it does", "note": "summary"},
+        {"openstates_id": N(int=20), "bill_number": N(int=7), "abstract": "What it does", "note": "summary"}),
+    "opencivicdata_billidentifier": (
+        {"id": number(21), "bill_id": BILL, "identifier": "A 1"}, {"openstates_id": N(int=21), "bill_number": N(int=7), "identifier": "A 1"}),
+    "opencivicdata_billsource": (
+        {"id": number(22), "bill_id": BILL, "url": "https://example.org/s", "note": "page"},
+        {"openstates_id": N(int=22), "bill_number": N(int=7), "url": "https://example.org/s", "note": "page"}),
+    "opencivicdata_billtitle": (
+        {"id": number(23), "bill_id": BILL, "title": "Short title", "note": "short"},
+        {"openstates_id": N(int=23), "bill_number": N(int=7), "title": "Short title", "note": "short"}),
+    "opencivicdata_billversion": (
+        {"id": number(24), "bill_id": BILL, "note": "Enrolled", "date": "2026-01", "classification": "enrolled", "extras": '{"a": 1}'},
+        {"openstates_id": N(int=24), "bill_number": N(int=7), "note": "Enrolled", "date_printed": "2026-01", "classification": "enrolled", "extras": {"a": 1}}),
+    "opencivicdata_billversionlink": (
+        {"id": number(25), "version_id": number(24), "media_type": "text/html", "url": "https://example.org/v"},
+        {"openstates_id": N(int=25), "version_number": N(int=24), "media_type": "text/html", "url": "https://example.org/v"}),
+    "opencivicdata_billdocumentlink": (
+        {"id": number(26), "document_id": number(27), "media_type": "application/pdf", "url": "https://example.org/d"},
+        {"openstates_id": N(int=26), "document_number": N(int=27), "media_type": "application/pdf", "url": "https://example.org/d"}),
+    "opencivicdata_relatedbill": (
+        {"id": number(28), "bill_id": BILL, "identifier": "S 1", "legislative_session": "217", "relation_type": "companion", "related_bill_id": f"ocd-bill/{number(8)}"},
+        {"openstates_id": N(int=28), "bill_number": N(int=7), "identifier": "S 1", "legislative_session": "217", "relation_type": "companion", "related_bill_number": N(int=8)}),
+    "opencivicdata_billactionrelatedentity": (
+        {"id": number(29), "action_id": number(30), "name": "Ann", "entity_type": "person", "organization_id": f"ocd-organization/{number(31)}", "person_id": ANN},
+        {"openstates_id": N(int=29), "action_number": N(int=30), "name": "Ann", "entity_type": "person", "organization_ocd_id": f"ocd-organization/{number(31)}", "person_number": N(int=1)}),
+}}
+
+
+@pytest.mark.db
+@pytest.mark.parametrize("group", FILLED)
+def test_every_column_of_every_table_holds_the_published_value(load: Files, group: str) -> None:
+    load(group=group, m2026_07={source: [row] for source, (row, _) in FILLED[group].items()})
+    for target, (source, values) in kept.KEPT[group].items():
+        printed_row, stored = FILLED[group][source]
+        assert set(printed_row) == set(FIELDS[source]), source
+        assert list(stored) == list(values), target
+        assert rows(f"SELECT {', '.join(values)} FROM core.{target}") == [tuple(stored.values())], target
