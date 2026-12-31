@@ -173,15 +173,15 @@ def test_what_keeps_a_copy_from_being_used(monkeypatch: pytest.MonkeyPatch, shap
 
 def test_a_table_nobody_described_keeps_a_copy_from_being_used(monkeypatch: pytest.MonkeyPatch) -> None:
     """25 tables with rows were never loaded, because only the linked tables were compared."""
-    held = {"new": {"event": 5, "site": 1, "news": 3}, "old": {"event": 50, "site": 0}}
+    held = {"new": {"event": 5, "added": 7, "site": 1, "late": 2, "news": 3}, "old": {"event": 50, "site": 0}}
     monkeypatch.setattr(osr, "load_openstates_field_inventory", dict)
-    monkeypatch.setattr(osr, "load_unlinked_tables", lambda: ({"event": {"id"}}, {"site"}))
+    monkeypatch.setattr(osr, "load_unlinked_tables", lambda: ({"event": {"id"}, "added": {"id"}}, {"site", "late"}))
     monkeypatch.setattr(osr, "_connect", lambda name: nullcontext(SimpleNamespace(name=name, execute=lambda q: _Rows([{"n": held[name][q.as_string(None).split('"')[1]]}]))))
     monkeypatch.setattr(osr, "_shape", lambda conn: {table: {"id": "integer"} for table in held[conn.name]})
     monkeypatch.setattr(osr, "_bills", lambda conn: {})
     report = osr.compare("new", "old")
-    assert report["problems"] == ["new tables that the field list does not describe: news", "site is listed as empty and now has rows"]
-    assert report["rows"] == {"event": {"new": 5, "old": 50}}, "a table that nothing reads yet is counted, not judged"
+    assert report["problems"] == ["new tables that the field list does not describe: news", "late is listed as empty and now has rows", "site is listed as empty and now has rows"]
+    assert report["rows"] == {"added": {"new": 7, "old": 0}, "event": {"new": 5, "old": 50}}, "a table that nothing reads yet is counted, not judged"
 
 
 def test_the_note_survives_as_json(server: Server) -> None:
