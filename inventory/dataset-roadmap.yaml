@@ -695,6 +695,7 @@ datasets:
     rule: context_only
     gate: slice_proven
     status: planned
+    notes: Researched 2026-12-31, no code yet; see inventory/charters/fema.openfema.yaml.
   - id: fdic.sod
     priority: P2
     stage: 17
@@ -730,6 +731,7 @@ datasets:
     rule: spatial_interpolation
     gate: slice_proven
     status: planned
+    notes: Researched 2026-12-31, no code yet; see inventory/charters/nhtsa.fars.yaml.
   - id: sba.loans
     priority: P2
     stage: 17
@@ -737,6 +739,7 @@ datasets:
     rule: spatial_interpolation
     gate: slice_proven
     status: planned
+    notes: Researched 2026-12-31, no code yet; see inventory/charters/sba.loans.yaml.
   - id: sbir.awards
     priority: P2
     stage: 17

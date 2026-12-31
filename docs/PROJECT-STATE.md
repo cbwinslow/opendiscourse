@@ -6,6 +6,10 @@
 - A withheld count (1,041,701) is NULL, and an area without a row was not published. Counts carry noise, so areas and groups must never be added up; the guide says so.
 - `population-groups-complete` and `population-groups-add-up` check it. The charter no longer lists the redistricting file as missing.
 
+**Six new sources researched at the publisher, none loaded (2026-12-31).** Charters: Medicaid's new adult group, Medicare by county, FEMA disasters, road deaths, small-business loans and crop insurance.
+Files, years, sizes and keys were read from the publishers' own files; what could not be confirmed is marked `unverified` (the size of FEMA's flood policy file; most terms pages).
+A charter with status `researched` needs no field list until its loader is written (`tests/test_field_checklists.py`).
+
 **`fact.acs_bulk_estimate` (105 GB) proven and deleted (2026-12-30, approved 2026-12-23 and again 2026-12-30).** Dropped on the live database by #440; free space went from 730 to 835 GB. The first table of ACS figures: 2021-2024, five-year, states and counties, one row per number. The three conditions, checked before the drop:
 - Replacement loaded and every value found: all 315,530,186 rows of 1,840 source files compared with `fact.acs_area_value`. 314,429,940 are equal; 1,100,246 are empty in the old table where the new one keeps the publisher's code (such as -666666666). None missing, none different (`meta/acs-old-proof.log`: `PROVEN`, one line per file in `acs-old-proof.jsonl`). Rows were matched by their line in the published file and by area code; in 116 table releases with shifted lines, by the n-th row of the same area code.
 - A test restore works: `meta/restore-drill.log`, 2026-12-26 `DRILL PASSED`. The backup leaves out the rows of the replacement, so its original files were checked as well: all 21 match their registered checksums (`meta/acs-files-proof.log`).

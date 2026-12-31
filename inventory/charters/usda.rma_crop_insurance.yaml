@@ -1,0 +1,17 @@
+# Dataset charter, written before any code. All 69 files answered on 2026-12-31.
+source_id: usda.rma_crop_insurance
+status: researched
+coverage:
+  vintages: ["state, county and crop with coverage level: 1989-2027, 39 files", "state, county and commodity: 1948-1988, 1 file", "type, practice and unit structure: 1999-2027, 29 files"]
+  publisher_limits: "coverage level is not published before 1989; the current and next crop year are incomplete"
+grain: "county by crop by insurance plan by coverage level by crop year"
+keys: {person: none, organisation: none, geography: "state and county code", time: "crop year", legislation: none}
+entities: [geography]
+size_estimate_gb: 0.26   # download, compressed: 89 MB and 170 MB
+licence_terms: "unverified: U.S. government work, terms page not read"
+storage_tier: hot
+ingest: {connector: "BaseConnector", endpoint: "https://pubfs-rma.fpac.usda.gov/pub/Web_Data_Files/Summary_of_Business/state_county_crop/", resume: "finished years are kept", retry: "waits as long as the server asks"}
+refresh: {cadence: "the current crop year changes through the year; the interval is unverified", freshness_check: "the file date in the folder"}
+verification: ["every file listed in the folder is held", "premium, subsidy and indemnity for each year against the publisher's national summary", "2025 holds 155,676 rows"]
+reporting_uses: ["premium subsidy and payouts by county and crop, beside votes on farm bills and farm-state lobbying"]
+risks: ["the files have no header row: column names come from the publisher's record layout", "county 999 and crop 9999 are leftover groups, not places or crops", "the type and practice files repeat the same policies in more detail: never add the two together"]

@@ -1,0 +1,17 @@
+# Dataset charter, written before any code. Files read in full on 2026-12-31 for the first study of a law.
+source_id: cms.medicaid_new_adult_group
+status: researched
+coverage:
+  vintages: ["enrollment: every month January 2014 to June 2025", "spending: every quarter January 2014 to June 2025 (46 quarters)"]
+  publisher_limits: "states report late, so the last months are incomplete; the group did not exist before 2014"
+grain: "enrollment: state by month; spending: state by quarter (56 states and areas and one national row)"
+keys: {person: none, organisation: none, geography: "state name only: map it to the state code", time: "month; quarter", legislation: "P.L. 111-148 section 2001 (the group it created)"}
+entities: [geography]
+size_estimate_gb: 0.001
+licence_terms: "The publisher's catalog marks both files as U.S. government works (usa.gov/government-works)"
+storage_tier: hot
+ingest: {connector: "BaseConnector", endpoint: "file addresses in https://data.medicaid.gov/data.json, looked up at each run because the name holds the release date", resume: "two small files, loaded whole", retry: "waits as long as the server asks"}
+refresh: {cadence: "new release; the interval is not stated", freshness_check: "the modified date in the catalog"}
+verification: ["states add up to the publisher's National Totals row in full years", "50 states, DC and the territories listed", "months without a gap"]
+reporting_uses: ["when each state began covering the new group: the date is not a published field, it is read from the first month with enrollment", "what the group costs each state and the federal government"]
+risks: ["the National Totals row doubles every sum if it is kept beside the states", "numbers are printed as 74423.0, '181,532 ' and N/A", "state names carry trailing spaces or ' *', and the District of Columbia is spelled three ways", "dates are printed in two formats"]

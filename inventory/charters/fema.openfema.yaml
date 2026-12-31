@@ -1,0 +1,17 @@
+# Dataset charter, written before any code. Counts are the publisher's own, read on 2026-12-31.
+source_id: fema.openfema
+status: researched
+coverage:
+  vintages: ["all 41 datasets in the publisher's list: declarations since 1953, declaration denials since 2000, public assistance since 1998, hazard mitigation since 1989, household assistance since 2002, flood insurance claims since 1970, flood policies since 2009"]
+  publisher_limits: "MissionAssignments version 2 is marked as retired and replaced by version 3, so it is not loaded; firefighter grants end in 2021"
+grain: "one row per published record; the list gives the grain and record count of each dataset"
+keys: {person: none, organisation: "applicant and sub-applicant UEI (hazard mitigation)", geography: "state and county FIPS; census block group in household registrations; congressional district for hazard mitigation since 2020", time: "declaration, obligation and policy dates", legislation: "Stafford Act declarations by disaster number"}
+entities: [geography, organisation, disaster]
+size_estimate_gb: null   # unknown: the server states no file size. About 120 million rows, 75.5 million of them flood policies. The capacity preview must measure before the large ones
+licence_terms: "unverified: the terms page refused an automated request; read https://www.fema.gov/about/openfema/terms-conditions in a browser before loading"
+storage_tier: hot
+ingest: {connector: "BaseConnector, one plan for each dataset, driven by the publisher's list", endpoint: "https://www.fema.gov/api/open/v1/OpenFemaDataSets, then the CSV or Parquet file it names", resume: "whole files; the file server gives no size, so compare rows with recordCount", retry: "waits as long as the server asks"}
+refresh: {cadence: "stated for each dataset in accrualPeriodicity, daily for several", freshness_check: "lastDataSetRefresh in the publisher's list"}
+verification: ["rows held against recordCount for every dataset in the list", "every dataset in the list is held or named with a reason", "disaster numbers in the money tables exist in the declarations"]
+reporting_uses: ["which requests for a declaration were granted or denied, and how long each took", "disaster money by county, beside votes on disaster aid"]
+risks: ["order: declarations, denials, public assistance and hazard mitigation first (small); household registrations (26.4 million) and flood policies (75.5 million) after the size is measured", "household registrations hold no names, but combine age, income and block group: never publish single rows", "the same declaration is listed once for each county", "OpenFEMA states that it is not the official financial record (wording to be confirmed on the terms page)"]

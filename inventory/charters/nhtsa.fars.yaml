@@ -1,0 +1,17 @@
+# Dataset charter, written before any code. All 50 yearly files answered on 2026-12-31.
+source_id: nhtsa.fars
+status: researched
+coverage:
+  vintages: ["1975-2024, one national ZIP file for each year"]
+  publisher_limits: "2025 is not published yet (404). Puerto Rico and the Virgin Islands have files of their own, not checked: unverified"
+grain: "crash, vehicle and person; 3 tables in 1975, 33 in 2024"
+keys: {person: none, organisation: none, geography: "state and county code, city code, latitude and longitude in recent years", time: "date and hour of the crash", legislation: none}
+entities: [geography]
+size_estimate_gb: 0.65   # download, compressed: 647 MB for 50 files
+licence_terms: "unverified: U.S. government work, terms page not read"
+storage_tier: hot
+ingest: {connector: "BaseConnector", endpoint: "https://static.nhtsa.gov/nhtsa/downloads/FARS/{year}/National/FARS{year}NationalCSV.zip", resume: "finished years are kept", retry: "waits as long as the server asks"}
+refresh: {cadence: yearly, freshness_check: "a new year in the folder, and a changed file size for the latest year"}
+verification: ["crashes for each year: 39,161 in 1975 and 36,297 in 2024", "deaths for each year against the publisher's printed totals", "every person and vehicle row has its crash"]
+reporting_uses: ["effect of state laws on speed limits, seat belts, cannabis and alcohol on road deaths, with 50 years before and after"]
+risks: ["columns and codes change between years: keep the printed code and the year's label", "county codes follow the GSA list, which may differ from FIPS: measure before joining", "file names change case between years"]
