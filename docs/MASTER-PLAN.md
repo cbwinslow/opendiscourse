@@ -1,7 +1,7 @@
 # Master data plan (coverage-first)
 
 Operator direction, 2026-12-19: stop building one small story at a time. Decide the whole target first, then
-build it in large, planned waves. This file is the plan; `AGENTS.md` carries the rules; `docs/PROJECT-STATE.md`
+build it in large, planned waves. This file is the plan; `AGENTS.md` carries the rules; `docs/log/`
 carries progress. Facts marked **(unverified)** were not confirmed at the publisher and must be confirmed at the
 capacity-preview step of the wave that uses them.
 
@@ -163,5 +163,5 @@ overwrites evidence), and reports through the command center. A freshness report
 2. Capacity preview for the wave in one table; inside the standing approval (see `AGENTS.md`) it proceeds, outside it the operator is asked once for the whole wave.
 3. Build all Connectors in the wave (parallel where files do not overlap), tests with failure/idempotency/resume cases.
 4. Load all vintages; verify against publisher totals; record counts.
-5. Docs sweep, PROJECT-STATE, roadmap rows, charters set to `complete` or to the stated publisher limit.
+5. Docs sweep, a note in `docs/log/`, roadmap rows, charters set to `complete` or to the stated publisher limit.
 6. Reports and marts for the wave.

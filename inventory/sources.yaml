@@ -569,7 +569,8 @@ providers:
         priority: 2
         notes: >-
           `research-db sync-executive-business amendment --congress 107`, after the bills of that Congress. They join the later amendments in
-          `core.bill_amendment`, which come from GovInfo's bill files. Requires CONGRESS_API_KEY.
+          `core.bill_amendment`, which come from GovInfo's bill files. Those leave out amendments to treaties, so the same command
+          reads these for the 108th Congress on. Requires CONGRESS_API_KEY.
       - id: congress.voteview
         title: Voteview member ideology (DW-NOMINATE) and roll-call index
         access: >-
@@ -970,6 +971,21 @@ providers:
         notes: >-
           Districts are tabulated on the Congress named in the year's guide (118th for
           tax year 2023), so rows are not linked to 119th-Congress districts.
+  - id: federal
+    name: Dataset lists of U.S. federal agencies
+    auth: none
+    datasets:
+      - id: federal.published_datasets
+        title: The datasets that 28 federal catalogs list as published, held by us or not
+        access: One public list per agency, usually data.json (DCAT-US); the addresses are in scripts/search_catalogs.py
+        client: httpx
+        grain: dataset in one agency's list
+        identifiers: [catalog, record_key]
+        cadence: weekly
+        priority: 2
+        notes: >-
+          `research-db load-dataset-lists`. Tells which data exists, not what it says: a match is a lead, and size, years, keys and licence are confirmed at the
+          publisher before a source is loaded. A dataset that a later complete list leaves out is marked as removed, not deleted.
   - id: govtrack
     name: GovTrack.us (Civic Public-Domain Datasets)
     auth: none
@@ -1002,6 +1018,17 @@ providers:
           Public-domain health outcomes (chronic disease, mental health, disability,
           prevention) across every U.S. county, place, census tract, and ZCTA. Row counts
           verified against SODA $select=count(*). Loaded by `research-db load-cdc-places`.
+      - id: cms.medicaid_new_adult_group
+        title: Medicaid enrollment and spending for the new adult group (CMS)
+        access: Public CSV files, whose addresses are looked up in https://data.medicaid.gov/data.json because they hold the release date; no key
+        client: httpx
+        grain: state x month (enrollment), state x quarter (spending), each with one national row
+        identifiers: [state_fips]
+        cadence: quarterly
+        priority: 2
+        notes: >-
+          Loaded by `research-db load-statistics medicaid_new_adult_group --year 2026` into fact.medicaid_new_adult_enrollment and
+          fact.medicaid_new_adult_spending; the national rows are in tables of their own. For studies of Public Law 111-148, section 2001.
       - id: cdc.mortality
         title: CDC NCHS leading causes of death, weekly deaths by cause, and tract life expectancy
         access: Public Socrata v3 bulk CSV exports (https://data.cdc.gov/api/v3/views/{id}/export.csv), zero authentication

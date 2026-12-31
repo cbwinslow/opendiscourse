@@ -24,6 +24,8 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from ..find_dataset import find_datasets
+from ..repositories.published_datasets import search_published
 from . import brief, census, queries, series, studies
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -323,6 +325,22 @@ def create_app(
                 return queries.search_bill_clauses(conn, q, congress=congress, limit=limit)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from None
+
+    @app.get("/api/datasets/search")
+    def datasets_search(q: str = Query(..., min_length=1, max_length=200), limit: int = Query(25, ge=1, le=100)) -> dict[str, Any]:
+        """Datasets on a subject: what we hold, then what federal agencies publish."""
+        try:
+            with open_conn() as conn:
+                published = search_published(conn, [q], limit=limit)
+            ours = find_datasets([q], limit=5)
+        except FileNotFoundError:  # an installed package has no inventory/ folder: say so, and still show the agencies' lists
+            return {"query": q, "held": None, **published}
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+        except psycopg.errors.UndefinedTable:
+            raise HTTPException(status_code=503, detail="The agencies' dataset lists are not in this database yet. Upgrade it, then run `research-db load-dataset-lists`.") from None
+        every_word = ours["words_matched"] == len(ours["words"])
+        return {"query": q, "held": [{k: d[k] for k in ("id", "title", "state", "state_means", "tables")} for d in ours["datasets"]] if every_word else [], **published}
 
     @app.get("/api/series/search")
     def series_search(

@@ -500,8 +500,10 @@ datasets:
     verified: false
     connector: new
     notes: >-
-      Requesting member plus project, agency, amount, FY2022-2024 per research. The
-      only dataset that attributes money to a member directly. Joins on BioGuide, never name.
+      Requesting member plus project, agency, amount. The only dataset that attributes money to a
+      member directly. Checked 2026-12-31: no file carries a member ID, and GAO's own file refuses
+      automated downloads. Charter: inventory/charters/appropriations.cpf_cds.yaml (both committees,
+      FY2022-2027). House requests link by district and date; the rest needs the operator's decision.
 
   # ---- Stage 11: elections (Epic 7) ----
   - id: fec.election_results
@@ -603,6 +605,17 @@ datasets:
     gate: epic7
     status: planned
     verified: false
+  - id: cms.medicaid_new_adult_group
+    existing: cms.medicaid_new_adult_group
+    priority: P1
+    stage: 13
+    native: [nation, state]
+    rule: direct
+    gate: slice_proven
+    status: loading
+    verified: true
+    connector: ingestion/medicaid_new_adults.py
+    notes: Opened 2026-12-31 for the first study of a law (docs/research/medicaid-expansion).
   - id: cdc.places
     priority: P1
     stage: 13
@@ -695,6 +708,7 @@ datasets:
     rule: context_only
     gate: slice_proven
     status: planned
+    notes: Researched 2026-12-31, no code yet; see inventory/charters/fema.openfema.yaml.
   - id: fdic.sod
     priority: P2
     stage: 17
@@ -730,6 +744,7 @@ datasets:
     rule: spatial_interpolation
     gate: slice_proven
     status: planned
+    notes: Researched 2026-12-31, no code yet; see inventory/charters/nhtsa.fars.yaml.
   - id: sba.loans
     priority: P2
     stage: 17
@@ -737,6 +752,7 @@ datasets:
     rule: spatial_interpolation
     gate: slice_proven
     status: planned
+    notes: Researched 2026-12-31, no code yet; see inventory/charters/sba.loans.yaml.
   - id: sbir.awards
     priority: P2
     stage: 17

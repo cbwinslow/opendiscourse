@@ -1,0 +1,23 @@
+dataset: federal.published_datasets
+audited_on: '2026-12-31'
+origin: the lists named in scripts/search_catalogs.py
+capture:
+  whole_record: catalog.published_dataset.record
+  notes: >-
+    Each list is kept compressed with its checksum. The agency's newest entry is stored in full; different entries under the same identifier are in other_records.
+fields:
+- name: 'identifier (FEMA: id)'
+  status: typed
+  where: catalog.published_dataset.record_key
+- name: 'title, description, keyword, publisher'
+  status: typed
+  where: catalog.published_dataset (title, description, keywords, publisher)
+- name: 'modified, temporal, license, accessLevel, landingPage'
+  status: typed
+  where: catalog.published_dataset (modified, years, licence, access, page_url), as printed
+- name: 'distribution: file addresses and formats'
+  status: typed
+  where: catalog.published_dataset (file_urls, formats)
+- name: 'theme, spatial, contactPoint, rights, bureauCode, programCode, references, issued and the other fields'
+  status: whole_record_only
+  reason: They differ from agency to agency; type them when a question needs one

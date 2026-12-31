@@ -2,6 +2,8 @@
 
 One guide per subject: what a row is, how to load and join it, its traps and gaps, and an example that was run on the live database.
 
+Not sure where to look? `uv run research-db find-dataset poverty county` names the datasets, tables and guides that hold every word you give.
+
 **People and laws**
 
 | Guide | About |
@@ -60,3 +62,8 @@ Related: the [source registry](../../inventory/sources.yaml), [field lists](../.
 [data checks](../../inventory/checks.yaml), [load order](../../inventory/build.yaml), the
 [budget, spending & discovery architecture](../research/2026-12-28-budget-spending-and-discovery.md), and the
 [Data.gov Catalog API v4 scanner](../../scripts/discover_datagov.py).
+
+**Finding a dataset we do not hold.** [`scripts/search_catalogs.py`](../../scripts/search_catalogs.py) saves the dataset lists that federal agencies publish and searches every title,
+description and keyword in them, without a key: `python3 scripts/search_catalogs.py fetch`, then `python3 scripts/search_catalogs.py search medicaid enrollment --key state`.
+`uv run research-db load-dataset-lists` stores the same lists in `catalog.published_dataset`, with what is new, changed or removed since the last load; `uv run research-db find-dataset --published medicaid enrollment` searches them.
+A match is a lead: confirm size, years, keys and licence at the publisher and write a charter before loading.

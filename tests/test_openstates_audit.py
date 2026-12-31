@@ -10,6 +10,7 @@ import yaml
 from sqlmodel import SQLModel
 
 import opendiscourse_research.models.core  # noqa: F401  (declares the tables)
+import opendiscourse_research.models.openstates  # noqa: F401
 from opendiscourse_research.ingestion.openstates_audit import (
     DEFAULT_INVENTORY_PATH,
     compare_fdw_columns,
@@ -53,7 +54,8 @@ def test_every_table_of_the_copy_is_named_once(tmp_path: Path) -> None:
 
 def test_the_places_named_for_stored_fields_exist() -> None:
     """17 of them did not, and nobody noticed that the fields were not stored."""
-    for table, entries in yaml.safe_load(DEFAULT_INVENTORY_PATH.read_text())["tables"].items():
+    listed = yaml.safe_load(DEFAULT_INVENTORY_PATH.read_text())
+    for table, entries in (listed["tables"] | listed["kept_tables"]).items():
         for entry in entries:
             if entry["status"] == "not_stored":
                 assert "where" not in entry

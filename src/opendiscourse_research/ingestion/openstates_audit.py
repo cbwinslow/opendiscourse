@@ -47,9 +47,10 @@ def load_openstates_field_inventory(
 
 
 def load_unlinked_tables(path: Path = DEFAULT_INVENTORY_PATH) -> tuple[dict[str, set[str]], set[str]]:
-    """Tables of the copy that the reader is not given: those waiting for a loader, with their columns, and those that are empty."""
+    """Tables of the copy that the reader is not given: those loaded from the file or waiting for a loader, with their columns, and those that are empty."""
     raw = yaml.safe_load(path.read_text())
     waiting = {str(table): {str(column) for column in entry["columns"]} for table, entry in (raw.get("waiting_tables") or {}).items()}
+    waiting |= {str(table): {str(entry["column"]) for entry in entries} for table, entries in (raw.get("kept_tables") or {}).items()}
     empty = {str(table) for table in raw.get("empty_tables") or []}
     if twice := (waiting.keys() & empty) | ((waiting.keys() | empty) & raw["tables"].keys()):
         raise ValueError(f"{path} lists {', '.join(sorted(twice))} more than once")

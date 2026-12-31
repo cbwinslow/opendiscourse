@@ -1,10 +1,17 @@
 # Project state and handoff
 
+**New notes go in [`docs/log/`](log/), one file each, since 2026-12-31.** This file keeps the older ones; search it, and add nothing here.
+
 **Detailed race, ethnicity and tribe groups of 2020: loader written, not loaded yet (2026-12-30, `CLO-327`).** `load-statistics population_groups --year 2020` reads Census's Detailed DHC-A (people by sex and age) and DHC-B (kind of household, owned or rented):
 21,822,888 counts for 2,996 group codes in 119,412 areas down to the tract, into `fact.population_group_count` with `fact.population_group` and `fact.population_group_line` (migration `a6d3f8b1c472`; design in the addendum of ADR 0012).
 - Tested on the complete published files (23 minutes, 1.7 GB): every stored value equals the files, every area is one of the 2020 census, every group has a name, and the parts of each table add up to its total wherever no count is withheld.
 - A withheld count (1,041,701) is NULL, and an area without a row was not published. Counts carry noise, so areas and groups must never be added up; the guide says so.
 - `population-groups-complete` and `population-groups-add-up` check it. The charter no longer lists the redistricting file as missing.
+
+**First study of a law with our own data: the Medicaid expansion (2026-12-31; no schema change).** [The note](research/2026-12-31-medicaid-expansion-and-the-uninsured.md) fixes its method before the result, in a commit of its own.
+From 2013 to 2015-2019 the uninsured share of poor adults fell 5.2 points more in the 26 states that expanded in 2014 than in the ten that never did (range 2.4 to 7.8); published studies find a similar size. For 2024 the difference is near zero, with a range too wide to say it is gone.
+- Missing for it: when each state expanded, and what the new group costs. Two files of the Centers for Medicare & Medicaid Services hold both; the script reads them directly.
+- Trap: a hand-written join against `fact.acs_area_value` (2,856 parts) can use up the locks of the whole database. Use `fact.acs_area_numbers`.
 
 **`fact.acs_bulk_estimate` (105 GB) proven and deleted (2026-12-30, approved 2026-12-23 and again 2026-12-30).** Dropped on the live database by #440; free space went from 730 to 835 GB. The first table of ACS figures: 2021-2024, five-year, states and counties, one row per number. The three conditions, checked before the drop:
 - Replacement loaded and every value found: all 315,530,186 rows of 1,840 source files compared with `fact.acs_area_value`. 314,429,940 are equal; 1,100,246 are empty in the old table where the new one keeps the publisher's code (such as -666666666). None missing, none different (`meta/acs-old-proof.log`: `PROVEN`, one line per file in `acs-old-proof.jsonl`). Rows were matched by their line in the published file and by area code; in 116 table releases with shifted lines, by the n-th row of the same area code.
@@ -12,13 +19,24 @@
 - Fault found in the old table: 41.2 million rows for parts of a state (urban, rural, in a metropolitan area) stood under the plain code of the state, so one state had many values for one field. The new tables keep them apart by `component`.
 - Migration `f3b8d6a1e924` refuses while the area tables lack a table of a release. The commands `acs-bulk-stage` and `acs-bulk-load` are gone (`load-area-tables` replaces them); `stage.acs_bulk_row` (5.6 GB) stays until the operator agrees.
 
+**Search 81,294 federal dataset records on this machine (2026-12-31; no schema change).** `scripts/search_catalogs.py` saves the dataset lists of 28 federal catalogs and searches titles, descriptions and keywords, without a key.
+It complements `scripts/discover_datagov.py`, which asks Data.gov ten records at a time. The same dataset can appear in two lists. Not covered: Treasury and HUD's main site (no list found); Homeland Security and Commerce (refused).
+
 **Summary File 1 of the 2010 census is loaded in full (2026-12-30).** All its 333 tables, 3,467,395,255 area rows. States, counties, tracts, block groups and blocks each add up to 308,745,538 people without Puerto Rico (`census-adds-up`), and every table has exactly the areas counted when it was proved (`census-values-match-list`). `census-tables-complete` now fails only for 2000, of which 5 of 286 tables are held: the operator still has to accept four median ages that the publisher's own files state differently. Other files of each census (2010: Summary File 2, the American Indian and Alaska Native file, the island areas and more) are not loaded; the list is in `docs/research/2026-12-25-census-completeness.md`.
+
+**Six new sources researched at the publisher, none loaded (2026-12-31).** Charters: Medicaid's new adult group, Medicare by county, FEMA disasters, road deaths, small-business loans and crop insurance.
+Files, years, sizes and keys were read from the publishers' own files; what could not be confirmed is marked `unverified` (the size of FEMA's flood policy file; most terms pages).
+A charter with status `researched` needs no field list until its loader is written (`tests/test_field_checklists.py`).
 
 **The field list of the state data now covers the whole copy (2026-12-31, issue 444, CLO-329).** The operator asked whether fields had been dropped. No decision says so, but
 25 of the 38 OpenStates tables with data were never loaded: the check of 2026-12-16 compared only the 13 linked tables and reported 133 of 133 columns. 11.9 million
 votes with a printed name and no identified person were skipped, and 17 places named in the list did not exist. The list now names all 84 tables of the copy; a new month
 with a table or column it does not name is refused, and a test holds every named place against the models. Tried on the real copies of July and December: 24 of the 25 waiting tables
 compared, all described. No data moved. Next: offices, names, links and contact offices of people. December has 4,074 fewer links of people than the older copy, so the loader keeps both.
+
+**Second study: the $10,000 cap on state and local tax deductions (2026-12-31, `CLO-355`; no schema change).** [The note](research/2026-12-31-state-tax-deduction-cap.md) fixes its method first. Federal tax fell from 2017 to 2018 also in the
+districts that used the deduction most, but less than elsewhere (1.1 against 1.5 points of income). 10 of the 12 Republican no votes came from the top fifth of Republican districts by use.
+- Missing: IRS district data of 2017 is published but not loaded, and is the only year before the law. Its income classes are written as words (CLO-356).
 
 **The four median ages of 2000 are accepted (operator, 2026-12-30), so the 2000 census can load.** In Summary File 1 of 2000, 454 median ages of 418 area rows are printed otherwise in a state's file than in the national file, all in tables `P013` and `P013A` to `P013I`
 and all one of four pairs (32.1/32.0, 32.6/32.5, 16.2/16.1 and 0.5/1.0; state first). The national figure is stored. `median_pairs` in `inventory/census_2000.yaml` names them; any other pair, table or part still stops the load. All 39 parts were compared on 2026-12-29.

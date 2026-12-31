@@ -1,0 +1,23 @@
+# All 28 lists were read and counted on 2026-12-31: 81,294 records, 252 MB.
+source_id: federal.published_datasets
+status: approved
+coverage:
+  vintages: ["the current list of each agency; publishers do not offer earlier lists, so history starts with our first load"]
+  publisher_limits: "28 catalogs. No list was found for the Treasury and HUD's main site; Homeland Security and Commerce refused the request. State catalogs are a later step"
+grain: "one dataset in one agency's list"
+keys: {person: none, organisation: none, geography: none, time: "years as printed by the agency", legislation: none}
+entities: []
+size_estimate_gb: 0.5  # measured 2026-12-31: 387 MB in the database, 28.7 MB kept for one set of lists
+licence_terms: "The lists describe public government data; each dataset states its own licence, which is stored as printed. Terms for the lists themselves: unverified"
+storage_tier: hot
+ingest:
+  connector: "BaseConnector; addresses and reading rules of scripts/search_catalogs.py"
+  endpoint: "28 addresses in scripts/search_catalogs.py, one request each"
+  resume: "each list is saved on its own; a list with the same content is not kept twice"
+  retry: "two more tries when the connection fails; a refusal (403) is reported and not repeated"
+refresh: {cadence: weekly, freshness_check: "published-datasets-fresh: every list was read in the last 21 days"}
+verification:
+  - "records stored for each list equal the records in its newest file (published-datasets-complete)"
+  - "139 records repeat an identifier in their list (NASA 128, EPA maps 11), 105 with other content: they share a row and stay in other_records"
+reporting_uses: ["find data for a question, also what we do not hold yet", "notice new and changed releases of agencies"]
+risks: ["a list can be cut off: one with less than 80 percent of the known datasets removes nothing and is reported", "descriptions are the agency's own words"]

@@ -238,7 +238,7 @@ Story 10.2/10.3/10.4 migrations are additive and independently reversible:
 4. Downgrade drops only newly added tables/partitions/indexes; it never touches
    `fact.acs_bulk_estimate` or retained artifacts.
 5. A later retirement revision is forbidden until reconciliation evidence is
-   written to `docs/PROJECT-STATE.md`/run ledger.
+   written to `docs/log/` or the run ledger.
 
 Runtime SQL for bulk promotion lives under `sql/query/census/`, not nested
 multiline SQL in Python.

@@ -113,7 +113,14 @@ def test_the_proxy_note_is_printed_only_where_it_applied() -> None:
     assert {seat for seat, printed in shown.items() if printed} == {(116, "house"), (117, "house")}
 
 
-def test_a_view_that_is_not_built_is_named_with_the_command_that_builds_it(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_reports_that_may_mean_an_earlier_law_are_counted_beside_the_client() -> None:
+    row = {"client_name": "Acme", "filings": 9, "bills_named": 2, "may_mean_an_earlier_law": 7, "first_year": 2023, "last_year": 2024}
+    page = render_markdown(build_member_report(_conn(_seat(118), LOBBYING=[row]), "O000001"))
+    assert "| Acme | 9 | 2 | 7 | 2023 | 2024 |" in page and "May mean an earlier law" in page and "do not say which Congress" in page
+
+
+@pytest.mark.parametrize("error", ["UndefinedTable", "UndefinedColumn"])  # never built, or built before a column was added
+def test_a_view_that_is_not_built_is_named_with_the_command_that_builds_it(monkeypatch: pytest.MonkeyPatch, error: str) -> None:
     import contextlib
 
     import psycopg
@@ -122,7 +129,7 @@ def test_a_view_that_is_not_built_is_named_with_the_command_that_builds_it(monke
     from opendiscourse_research import cli
 
     def missing(*_: Any) -> None:
-        raise psycopg.errors.UndefinedTable('relation "mart.mart_member_report_card" does not exist')
+        raise getattr(psycopg.errors, error)('relation "mart.mart_member_report_card" does not exist')
 
     monkeypatch.setattr(cli, "connect", lambda: contextlib.nullcontext())
     monkeypatch.setattr("opendiscourse_research.member_report.build_member_report", missing)

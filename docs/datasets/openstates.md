@@ -8,6 +8,25 @@ Bills, actions, sponsors, votes and legislators of the states, DC and Puerto Ric
   ([how it works](../openstates-snapshot-refresh.md)). `research-db build` does not include it yet.
 - **People** are linked by OpenStates' own number (`namespace = 'ocd'`), never by name. `mart.mart_state_member_voting_profile` summarizes a legislator per session.
 
+## Offices, names and contacts of people
+`research-db load-openstates-people-records` reads them from every monthly file we keep ([why](../adr/0017-openstates-records-from-the-file.md)); `refresh-openstates` runs it.
+
+| Table | Holds |
+|---|---|
+| `core.openstates_membership` | Seats, state offices, mayors, parties and committees of a person, with dates where the publisher has them |
+| `core.openstates_person_name` | Other names |
+| `core.openstates_person_link`, `core.openstates_person_source` | Web pages of a person, and pages the publisher read |
+| `core.openstates_person_office` | Public addresses and telephone numbers |
+
+- `still_published` is false for a record that the newest file no longer has. A seat can have been renumbered, so do not count both.
+- Two thirds of the seats have no date, mostly committees and parties. An empty date is unknown, not "still in office".
+- `person_id` is empty when the publisher names no person, we do not hold the person, or two people were joined and nobody has decided yet.
+
+```sql
+SELECT organization_name, post_role, post_label, start_date, end_date FROM core.openstates_membership
+WHERE person_name = 'Mike Dunleavy' AND organization_type <> 'party' ORDER BY start_date;
+```
+
 ## Traps
 - **States differ.** Bill types, sessions and what counts as a recorded vote are each state's own. Compare within a state, or read its rules first.
 - **Votes are uneven.** Some states publish few or no votes by name, so a missing vote is not an absence.
@@ -21,9 +40,8 @@ WHERE jurisdiction = 'md' ORDER BY introduced_date DESC NULLS LAST LIMIT 5;
 ```
 
 ## Not loaded yet
-The copy has 38 tables with legislative data and 13 are loaded. Waiting ([issue 444](https://github.com/cbwinslow/opendiscourse/issues/444)): offices and committee
-seats with their dates, other names, links and contact offices of people; vote totals; bill versions, abstracts, sources and related bills; hearings and events;
-and the text of bills. **About 12 million votes are missing** from `fact.member_vote`: OpenStates prints a name for them but identifies no person.
+The copy has 38 tables with legislative data and 18 are loaded. Waiting ([issue 444](https://github.com/cbwinslow/opendiscourse/issues/444)): vote totals; bill
+versions, abstracts, sources and related bills; hearings and events; and the text of bills. **About 12 million votes are missing** from `fact.member_vote`: OpenStates prints a name for them but identifies no person.
 So do not count a legislator's absences, or add up a roll call, from this table.
 
 [Field list](../../inventory/fields/openstates.dump.yaml): every table and column of the copy, and which are stored.

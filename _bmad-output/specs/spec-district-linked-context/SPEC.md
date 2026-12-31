@@ -125,7 +125,7 @@ district rows use the **116th**, not the 117th, district vintage.
 - Download -> inventory -> ingest from official endpoints into the user's DATA_ROOT.
 - New sources are Connectors; no `cli.py` / `plans.py` branches.
 - Wiping and reloading derived rows is authorised; each wipe is recorded in
-  `docs/PROJECT-STATE.md` or the run ledger. Retained artifacts are never changed.
+  `docs/log/` or the run ledger. Retained artifacts are never changed.
 - The roadmap (`inventory/dataset-roadmap.yaml`) does not authorize ingest. Each row
   keeps its `gate`: `v1_spine` means only a currently-ready Epic 10 story
   may proceed; `slice_proven` waits for Story 10.6 (v1-scope.md);

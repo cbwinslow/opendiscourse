@@ -29,6 +29,6 @@ Sources (absorbed; do not re-ingest unless updating the spec):
 Live schema snapshot for external review: `docs/schema-snapshot/`
 (reading order: `docs/research/2026-09-17-chatgpt-review-packet.md`).
 
-**Standing:** see `docs/PROJECT-STATE.md` (updated continuously; current district execution state is 2026-10-05). AGY's merges
+**Standing:** see the newest notes in `docs/log/` (older ones in `docs/PROJECT-STATE.md`; current district execution state is 2026-10-05). AGY's merges
 (2.2, 2.3, 8.2, 1.7) were reverted in #26 and are being redone; do not use the
 2026-09-17 status that used to be here.

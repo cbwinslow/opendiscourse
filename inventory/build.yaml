@@ -18,6 +18,7 @@ steps:
   - {id: senate-votes, title: Senate votes since 1989, group: congress, profile: core, needs: [members], run: "sync-votes --chamber senate --congress {n}", each: {from: this_congress, to: 101}, refresh_days: 1, gb: 2, gaps: true}
   - {id: voteview, title: Voteview ideology scores and vote index, group: congress, profile: core, needs: [members], run: sync-voteview, refresh_days: 30, gb: 1, gaps: true}
   - {id: district-maps, title: Current congressional and state legislative district maps, group: geography, profile: core, run: load-boundaries --package districts --year 2024, gb: 3}
+  - {id: dataset-lists, title: "Lists of the datasets that federal agencies publish", group: organizations, profile: standard, run: load-dataset-lists, refresh_days: 7, gb: 0.5, gaps: true}
 
   - {id: bill-text, title: Bill text since 2013, group: congress, profile: standard, needs: [bills], run: "sync-bill-text --congress {n}", each: {from: this_congress, to: 113}, refresh_days: 7, gb: 5, gaps: true}
   - {id: bills-2000, title: "Bills, 1999-2002", group: congress, profile: standard, needs: [members], key: CONGRESS_API_KEY, run: "sync-congress-bills --congress {n}", each: {from: 107, to: 106}, gb: 1, gaps: true}
@@ -35,6 +36,7 @@ steps:
   - {id: poverty, title: "Poverty and income by state, county and school district, 1993-2025", group: economy, profile: standard, run: "load-statistics poverty_and_income --year {n}", each: {from: 2025, to: 1993, except: [1994]}, gb: 0.3}
   - {id: health-insurance, title: "Health insurance coverage by state and county, 2005-2024", group: economy, profile: standard, run: "load-statistics health_insurance --year {n}", each: {from: 2024, to: 2005}, gb: 1.5}
   - {id: cdc-places, title: "CDC PLACES local health outcomes by county, place, tract and ZCTA (2025)", group: economy, profile: standard, run: "load-cdc-places --year 2025", refresh_days: 90, gb: 2.5}
+  - {id: medicaid-new-adults, title: "Medicaid's new adult group: people by month and spending by quarter, for every state, 2014-2025", group: economy, profile: standard, run: "load-statistics medicaid_new_adult_group --year 2026 --refresh", refresh_days: 90, gb: 0.01}
   - {id: cdc-mortality, title: "CDC NCHS leading causes of death, weekly deaths and tract life expectancy", group: economy, profile: standard, run: load-cdc-mortality, refresh_days: 30, gb: 0.2}
   - {id: epa-echo, title: "EPA ECHO regulated facilities, inspections, violations and penalties", group: economy, profile: full, run: load-epa-echo, refresh_days: 30, gb: 3.5}
   - {id: fbi-crime, title: "FBI law-enforcement agencies and monthly state crime series, 1985-2025", group: economy, profile: standard, key: CONGRESS_API_KEY, run: load-fbi-crime, refresh_days: 30, gb: 0.2}
@@ -113,8 +115,9 @@ steps:
   - {id: us-code, title: "U.S. Code as it stands now and every yearly edition since 1994", group: congress, profile: standard, run: "sync-us-code", refresh_days: 7, gb: 17, gaps: true}
   - {id: old-bills, title: "Bills, 1973-1998", group: congress, profile: full, needs: [members], key: CONGRESS_API_KEY, run: "sync-congress-bills --congress {n}", each: {from: 105, to: 93}, gb: 5, gaps: true}
   - {id: old-amendments, title: "Amendments, 1981-2002", group: congress, profile: full, needs: [old-bills, bills-2000], key: CONGRESS_API_KEY, run: "sync-executive-business amendment --congress {n}", each: {from: 107, to: 97}, gb: 1, gaps: true}
+  - {id: treaty-amendments, title: "Amendments to treaties since 2003, which the bill files leave out", group: congress, profile: full, needs: [bills, treaties], key: CONGRESS_API_KEY, run: "sync-executive-business amendment --congress {n}", each: {from: this_congress, to: 108}, refresh_days: 7, gb: 0.1, gaps: true}
   - {id: amendment-texts, title: "Where amendments since 2003 are printed", group: congress, profile: full, needs: [bills], key: CONGRESS_API_KEY, run: "sync-executive-business amendment-text --congress {n}", each: {from: this_congress, to: 108}, refresh_days: 7, gb: 1, gaps: true}
-  - {id: amendment-words, title: "The words of Senate amendments, 1995 to today", group: congress, profile: full, derived: true, needs: [old-amendments, amendment-texts, floor-debates], run: "load-amendment-words --congress {n}", each: {from: this_congress, to: 104}, refresh_days: 7, gb: 1}
+  - {id: amendment-words, title: "The words of Senate amendments, 1995 to today", group: congress, profile: full, derived: true, needs: [old-amendments, treaty-amendments, amendment-texts, floor-debates], run: "load-amendment-words --congress {n}", each: {from: this_congress, to: 104}, refresh_days: 7, gb: 1}
   - {id: small-area-maps, title: "Tract, block group and place maps, 2020", group: geography, profile: full, run: load-boundaries --package small-areas --year 2020, gb: 8}
   - {id: local-area-maps, title: "Maps of towns, school districts, urban areas, tribal areas and voting districts, 2020", group: geography, profile: full, run: load-boundaries --package local-areas --year 2020, gb: 5}
 

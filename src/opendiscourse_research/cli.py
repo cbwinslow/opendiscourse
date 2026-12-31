@@ -822,11 +822,12 @@ def sync_congress_bills_command(
 @app.command("sync-executive-business")
 def sync_executive_business_command(
     kind: str = typer.Argument(..., help="nomination, treaty, amendment or amendment-text."),
-    congress: list[int] = typer.Option(..., help="Congress to sync (repeatable): nominations from 97, treaties from 81, amendments 97 to 107, amendment-text from 108."),
+    congress: list[int] = typer.Option(..., help="Congress to sync (repeatable): nominations and amendments from 97, treaties from 81, amendment-text from 108."),
 ) -> None:
     """Load or refresh the nominations, treaties or older amendments of a Congress from Congress.gov. Records that did not change are skipped.
 
-    Amendments since 2003 come with `sync-billstatus`; amendment-text adds the addresses of their printed texts, which those files leave out.
+    Amendments since 2003 come with `sync-billstatus`, which leaves out those to treaties: `amendment` reads just these from the 108th Congress on.
+    amendment-text adds the addresses of their printed texts, which those files leave out.
 
     Exit code 0: complete. 1: failed; a rerun goes on where it stopped. 2: finished, but a record could not be read or a new field appeared.
     """
@@ -1329,6 +1330,33 @@ def datasets_command(
     typer.echo(json.dumps(board_payload(build_board(), state), indent=2, sort_keys=True))
 
 
+@app.command("find-dataset")
+def find_dataset_command(
+    words: list[str] = typer.Argument(..., help="Words to look for, for example: poverty county. All must match; the start of a word is enough."),
+    limit: int = typer.Option(10, "--limit", min=1, max=200, help="Datasets and guides to list."),
+    as_json: bool = typer.Option(False, "--json", help="JSON instead of text."),
+    published: bool = typer.Option(False, "--published", help="Search what federal agencies publish instead, held by us or not. Reads the database."),
+) -> None:
+    """Find which data we hold on a subject, its table and its guide (no network, no database)."""
+    from .find_dataset import find_datasets, render_published, render_text
+
+    try:
+        if published:
+            from .repositories.published_datasets import search_published
+
+            with connect() as conn:
+                found = search_published(conn, words, limit=limit)
+            typer.echo(json.dumps(found, indent=2) if as_json else render_published(found))
+            return
+        found = find_datasets(words, limit=limit)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from None
+    except psycopg.Error as exc:
+        typer.secho(f"find-dataset failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(found, indent=2) if as_json else render_text(found))
+
+
 @app.command("person-join-status")
 def person_join_status_command() -> None:
     """Show which politician-join sources are still gated, and why."""
@@ -1675,12 +1703,41 @@ def member_report_command(
             typer.echo(f"wrote {output}")
         else:
             typer.echo(text)
-    except psycopg.errors.UndefinedTable as exc:
+    except (psycopg.errors.UndefinedTable, psycopg.errors.UndefinedColumn) as exc:
         typer.secho(f"member-report failed: {exc.diag.message_primary or exc}. Build the report views with `research-db build-marts`, then retry.", err=True, fg=typer.colors.RED)
         raise typer.Exit(1) from None
     except (LookupError, OSError, ValueError, psycopg.Error) as exc:
         typer.secho(f"member-report failed: {exc}", err=True, fg=typer.colors.RED)
         raise typer.Exit(1) from None
+
+
+@app.command("law-dossier")
+def law_dossier_command(
+    law: str = typer.Argument(..., help="Public law as Congress and number, for example 111-148."),
+    limit: int = typer.Option(25, "--limit", min=1, max=200, help="Rows in the lists of lobbying clients and rules."),
+    output: Path | None = typer.Option(None, "--output", help="Write to this file instead of the screen."),
+    as_json: bool = typer.Option(False, "--json", help="JSON instead of Markdown."),
+) -> None:
+    """One law's passage, votes by party, lobbying, Code sections, rules and cost estimates on one page. Reads only."""
+    from .law_dossier import build_law_dossier, render_markdown
+
+    try:
+        with connect() as conn:
+            conn.execute("SET TRANSACTION READ ONLY")
+            conn.execute("SET LOCAL statement_timeout = '120s'")
+            dossier = build_law_dossier(conn, law, limit)
+        text = json.dumps(dossier, indent=2, default=str) if as_json else render_markdown(dossier)
+        if output:
+            output.write_text(text, encoding="utf-8")
+            typer.echo(f"wrote {output}")
+        else:
+            typer.echo(text)
+    except (LookupError, OSError, ValueError, psycopg.Error) as exc:
+        typer.secho(f"law-dossier failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    if dossier["problems"]:
+        typer.secho(f"Not everything could be read: {', '.join(dossier['problems'])}. The dossier says why.", err=True, fg=typer.colors.YELLOW)
+        raise typer.Exit(2)
 
 
 @app.command("load-govinfo-record")
@@ -1926,6 +1983,27 @@ def load_cdc_places_command(
         typer.secho(f"load-cdc-places failed: {exc}", err=True, fg=typer.colors.RED)
         raise typer.Exit(1) from None
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True))
+
+
+@app.command("load-dataset-lists")
+def load_dataset_lists_command(
+    catalogs: list[str] | None = typer.Option(None, "--catalog", help="Agency list to load, such as cms. Defaults to all."),
+    accept_short: bool = typer.Option(False, "--accept-short", help="Believe a list that names far fewer datasets than before, and mark the rest as removed."),
+) -> None:
+    """Load the lists of datasets that federal agencies publish: new, changed and removed ones. Exit 2 when a list is missing or cut off."""
+    from .ingestion.published_datasets import PublishedDatasetsConnector
+
+    try:
+        with render_spinner("Loading the agencies' dataset lists") as update:
+            connector = PublishedDatasetsConnector(tuple(catalogs or ()), accept_short=accept_short, report=update)
+            run_connector(connector)
+    except (OSError, RuntimeError, ValueError, psycopg.Error) as exc:
+        typer.secho(f"load-dataset-lists failed: {exc}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(connector.result, indent=2, sort_keys=True))
+    if connector.result["problems"]:
+        typer.secho(f"Loaded with gaps: {', '.join(connector.result['problems'])}. Run the same command again; what was loaded stays.", err=True, fg=typer.colors.YELLOW)
+        raise typer.Exit(2)
 
 
 @app.command("load-cdc-mortality")
@@ -2691,6 +2769,16 @@ def activate_openstates_command(
     except (SnapshotRejected, ValueError) as exc:
         raise typer.BadParameter(str(exc)) from None
     typer.echo(json.dumps(report, indent=2, sort_keys=True))
+
+
+@app.command("load-openstates-people-records")
+def load_openstates_people_records_command(
+    again: bool = typer.Option(False, "--again", help="Read months that are loaded already too."),
+) -> None:
+    """Load offices and committee seats with their dates, names, pages and contact offices of state and local officials."""
+    from .ingestion.openstates_records import load_people_records
+
+    typer.echo(json.dumps(load_people_records(again=again), indent=2, sort_keys=True))
 
 
 @app.command("promote-openstates")

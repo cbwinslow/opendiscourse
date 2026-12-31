@@ -35,7 +35,7 @@ def code_version(repo: Path = _REPO) -> str:
 
     def git(*args: str) -> str | None:
         result = subprocess.run(
-            ["git", "-C", str(repo), *args], capture_output=True, text=True, check=False
+            ["git", "--no-optional-locks", "-C", str(repo), *args], capture_output=True, text=True, check=False
         )
         return result.stdout.strip() if result.returncode == 0 else None
 

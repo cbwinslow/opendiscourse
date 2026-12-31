@@ -66,6 +66,7 @@ LOBBYING = (
     "AND b.bill_id IN (SELECT bill_id FROM core.bill_sponsorship WHERE person_id = %(person)s AND role = 'sponsor')), "
     "named AS MATERIALIZED (SELECT l.* FROM mart.mart_lobbying_bill_links l JOIN mine USING (bill_id)) "
     "SELECT coalesce(d.metadata->'client'->>'name', d.metadata->>'client_name') AS client_name, count(DISTINCT n.filing_uuid) AS filings, "
+    "count(DISTINCT n.filing_uuid) FILTER (WHERE n.earlier_law_congress IS NOT NULL) AS may_mean_an_earlier_law, "
     "count(DISTINCT n.bill_id) AS bills_named, min(n.filing_year) AS first_year, max(n.filing_year) AS last_year "
     "FROM named n JOIN core.document d USING (document_id) GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT %(limit)s"
 )

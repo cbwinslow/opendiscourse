@@ -1,0 +1,17 @@
+# Dataset charter, written before any code. The file was read in full on 2026-12-31.
+source_id: cms.medicare_geographic_variation
+status: researched
+coverage:
+  vintages: ["2014-2024, every year, in one file of 36,994 rows and 246 columns"]
+  publisher_limits: "the file begins in 2014; whether an earlier edition is still offered is unverified. Values for small groups are withheld and printed as *"
+grain: "area (nation, state, county) by year by age group (all, under 65, 65 and over; counties: all only)"
+keys: {person: none, organisation: none, geography: "BENE_GEO_CD: state and county codes", time: year, legislation: none}
+entities: [geography]
+size_estimate_gb: 0.06
+licence_terms: "unverified: the catalog record states no licence; read the terms page before loading"
+storage_tier: hot
+ingest: {connector: "BaseConnector", endpoint: "file address in https://data.cms.gov/data.json (title: Medicare Geographic Variation - by National, State & County; dataset 6219697b-8f6c-4164-bed4-cd9317c58ebc). robots.txt answered with a redirect that was not followed: unverified", resume: "one file, loaded whole", retry: "waits as long as the server asks"}
+refresh: {cadence: yearly, freshness_check: "the modified date in the catalog"}
+verification: ["35,146 county, 1,815 state and 33 national rows for 2014-2024", "state beneficiaries against the national row", "every county code exists in core.geography for its year, or is listed"]
+reporting_uses: ["Medicare spending, use of care and Medicare Advantage share by county and state"]
+risks: ["* means withheld, not zero: 24,888 rows hold at least one", "use the standardized amounts to compare places, because Medicare pays more where prices are higher", "Connecticut's counties changed in 2022", "the related Medicare Advantage file (nation and state) is a separate dataset and not in this charter"]
