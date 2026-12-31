@@ -161,3 +161,38 @@ openstates_bill_action_entity = _kept(
     "bill_action_entity", "openstates_id", _uuid("action_number", False), Column("name", Text, nullable=False), Column("entity_type", Text), Column("organization_ocd_id", Text), _uuid("person_number"),
     Index("openstates_bill_action_entity_parent_idx", "action_number"),
 )
+
+# Hearings and other events. ``event_number`` is the UUID in the publisher's ``ocd-event/`` number.
+openstates_event = _kept(
+    "event", "event_number", Column("jurisdiction_ocd_id", Text, nullable=False), Column("name", Text, nullable=False), Column("description", Text), Column("classification", Text), Column("start_printed", Text, nullable=False), Column("end_printed", Text), Column("all_day", Boolean, nullable=False), Column("status", Text), Column("deleted", Boolean, nullable=False), _uuid("location_number"), Column("dedupe_key", Text), Column("upstream_id", Text), Column("links", JSONB), Column("sources", JSONB), Column("extras", JSONB), Column("publisher_created_at", DateTime(timezone=True)), Column("publisher_updated_at", DateTime(timezone=True)),
+    Index("openstates_event_parent_idx", "jurisdiction_ocd_id"),
+)
+openstates_event_location = _kept(
+    "event_location", "openstates_id", Column("jurisdiction_ocd_id", Text, nullable=False), Column("name", Text), Column("url", Text), Column("coordinates_printed", Text),
+    Index("openstates_event_location_parent_idx", "jurisdiction_ocd_id"),
+)
+openstates_event_agenda_item = _kept(
+    "event_agenda_item", "openstates_id", _uuid("event_number", False), Column("position", Integer, nullable=False), Column("description", Text), Column("classification", ARRAY(Text)), Column("subjects", ARRAY(Text)), Column("notes", ARRAY(Text)), Column("extras", JSONB),
+    Index("openstates_event_agenda_item_parent_idx", "event_number"),
+)
+openstates_event_agenda_media = _kept(
+    "event_agenda_media", "openstates_id", _uuid("agenda_item_number", False), Column("offset_seconds", Integer), Column("note", Text), Column("date_printed", Text), Column("classification", Text), Column("links", JSONB),
+    Index("openstates_event_agenda_media_parent_idx", "agenda_item_number"),
+)
+openstates_event_document = _kept(
+    "event_document", "openstates_id", _uuid("event_number", False), Column("note", Text), Column("date_printed", Text), Column("classification", Text), Column("links", JSONB),
+    Index("openstates_event_document_parent_idx", "event_number"),
+)
+openstates_event_media = _kept(
+    "event_media", "openstates_id", _uuid("event_number", False), Column("offset_seconds", Integer), Column("note", Text), Column("date_printed", Text), Column("classification", Text), Column("links", JSONB),
+    Index("openstates_event_media_parent_idx", "event_number"),
+)
+openstates_event_participant = _kept(
+    "event_participant", "openstates_id", _uuid("event_number", False), Column("name", Text, nullable=False), Column("entity_type", Text), Column("note", Text), Column("organization_ocd_id", Text), _uuid("person_number"),
+    Index("openstates_event_participant_parent_idx", "event_number"),
+)
+openstates_event_agenda_entity = _kept(
+    "event_agenda_entity", "openstates_id", _uuid("agenda_item_number", False), Column("name", Text, nullable=False), Column("entity_type", Text), Column("note", Text), _uuid("bill_number"), Column("organization_ocd_id", Text), _uuid("person_number"), _uuid("vote_event_number"),
+    Index("openstates_event_agenda_entity_parent_idx", "agenda_item_number"),
+    Index("openstates_event_agenda_entity_bill_idx", "bill_number"),
+)

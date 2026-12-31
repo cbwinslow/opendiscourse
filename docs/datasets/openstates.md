@@ -71,9 +71,23 @@ SELECT legislative_session, bill_type, bill_number, title FROM core.bill
 WHERE jurisdiction = 'md' ORDER BY introduced_date DESC NULLS LAST LIMIT 5;
 ```
 
+## Hearings and other events
+`research-db load-openstates-events` stores committee meetings, floor sessions and other events since 2018, as published:
+
+| Table | Holds |
+|---|---|
+| `core.openstates_event_bill` (view) | Bills on an agenda, with the event, its time and place, and our `bill_id` |
+| `core.openstates_event`, `core.openstates_event_location` | Events; the places they are held |
+| `core.openstates_event_agenda_item`, `core.openstates_event_agenda_entity` | Items of an agenda; the bills, groups and people an item names |
+| `core.openstates_event_participant` | Hosts, members and speakers. Most are a printed name only, and we match nobody by name |
+| `core.openstates_event_document`, `core.openstates_event_media`, `core.openstates_event_agenda_media` | Web addresses of papers and recordings |
+
+- `deleted` is the publisher's own mark and most events carry it, also ones that took place. It does not mean cancelled; `status` says that.
+- Times are printed with their offset, and some events print only a day. A few years are misprints, such as 3021, and are kept as printed.
+- About one bill in nine on an agenda has no number of the publisher, only the printed name.
+
 ## Not loaded yet
-The copy has 38 tables with legislative data and 29 are loaded. Waiting ([issue 444](https://github.com/cbwinslow/opendiscourse/issues/444)):
-hearings and events, and the text of bills.
+The copy has 38 tables with legislative data and 37 are loaded. Waiting ([issue 444](https://github.com/cbwinslow/opendiscourse/issues/444)): the text of bills.
 `fact.member_vote` leaves out votes without a known person: do not count absences or add up a roll call from that table.
 
 [Field list](../../inventory/fields/openstates.dump.yaml): every table and column of the copy, and which are stored.

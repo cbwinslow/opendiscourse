@@ -2801,6 +2801,16 @@ def load_openstates_bill_details_command(
     typer.echo(json.dumps(load_kept_tables("bills", again=again), indent=2, sort_keys=True))
 
 
+@app.command("load-openstates-events")
+def load_openstates_events_command(
+    again: bool = typer.Option(False, "--again", help="Read months that are loaded already too."),
+) -> None:
+    """Load hearings and other events of state legislatures: agendas with their bills, participants, papers, recordings and places."""
+    from .ingestion.openstates_kept import load_kept_tables
+
+    typer.echo(json.dumps(load_kept_tables("events", again=again), indent=2, sort_keys=True))
+
+
 @app.command("promote-openstates")
 def promote_openstates_command(
     jurisdiction: list[str] = typer.Option(

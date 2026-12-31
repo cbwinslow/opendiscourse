@@ -76,6 +76,24 @@ KEPT: dict[str, dict[str, tuple[str, dict[str, str]]]] = {
             "openstates_id": "s.id::uuid", "action_number": "s.action_id::uuid", "name": "s.name", "entity_type": _text("entity_type"),
             "organization_ocd_id": _text("organization_id"), "person_number": _number("person_id", "person")}),
     },
+    "events": {
+        "openstates_event": ("opencivicdata_event", {
+            "event_number": _number("id", "event"), "jurisdiction_ocd_id": "s.jurisdiction_id", "name": "s.name", "description": _text("description"), "classification": _text("classification"), "start_printed": "s.start_date", "end_printed": _text("end_date"), "all_day": "s.all_day::boolean", "status": _text("status"), "deleted": "s.deleted::boolean", "location_number": "s.location_id::uuid", "dedupe_key": _text("dedupe_key"), "upstream_id": _text("upstream_id"), "links": "NULLIF(s.links::jsonb, '[]'::jsonb)", "sources": "NULLIF(s.sources::jsonb, '[]'::jsonb)", "extras": "NULLIF(s.extras::jsonb, '{}'::jsonb)", "publisher_created_at": "s.created_at::timestamptz", "publisher_updated_at": "s.updated_at::timestamptz"}),
+        "openstates_event_location": ("opencivicdata_eventlocation", {
+            "openstates_id": "s.id::uuid", "jurisdiction_ocd_id": "s.jurisdiction_id", "name": _text("name"), "url": _text("url"), "coordinates_printed": _text("coordinates")}),
+        "openstates_event_agenda_item": ("opencivicdata_eventagendaitem", {
+            "openstates_id": "s.id::uuid", "event_number": _number("event_id", "event"), "position": 's."order"::integer', "description": _text("description"), "classification": "NULLIF(s.classification::text[], '{}')", "subjects": "NULLIF(s.subjects::text[], '{}')", "notes": "NULLIF(s.notes::text[], '{}')", "extras": "NULLIF(s.extras::jsonb, '{}'::jsonb)"}),
+        "openstates_event_agenda_media": ("opencivicdata_eventagendamedia", {
+            "openstates_id": "s.id::uuid", "agenda_item_number": "s.agenda_item_id::uuid", "offset_seconds": 's."offset"::integer', "note": _text("note"), "date_printed": _text("date"), "classification": _text("classification"), "links": "NULLIF(s.links::jsonb, '[]'::jsonb)"}),
+        "openstates_event_document": ("opencivicdata_eventdocument", {
+            "openstates_id": "s.id::uuid", "event_number": _number("event_id", "event"), "note": _text("note"), "date_printed": _text("date"), "classification": _text("classification"), "links": "NULLIF(s.links::jsonb, '[]'::jsonb)"}),
+        "openstates_event_media": ("opencivicdata_eventmedia", {
+            "openstates_id": "s.id::uuid", "event_number": _number("event_id", "event"), "offset_seconds": 's."offset"::integer', "note": _text("note"), "date_printed": _text("date"), "classification": _text("classification"), "links": "NULLIF(s.links::jsonb, '[]'::jsonb)"}),
+        "openstates_event_participant": ("opencivicdata_eventparticipant", {
+            "openstates_id": "s.id::uuid", "event_number": _number("event_id", "event"), "name": "s.name", "entity_type": _text("entity_type"), "note": _text("note"), "organization_ocd_id": _text("organization_id"), "person_number": _number("person_id", "person")}),
+        "openstates_event_agenda_entity": ("opencivicdata_eventrelatedentity", {
+            "openstates_id": "s.id::uuid", "agenda_item_number": "s.agenda_item_id::uuid", "name": "s.name", "entity_type": _text("entity_type"), "note": _text("note"), "bill_number": _number("bill_id", "bill"), "organization_ocd_id": _text("organization_id"), "person_number": _number("person_id", "person"), "vote_event_number": _number("vote_event_id", "vote")}),
+    },
 }
 #: The column of a table of which the last other value is kept too, as ``former_<column>`` with ``former_month``.
 FORMER = {"openstates_vote": "voter_number"}
@@ -199,7 +217,15 @@ def _count_bills(cur: Any) -> dict[str, int]:
         "FROM core.openstates_bill_version v WHERE v.gone_month IS NULL").fetchone())
 
 
-LINK = {"votes": _link_votes, "bills": _count_bills}
+def _count_events(cur: Any) -> dict[str, int]:
+    """How many bills on an agenda are named only in print, or belong to a bill that we do not hold."""
+    return dict(cur.execute(
+        "SELECT count(*) AS bills_on_agendas, count(*) FILTER (WHERE bill_number IS NULL) AS only_in_print, "
+        "count(*) FILTER (WHERE bill_number IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.bill b WHERE b.ocd_id = 'ocd-bill/' || e.bill_number)) AS without_bill "
+        "FROM core.openstates_event_agenda_entity e WHERE entity_type = 'bill' AND gone_month IS NULL").fetchone())
+
+
+LINK = {"votes": _link_votes, "bills": _count_bills, "events": _count_events}
 
 
 #: Month -> file -> when that file was first and last loaded, for months that are complete.
