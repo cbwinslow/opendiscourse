@@ -8,7 +8,7 @@
 - [ ] New HTTP providers wrap `httpx.Client` with `telemetry.instrument()`.
 - [ ] New connectors/loaders use `@spans.traced(...)` or `with spans.span(...)` (and `spans.flush_partial()` for long loops).
 - [ ] Completeness/control-total checks added to `inventory/checks.yaml` for any new dataset.
-- [ ] `docs/PROJECT-STATE.md` updated with a dated entry (and Linear updated).
+- [ ] A dated note added in `docs/log/` (and Linear updated).
 
 ## Verification
 - Fast lane (`bash scripts/ci/check_fast.sh` or `just check-fast`):

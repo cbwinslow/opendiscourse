@@ -49,7 +49,7 @@
 | Goals, standing decisions and ordered work | [Takeover plan](TAKEOVER-PLAN.md) |
 | The whole data target, in waves | [Master plan](MASTER-PLAN.md) |
 | Open tasks, decisions made alone, questions for the operator | [Night work](NIGHT-WORK.md) |
-| What changed, by date | [Project state](PROJECT-STATE.md) |
+| What changed, by date | [Log](log/), one note per change; up to 2026-12-31 in [Project state](PROJECT-STATE.md) |
 | Design decisions that are hard to undo | [Decision records](adr/) |
 | Designs and research behind them | [Designs](superpowers/specs/), [research](research/) |
 | Finished handoffs, audits and older plans | [Archive](archive/) |

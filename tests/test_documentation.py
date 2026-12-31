@@ -11,7 +11,7 @@ from typer.main import get_command
 from opendiscourse_research.cli import app
 
 ROOT = Path(__file__).resolve().parents[1]
-HISTORY = ("archive", "research", "superpowers", "schema-snapshot")
+HISTORY = ("archive", "log", "research", "superpowers", "schema-snapshot")  # these tell what was true on their date
 CURRENT = [ROOT / name for name in ("README.md", "CONTRIBUTING.md", "AGENTS.md")] + sorted(
     path for path in (ROOT / "docs").rglob("*.md") if path.relative_to(ROOT / "docs").parts[0] not in HISTORY
 )
