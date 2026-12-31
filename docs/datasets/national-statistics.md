@@ -36,12 +36,17 @@ sit next to votes, awards and survey data through the same FIPS codes. Each cove
 | School finances, Census (`school_finances`) | 1992-2024 | `fact.school_finance` | a public school system and fiscal year, with up to 172 figures |
 | | 1999-2024 | `fact.school_finance_flag` | the figures of that system that the state did not simply report, by kind |
 | (loaded with `government_finances_history`) | 1987-1991 | `fact.school_finance_early` | a school system or public college and fiscal year, with up to 102 figures |
+| Medicaid's new adult group, CMS (`medicaid_new_adult_group`) | 2014-2025 | `fact.medicaid_new_adult_enrollment` | a state and month: people in Medicaid and in the group that Public Law 111-148 added |
+| | | `fact.medicaid_new_adult_spending` | a state and quarter: dollars for the same groups, in all and by the federal government |
+| | | `fact.medicaid_new_adult_start` | a state: the first month it reports people in the group (a view, worked out by us) |
 | Election offices, EAC survey (`election_survey`) | even years 2008-2024 | `fact.election_survey_answer` | an election office and question: a number, a reason for having none, or text |
 | | | `fact.election_survey_area`, `fact.election_survey_item` | an office in one file; what a question was in that year |
 | Migration, IRS (`county_migration`) | 1991-2024 | `fact.county_migration` | moves from tax returns between a county and another county or group, by direction and year |
 
 - **Load:** `research-db load-statistics building_permits --year 2025`. It downloads the files when none are kept, compares every stored value with them, and saves the
   year only if all match. House prices and regional accounts have one release, `--year 2026`, that holds every year. Population has three: `2010`, `2020` and `2025`.
+- **Medicaid's new adult group:** no number means not reported; where the file prints N/A (the state has not expanded), `not_applicable` names the column. The national rows are in
+  tables that end in `_nation`, and CMS prints none for October 2016 to September 2017. Corrections of earlier quarters can make spending negative.
 - **Newer files:** add `--refresh`. A new release replaces the old rows in one step.
 - **Source of a row:** `file_no` points to `fact.statistics_file`, which names the kept file; `source_line` is the line in it.
 - **Checks:** `statistics-years-complete`, `statistics-match-files`, `permits-add-up`, `government-finances-add-up`, `population-ages-add-up`, `voting-survey-turnout`, `migration-both-ways`, `county-income-adds-up`, `school-finances-match-published-totals`, `election-survey-matches-code-book` and `jobs-and-wages-add-up` in `inventory/checks.yaml`.

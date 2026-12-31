@@ -1018,6 +1018,17 @@ providers:
           Public-domain health outcomes (chronic disease, mental health, disability,
           prevention) across every U.S. county, place, census tract, and ZCTA. Row counts
           verified against SODA $select=count(*). Loaded by `research-db load-cdc-places`.
+      - id: cms.medicaid_new_adult_group
+        title: Medicaid enrollment and spending for the new adult group (CMS)
+        access: Public CSV files, whose addresses are looked up in https://data.medicaid.gov/data.json because they hold the release date; no key
+        client: httpx
+        grain: state x month (enrollment), state x quarter (spending), each with one national row
+        identifiers: [state_fips]
+        cadence: quarterly
+        priority: 2
+        notes: >-
+          Loaded by `research-db load-statistics medicaid_new_adult_group --year 2026` into fact.medicaid_new_adult_enrollment and
+          fact.medicaid_new_adult_spending; the national rows are in tables of their own. For studies of Public Law 111-148, section 2001.
       - id: cdc.mortality
         title: CDC NCHS leading causes of death, weekly deaths by cause, and tract life expectancy
         access: Public Socrata v3 bulk CSV exports (https://data.cdc.gov/api/v3/views/{id}/export.csv), zero authentication

@@ -51,6 +51,7 @@ The states that expanded later show the same: 5.6 points one year after the firs
 ## What speaks against a simple reading
 
 - **One check did not come out as hoped.** People just above the income limit should not be affected, yet their uninsured share also fell 2.8 points more in the expansion states. Those states may have done more to sign people up, or incomes near the limit may be reported loosely. Part of the 5.2 points may therefore come from something other than the expansion itself.
+  **Followed up on 2026-12-31:** that gain is public insurance, so Medicaid reached these people too, and they are not a fair test ([second study](2026-12-31-medicaid-gap-2024.md), which also looks at 2024).
 - **The groups did not move quite alike long before the law.** From 2009 to 2012 the difference from 2013 is within 0.6 points, but in 2008 it is 1.7 (range 0.1 to 3.5). For the states that expanded later, none of the five earlier years is clearly different from zero.
 - **The two sources are not independent.** Census builds the estimates from the same survey as `C27016`, and adds Medicaid enrollment. The second source shows that the model did not create the result; it is not a second measurement.
 - **The figures for 2024 were computed after seeing the first results.** They are a lead, not a finding. The yearly differences shrink from the seventh year on; those years rest on the states that expanded in 2014 to 2016. The survey table gives 1.6 points for 2024 (range -5.0 to +2.1).

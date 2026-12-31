@@ -34,6 +34,7 @@ from sqlmodel import SQLModel
 from ..ingestion.county_income import columns as income_columns
 from ..ingestion.cps_voting import TEXT_COLUMNS, layout
 from ..ingestion.finance_history import columns as history_columns
+from ..ingestion.medicaid_new_adults import DOLLAR_COLUMNS, NATION, PEOPLE_COLUMNS
 from ..ingestion.school_finance import columns as school_columns
 from ..ingestion.school_finance_early import columns as early_school_columns
 
@@ -807,3 +808,29 @@ fact_election_survey_item = _statistics(
     Column("published_valid", Integer),
     PrimaryKeyConstraint("year", "item"),
 )
+
+
+def _new_adults(table: str, period: str, figures: tuple[str, ...], comments: tuple[str, str]) -> list[Table]:
+    """A table of states and the table of its national rows. ``not_applicable`` names the columns that print N/A."""
+    def columns(*place: Column) -> list[Column]:
+        return [*place, *(Column(figure, BigInteger) for figure in figures), Column("not_applicable", ARRAY(Text)),
+                Column("updated_year", SmallInteger, nullable=False), Column("updated_month", SmallInteger, nullable=False), Column("note", Text)]
+
+    made = [
+        _statistics(table, *columns(Column("state_fips", Text, nullable=False), Column(period, Date, nullable=False), Column("name", Text, nullable=False)),
+                    PrimaryKeyConstraint("state_fips", period)),
+        _statistics(NATION[table], *columns(Column(period, Date, nullable=False)), PrimaryKeyConstraint(period)),
+    ]
+    for part, comment in zip(made, comments, strict=True):
+        part.comment = comment
+    return made
+
+
+#: CMS: people in Medicaid and in its new adult group, by state and month; ``month`` is its first day.
+fact_medicaid_new_adult_enrollment, fact_medicaid_new_adult_enrollment_nation = _new_adults("medicaid_new_adult_enrollment", "month", PEOPLE_COLUMNS, (
+    "People in Medicaid and in its new adult group, by state and month (CMS). No number: not reported, or N/A where not_applicable names the column.",
+    "The national row of the same file, kept apart so that a sum over states is right. CMS prints none for October 2016 to September 2017."))
+#: CMS: dollars spent on Medicaid and on its new adult group, by state and quarter, in all (``_total``) and by the federal government (``_federal``).
+fact_medicaid_new_adult_spending, fact_medicaid_new_adult_spending_nation = _new_adults("medicaid_new_adult_spending", "quarter_end", DOLLAR_COLUMNS, (
+    "Dollars spent on Medicaid and on its new adult group, by state and quarter (CMS-64). Corrections of earlier quarters can make an amount negative.",
+    "The national row of the same file, kept apart so that a sum over states is right."))

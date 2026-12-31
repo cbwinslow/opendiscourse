@@ -503,6 +503,8 @@ checks:
         UNION ALL SELECT file_no, count(*) FROM fact.county_population_age_sex GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.population_group GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.population_group_line GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.population_group_count GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.medicaid_new_adult_enrollment GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.medicaid_new_adult_enrollment_nation GROUP BY 1
+        UNION ALL SELECT file_no, count(*) FROM fact.medicaid_new_adult_spending GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.medicaid_new_adult_spending_nation GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.county_migration GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.county_income GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.school_finance GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.school_finance_flag GROUP BY 1
         UNION ALL SELECT file_no, count(*) FROM fact.finance_history GROUP BY 1 UNION ALL SELECT file_no, count(*) FROM fact.finance_history_functions GROUP BY 1
@@ -593,6 +595,36 @@ checks:
       FROM fact.economic_indicator_value WHERE (program, measure_code) IN (('BFS', 'BA_BA'), ('RESCONST', 'TOTAL')) AND NOT seasonally_adjusted AND area_code IN ('US', 'NO', 'MW', 'SO', 'WE') AND value IS NOT NULL
       GROUP BY program, category_code, period_start
       HAVING count(*) = 5 AND abs(max(value) FILTER (WHERE area_code = 'US') - sum(value) FILTER (WHERE area_code <> 'US')) > CASE program WHEN 'BFS' THEN 0 ELSE 1 END ORDER BY 1
+  - id: medicaid-new-adults-complete
+    dataset: cms.medicaid_new_adult_group
+    needs: "fact.medicaid_new_adult_enrollment"
+    title: Medicaid's new adult group has all 56 states and areas in every month and quarter since January 2014, and figures of the last 18 months
+    sql: |
+      WITH held AS (
+        SELECT 'enrollment' AS kind, month AS period, count(*) AS n FROM fact.medicaid_new_adult_enrollment GROUP BY month
+        UNION ALL SELECT 'spending', (quarter_end - interval '2 months')::date - extract(day FROM quarter_end)::int + 1, count(*) FROM fact.medicaid_new_adult_spending GROUP BY quarter_end),
+      span AS (SELECT kind, max(period) AS newest FROM (VALUES ('enrollment'), ('spending')) k (kind) LEFT JOIN held USING (kind) GROUP BY kind)
+      SELECT s.kind || ' ' || to_char(p, 'YYYY-MM') AS item, coalesce(h.n, 0) || ' of 56 states and areas' AS detail
+      FROM span s CROSS JOIN LATERAL generate_series(date '2014-01-01', s.newest, CASE s.kind WHEN 'enrollment' THEN interval '1 month' ELSE interval '3 months' END) p
+      LEFT JOIN held h ON h.kind = s.kind AND date_trunc('month', h.period) = p WHERE coalesce(h.n, 0) <> 56
+      UNION ALL SELECT kind, coalesce('the newest period is ' || newest, 'not loaded') FROM span
+      WHERE coalesce(newest < current_date - 550, true) AND EXISTS (SELECT 1 FROM held) ORDER BY 1
+  - id: medicaid-new-adults-add-up
+    dataset: cms.medicaid_new_adult_group
+    needs: "fact.medicaid_new_adult_enrollment"
+    title: State enrollment and spending of Medicaid's new adult group add up to CMS's own national row in every period that has one
+    sql: |
+      WITH states AS (
+        SELECT 'enrollment' AS kind, month AS period, sum(medicaid) AS a, sum(new_adults) AS b, sum(newly_eligible) AS c, sum(not_newly_eligible) AS d FROM fact.medicaid_new_adult_enrollment GROUP BY month
+        UNION ALL SELECT 'spending, all', quarter_end, sum(medicaid_total), sum(new_adults_total), sum(newly_eligible_total), sum(not_newly_eligible_total) FROM fact.medicaid_new_adult_spending GROUP BY quarter_end
+        UNION ALL SELECT 'spending, federal', quarter_end, sum(medicaid_federal), sum(new_adults_federal), sum(newly_eligible_federal), sum(not_newly_eligible_federal) FROM fact.medicaid_new_adult_spending GROUP BY quarter_end),
+      nation AS (
+        SELECT 'enrollment' AS kind, month AS period, medicaid AS a, new_adults AS b, newly_eligible AS c, not_newly_eligible AS d FROM fact.medicaid_new_adult_enrollment_nation
+        UNION ALL SELECT 'spending, all', quarter_end, medicaid_total, new_adults_total, newly_eligible_total, not_newly_eligible_total FROM fact.medicaid_new_adult_spending_nation
+        UNION ALL SELECT 'spending, federal', quarter_end, medicaid_federal, new_adults_federal, newly_eligible_federal, not_newly_eligible_federal FROM fact.medicaid_new_adult_spending_nation)
+      SELECT n.kind || ' ' || n.period AS item, format('nation %s, %s, %s, %s; states %s, %s, %s, %s', n.a, n.b, n.c, n.d, s.a, s.b, s.c, s.d) AS detail
+      FROM nation n LEFT JOIN states s USING (kind, period)
+      WHERE (coalesce(n.a, 0), coalesce(n.b, 0), coalesce(n.c, 0), coalesce(n.d, 0)) <> (coalesce(s.a, 0), coalesce(s.b, 0), coalesce(s.c, 0), coalesce(s.d, 0)) ORDER BY 1
   - id: permits-add-up
     dataset: census.building_permits
     needs: "fact.building_permit"
