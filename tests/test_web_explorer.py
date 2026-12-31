@@ -132,6 +132,19 @@ def test_api_search_rejects_invalid_type_and_returns_canonical_ids() -> None:
 
 
 @pytest.mark.unit
+def test_known_gaps_come_from_the_newest_failed_checks() -> None:
+    def rows(status: str, problems: list[str], count: int) -> list[list[dict[str, Any]]]:
+        return [[{"check_id": "bills-numbered-without-gap", "status": status, "problem_count": count, "problems": problems, "checked_on": "2026-12-31"}]]
+
+    found = ["94 s: 64 numbers missing, the first 284 (run `x`)"]
+    said = queries.get_known_gaps(_FakeConn(rows("fail", found, 1)))
+    assert said == ["64 federal bills are known to be missing, by Congress and kind: 94 S (64). Checked 2026-12-31."]
+    assert queries.get_known_gaps(_FakeConn(rows("fail", found, 25)))[0].startswith("At least 64 federal bills")
+    assert queries.get_known_gaps(_FakeConn(rows("pass", [], 0))) == []  # loaded since
+    assert queries.get_known_gaps(_FakeConn(rows("fail", ["the check could not run"], 1))) == []
+
+
+@pytest.mark.unit
 def test_api_person_dossier_and_csv_export() -> None:
     responses = [
         [{"person_id": "11111111-1111-1111-1111-111111111111"}],  # resolve

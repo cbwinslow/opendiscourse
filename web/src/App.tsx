@@ -524,6 +524,17 @@ export function App() {
                     </div>
                   </section>
                 )}
+
+                {results.known_gaps.length > 0 && (
+                  <section className="rounded-lg border border-[var(--border)] p-4 text-xs leading-relaxed text-[var(--ink-muted)]">
+                    <h2 className="font-semibold text-[var(--ink)]">Not found? It may be one we do not have yet</h2>
+                    {results.known_gaps.map((gap) => (
+                      <p key={gap} className="mt-1">
+                        {gap}
+                      </p>
+                    ))}
+                  </section>
+                )}
               </div>
             )}
           </div>

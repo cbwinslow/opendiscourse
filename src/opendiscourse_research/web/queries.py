@@ -337,6 +337,31 @@ def search_bill_clauses(
     }
 
 
+GAP_CHECKS = {"bills-numbered-without-gap": "federal bills", "amendments-listed-are-held": "amendments"}
+_GAP = re.compile(r"(\d+) (\w+): (\d+) ")
+
+
+def get_known_gaps(conn: ReadOnlyConnection) -> list[str]:
+    """What the last data checks found missing among bills and amendments, in plain words; empty once it is loaded."""
+    rows = _safe_fetchall(
+        conn,
+        """
+        SELECT DISTINCT ON (check_id) check_id, status, problem_count, problems, checked_at::date AS checked_on
+        FROM ingest.data_check WHERE check_id = ANY(%s) ORDER BY check_id, checked_at DESC
+        """,
+        (list(GAP_CHECKS),),
+    )
+    gaps = []
+    for row in rows:
+        found = [m.groups() for m in map(_GAP.match, row["problems"] or []) if m] if row["status"] == "fail" else []
+        if found:
+            total = sum(int(n) for _, _, n in found)
+            where = ", ".join(f"{congress} {kind.upper()} ({int(n):,})" for congress, kind, n in sorted(found, key=lambda f: (int(f[0]), f[1])))
+            more = "At least " if row["problem_count"] > len(found) else ""  # only the first problems of a check are stored
+            gaps.append(f"{more}{total:,} {GAP_CHECKS[row['check_id']]} are known to be missing, by Congress and kind: {where}. Checked {row['checked_on']}.")
+    return gaps
+
+
 def search_entities(
     conn: ReadOnlyConnection,
     q: str,
@@ -591,6 +616,7 @@ def search_entities(
         "organizations": organizations,
         "bills": bills,
         "clauses": clauses,
+        "known_gaps": get_known_gaps(conn) if entity_type in {"all", "bill"} else [],
         "total_results": len(people) + len(organizations) + len(bills) + len(clauses),
     }
 
