@@ -8,6 +8,8 @@ from uuid import UUID
 
 from psycopg.types.json import Jsonb
 
+from ..db import connect
+
 _RECORD_COLUMNS = (
     "snapshot_id",
     "reporting_year",
@@ -111,3 +113,26 @@ def update_snapshot_totals(
             """,
             (file_count, total_row_count, epa_version_date, snapshot_id),
         )
+
+
+def delete_older_snapshots(conn: Any, *, reporting_year: int, keep: UUID) -> int:
+    """Remove earlier loads of a year (derived rows only; the kept ZIPs stay)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "DELETE FROM fact.epa_tri_snapshot WHERE reporting_year = %s AND snapshot_id <> %s",
+            (reporting_year, keep),
+        )
+        return int(cur.rowcount)
+
+
+def record_listing(dataset_id: str, year_urls: dict[int, str]) -> None:
+    """Keep EPA's own list of years and addresses, which ``epa-tri-years-listed`` compares with."""
+    with connect() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO ingest.run (dataset_id, mode, status, parameters, record_count, finished_at)
+            VALUES (%s, 'plan', 'succeeded', %s, %s, now())
+            """,
+            (dataset_id, Jsonb({"listed_years": {str(y): url for y, url in year_urls.items()}}), len(year_urls)),
+        )
+        conn.commit()

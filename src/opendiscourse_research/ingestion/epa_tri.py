@@ -4,6 +4,10 @@ Discovers every annual ZIP (1987-present) from EPA's ``#select_year`` dropdown,
 retains each archive with SHA-256 checksums, and streams all 10 tab-delimited
 file types (``1a``, ``1b``, ``2a``, ``2b``, ``3a``, ``3b``, ``3c``, ``4``, ``5``,
 ``6``) into PostgreSQL preserving every published column verbatim in ``payload``.
+
+EPA leaves a tab inside some values (a contact name, an address), which moves every later
+value one column along. Such rows are repaired by :mod:`.shifted_rows`; the printed line is
+kept in ``payload`` and a value that cannot be placed with certainty is left out of its column.
 """
 
 from __future__ import annotations
@@ -13,9 +17,11 @@ import io
 import json
 import re
 import zipfile
-from collections.abc import Callable
-from pathlib import Path
+from collections import Counter
+from collections.abc import Callable, Iterator, Sequence
+from pathlib import Path, PurePosixPath
 from typing import Any
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 from ..artifact_storage import retained_path
@@ -23,9 +29,10 @@ from ..config import settings
 from ..db import connect
 from ..providers.epa_tri import EpaTriClient
 from ..repositories import epa_tri as repo
-from ..repositories.artifacts import mark_artifacts_loaded
+from ..repositories.artifacts import get_current_artifact, mark_artifacts_loaded
 from ..repositories.legislation import register_artifact
 from .connector import BaseConnector
+from .shifted_rows import Placement, learn_shapes, place
 
 SOURCE_ID = "epa.tri"
 ARTIFACT_KEY_PREFIX = "epa-tri-basic-plus"
@@ -88,22 +95,22 @@ def parse_header(line: str) -> tuple[list[str], str | None, str | None]:
 def _build_payload_and_keys(
     headers: list[str],
     canon_headers: list[str],
-    values: list[str],
-) -> tuple[dict[str, str], dict[str, Any]]:
+    values: Sequence[str | None],
+) -> tuple[dict[str, Any], dict[str, Any]]:
     """Build a verbatim ``payload`` dict and extracted typed join keys.
 
     Any trailing columns beyond ``len(headers)`` are preserved as ``_extra_N``
     so no published field is ever silently dropped.
     """
-    payload: dict[str, str] = {}
+    payload: dict[str, Any] = {}
     lookup: dict[str, str] = {}
     for idx, hdr in enumerate(headers):
-        val = values[idx].strip() if idx < len(values) else ""
+        val = (values[idx] or "").strip() if idx < len(values) else ""
         if val != "":
             payload[hdr] = val
             lookup[canon_headers[idx]] = val
     for extra_idx in range(len(headers), len(values)):
-        val = values[extra_idx].strip()
+        val = (values[extra_idx] or "").strip()
         if val != "":
             payload[f"_extra_{extra_idx - len(headers) + 1}"] = val
 
@@ -134,8 +141,74 @@ def _build_payload_and_keys(
     return payload, keys
 
 
-def _default_zip_path(year: int) -> Path:
-    return Path(settings.data_root) / "epa" / "tri" / f"us_{year}.zip"
+def _data_lines(zf: zipfile.ZipFile, member: str) -> Iterator[tuple[int, str]]:
+    """Yield ``(line number after the header, line)`` for every line that is not empty."""
+    with zf.open(member) as raw:
+        stream = io.TextIOWrapper(raw, encoding="latin-1", newline="")
+        stream.readline()
+        for row_num, line in enumerate(stream, start=1):
+            stripped = line.rstrip("\r\n")
+            if stripped:
+                yield row_num, stripped
+
+
+def place_wide_rows(
+    zf: zipfile.ZipFile, member: str, named: int, *, min_values: int | None = None
+) -> tuple[dict[int, Placement], int]:
+    """Repair the rows with more tabs than the file's normal line.
+
+    Returns the placements by line number, and how many lines have fewer tabs than normal
+    (those are read as before, their last columns blank, and only reported).
+    """
+    widths = Counter(line.count("\t") + 1 for _, line in _data_lines(zf, member))
+    if not widths:
+        return {}, 0
+    normal = widths.most_common(1)[0][0]
+    short = sum(count for width, count in widths.items() if width < normal)
+    if max(widths) == normal:
+        return {}, short
+    rows = (line.split("\t") for _, line in _data_lines(zf, member) if line.count("\t") + 1 == normal)
+    options = {} if min_values is None else {"min_values": min_values}
+    shapes = learn_shapes(rows, normal, named=named, **options)
+    return {
+        row_num: place(line.split("\t"), shapes)
+        for row_num, line in _data_lines(zf, member)
+        if line.count("\t") + 1 > normal
+    }, short
+
+
+def _repair_note(placements: dict[int, Placement], short: int) -> str | None:
+    """Say in one line what was wrong with the rows of a file, or None when nothing was."""
+    parts: list[str] = []
+    if placements:
+        found = Counter(placement.status for placement in placements.values())
+        parts.append(
+            f"{len(placements)} rows with an extra tab: {found['repaired']} repaired, "
+            f"{found['partly repaired']} partly repaired, {found['not repaired']} not repaired"
+        )
+    if short:
+        parts.append(f"{short} rows with fewer tabs than normal, read as printed")
+    return "; ".join(parts) or None
+
+
+def _mark_repair(payload: dict[str, Any], placement: Placement, headers: list[str], line: str) -> None:
+    """Keep the printed line and name the columns left out, so nothing is dropped silently."""
+    payload["_row_repair"] = placement.status
+    payload["_source_line"] = line
+    if left_out := [headers[col] for col in placement.undecided if col < len(headers)]:
+        payload["_undecided_columns"] = left_out
+
+
+def _retained_zip(year: int, url: str) -> Path | None:
+    """Return the ZIP already kept for exactly this address.
+
+    EPA gives a revised year a new address, so a copy from another address is not reused.
+    """
+    kept = get_current_artifact(f"{ARTIFACT_KEY_PREFIX}-{year}", dataset_id=SOURCE_ID)
+    if kept is None or kept["remote_url"] != url:
+        return None
+    path = Path(kept["local_path"])
+    return path if path.exists() else None
 
 
 def load_epa_tri_year(
@@ -149,25 +222,26 @@ def load_epa_tri_year(
 ) -> dict[str, Any]:
     """Download/retain and load one annual EPA TRI Basic Plus ZIP."""
     report = progress or (lambda _msg: None)
-    dest = path or _default_zip_path(year)
-    if not dest.exists():
-        retained = sorted(dest.parent.glob(f"us_{year}.*.zip"))
-        if retained:
-            dest = retained[-1]
+    folder = Path(settings.data_root) / "epa" / "tri"
+    kept = path or _retained_zip(year, url)
+    # A file left under EPA's plain name may be an older revision, so it is downloaded again.
+    dest = kept or folder / PurePosixPath(urlsplit(url).path).name
     owns_client = client is None
     api = client or EpaTriClient()
     try:
-        if not dest.exists():
+        if not dest.exists() or (kept is None and download):
             if not download:
-                raise FileNotFoundError(f"EPA TRI ZIP for {year} not found at {dest}")
+                raise FileNotFoundError(f"EPA TRI ZIP for {year} ({url}) is not kept; run without --no-download")
             dest.parent.mkdir(parents=True, exist_ok=True)
             report(f"Downloading TRI {year}: {url}")
             api.stream_url(url, dest)
         checksum = _sha256_file(dest)
-        final_path = retained_path(dest, checksum)
-        if dest != final_path:
+        if checksum not in dest.name:
+            final_path = retained_path(dest, checksum)
             if not final_path.exists():
                 dest.replace(final_path)
+            elif path is None:
+                dest.unlink()  # the same bytes are already kept under their checksum
             dest = final_path
         byte_size = dest.stat().st_size
     finally:
@@ -208,6 +282,7 @@ def load_epa_tri_year(
             )
             file_count = 0
             total_rows = 0
+            row_notes: dict[str, str] = {}
             epa_version_date: str | None = None
             with zipfile.ZipFile(dest) as zf:
                 for member in sorted(zf.namelist()):
@@ -236,19 +311,22 @@ def load_epa_tri_year(
                             )
                             continue
                         canon_headers = [_canon(h) for h in headers]
+                        placements, short = place_wide_rows(zf, member, len(headers))
+                        note = _repair_note(placements, short)
 
                         def _iter_rows(
-                            stream: io.TextIOWrapper = text_stream,
+                            name: str = member,
                             hdrs: list[str] = headers,
                             chdrs: list[str] = canon_headers,
                             ftype: str = file_type,
-                        ):
-                            for row_num, line in enumerate(stream, start=1):
-                                stripped = line.rstrip("\r\n")
-                                if not stripped:
-                                    continue
-                                values = stripped.split("\t")
+                            placed: dict[int, Placement] = placements,
+                        ) -> Iterator[tuple[Any, ...]]:
+                            for row_num, line in _data_lines(zf, name):
+                                placement = placed.get(row_num)
+                                values = placement.values if placement else line.split("\t")
                                 payload, keys = _build_payload_and_keys(hdrs, chdrs, values)
+                                if placement:
+                                    _mark_repair(payload, placement, hdrs, line)
                                 yield (
                                     snapshot_id,
                                     year,
@@ -282,10 +360,12 @@ def load_epa_tri_year(
                             row_count=copied,
                             epa_stamp=epa_stamp,
                             headers=headers,
-                            notes=notice,
+                            notes=note,
                         )
                         total_rows += copied
-                        report(f"TRI {year} file {file_type}: {copied:,} rows")
+                        if note:
+                            row_notes[file_type] = note
+                        report(f"TRI {year} file {file_type}: {copied:,} rows" + (f" ({note})" if note else ""))
 
             repo.update_snapshot_totals(
                 conn,
@@ -294,6 +374,7 @@ def load_epa_tri_year(
                 total_row_count=total_rows,
                 epa_version_date=epa_version_date,
             )
+            replaced = repo.delete_older_snapshots(conn, reporting_year=year, keep=snapshot_id)
             with conn.cursor() as cur:
                 cur.execute(
                     "UPDATE ingest.run SET status = 'succeeded', record_count = %s, finished_at = now() "
@@ -320,6 +401,8 @@ def load_epa_tri_year(
         "artifact_id": str(artifact["artifact_id"]),
         "file_count": file_count,
         "total_rows": total_rows,
+        "row_notes": row_notes,
+        "replaced_snapshots": replaced,
         "bytes": byte_size,
         "checksum": checksum,
     }
@@ -337,6 +420,7 @@ def load_epa_tri(
     api = client or EpaTriClient()
     try:
         available = api.discover_years()
+        repo.record_listing(SOURCE_ID, available)
         target_years = sorted(years, reverse=True) if years else list(available.keys())
         missing = [y for y in target_years if y not in available]
         if missing:

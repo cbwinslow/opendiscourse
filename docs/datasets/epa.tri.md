@@ -7,8 +7,10 @@
 - **Format quirks handled:**
   - Encoding is `latin-1` (Windows-1252 smart punctuation appears in header text such as `US_1b_2025.txt`).
   - Header lines end with an 8-digit EPA date stamp (e.g., `20261021`) and occasionally a trailing empty tab.
-  - Data rows can differ by ±1 tab from header count; overflow values are preserved under `_extra_N` in `payload` so nothing is silently dropped.
-  - URLs are discovered dynamically from `<select id="select_year">` so revisions moving under a new `/YYYY-MM/` directory continue to resolve cleanly.
+  - Some values hold a tab themselves (23 rows of 2025), which would move every later value one column along. `ingestion/shifted_rows.py` repairs such a row by comparing it with all normal rows of the same file, and fills a column only when every possible reading gives it the same value.
+  - A row with an extra tab keeps EPA's printed line in `payload` (`_source_line`), with `_row_repair` and, when a value could not be decided, `_undecided_columns`. The counts are in `fact.epa_tri_file.notes` and in the output of the command.
+  - URLs are discovered dynamically from `<select id="select_year">` so revisions moving under a new `/YYYY-MM/` directory continue to resolve cleanly. A kept ZIP is used again only when EPA still lists the address it came from.
+  - Loading a year again replaces its rows; the kept ZIPs stay.
 
 ## Tables
 
@@ -21,5 +23,7 @@
 ```bash
 uv run research-db load-epa-tri            # all years 1987-present
 uv run research-db load-epa-tri --year 2025
-uv run research-db check-data --only epa-tri-complete
+uv run research-db check-data --only epa-tri-complete        # every row of the loaded years
+uv run research-db check-data --only epa-tri-years-listed    # every year on EPA's list, at its present address
+uv run research-db check-data --only epa-tri-columns-line-up # values stand in their own columns
 ```
