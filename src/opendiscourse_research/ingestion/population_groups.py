@@ -150,13 +150,14 @@ def _counts(member: Member, table: str, year: int) -> Iterator[tuple[int, Row]]:
 
 def check_groups(conn: Connection[Any], year: int) -> None:
     """All ten tables with all their lines, and a name for every group."""
-    held = {row["table_id"]: row["n"] for row in conn.execute(
-        "SELECT table_id, count(DISTINCT line_no) AS n FROM fact.population_group_count WHERE census_year = %s GROUP BY 1", (year,)).fetchall()}
-    described = {row["table_id"]: row["n"] for row in conn.execute(
-        "SELECT table_id, count(*) AS n FROM fact.population_group_line WHERE census_year = %s GROUP BY 1", (year,)).fetchall()}
+    expected = {table: list(range(1, lines + 1)) for table, lines in TABLE_LINES.items()}
+    held = {row["table_id"]: row["lines"] for row in conn.execute(
+        "SELECT table_id, array_agg(DISTINCT line_no ORDER BY line_no) AS lines FROM fact.population_group_count WHERE census_year = %s GROUP BY 1", (year,)).fetchall()}
+    described = {row["table_id"]: row["lines"] for row in conn.execute(
+        "SELECT table_id, array_agg(line_no ORDER BY line_no) AS lines FROM fact.population_group_line WHERE census_year = %s GROUP BY 1", (year,)).fetchall()}
     for what, found in (("counts", held), ("descriptions", described)):
-        if found != TABLE_LINES:
-            wrong = sorted(table for table in TABLE_LINES.keys() | found.keys() if found.get(table) != TABLE_LINES.get(table))
+        if found != expected:
+            wrong = sorted(table for table in expected.keys() | found.keys() if found.get(table) != expected.get(table))
             raise IncompleteCoverageError(f"population groups {year}: {what} missing or too many in {', '.join(wrong)}")
     unnamed = [row["group_code"] for row in conn.execute(
         """SELECT DISTINCT group_code FROM fact.population_group_count c WHERE census_year = %s
