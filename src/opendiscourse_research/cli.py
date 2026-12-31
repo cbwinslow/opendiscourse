@@ -126,6 +126,7 @@ from .ingestion.local_nyc_council import NycCouncilConnector
 from .ingestion.openstates import download_monthly_dump, resolve_published_month
 from .ingestion.openstates_promote import (
     backfill_openstates_auxiliary_tables,
+    drop_older_openstates_months,
     promote_openstates_batch,
     promote_openstates_jurisdiction,
 )
@@ -2839,6 +2840,11 @@ def promote_openstates_command(
         "--auxiliary-only",
         help="Fast nationwide backfill of division, post, and bill_document for already-promoted states.",
     ),
+    older_copies_only: bool = typer.Option(
+        False,
+        "--older-copies-only",
+        help="Load nothing: remove the actions, sponsors and paper links that earlier monthly files left beside those of the newest.",
+    ),
     snapshot_key: str | None = typer.Option(
         None,
         "--snapshot-key",
@@ -2847,7 +2853,13 @@ def promote_openstates_command(
 ) -> None:
     """Promote one or more state jurisdictions from read-only openstates_source FDW into core/fact."""
     try:
-        if auxiliary_only:
+        if older_copies_only:
+            report = drop_older_openstates_months(snapshot_key=snapshot_key, jurisdictions=jurisdiction or None)
+            if report["left_alone"]:
+                typer.echo(json.dumps(report, indent=2, sort_keys=True))
+                raise ValueError(f"{len(report['left_alone'])} states were left as they are; load them with --jurisdiction and run this again")
+            conflicts = 0
+        elif auxiliary_only:
             report = backfill_openstates_auxiliary_tables(snapshot_key=snapshot_key)
             conflicts = 0
         elif all_states or (jurisdiction and len(jurisdiction) > 1) or limit is not None or skip_existing:

@@ -86,6 +86,10 @@ WHERE jurisdiction = 'md' ORDER BY introduced_date DESC NULLS LAST LIMIT 5;
 - Times are printed with their offset, and some events print only a day. A few years are misprints, such as 3021, and are kept as printed.
 - About one bill in nine on an agenda has no number of the publisher, only the printed name.
 
+## Actions and sponsors: the newest month only
+`core.bill_action`, `core.bill_sponsorship` and `core.bill_document` hold a state bill as the newest monthly file prints it; loading a month replaces the one before.
+`research-db promote-openstates --older-copies-only` removes copies that earlier loads left, after proving that each bill holds everything of the newest file.
+
 ## Not loaded yet
 The copy has 38 tables with legislative data and 37 are loaded. Waiting ([issue 444](https://github.com/cbwinslow/opendiscourse/issues/444)): the text of bills.
 `fact.member_vote` leaves out votes without a known person: do not count absences or add up a roll call from that table.
