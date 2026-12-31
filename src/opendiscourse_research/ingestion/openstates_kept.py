@@ -57,23 +57,36 @@ KEPT: dict[str, dict[str, tuple[str, dict[str, str]]]] = {
 FORMER = {"openstates_vote": "voter_number"}
 
 
-def _fill(cur: Any, target: str, names: list[str], month: str, after: str | None) -> int:
-    """Store the first month. Its indexes are built once at the end: kept up to date row by row, in random order, they took hours for the votes.
+MANY = 1_000_000  # from this many written rows on, a table's indexes are dropped and built once at the end
 
-    The rows are stored sorted by what they belong to, so that the lines of one vote or bill lie together."""
+
+def _drop_indexes(cur: Any, target: str) -> list[dict[str, Any]]:
+    """Drop the indexes of a table until ``_build_indexes``. Kept up to date row by row, in random order, they took hours for the votes.
+
+    Both happen in one transaction: a failure brings the indexes back. Until it ends, others wait for this table."""
     table = f"core.{target}"
     indexes = cur.execute(
         "SELECT x.indexrelid::regclass::text AS name, pg_get_indexdef(x.indexrelid) AS made, c.conname, pg_get_constraintdef(c.oid) AS rule "
         "FROM pg_index x LEFT JOIN pg_constraint c ON c.conindid = x.indexrelid AND c.conrelid = x.indrelid WHERE x.indrelid = %s::regclass", (table,)).fetchall()
     for index in indexes:
         cur.execute(sql.SQL("ALTER TABLE {} DROP CONSTRAINT {}").format(sql.Identifier("core", target), sql.Identifier(index["conname"])) if index["conname"] else f"DROP INDEX {index['name']}")
+    return indexes
+
+
+def _build_indexes(cur: Any, target: str, indexes: list[dict[str, Any]]) -> None:
+    """Build what ``_drop_indexes`` dropped."""
     cur.execute("SET LOCAL maintenance_work_mem = '1GB'")
-    cur.execute("SET LOCAL work_mem = '256MB'")
-    added = cur.execute(
-        f"INSERT INTO {table} ({', '.join(names)}, first_month, gone_month) SELECT {', '.join(names)}, %s, %s FROM _new ORDER BY {names[1]}, {names[0]}", (month, after)).rowcount
     for index in indexes:
         cur.execute(sql.SQL("ALTER TABLE {} ADD CONSTRAINT {} {}").format(sql.Identifier("core", target), sql.Identifier(index["conname"]), sql.SQL(index["rule"])) if index["conname"] else index["made"])
-    cur.execute(f"ANALYZE {table}")
+    cur.execute(f"ANALYZE core.{target}")
+
+
+def _fill(cur: Any, target: str, names: list[str], month: str, after: str | None) -> int:
+    """Store the first month, sorted by what the rows belong to, so that the lines of one vote or bill lie together."""
+    indexes = _drop_indexes(cur, target)
+    added = cur.execute(
+        f"INSERT INTO core.{target} ({', '.join(names)}, first_month, gone_month) SELECT {', '.join(names)}, %s, %s FROM _new ORDER BY {names[1]}, {names[0]}", (month, after)).rowcount
+    _build_indexes(cur, target, indexes)
     return added
 
 
@@ -81,6 +94,7 @@ def _merge(cur: Any, target: str, published: tuple[str, dict[str, str]], month: 
     """Bring one table to what the file of ``month`` prints and prove it. ``before`` and ``after`` are the loaded months next to it; without ``after`` it is the newest."""
     source, values = published
     names, key = list(values), next(iter(values))
+    cur.execute("SET LOCAL work_mem = '256MB'")  # with the usual 4 MB, comparing 48 million votes wrote its sorting to disk again and again
     cur.execute(f"CREATE TEMP TABLE _new ON COMMIT DROP AS SELECT {', '.join(f'{value} AS {name}' for name, value in values.items())} FROM _os_{source} s")
     cur.execute(f"DROP TABLE _os_{source}")
     cur.execute("ANALYZE _new")
@@ -94,21 +108,24 @@ def _merge(cur: Any, target: str, published: tuple[str, dict[str, str]], month: 
         kept = "" if column is None else (
             f", former_{column} = CASE WHEN t.{column} IS DISTINCT FROM n.{column} AND t.{column} IS NOT NULL THEN t.{column} ELSE t.former_{column} END"
             f", former_month = CASE WHEN t.{column} IS DISTINCT FROM n.{column} AND t.{column} IS NOT NULL THEN %(before)s ELSE t.former_month END")
-        changed = cur.execute(
-            f"UPDATE core.{target} t SET {', '.join(f'{n} = n.{n}' for n in names[1:])}{kept}, gone_month = NULL FROM _new n "
-            f"WHERE n.{key} = t.{key} AND (t.gone_month IS NOT NULL OR {other})", parameters).rowcount
+        put, differs = f"{', '.join(f'{n} = n.{n}' for n in names[1:])}{kept}, gone_month = NULL", f"t.gone_month IS NOT NULL OR {other}"
     else:
         newer = f"t.{column} IS DISTINCT FROM n.{column} AND n.{column} IS NOT NULL AND (t.former_month IS NULL OR t.former_month < %(month)s)"
         kept = "" if column is None else (
             f", former_{column} = CASE WHEN {newer} THEN n.{column} ELSE t.former_{column} END, former_month = CASE WHEN {newer} THEN %(month)s ELSE t.former_month END")
         more = "" if column is None else f" OR ({newer})"
-        changed = cur.execute(
-            f"UPDATE core.{target} t SET first_month = LEAST(t.first_month, %(month)s), gone_month = CASE WHEN t.gone_month <= %(month)s THEN %(after)s ELSE t.gone_month END{kept} "
-            f"FROM _new n WHERE n.{key} = t.{key} AND (t.first_month > %(month)s OR t.gone_month <= %(month)s{more})", parameters).rowcount
+        put = f"first_month = LEAST(t.first_month, %(month)s), gone_month = CASE WHEN t.gone_month <= %(month)s THEN %(after)s ELSE t.gone_month END{kept}"
+        differs = f"t.first_month > %(month)s OR t.gone_month <= %(month)s{more}"
+    writes = cur.execute(f"SELECT count(*) AS n FROM _new n LEFT JOIN core.{target} t ON t.{key} = n.{key} WHERE t.{key} IS NULL OR {differs}", parameters).fetchone()["n"]
+    indexes = _drop_indexes(cur, target) if writes >= MANY else []
+    changed = cur.execute(f"UPDATE core.{target} t SET {put} FROM _new n WHERE n.{key} = t.{key} AND ({differs})", parameters).rowcount
     added = cur.execute(
         f"INSERT INTO core.{target} ({', '.join(names)}, first_month, gone_month) SELECT {', '.join(f'n.{n}' for n in names)}, %(month)s, %(after)s FROM _new n "
         f"WHERE NOT EXISTS (SELECT 1 FROM core.{target} t WHERE t.{key} = n.{key})", parameters).rowcount
-    return _finish(cur, target, names, month, after, count, added, changed)
+    done = _finish(cur, target, names, month, after, count, added, changed)
+    if indexes:
+        _build_indexes(cur, target, indexes)
+    return done
 
 
 def _finish(cur: Any, target: str, names: list[str], month: str, after: str | None, count: int, added: int, changed: int) -> dict[str, int]:

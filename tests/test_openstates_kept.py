@@ -113,7 +113,7 @@ def test_votes_without_a_known_person_and_repeated_votes_are_kept(load: Files) -
 
 
 @pytest.mark.db
-def test_the_first_month_puts_back_every_index_and_rule(load: Files) -> None:
+def test_a_large_change_puts_back_every_index_and_rule(load: Files, monkeypatch: pytest.MonkeyPatch) -> None:
     made = """SELECT tablename, indexname, indexdef FROM pg_indexes WHERE schemaname = 'core' AND tablename = ANY(%s) ORDER BY 1, 2"""
     rules = """SELECT conrelid::regclass::text AS t, conname, pg_get_constraintdef(oid) AS rule FROM pg_constraint WHERE conrelid = ANY(%s::regclass[]) ORDER BY 1, 2"""
     tables = list(kept.KEPT["votes"])
@@ -126,10 +126,16 @@ def test_the_first_month_puts_back_every_index_and_rule(load: Files) -> None:
     assert before[0] and before[1]
     load(m2026_07=month(vote(1, ANN), vote(2)))
     assert shape() == before
+    monkeypatch.setattr(kept, "MANY", 1)
+    load(m2026_12=month(vote(1), vote(3)))
+    assert shape() == before
 
 
-def test_a_new_month_changes_only_what_changed(load: Files) -> None:
+@pytest.mark.db
+@pytest.mark.parametrize("many", [kept.MANY, 1])
+def test_a_new_month_changes_only_what_changed(load: Files, monkeypatch: pytest.MonkeyPatch, many: int) -> None:
     """Vote 11 loses its person, 12 stays, 13 goes away, 14 is new."""
+    monkeypatch.setattr(kept, "MANY", many)  # with 1 the indexes are dropped and built again
     load(m2026_07=month(vote(11, ANN), vote(12, BO), vote(13)))
     report = load(m2026_12=month(vote(11), vote(12, BO), vote(14)))
     assert report["months"]["2026-12"]["openstates_vote"] == {"published": 3, "new": 1, "changed": 1, "gone": 1}
@@ -142,7 +148,9 @@ def test_a_new_month_changes_only_what_changed(load: Files) -> None:
 
 
 @pytest.mark.db
-def test_an_older_month_adds_what_later_ones_lack(load: Files) -> None:
+@pytest.mark.parametrize("many", [kept.MANY, 1])
+def test_an_older_month_adds_what_later_ones_lack(load: Files, monkeypatch: pytest.MonkeyPatch, many: int) -> None:
+    monkeypatch.setattr(kept, "MANY", many)  # with 1 the indexes are dropped and built again
     load(m2026_12=month(vote(11), vote(12, BO, option="no")))
     load(m2026_07=month(vote(11, ANN), vote(12, BO), vote(13)))
     assert rows("SELECT option, voter_number, former_voter_number, first_month, gone_month FROM core.openstates_vote ORDER BY openstates_id") == [
