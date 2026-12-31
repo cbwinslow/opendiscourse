@@ -510,6 +510,50 @@ fact_jobs_and_wages_code = _statistics(
     PrimaryKeyConstraint("kind", "code"),
 )
 
+#: Census: the race, ethnicity and tribe groups of a census that its detailed files count, under the heading Census prints them below.
+#: ``regional`` groups have wider margins of error. Codes are of one census only: 2010 numbered its groups otherwise.
+fact_population_group = _statistics(
+    "population_group",
+    Column("census_year", SmallInteger, nullable=False),
+    Column("group_code", Text, nullable=False),
+    Column("group_name", Text, nullable=False),
+    Column("heading", Text, nullable=False),
+    Column("race_codes", Text, nullable=False),
+    Column("regional", Boolean, nullable=False),
+    PrimaryKeyConstraint("census_year", "group_code"),
+)
+
+#: What each line of a table by group counts. ``sex`` is 1 for male and 2 for female; ages include both ends, and 115 stands for "and over".
+fact_population_group_line = _statistics(
+    "population_group_line",
+    Column("census_year", SmallInteger, nullable=False),
+    Column("table_id", Text, nullable=False),
+    Column("line_no", SmallInteger, nullable=False),
+    Column("title", Text, nullable=False),
+    Column("label", Text, nullable=False),
+    Column("sex", SmallInteger),
+    Column("age_from", SmallInteger),
+    Column("age_to", SmallInteger),
+    PrimaryKeyConstraint("census_year", "table_id", "line_no"),
+)
+
+#: People or homes of one group in one area. NULL is withheld by Census; a line that is not here was not published. Neither is a zero.
+fact_population_group_count = _statistics(
+    "population_group_count",
+    Column("census_year", SmallInteger, nullable=False),
+    Column("table_id", Text, nullable=False),
+    Column("group_code", Text, nullable=False),
+    Column("line_no", SmallInteger, nullable=False),
+    Column("geoid", Text, nullable=False),
+    Column("figure", Integer),
+    PrimaryKeyConstraint("census_year", "table_id", "group_code", "line_no", "geoid"),
+    Index("population_group_count_geoid_idx", "geoid"),
+)
+fact_population_group_count.comment = (
+    "People (T01, T02) or homes (T03, T04) of one race, ethnicity or tribe group in one area. "
+    "NULL = withheld by Census. No row = not published. Neither is zero. Counts carry random noise, so areas and groups do not add up."
+)
+
 #: IRS: tax returns that changed county between two filing years; ``year`` is the second. ``other_*`` is where they came from
 #: (``direction`` in) or went to (out): a county, or a group of places whose codes the dataset guide lists.
 #: ``part`` is 2 for the second of two different lines the IRS printed for one county and group (2012 and 2013).

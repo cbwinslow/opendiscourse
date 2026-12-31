@@ -35,7 +35,7 @@ def upgrade() -> None:
           FROM files CROSS JOIN LATERAL (SELECT e.release_year, e.table_id FROM fact.acs_bulk_estimate e WHERE e.source_artifact_id = files.id LIMIT 1) held
           WHERE NOT EXISTS (SELECT 1 FROM fact.acs_area_table t WHERE t.release_year = held.release_year AND t.table_id = held.table_id AND t.window_years = 5);
           IF lacking IS NOT NULL THEN
-            RAISE EXCEPTION 'fact.acs_bulk_estimate holds ACS tables that the area tables lack: %. Run `research-db load-area-tables` for these releases first.', left(lacking, 500);
+            RAISE EXCEPTION 'fact.acs_bulk_estimate holds ACS tables that the area tables lack: %. Load them first with the code from before this change, which does not ask for it: `git checkout b9c51cf6`, `research-db load-area-tables` for these releases, then return and upgrade.', left(lacking, 500);
           END IF;
         END $$
         """
