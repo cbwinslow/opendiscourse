@@ -685,7 +685,7 @@ datasets:
     gate: slice_proven
     status: partial
     verified: true
-    notes: 2025 Basic Plus loaded live (523,578 rows, 21,396 facilities linked in fact.epa_tri_facility_geography); 1987-2024 backfill queued (CLO-295).
+    notes: 2025 (523,578 rows; its 21,396 facilities linked in fact.epa_tri_facility_geography) and 1987 (437,053 rows, facilities not linked yet) loaded; 1988-2024 queued (CLO-359).
   - id: epa.aqs
     priority: P2
     stage: 17
