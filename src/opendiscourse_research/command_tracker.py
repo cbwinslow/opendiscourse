@@ -181,9 +181,12 @@ def failure_reason(exc: BaseException) -> str | None:
 
 @cache
 def code_version() -> str:
-    """The git commit running, marked ``+edited`` when tracked files differ; else the package version."""
+    """The git commit running, marked ``+edited`` when tracked files differ; else the package version.
+
+    ``--no-optional-locks``: a ``git status`` stopped by the time limit must not leave ``index.lock`` behind, which blocks every later commit.
+    """
     def git(*args: str) -> str:
-        return subprocess.run(["git", "-C", str(PROJECT_ROOT), *args], capture_output=True, text=True, timeout=5, check=True).stdout.strip()
+        return subprocess.run(["git", "--no-optional-locks", "-C", str(PROJECT_ROOT), *args], capture_output=True, text=True, timeout=5, check=True).stdout.strip()
 
     try:
         return git("rev-parse", "--short=12", "HEAD") + ("+edited" if git("status", "--porcelain", "--untracked-files=no") else "")

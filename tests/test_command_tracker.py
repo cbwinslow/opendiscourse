@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 import sys
 
 import psycopg
@@ -248,6 +250,25 @@ def test_the_keys_that_bea_and_bls_take_in_the_address_are_masked():
 
 def test_the_code_version_is_a_commit_or_the_package_version():
     assert len(ct.code_version()) >= 5
+
+
+def test_asking_for_the_code_version_never_writes_to_the_git_index(tmp_path, monkeypatch):
+    """Git refreshes its index during ``status`` and holds a lock meanwhile; stopped by the time limit, the lock stayed (2026-12-31)."""
+    from opendiscourse_research.ingestion import base
+
+    def git(*args: str) -> None:
+        subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], check=True, capture_output=True)
+
+    git("init")
+    (tmp_path / "a.txt").write_text("a")
+    git("add", "a.txt")
+    git("commit", "--no-verify", "-m", "a")
+    os.utime(tmp_path / "a.txt", (1, 1))  # unchanged text with another date: a plain ``git status`` would now rewrite the index
+    before = (tmp_path / ".git" / "index").read_bytes()
+    monkeypatch.setattr(ct, "PROJECT_ROOT", tmp_path)
+    monkeypatch.delenv("OPENDISCOURSE_CODE_VERSION", raising=False)
+    assert len(ct.code_version.__wrapped__()) == 12 and len(base.code_version.__wrapped__(tmp_path)) == 40
+    assert (tmp_path / ".git" / "index").read_bytes() == before
 
 
 @pytest.mark.db
