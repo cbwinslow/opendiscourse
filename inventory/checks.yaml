@@ -1397,4 +1397,5 @@ checks:
       SELECT c.catalog AS item, coalesce('last read on ' || max(t.recorded_at)::date, 'never read') AS detail
       FROM (VALUES ('cdc'), ('census'), ('cfpb'), ('cms'), ('cms.medicaid'), ('dol'), ('dot'), ('eac'), ('ed'), ('energy'), ('epa'), ('epa.geo'), ('fcc'), ('fema'), ('ftc'), ('gsa'), ('hhs'), ('hud.gis'), ('justice'), ('nasa'), ('nrc'), ('nsf'), ('opm'), ('sba'), ('sec'), ('ssa'), ('usda'), ('va')) AS c (catalog)
       LEFT JOIN ingest.run_target t ON t.target = 'catalog.published_dataset' AND t.status = 'succeeded' AND t.coverage_key = c.catalog
+      WHERE EXISTS (SELECT 1 FROM catalog.published_dataset)
       GROUP BY c.catalog HAVING coalesce(max(t.recorded_at), '-infinity') < now() - interval '21 days' ORDER BY 1

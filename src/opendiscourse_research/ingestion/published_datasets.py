@@ -50,10 +50,14 @@ def rules() -> Any:
     return module
 
 
-def read_list(content: bytes, catalog: str) -> tuple[list[dict[str, Any]], int]:
-    """One row per identifier, and the number of records in the list. ``ValueError`` when it holds no list of datasets."""
+def read_list(content: bytes, catalog: str, *, allow_empty: bool = False) -> tuple[list[dict[str, Any]], int]:
+    """One row per identifier, and the number of records in the list. ``ValueError`` when it holds no list of datasets, or an empty one that is not allowed."""
     script = rules()
-    records = script.records(json.loads(content.decode("utf-8-sig")))
+    payload = json.loads(content.decode("utf-8-sig"))
+    empty = payload == [] or (isinstance(payload, dict) and [] in (payload.get("dataset"), payload.get("OpenFemaDataSets")))
+    if allow_empty and empty:
+        return [], 0
+    records = script.records(payload)
     groups: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
     listed: dict[str, int] = defaultdict(int)
     for record in records:
@@ -110,19 +114,22 @@ class PublishedDatasetsConnector(BaseConnector):
         run.record_count = sum(c["records"] for c in done.values())
         if not done:
             raise RuntimeError("no list could be read: " + "; ".join(f"{k}: {v}" for k, v in problems.items()))
+        if problems:
+            run.mark_partial()
         self.result = {"lists": done, "records": run.record_count, "problems": problems}
         return ctx
 
     def _one(self, name: str, url: str) -> tuple[dict[str, int], str]:
         response = self._client.get(url)
         response.raise_for_status()
-        rows, records = read_list(response.content, name)  # before anything is kept: a refusal page is not a list
+        rows, records = read_list(response.content, name, allow_empty=self.accept_short)  # before anything is kept: a refusal page is not a list
         packed = gzip.compress(response.content, mtime=0)
         checksum = sha256(packed).hexdigest()
         folder = data_root() / "federal" / "published_datasets"
         path = retained_path(folder / f"{name}.json.gz", checksum)
         retain_downloaded_bytes(packed, checksum, path)
         with connect() as conn:
+            repo.lock_list(conn, SOURCE_ID, f"list:{name}")  # two loads at once must not judge by the same old count
             before = repo.held(conn, name)
             short = "" if self.accept_short or len(rows) >= before * SHORT else (
                 f"the list names {len(rows):,} datasets and we knew {before:,}; none was marked as removed. If the agency really dropped them: "

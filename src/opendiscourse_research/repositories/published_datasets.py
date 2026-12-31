@@ -14,6 +14,11 @@ _CHANGED = "(d.record, d.other_records, d.listed) IS DISTINCT FROM (excluded.rec
 _DERIVED = " OR ".join(f"d.{c} IS DISTINCT FROM excluded.{c}" for c in COLUMNS[1:13])
 
 
+def lock_list(conn: Any, dataset_id: str, artifact_key: str) -> None:
+    """Let one load at a time decide about a list, until its transaction ends. ``register_artifact`` takes the same lock."""
+    conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"{dataset_id}\x1f{artifact_key}",))
+
+
 def held(conn: Any, catalog: str) -> int:
     """How many datasets of this list we show as published now."""
     return int(conn.execute("SELECT count(*) AS n FROM catalog.published_dataset WHERE catalog = %s AND removed_at IS NULL", (catalog,)).fetchone()["n"])
@@ -52,4 +57,5 @@ def search_published(conn: Any, words: list[str], *, keys: list[str] | None = No
         "FROM catalog.published_dataset, to_tsquery('english', %(query)s) q WHERE search @@ q AND removed_at IS NULL AND join_keys @> %(keys)s::text[] "
         "ORDER BY ts_rank(search, q) DESC, cardinality(join_keys) DESC, title, catalog, record_key LIMIT %(limit)s",
         {"query": " & ".join(f"{term}:*" for term in terms), "keys": keys or [], "limit": limit}).fetchall()
-    return {"found": rows[0]["found"] if rows else 0, "datasets": [{k: v for k, v in row.items() if k != "found"} for row in rows]}
+    listed = conn.execute("SELECT count(*) AS n FROM catalog.published_dataset WHERE removed_at IS NULL").fetchone()["n"]
+    return {"listed": listed, "found": rows[0]["found"] if rows else 0, "datasets": [{k: v for k, v in row.items() if k != "found"} for row in rows]}

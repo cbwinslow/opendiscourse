@@ -119,7 +119,7 @@ def render_text(found: dict[str, Any]) -> str:
     out: list[str] = []
     if not found["datasets"] and not found["guides"]:
         return (f"Nothing here holds {' and '.join(repr(w) for w in found['words'])}. Try fewer or shorter words. "
-                f"To search the lists that federal agencies publish: python3 scripts/search_catalogs.py search {' '.join(found['words'])}")
+                f"To search what federal agencies publish: research-db find-dataset --published {' '.join(found['words'])}")
     if found["words_matched"] < len(found["words"]):
         out += [f"Nothing holds all of these words. These hold {found['words_matched']} of the {len(found['words'])}:", ""]
     for entry in found["datasets"]:
@@ -138,4 +138,18 @@ def render_text(found: dict[str, Any]) -> str:
         out += [f"    {guide['path']}: {guide['line'][:160]}" for guide in found["guides"]]
     counted = f"{len(found['datasets'])} of {found['datasets_found']} datasets. " if found["datasets"] else ""
     out += ["", counted + "How much is loaded here: research-db source-status"]
+    return "\n".join(out).strip("\n")
+
+
+def render_published(found: dict[str, Any]) -> str:
+    """Datasets of the agencies' own lists, for a reader at the terminal."""
+    if not found["listed"]:
+        return "The agencies' lists are not loaded here. Load them first: research-db load-dataset-lists"
+    out: list[str] = []
+    for entry in found["datasets"]:
+        out.append(f"{entry['catalog']} | {entry['title']}")
+        out.append(f"    changed {entry['modified'] or 'unknown'} | {', '.join(entry['formats']) or 'format not stated'} | keys: {', '.join(entry['join_keys']) or 'none mentioned'}")
+        if address := (entry["file_urls"] or [entry["page_url"]])[0]:
+            out.append(f"    {address}")
+    out += ["", f"{len(found['datasets'])} of {found['found']:,} matches in {found['listed']:,} published datasets. A match is a lead: check it at the publisher."]
     return "\n".join(out).strip("\n")

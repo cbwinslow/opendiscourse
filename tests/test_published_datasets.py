@@ -10,10 +10,13 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import psycopg
 import pytest
 from db_cluster import cloned_database
+from typer.testing import CliRunner
 
 from opendiscourse_research.catalog import sync_inventory
+from opendiscourse_research.cli import app
 from opendiscourse_research.config import settings
 from opendiscourse_research.data_checks import load_checks, run_checks
 from opendiscourse_research.db import connect
@@ -23,7 +26,10 @@ from opendiscourse_research.ingestion.published_datasets import (
     read_list,
     rules,
 )
-from opendiscourse_research.repositories.published_datasets import search_published
+from opendiscourse_research.repositories.published_datasets import (
+    lock_list,
+    search_published,
+)
 
 
 def _record(number: int, **fields: Any) -> dict[str, Any]:
@@ -42,7 +48,13 @@ def test_entries_under_one_identifier_share_a_row_and_none_is_lost() -> None:
     assert (first["title"], first["record"], first["other_records"], first["listed"]) == ("New name", new, [old], 3)
     assert (fema["record_key"], fema["title"]) == ("fema-1", "Floods") and unnamed["record_key"].startswith("sha256:")
     with pytest.raises(ValueError):
-        read_list(b"<html>Request Rejected</html>", "cms")
+        read_list(b"<html>Request Rejected</html>", "cms", allow_empty=True)
+    for empty in (b"[]", b'{"dataset": []}'):
+        assert read_list(empty, "cms", allow_empty=True) == ([], 0)
+        with pytest.raises(ValueError):
+            read_list(empty, "cms")
+    with pytest.raises(ValueError):
+        read_list(b'{"error": "try later"}', "cms", allow_empty=True)
 
 
 def test_the_check_names_every_agency_the_loader_reads() -> None:
@@ -110,6 +122,7 @@ def test_a_refused_or_cut_off_list_removes_nothing(agencies: _Agencies) -> None:
     agencies.load()
     agencies.lists |= {"cms": 403, "cdc": _list(_record(1, title="Medicaid enrollment"))}
     refused = agencies.load()
+    assert _one("SELECT status FROM ingest.run ORDER BY started_at DESC LIMIT 1") == "partial", "a load with gaps is not a clean success"
     assert "403" in refused["problems"]["cms"] and "cdc" in refused["lists"]
     agencies.lists["cms"] = _list(_record(1), _record(2))
     cut = agencies.load()
@@ -117,15 +130,30 @@ def test_a_refused_or_cut_off_list_removes_nothing(agencies: _Agencies) -> None:
     assert _one("SELECT count(*) FROM catalog.published_dataset WHERE catalog = 'cms' AND removed_at IS NULL") == 10
     assert _check() == "fail"
     assert _counts(agencies.load(accept_short=True))[3] == 8
+    agencies.lists["cms"] = _list()
+    assert "cms" in agencies.load()["problems"] and _counts(agencies.load(accept_short=True))[3] == 2, "an agency may withdraw everything"
     agencies.lists = {"cms": 500}
     with pytest.raises(RuntimeError, match="no list could be read"):
         agencies.load()
 
 
 @pytest.mark.db
+def test_two_loads_of_one_list_wait_for_each_other(agencies: _Agencies) -> None:
+    with connect() as first, connect() as second:
+        lock_list(first, "federal.published_datasets", "list:cms")
+        second.execute("SET lock_timeout = '200ms'")
+        with pytest.raises(psycopg.errors.LockNotAvailable):
+            lock_list(second, "federal.published_datasets", "list:cms")
+
+
+@pytest.mark.db
 def test_the_search_finds_the_start_of_a_word_and_ranks_titles_first(agencies: _Agencies) -> None:
     agencies.lists["cms"] = _list(_record(1, description="People who enroll in Medicaid, by county"), _record(2), _record(3, description="x" * 3000 + " word" * 200_000))
+    command = ["find-dataset", "--published", "medicaid", "enroll"]
+    assert "load-dataset-lists" in CliRunner().invoke(app, command).output, "an empty table is not an answer"
     agencies.load()
+    page = CliRunner().invoke(app, command)
+    assert page.exit_code == 0 and "cdc | Medicaid enrollment" in page.output and "2 of 2 matches in 4 published datasets" in page.output
     with connect() as conn:
         found = search_published(conn, ["medicaid", "enroll"])
         assert [d["title"] for d in found["datasets"]] == ["Medicaid enrollment", "Dataset 1"] and found["found"] == 2
