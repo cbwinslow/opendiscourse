@@ -6,14 +6,14 @@
 - A withheld count (1,041,701) is NULL, and an area without a row was not published. Counts carry noise, so areas and groups must never be added up; the guide says so.
 - `population-groups-complete` and `population-groups-add-up` check it. The charter no longer lists the redistricting file as missing.
 
-**Search 81,294 federal dataset records on this machine (2026-12-31; no schema change).** `scripts/search_catalogs.py` saves the dataset lists of 28 federal catalogs and searches titles, descriptions and keywords, without a key.
-It complements `scripts/discover_datagov.py`, which asks Data.gov ten records at a time. The same dataset can appear in two lists. Not covered: Treasury and HUD's main site (no list found); Homeland Security and Commerce (refused).
-
 **`fact.acs_bulk_estimate` (105 GB) proven and deleted (2026-12-30, approved 2026-12-23 and again 2026-12-30).** Dropped on the live database by #440; free space went from 730 to 835 GB. The first table of ACS figures: 2021-2024, five-year, states and counties, one row per number. The three conditions, checked before the drop:
 - Replacement loaded and every value found: all 315,530,186 rows of 1,840 source files compared with `fact.acs_area_value`. 314,429,940 are equal; 1,100,246 are empty in the old table where the new one keeps the publisher's code (such as -666666666). None missing, none different (`meta/acs-old-proof.log`: `PROVEN`, one line per file in `acs-old-proof.jsonl`). Rows were matched by their line in the published file and by area code; in 116 table releases with shifted lines, by the n-th row of the same area code.
 - A test restore works: `meta/restore-drill.log`, 2026-12-26 `DRILL PASSED`. The backup leaves out the rows of the replacement, so its original files were checked as well: all 21 match their registered checksums (`meta/acs-files-proof.log`).
 - Fault found in the old table: 41.2 million rows for parts of a state (urban, rural, in a metropolitan area) stood under the plain code of the state, so one state had many values for one field. The new tables keep them apart by `component`.
 - Migration `f3b8d6a1e924` refuses while the area tables lack a table of a release. The commands `acs-bulk-stage` and `acs-bulk-load` are gone (`load-area-tables` replaces them); `stage.acs_bulk_row` (5.6 GB) stays until the operator agrees.
+
+**Search 81,294 federal dataset records on this machine (2026-12-31; no schema change).** `scripts/search_catalogs.py` saves the dataset lists of 28 federal catalogs and searches titles, descriptions and keywords, without a key.
+It complements `scripts/discover_datagov.py`, which asks Data.gov ten records at a time. The same dataset can appear in two lists. Not covered: Treasury and HUD's main site (no list found); Homeland Security and Commerce (refused).
 
 **Summary File 1 of the 2010 census is loaded in full (2026-12-30).** All its 333 tables, 3,467,395,255 area rows. States, counties, tracts, block groups and blocks each add up to 308,745,538 people without Puerto Rico (`census-adds-up`), and every table has exactly the areas counted when it was proved (`census-values-match-list`). `census-tables-complete` now fails only for 2000, of which 5 of 286 tables are held: the operator still has to accept four median ages that the publisher's own files state differently. Other files of each census (2010: Summary File 2, the American Indian and Alaska Native file, the island areas and more) are not loaded; the list is in `docs/research/2026-12-25-census-completeness.md`.
 

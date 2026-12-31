@@ -20,11 +20,13 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import http.client
 import importlib.util
 import json
 import os
 import re
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -155,12 +157,13 @@ def fetch_one(name: str, url: str, cache: Path, *, timeout: int = 90, attempts: 
             problem = f"the publisher answered {error.code}"
             if error.code < 500:
                 break
-        except (OSError, EOFError, ValueError) as error:
+        except (OSError, EOFError, ValueError, http.client.HTTPException) as error:
             problem = str(error)
         else:
-            part = cache / f"{name}.json.part"
-            part.write_bytes(body)
-            part.replace(cache / f"{name}.json")
+            # A name of its own, so that two runs at once cannot mix their files.
+            with tempfile.NamedTemporaryFile(dir=cache, suffix=".part", delete=False) as part:
+                part.write(body)
+            Path(part.name).replace(cache / f"{name}.json")
             return f"{name}: {count:,} datasets"
         if attempt + 1 < attempts:
             time.sleep(2)
@@ -173,7 +176,7 @@ def fetch(names: list[str], cache: Path, *, max_age_days: float = MAX_AGE_DAYS) 
     cache.mkdir(parents=True, exist_ok=True)
     limit = time.time() - max_age_days * 86400
     due = []
-    for name in names:
+    for name in dict.fromkeys(names):
         saved = cache / f"{name}.json"
         if saved.exists() and saved.stat().st_mtime > limit:
             print(f"{name}: saved less than {max_age_days:g} days ago, not asked again")
@@ -252,7 +255,7 @@ def main(argv: list[str] | None = None) -> int:
     find.add_argument("--limit", type=int, default=25)
     find.add_argument("--json", action="store_true")
 
-    one = commands.add_parser("show", help="Print the records whose title holds a phrase.")
+    one = commands.add_parser("show", help="Print the publisher's own records whose title holds a phrase.")
     one.add_argument("catalog", choices=sorted(CATALOGS))
     one.add_argument("title")
 
@@ -278,9 +281,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "show":
         matches = [
-            entry
+            record
             for name, record in entries
-            if args.title.lower() in (entry := normalize(record, name))["title"].lower()
+            if args.title.lower() in normalize(record, name)["title"].lower()
         ]
         print(json.dumps(matches, indent=2))
         return 0 if matches else 1

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gzip
+import http.client
 import importlib.util
 import io
 import json
@@ -91,6 +92,28 @@ def test_a_compressed_answer_is_saved_readable(tmp_path: Path, monkeypatch: pyte
     monkeypatch.setattr(mod.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(body))
     assert mod.fetch_one("cms", "https://example.gov", tmp_path) == "cms: 3 datasets"
     assert len(entries(tmp_path)) == 3
+
+
+def test_a_download_that_breaks_off_is_reported(cache: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    class Broken(io.BytesIO):
+        def read(self, *_args: object) -> bytes:
+            raise http.client.IncompleteRead(b"{")
+
+    monkeypatch.setattr(mod.urllib.request, "urlopen", lambda *a, **k: Broken())
+    monkeypatch.setattr(mod.time, "sleep", lambda _seconds: None)
+    assert "FAILED" in mod.fetch_one("cms", "https://example.gov", cache)
+
+
+def test_a_catalog_named_twice_is_asked_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    asked = []
+    monkeypatch.setattr(mod, "fetch_one", lambda name, *a: asked.append(name) or f"{name}: 1 datasets")
+    assert mod.fetch(["cms", "cms"], tmp_path)
+    assert asked == ["cms"]
+
+
+def test_show_prints_every_publisher_field(cache: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert mod.main(["--cache", str(cache), "show", "cms", "medicaid enrollment"]) == 0
+    assert json.loads(capsys.readouterr().out) == [RECORDS[0]]
 
 
 def test_a_refusal_is_not_asked_again(cache: Path, monkeypatch: pytest.MonkeyPatch) -> None:
