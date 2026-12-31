@@ -380,3 +380,46 @@ def test_details_of_bills_are_stored_and_joined_with_our_bill(load: Files) -> No
     with connect() as conn:
         conn.execute("DELETE FROM core.openstates_bill_abstract")
     assert problems("openstates-bill-details-complete") == [("core.openstates_bill_abstract", "0 held, 1 published in 2026-12")]
+
+
+BILL, N = f"ocd-bill/{number(7)}", UUID
+#: Published table -> a row with every column filled, and what each column of our table must hold.
+FILLED: dict[str, dict[str, tuple[dict[str, str], dict[str, Any]]]] = {"bills": {
+    "opencivicdata_billabstract": (
+        {"id": number(20), "bill_id": BILL, "abstract": "What it does", "note": "summary"},
+        {"openstates_id": N(int=20), "bill_number": N(int=7), "abstract": "What it does", "note": "summary"}),
+    "opencivicdata_billidentifier": (
+        {"id": number(21), "bill_id": BILL, "identifier": "A 1"}, {"openstates_id": N(int=21), "bill_number": N(int=7), "identifier": "A 1"}),
+    "opencivicdata_billsource": (
+        {"id": number(22), "bill_id": BILL, "url": "https://example.org/s", "note": "page"},
+        {"openstates_id": N(int=22), "bill_number": N(int=7), "url": "https://example.org/s", "note": "page"}),
+    "opencivicdata_billtitle": (
+        {"id": number(23), "bill_id": BILL, "title": "Short title", "note": "short"},
+        {"openstates_id": N(int=23), "bill_number": N(int=7), "title": "Short title", "note": "short"}),
+    "opencivicdata_billversion": (
+        {"id": number(24), "bill_id": BILL, "note": "Enrolled", "date": "2026-01", "classification": "enrolled", "extras": '{"a": 1}'},
+        {"openstates_id": N(int=24), "bill_number": N(int=7), "note": "Enrolled", "date_printed": "2026-01", "classification": "enrolled", "extras": {"a": 1}}),
+    "opencivicdata_billversionlink": (
+        {"id": number(25), "version_id": number(24), "media_type": "text/html", "url": "https://example.org/v"},
+        {"openstates_id": N(int=25), "version_number": N(int=24), "media_type": "text/html", "url": "https://example.org/v"}),
+    "opencivicdata_billdocumentlink": (
+        {"id": number(26), "document_id": number(27), "media_type": "application/pdf", "url": "https://example.org/d"},
+        {"openstates_id": N(int=26), "document_number": N(int=27), "media_type": "application/pdf", "url": "https://example.org/d"}),
+    "opencivicdata_relatedbill": (
+        {"id": number(28), "bill_id": BILL, "identifier": "S 1", "legislative_session": "217", "relation_type": "companion", "related_bill_id": f"ocd-bill/{number(8)}"},
+        {"openstates_id": N(int=28), "bill_number": N(int=7), "identifier": "S 1", "legislative_session": "217", "relation_type": "companion", "related_bill_number": N(int=8)}),
+    "opencivicdata_billactionrelatedentity": (
+        {"id": number(29), "action_id": number(30), "name": "Ann", "entity_type": "person", "organization_id": f"ocd-organization/{number(31)}", "person_id": ANN},
+        {"openstates_id": N(int=29), "action_number": N(int=30), "name": "Ann", "entity_type": "person", "organization_ocd_id": f"ocd-organization/{number(31)}", "person_number": N(int=1)}),
+}}
+
+
+@pytest.mark.db
+@pytest.mark.parametrize("group", FILLED)
+def test_every_column_of_every_table_holds_the_published_value(load: Files, group: str) -> None:
+    load(group=group, m2026_07={source: [row] for source, (row, _) in FILLED[group].items()})
+    for target, (source, values) in kept.KEPT[group].items():
+        printed_row, stored = FILLED[group][source]
+        assert set(printed_row) == set(FIELDS[source]), source
+        assert list(stored) == list(values), target
+        assert rows(f"SELECT {', '.join(values)} FROM core.{target}") == [tuple(stored.values())], target
