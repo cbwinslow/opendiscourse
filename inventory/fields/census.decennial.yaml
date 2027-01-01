@@ -34,6 +34,17 @@ fields:
   where: >-
     the same tables; fact.decennial_table.product is decennial_pl. Only areas that the census does not have are stored (voting districts and their parts); all others, blocks included,
     were found equal to the tables P8, P9, P10, P11, H3 and P18
+- name: the 2020 tables of American Samoa, Guam, the Northern Mariana Islands and the U.S. Virgin Islands (584, 610, 609 and 631), with their area lists
+  status: typed
+  where: >-
+    the same tables; fact.decennial_table.product is decennial_island_as, _gu, _mp or _vi. The three files of a territory list the same areas with other line numbers, so each area is stored
+    once, after its description was found equal in all three; people and homes of an area (pop100, hu100) come from the demographic profile, the only list that prints them
+- name: island territories, notes under the tables of the workbook
+  status: not_stored
+  reason: They explain terms (household, family, code lists) for the reader; the workbooks and the technical documentation are kept.
+- name: island territories, four summary tables each (people and homes by county and place, with the 2010 count and the change)
+  status: not_stored
+  reason: The counts of 2020 repeat P1 and H1, compared 2027-01-01; those of 2010 belong to the 2010 files of the territories, which are not loaded yet. The files are kept.
 - name: Detailed DHC-A and DHC-B, every count with its area, group and line (GEOID, ITERID, LINENO or SEX with AGE_START and AGE_END, COUNT)
   status: typed
   where: fact.population_group_count. The sex and ages are kept as the line number, which fact.population_group_line explains. A withheld count (-888888888) is NULL

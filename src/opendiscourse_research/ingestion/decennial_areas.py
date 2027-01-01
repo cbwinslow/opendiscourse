@@ -77,6 +77,8 @@ _CODES = """
     mn:27 ms:28 mo:29 mt:30 ne:31 nv:32 nh:33 nj:34 nm:35 ny:36 nc:37 nd:38 oh:39 ok:40 or:41 pa:42 ri:44 sc:45 sd:46 tn:47 tx:48 ut:49 vt:50
     va:51 wa:53 wv:54 wi:55 wy:56 pr:72"""
 FILES = {"us": 0} | {code: int(fips) for code, fips in (item.split(":") for item in _CODES.split())}
+#: The island territories have tables of their own (``decennial_islands``); their areas stand beside the nation's and are never touched from here.
+ISLANDS = {"as": 60, "gu": 66, "mp": 69, "vi": 78}
 _IDENTITY = ("fileid", "stusab", "chariter", "cifsn", "logrecno")
 #: The areas of one universe share a total with the area list, except where a table opens with a median.
 _TOTALS = {"total population": "pop100", "housing units": "hu100"}
@@ -344,7 +346,7 @@ class DecennialAreasConnector(BaseConnector):
         self.census = REDISTRICTING_2020 if redistricting else DISTRICTS[congress] if congress else CENSUSES[year]
         self.places = {code: number for code, number in FILES.items() if number or not congress}
         low, high = self.census.lines
-        self._own = f"census_year = {year} AND mod(area_no, 10000000) >= {low} AND mod(area_no, 10000000) < {high}"
+        self._own = f"census_year = {year} AND mod(area_no, 10000000) >= {low} AND mod(area_no, 10000000) < {high} AND area_no / 10000000 <> ALL ('{{{','.join(map(str, ISLANDS.values()))}}}')"
         self._lines: dict[int, int] = {}
         self._corrected = 0
         self._facts = facts(year) if year < 2020 else {}
@@ -356,14 +358,22 @@ class DecennialAreasConnector(BaseConnector):
     def run_parameters(self) -> dict[str, Any]:
         return {"census_year": self.year, "product": self.census.product}
 
+    def _downloads(self) -> list[str]:
+        """The downloads that hold the files; the table list of the 2020 census is kept once."""
+        return list(dict.fromkeys((CENSUSES[self.year].product, self.census.product)))
+
+    def _wanted(self) -> dict[str, str]:
+        """The files this load needs: what it calls them, and their published names."""
+        return {name: name for name in self.census.lists} | {key: name for code in self.places for key, name in self.census.archives(code).items()}
+
     def discover(self, ctx: ConnectorContext) -> ConnectorContext:
         """Find the table list and the file of the nation and of every state; a missing one stops the load."""
-        wanted_from = [f"{product}:{self.year}:" for product in dict.fromkeys((CENSUSES[self.year].product, self.census.product))]  # the table list is kept once
+        wanted_from = [f"{product}:{self.year}:" for product in self._downloads()]
         kept = {key.rsplit("/", 1)[-1]: row for key, row in current_artifacts(SOURCE_ID).items() if key.startswith(tuple(wanted_from))}
-        wanted = {name: name for name in self.census.lists} | {key: name for code in self.places for key, name in self.census.archives(code).items()}
+        wanted = self._wanted()
         missing = [name for name in wanted.values() if not (name in kept and kept[name]["local_path"] and Path(kept[name]["local_path"]).is_file())]
         if missing:
-            raise FileNotFoundError(f"{len(missing)} files are not kept ({', '.join(missing[:5])}): run `research-db download-census {self.census.product} --year {self.year}` first")
+            raise FileNotFoundError(f"{len(missing)} files are not kept ({', '.join(missing[:5])}): run `research-db download-census {self._downloads()[-1]} --year {self.year}` first")
         self._kept = {part: kept[name] for part, name in wanted.items()}
         self._digest = sha256("\n".join(sorted(str(row["checksum_sha256"]) for row in self._kept.values())).encode()).hexdigest()
         ctx.artifact_urls = tuple(row["remote_url"] for row in self._kept.values())
@@ -548,6 +558,12 @@ class DecennialAreasConnector(BaseConnector):
             "count(*) FILTER (WHERE wrong AND twin IS NULL) FROM keep").fetchone()
         if alone:
             raise DamagedFileError(f"area lists: {alone} areas that the state files get wrong are missing from the national file")
+        self._store_areas(conn, db, work, columns, int(kept))
+        db.execute("DROP TABLE area")
+        return int(kept), int(repeated)
+
+    def _store_areas(self, conn: Connection[Any], db: duckdb.DuckDBPyConnection, work: Path, columns: list[str], kept: int) -> None:
+        """Write the areas of ``keep`` that no other file has, unless they are already held, and prove them against the file."""
         stored = conn.execute(f"SELECT count(*) AS n FROM fact.decennial_area WHERE {self._own}").fetchone()  # type: ignore[arg-type]
         if stored and stored["n"] != kept:
             self._report(f"{self.year}: storing {kept:,} areas")
@@ -569,8 +585,6 @@ class DecennialAreasConnector(BaseConnector):
             path.unlink()
             conn.commit()
             conn.execute("ANALYZE fact.decennial_area")
-        db.execute("DROP TABLE area")
-        return int(kept), int(repeated)
 
     def _find_census_areas(self, conn: Connection[Any], db: duckdb.DuckDBPyConnection, described: str) -> None:
         """For the districts of a later Congress: which areas the census already holds. Every state must be one of them, and all must be described alike."""
@@ -656,6 +670,10 @@ class DecennialAreasConnector(BaseConnector):
             for block in copy:
                 out.write(block)
 
+    def _printed_part(self, part: int) -> int:
+        """The number that a file part states of itself."""
+        return part
+
     @traced()
     def _read_part(self, db: duckdb.DuckDBPyConnection, part: int, group: list[CensusTable], work: Path, title: str) -> dict[int, tuple[int, int]]:
         """Read one part of every file, test it, and checksum each of its tables for the later proof."""
@@ -674,7 +692,7 @@ class DecennialAreasConnector(BaseConnector):
         totals = [f"count(*) FILTER (WHERE p.{t.columns[0]}::DOUBLE IS DISTINCT FROM k.{t.total})" for t in group if t.total]
         found = db.execute(
             f"""SELECT (SELECT count(*) FROM {source}), (SELECT count(*) FROM part), (SELECT count(DISTINCT area_no) FROM part),
-                       (SELECT count(*) FROM part WHERE cifsn::INTEGER <> {part}),
+                       (SELECT count(*) FROM part WHERE cifsn::INTEGER <> {self._printed_part(part)}),
                        (SELECT count(*) FROM part s LEFT JOIN part n ON n.area_no = s.twin WHERE s.twin IS NOT NULL AND NOT s.wrong AND {not self.census.repeats} AND ({same}) IS NOT TRUE)""").fetchone()
         assert found is not None
         if found[0] != found[1] or found[1] != found[2] or not found[0] or found[3] or found[4]:

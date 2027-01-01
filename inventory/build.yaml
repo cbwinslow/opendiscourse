@@ -76,6 +76,8 @@ steps:
   - {id: census-119, title: "Every 2020 census table for the congressional and state districts of the 119th Congress", group: economy, profile: full, needs: [census-2020, census-files-119], run: "load-decennial --year 2020 --congress 119", gb: 5, hours: 1.5}
   - {id: census-files-voting, title: "2020 census redistricting files", group: economy, profile: full, run: "download-census decennial_pl --year 2020", gb: 2}
   - {id: census-voting-districts, title: "Race, voting age and group quarters of the 2020 census for voting districts", group: economy, profile: full, needs: [census-2020, census-files-voting], run: "load-decennial --year 2020 --redistricting", gb: 5}
+  - {id: census-files-islands, title: "2020 census files of American Samoa, Guam, the Northern Mariana Islands and the U.S. Virgin Islands", group: economy, profile: full, run: "download-census decennial_islands --year 2020", gb: 0.1}
+  - {id: census-islands, title: "Every 2020 census table of the four island territories, with income, work, schooling and homes", group: economy, profile: full, needs: [census-files-islands], run: "load-decennial --year 2020 --islands", gb: 0.5}
   - {id: population-groups, title: "2020 census counts of about 1,500 detailed race and ethnicity groups and tribes, down to the tract", group: economy, profile: full, needs: [census-2020], run: "load-statistics population_groups --year 2020", gb: 5}
   - {id: census-files-2000, title: "2000 census files of the nation and every state", group: economy, profile: full, run: "download-census decennial_sf1 --year 2000", gb: 8}
   - {id: census-2010, title: "Every 2010 census table for every area down to the block", group: economy, profile: full, needs: [census-files-2010], run: "load-decennial --year 2010", gb: 40}
