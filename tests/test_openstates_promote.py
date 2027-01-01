@@ -256,10 +256,30 @@ def test_promote_openstates_jurisdiction_end_to_end_and_idempotent(os_db: None) 
     assert second["bills_upserted"] == 0
     assert second["bill_documents_upserted"] == 0
     assert second["bill_actions_upserted"] == 0
-    assert second["bill_sponsorships_upserted"] == 0
+    assert (second["bill_sponsorships_upserted"], second["bill_sponsorships_rekeyed"]) == (0, 0)
     assert second["roll_calls_upserted"] == 0
     assert second["member_votes_upserted"] == 0
     assert second["unresolved_person_votes"] == 1
+
+    # A sponsor stored before the person was known is linked by the next reading of the same file, not stored a second time.
+    with connect() as conn:
+        conn.execute(
+            "UPDATE core.bill_sponsorship s SET person_id = NULL, member_namespace = 'openstates_unlinked', member_external_id = s.metadata->>'openstates_id' "
+            "FROM core.bill b WHERE b.bill_id = s.bill_id AND b.jurisdiction = 'zz' AND s.metadata->>'name' = 'Alice State'"
+        )
+        conn.commit()
+    linked = promote_openstates_jurisdiction(
+        jur_id, snapshot_key="data-2026-07", source_schema=schema, check_drift=False
+    )
+    assert (linked["bill_sponsorships_upserted"], linked["bill_sponsorships_rekeyed"]) == (1, 1)
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT s.metadata->>'name' AS name, s.member_namespace AS ns, s.person_id IS NOT NULL AS linked FROM core.bill_sponsorship s "
+            "JOIN core.bill b USING (bill_id) WHERE b.jurisdiction = 'zz' ORDER BY 1"
+        ).fetchall()
+    assert [(r["name"], r["ns"], r["linked"]) for r in rows] == [
+        ("Alice State", "openstates", True), ("Unlinked Sponsor", "openstates_unlinked", False), ("ZZ House Committee", "openstates_org", False),
+    ]
 
     # Batch mode with skip_existing=True skips already-promoted jurisdiction.
     batch = promote_openstates_batch(
