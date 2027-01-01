@@ -47,6 +47,7 @@ from .census_files_cli import (
 from .censushealth import census_health
 from .congresshealth import congressional_health, recover_stale_congressional_runs
 from .contracts import load_contracts, validate_contracts
+from .corrections import apply_corrections
 from .coverage import (
     FIRST_VOTES_CONGRESS,
     LAST_CONGRESS,
@@ -1246,6 +1247,16 @@ def merge_people_command(
     with connect() as conn, conn.transaction(force_rollback=dry_run):
         results = merge_reviewed_people(conn)
     typer.echo(json.dumps({"dry_run": dry_run, "merges": results}, indent=2, sort_keys=True, default=str))
+
+
+@app.command("apply-corrections")
+def apply_corrections_command(
+    dry_run: bool = typer.Option(False, "--dry-run", help="Do everything, then roll it back."),
+) -> None:
+    """Join people confirmed to have two records and store the known errors of publishers (inventory/corrections, ADR 0018)."""
+    with connect() as conn, conn.transaction(force_rollback=dry_run):
+        result = apply_corrections(conn)
+    typer.echo(json.dumps({"dry_run": dry_run, **result}, indent=2, sort_keys=True, default=str))
 
 
 @app.command("resolve")
