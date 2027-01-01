@@ -249,7 +249,25 @@ function encodePathId(id: string): string {
   return id.split("/").map(encodeURIComponent).join("/");
 }
 
+export interface LoadingProgress {
+  running: Array<{ dataset_id: string; title: string; started_at: string; long: boolean }>;
+  recent: Array<{ line: string; finished_at: string; seconds: number; exit_code: number; error: string | null }>;
+  parts: Array<{ dataset_id: string; title: string; unit: string; held: number; published: number }>;
+  parts_unread: string[];
+  sources: Array<{
+    dataset_id: string;
+    title: string;
+    loaded_at: string | null;
+    passed: number;
+    checks: number;
+    checked_at: string | null;
+    state: "problems" | "could_not_run" | "failed" | "unchecked" | "changed" | "passed";
+    failing: Array<{ check_id: string; title: string; status: string; problem_count: number; problems: string[]; checked_at: string }>;
+  }>;
+}
+
 export const apiClient = {
+  getProgress: () => fetchJson<LoadingProgress>("/api/progress"),
   getStats: () => fetchJson<WarehouseStats>("/api/stats"),
   search: (q: string, type = "all", limit = 25) =>
     fetchJson<SearchResponse>(

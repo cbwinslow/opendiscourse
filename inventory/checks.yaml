@@ -1,6 +1,7 @@
 # Each check is one read-only query that returns the problems it finds as (item, detail). No rows = passed.
 # A check must stay silent for a dataset that is not loaded. `needs` names the table (and, if needed, WHERE) that has rows once it is loaded:
 # without rows the result is "not loaded", never "passed". Mark one that reads a whole large table slow: true.
+# `parts` is optional: a quick query (item, unit, held, published) that lets the loading page of the website show "34 of 39 years".
 checks:
   - id: votes-no-gaps
     dataset: congress.house_votes
@@ -1010,6 +1011,11 @@ checks:
     dataset: census.decennial
     needs: "fact.decennial_table"
     title: Every table of a loaded census is held (the publisher lists 286 for 2000, 333 for 2010 and 249 for 2020, the same 249 for the districts of the 118th and 119th Congress, and 6 in the redistricting file)
+    parts: |
+      WITH published (year, product, name, n) AS (VALUES (2000, 'decennial_sf1', '2000 census', 286), (2010, 'decennial_sf1', '2010 census', 333), (2020, 'decennial_dhc', '2020 census', 249),
+        (2020, 'decennial_cd118', '2020 census, districts of the 118th Congress', 249), (2020, 'decennial_cd119', '2020 census, districts of the 119th Congress', 249), (2020, 'decennial_pl', '2020 census, redistricting file', 6))
+      SELECT p.name AS item, 'tables' AS unit, count(t.product) AS held, p.n AS published
+      FROM published p LEFT JOIN fact.decennial_table t ON t.census_year = p.year AND t.product = p.product GROUP BY p.name, p.n
     sql: |
       WITH published (year, product, n) AS (VALUES (2000, 'decennial_sf1', 286), (2010, 'decennial_sf1', 333), (2020, 'decennial_dhc', 249), (2020, 'decennial_cd118', 249), (2020, 'decennial_cd119', 249), (2020, 'decennial_pl', 6)),
       held AS (SELECT census_year AS year, product, count(*) AS n FROM fact.decennial_table GROUP BY 1, 2)
@@ -1311,6 +1317,11 @@ checks:
     dataset: epa.tri
     needs: "fact.epa_tri_snapshot"
     title: Every EPA TRI reporting year on EPA's own list is loaded once, from the address EPA lists now
+    parts: |
+      SELECT 'EPA toxic releases' AS item, 'years' AS unit, (SELECT count(DISTINCT reporting_year) FROM fact.epa_tri_snapshot) AS held, count(*) AS published
+      FROM (SELECT parameters->'listed_years' AS years FROM ingest.run
+            WHERE dataset_id = 'epa.tri' AND parameters->'listed_years' IS NOT NULL ORDER BY started_at DESC LIMIT 1) list, jsonb_object_keys(list.years)
+      HAVING count(*) > 0
     sql: |
       WITH list AS MATERIALIZED (
         SELECT parameters->'listed_years' AS years FROM ingest.run
