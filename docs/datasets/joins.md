@@ -45,11 +45,13 @@ Candidate lines only (`fact.election_line.kind = 'candidate'`), 39,825 lines acr
 - **Boundary matching:** 108th–114th matches 435 of 435 voting districts; 115th–118th matches 436 (voting plus DC); 119th matches all 441 (voting, DC and five territories). Earlier territorial delegates have no historical boundary row.
 - **Party names:** `party_name` joins the 2024 state list or the same-year national list (`state = ''`) before 2024. 34,524 of 39,825 candidate lines have a party name. Missing names are mostly unmatched codes: 4,823 lines before 2024 (for example 2006 prints `DEM`/`REP` while that year's list uses `D`/`R`, plus fusion and write-in codes) and 478 lines in 2024 (blank or fusion codes).
 - **FEC ids:** 34,498 candidate lines carry `fec_ids`, but they are kept as printed and are **not** joined to a person here (see below). No name matching.
-- **Winner marks** are as published (`W`, `W*`, `W (Runoff)`, `WW`, `**`), not normalized. One 2016 Connecticut Senate line has a blank `office`; it is retained.
+- **Winner marks exist only for some years:** general winners for 2012-2022, primary winners for 2020 and 2022. In 2002-2010 and 2024 nobody is marked; compare votes instead. Marks are as published (`W`, `W*`, `W (Runoff)`, `WW`, `**`), not normalized. One 2016 Connecticut Senate line has a blank `office`; it is retained.
 
 ### Congressional district income (`mart_congressional_district_income`)
 
 IRS Statistics of Income district tax data, all returns (`agi_stub = 0`): 2,616 rows = six tax years (2018–2023) × 436 districts per year (435 voting plus DC). All 436 match a boundary at the year's vintage: 2019 for the 116th, 2021 for the 117th, 2023 for the 118th. The source has 444 district codes across all years. California district `0653` exists in 2018–2022 and not 2023; that is a source-key change, not a missing tax year. DC is mapped from IRS code `1100` (state `11`, district `00`) to `1198` to match `core.geography` and the boundaries. The 119th Congress (TIGER 2024) is not in this file.
+
+Social Security, pensions and IRA distributions are the **taxable** part only. Not published, so NULL: pensions and IRA distributions in 2018, tax-exempt interest and rental and royalty income before 2022. The refundable child tax credit was the additional child tax credit only until 2020. Credits do not always equal tax before minus tax after credits: South Carolina 4 in 2019 is 12% apart in the IRS file itself.
 
 ### School district finance and poverty (`mart_school_district_finance_year`)
 

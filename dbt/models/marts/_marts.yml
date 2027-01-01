@@ -920,6 +920,8 @@ models:
                 values: [H, S, P]
       - name: district_boundary_vintage
         description: core.geography_boundary year matching the elected Congress (first year, or 2024 for the 119th); null for president and special elections.
+      - name: general_winner
+        description: The winner mark as printed. Our lines carry general marks only for 2012-2022 and primary marks only for 2020 and 2022; in other years it is NULL for everybody.
       - name: stage
         tests: [not_null]
       - name: caveat
@@ -928,7 +930,9 @@ models:
   - name: mart_congressional_district_income
     description: >
       IRS SOI congressional district tax data, one row per tax year x district (all returns, agi_stub = 0), with
-      key income, tax and credit amounts in thousands of dollars plus per-return and effective-rate ratios.
+      key income, tax and credit amounts in thousands of dollars plus per-return and effective-rate ratios. Social
+      Security, pensions and IRA distributions are the taxable part only. NULL where the publisher gives no figure:
+      pensions and IRA distributions in 2018, tax-exempt interest and rental and royalty income before 2022.
       district_geoid matches core.geography (DC mapped from 1100 to 1198) and district_boundary_vintage matches all
       436 districts to core.geography_boundary (2019, 2021, 2023). Districting changes between Congresses.
     columns:
@@ -950,7 +954,7 @@ models:
   - name: mart_school_district_finance_year
     description: >
       Public school system finances (Census F-33) joined to SAIPE school-district child poverty, one row per year x
-      state x system. Finance amounts in thousands; per-pupil dollars NULL when pupils is zero (33,297 rows). Unmatched
+      state x system. Finance amounts in thousands; per-pupil dollars NULL when pupils is zero. Unmatched
       systems keep finance data and carry poverty_match_status (no_poverty_data_for_year is checked before nces_id
       problems). 1993-1994 are samples with weight; do not sum across systems. school_district_geoid joins core.geography
       school_district_combined when a valid 7-digit nces_id is present.
