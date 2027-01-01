@@ -55,7 +55,8 @@ WHERE roll_call_id = '…' AND gone_month IS NULL ORDER BY voter_name;
 | `core.openstates_session` | Sessions with their dates |
 
 - A row that a later month left out has a `gone_month`. That can be a withdrawn sponsor, a corrected wording, or only a new number for the same step: compare the words before you call it a change.
-- `core.bill_action` and `core.bill_sponsorship` hold the newest month in the shape shared with federal bills. Use those for counts.
+- To count what the newest month publishes, keep the rows where `gone_month` is empty.
+- `core.bill_action` and `core.bill_sponsorship` hold steps and sponsors in the shape shared with federal bills.
 
 ## Details of bills
 `research-db load-openstates-bill-details` stores what the publisher lists for each bill, as published:
