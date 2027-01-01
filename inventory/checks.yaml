@@ -1068,11 +1068,11 @@ checks:
   - id: census-islands-add-up
     dataset: census.decennial
     needs: "fact.decennial_table WHERE product LIKE 'decennial_island%'"
-    title: In 2020 the counties, tracts and block groups of American Samoa, Guam, the Northern Mariana Islands and the U.S. Virgin Islands add up to the people and homes Census published for each territory, and so do the homes of their blocks
+    title: In 2020 the counties of American Samoa, Guam, the Northern Mariana Islands and the U.S. Virgin Islands add up to the people Census published for each territory, and their counties, tracts, block groups and blocks to its homes
     sql: |
       WITH territory (state, code, people, homes) AS (VALUES ('60', 'as', 49710, 11807), ('66', 'gu', 153836, 51555), ('69', 'mp', 47329, 18290), ('78', 'vi', 87146, 57257)),
       asked AS (SELECT t.*, l.level, f.field FROM territory t CROSS JOIN (VALUES ('040'), ('050'), ('140'), ('150'), ('100')) l (level) CROSS JOIN (VALUES ('P1_001N'), ('H1_001N')) f (field)
-        WHERE (l.level, f.field) <> ('100', 'P1_001N') AND EXISTS (SELECT 1 FROM fact.decennial_table d WHERE d.product = 'decennial_island_' || t.code AND d.table_id = left(f.field, 2)))
+        WHERE (f.field = 'H1_001N' OR l.level IN ('040', '050')) AND EXISTS (SELECT 1 FROM fact.decennial_table d WHERE d.product = 'decennial_island_' || t.code AND d.table_id = left(f.field, 2)))
       SELECT a.code || ' level ' || a.level || ' ' || a.field AS item, coalesce(n.total::text, 'nothing') || ' held, ' || CASE a.field WHEN 'P1_001N' THEN a.people ELSE a.homes END || ' published' AS detail
       FROM asked a CROSS JOIN LATERAL (SELECT sum(figure) AS total FROM fact.decennial_numbers(a.field, 2020, a.level, a.state)) n
       WHERE n.total IS DISTINCT FROM CASE a.field WHEN 'P1_001N' THEN a.people ELSE a.homes END

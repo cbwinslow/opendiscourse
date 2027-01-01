@@ -34,6 +34,8 @@ block groups and single blocks. Use it for exact counts of people by age, sex, r
 - **Without a Congress, level `500` of 2020 means the old lines of the 116th Congress** (elected in 2018). For districts drawn after the census, always give 118 or 119. Their GEOIDs differ in the version: `5001600US`, `5001800US`, `5001900US`.
 - **A table number of one island territory often means something else in another.** Of the 443 numbers that all four share, only 56 have the same title everywhere; races and birthplaces differ most. Compare titles.
   Homes are counted down to the block there, people to the block group, and most tables stop at the tract. `pop100` and `hu100` are filled only for areas in the demographic profile; use `P1` and `H1`.
+- **Small areas of the island territories can lack everything but homes.** Where all people of an area live in one block, Census prints only `H1`: 2 tracts and 9 block groups of Guam, 1 block group of the Northern
+  Mariana Islands and 42 places. So the tracts of Guam add up to 60 people fewer than Guam, its block groups to 2,912 fewer. Counties are complete.
 - **Many figures of small areas of Guam are withheld** because too few homes answered every question; they are empty, not zero.
 - Census prints no GEOID for 2010 or 2000. Ours follow the API's pattern: about 42,000 of 25 kinds of area were compared for 2010 and 48,670 of 66 kinds for 2000. The rarer kinds of 2010 (parts
   of tribal and metro areas) were not.

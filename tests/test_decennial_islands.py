@@ -180,3 +180,16 @@ def test_damaged_files_stop_the_load(database: None, tmp_path: Path, change: dic
     _package(tmp_path / "gu", **change)  # type: ignore[arg-type]
     with pytest.raises(DamagedFileError, match=message):
         _load()
+
+
+@pytest.mark.db
+def test_the_check_names_what_does_not_add_up(database: None, tmp_path: Path) -> None:
+    from opendiscourse_research.data_checks import load_checks
+
+    [check] = [item for item in load_checks() if item.id == "census-islands-add-up"]
+    assert _rows(check.sql) == []
+    _package(tmp_path / "gu")
+    _load()
+    found = dict(_rows(check.sql))  # type: ignore[arg-type]
+    assert found["gu level 040 P1_001N"] == "30 held, 153836 published" and found["gu level 100 H1_001N"] == "3 held, 51555 published"
+    assert found["as"] == "not loaded, although another territory is" and "gu level 140 P1_001N" not in found
