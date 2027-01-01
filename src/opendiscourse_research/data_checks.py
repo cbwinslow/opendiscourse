@@ -31,6 +31,7 @@ from .telemetry import emit, redact
 MANIFEST = PROJECT_ROOT / "inventory" / "checks.yaml"
 KEEP = 20  # problems stored per check; the count is always complete
 FAST_LIMIT, SLOW_LIMIT = "60s", "30min"
+SECOND_LIMIT = "10min"  # for a quick check that reached its limit, which a load on the same disk can cause
 
 
 @dataclass(frozen=True)
@@ -113,6 +114,24 @@ def _problems(conn: psycopg.Connection, check: Check) -> list[str]:
     return [f"{row['item']}: {row['detail']}" for value in values for row in conn.execute(check.sql, {"each": value}).fetchall()]
 
 
+def _judge(check: Check, limit: str) -> tuple[str, list[str]]:
+    """Status and problems of one check, in a read-only transaction of its own; reaching the time limit raises ``QueryCanceled``."""
+    with connect() as conn:
+        conn.read_only = True
+        try:
+            conn.execute(f"SET LOCAL statement_timeout = '{limit}'")
+            if problems := _problems(conn, check):
+                return "fail", problems
+            loaded = not check.needs or conn.execute(f"SELECT 1 FROM {check.needs} LIMIT 1").fetchone()
+            return ("pass" if loaded else "not_loaded"), []
+        except psycopg.errors.QueryCanceled:
+            raise
+        except (psycopg.Error, OSError) as exc:
+            return "could_not_run", [redact(f"{type(exc).__name__}: {exc}")[:300]]
+        finally:
+            conn.rollback()
+
+
 def run_checks(
     checks: list[Check], *, only: set[str] | None = None, slow: bool = False, report: Callable[[str], None] = lambda text: None,
 ) -> list[dict[str, Any]]:
@@ -124,19 +143,16 @@ def run_checks(
     results = []
     for number, check in enumerate(chosen, start=1):
         report(f"check {number} of {len(chosen)}: {check.title}")
-        started, status, problems = time.monotonic(), "pass", []
-        with connect() as conn:
-            conn.read_only = True
+        started = time.monotonic()
+        status, problems = "could_not_run", []
+        for limit in (SLOW_LIMIT,) if check.slow else (FAST_LIMIT, SECOND_LIMIT):
             try:
                 with span("check", check.id):
-                    conn.execute(f"SET LOCAL statement_timeout = '{SLOW_LIMIT if check.slow else FAST_LIMIT}'")
-                    problems = _problems(conn, check)
-                status = "fail" if problems else "pass"
-                if status == "pass" and check.needs and not conn.execute(f"SELECT 1 FROM {check.needs} LIMIT 1").fetchone():
-                    status = "not_loaded"
-            except (psycopg.Error, OSError) as exc:
-                status, problems = "could_not_run", [redact(f"{type(exc).__name__}: {exc}")[:300]]
-            conn.rollback()
+                    status, problems = _judge(check, limit)
+                break
+            except psycopg.errors.QueryCanceled:
+                problems = [f"stopped after {limit}: the server may be busy; run `research-db check-data --only {check.id}` when no load runs"]
+                report(f"{check.id}: no answer within {limit}")
         result = {
             "check_id": check.id, "dataset_id": check.dataset, "title": check.title, "severity": check.severity, "status": status,
             "problem_count": len(problems), "problems": problems[:KEEP], "seconds": round(time.monotonic() - started, 3),
