@@ -1,7 +1,7 @@
 """Bills of the OpenStates copy as published, with every field, step, sponsor and paper, and the link from each published bill to ours.
 
 Revision ID: f4a8c2d6b735
-Revises: e1c7d4b9a352
+Revises: a7e3c5d9b148
 """
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "f4a8c2d6b735"
-down_revision = "e1c7d4b9a352"
+down_revision = "a7e3c5d9b148"
 branch_labels = None
 depends_on = None
 
