@@ -200,8 +200,9 @@ def drop_older_openstates_months(*, snapshot_key: str | None = None, source_sche
         with cur.copy("COPY _os_told (id, jurisdiction_id, code, session, bill_type, bill_number) FROM STDIN") as copy:
             for bill in published:
                 copy.write_row((bill["id"], bill["jurisdiction_id"], jurisdiction_code_from_ocd(bill["jurisdiction_id"]), bill["session"], *parse_state_bill_identifier(bill["identifier"])))
+        # OFFSET 0 keeps the counting here. The provider's database would answer a grouped query row by row in index order: over 40 minutes instead of a few.
         for name, table in (("_os_told_actions", "opencivicdata_billaction"), ("_os_told_sponsors", "opencivicdata_billsponsorship")):
-            cur.execute(sql.SQL("CREATE TEMP TABLE {} ON COMMIT DROP AS SELECT bill_id AS id, count(*) AS n FROM {}.{} GROUP BY bill_id").format(sql.Identifier(name), s, sql.Identifier(table)))
+            cur.execute(sql.SQL("CREATE TEMP TABLE {} ON COMMIT DROP AS SELECT bill_id AS id, count(*) AS n FROM (SELECT bill_id FROM {}.{} OFFSET 0) t GROUP BY bill_id").format(sql.Identifier(name), s, sql.Identifier(table)))
         # Of a bill listed twice, a step printed under both is stored once: there the different steps count.
         listed_twice = [
             row["id"]
