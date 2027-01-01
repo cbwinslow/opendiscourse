@@ -62,24 +62,17 @@ their files; spending money; new accounts or keys; non-government or licensed so
 
 ## 4. Work, in order
 
-1. **Double politicians** (CLO-368): the 52 confirmed people are joined (`docs/log/2027-01-01-one-session-and-join.md`). Left: a new promotion of the OpenStates
-   votes may load votes that were skipped because two people held one number (53 open `multiple_owners` conflicts); measure that first.
-2. **State bills** (#482, live; CLO-329, GitHub issue 444). `meta/openstates-bill-records.sh` waits in the `congress` lane. Removing `meta/queue/HOLD-openstates`
-   starts it by itself: about 3 hours, then two checks. Then a note in `docs/log/`.
-3. **People and bodies of OpenStates**, branch `feat/openstates-register` (`od-wt-osregister`, rebased, only on this server). Left: database tests
-   (`test_openstates_kept.py` needs `--timeout=2400`), push, pull request, `load-openstates-register`, its check.
-4. **2020 census of the four island territories**, branch `feat/census-islands` (CLO-327), pushed. Left: rebase its last two commits after item 3, add the
-   territories to the second list in the check `census-tables-complete`, pull request, load, checks.
-5. **EPA toxic releases** (CLO-359): the `disk` lane is loading the last years. Then its four checks, a note, and the charter `epa.tri` to `active`.
-6. **Doubled steps of state bills** (CLO-363): nothing counted or cleaned yet. `promote-openstates --older-copies-only` cleans; one counting query
-   over `core.bill_action` is too slow and needs a straight read of the table. Best before the monthly refresh of January 5.
-7. **Daily checks.** Failing: `laws-numbered-without-gap`, `laws-of-bills-have-text`, `trades-after-filing`, `unemployment-adds-up`,
-   `us-code-titles-absent`, and two EPA checks until item 5 ends. Stopped by the time limit: `amendments-listed-are-held`,
-   `govinfo-packages-complete`, `laws-one-bill-per-law`. Record what the publisher printed wrongly; fix the rest.
-8. **Small leftovers.** `feat/study-join-views` (report tables and a measured map of joins; only on this server; maker unknown) needs a review.
-   `docs/adr-0015-corrections` belongs to open pull request #333. The four unsaved files in `od-wt-census` are an older rule that #441 replaced: do not merge them.
-9. **First research question** (CLO-366), chosen by the operator.
-10. **New sources:** the federal budget (CLO-357), then FEMA disasters (CLO-345).
+1. **Published mistakes.** Three daily checks fail on what the publisher printed: `trades-after-filing` (64 House trades dated after their report),
+   `unemployment-adds-up` (Michigan, July 1998) and `us-code-titles-absent` (30). Confirm each at its source, then record it
+   (`opendiscourse-corrections` skill), so that a new problem stands out.
+2. **Sources that never refresh.** New laws were missing from the daily refresh until #493. Compare every source's refresh cadence with what the timers really run.
+3. **Small leftovers.** `docs/adr-0015-corrections` belongs to open pull request #333. The four unsaved files in `od-wt-census` are an older rule that
+   #441 replaced: do not merge them. Compare `fix/amendments-without-bill`, `fix/382-order` and `feat/discover-catalogs` (#381, closed) with the
+   current code, then recommend keeping or deleting each. One OpenStates number is still claimed by two people (Arizona; no votes missing).
+4. **First research question** (CLO-366), chosen by the operator.
+5. **New sources:** the federal budget (CLO-357), then FEMA disasters (CLO-345).
+
+After joining two records of a state politician, load that state again (`promote-openstates --jurisdiction ...`): votes are skipped while two records claim one number.
 
 Later: replace `stage.fec_row` and `stage.cbp_row`, audit every dataset, bill texts of OpenStates (measure the overlap first), prove that a
 stranger can build it, split `cli.py` and `plans.py`. Details are in the archived plan; check each against the live state first.
