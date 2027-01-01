@@ -19,6 +19,8 @@ uv run research-db load-cdc-places --year 2025 --level county
 
 Every load checks the CSV row count against Socrata's live `$select=count(*)` total before committing. Join to `core.geography` on official FIPS/GEOID codes (`location_id` is 5-digit county FIPS, 11-digit tract GEOID, 7-digit place FIPS, or 5-digit ZCTA).
 
+For a county study panel, use `mart.mart_county_health_year`: 2025 release, counties only, data years 2022–2023, metadata and confidence limits, the US aggregate excluded, and a unique `county_measure_key`. Join it to `mart.mart_county_year` on `county_geoid` and `data_year = year`.
+
 ## Example query
 
 ```sql

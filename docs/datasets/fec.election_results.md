@@ -20,6 +20,8 @@ Places: `state` is the postal code and `district` two digits (`00` for one seat 
 Money: an element of `fec_ids` equals the candidate id in the [FEC tables](fec.campaign_finance.md). About 4 in 100 candidate lines for Congress have no valid id.
 Candidates are **not** linked to members of Congress. That join is closed in `inventory/sources.yaml` until it is reviewed, and names must not be used for it.
 
+**Study mart:** `mart.mart_federal_election_results` has one row per candidate line × vote stage, with `party_name`, `district_geoid`, `district_boundary_vintage` (odd first year of Congress for 108th–118th; 2024 for 119th; NULL for President and specials) and printed `fec_ids`. It intentionally attaches no `person_id` while the `person_join` gate is blocked. See the [join map](joins.md) for boundary and party coverage.
+
 ## Traps
 - **Add up only `kind = 'candidate'`.** `combined` is the sum of one candidate's party lines (New York, Connecticut, South Carolina), and `repeat` was printed twice.
 - **One candidate can have several lines**, one for each party. Group by `name` within the contest before ranking.

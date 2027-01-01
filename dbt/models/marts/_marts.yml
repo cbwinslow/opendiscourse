@@ -873,3 +873,101 @@ models:
                 where: "jurisdiction = 'us' and legislative_session = '119' and bill_type = 'sjres' and kind <> 'text'"
       - name: is_repeat
         description: True where another line of the same day already gives these words. Leave them out for reading; nothing is lost.
+
+  - name: mart_county_health_year
+    description: >
+      CDC PLACES county health estimates (2025 release) by county, data year, measure and value type, with measure
+      metadata. Crude and age-adjusted prevalence stay separate; an absent measure is not zero. The US aggregate is excluded.
+      county_geoid joins core.geography and mart_county_year on the plain five-digit geoid; data_year joins their year.
+    columns:
+      - name: county_measure_key
+        tests: [not_null, unique]
+      - name: county_geoid
+        tests: [not_null]
+      - name: data_year
+        tests: [not_null]
+      - name: measure_id
+        tests: [not_null]
+      - name: data_value_type_id
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [CrdPrv, AgeAdjPrv]
+      - name: caveat
+        tests: [not_null]
+
+  - name: mart_federal_election_results
+    description: >
+      Federal election candidate lines with party names and vote rounds. One row per candidate line x stage, with
+      stage 'not_reported' for lines without votes (2024 House/Senate ballot lines). district_geoid is the
+      core.geography key; join core.geography_boundary at district_boundary_vintage (historical vintages cover
+      voting districts plus DC from 2017, not territorial delegates; 2024 covers all 441). fec_ids is printed only;
+      candidate-to-person linkage stays blocked by the fec.election_results person_join gate. party_name joins the
+      2024 state list or the same-year national list before 2024.
+    columns:
+      - name: election_result_key
+        tests: [not_null, unique]
+      - name: election_year
+        tests: [not_null]
+      - name: state_fips
+        tests: [not_null]
+      - name: office
+        description: Published office code; one 2016 Connecticut Senate candidate line has a blank office.
+        tests:
+          - accepted_values:
+              arguments:
+                values: [H, S, P]
+      - name: district_boundary_vintage
+        description: core.geography_boundary year matching the elected Congress (first year, or 2024 for the 119th); null for president and special elections.
+      - name: stage
+        tests: [not_null]
+      - name: caveat
+        tests: [not_null]
+
+  - name: mart_congressional_district_income
+    description: >
+      IRS SOI congressional district tax data, one row per tax year x district (all returns, agi_stub = 0), with
+      key income, tax and credit amounts in thousands of dollars plus per-return and effective-rate ratios.
+      district_geoid matches core.geography (DC mapped from 1100 to 1198) and district_boundary_vintage matches all
+      436 districts to core.geography_boundary (2019, 2021, 2023). Districting changes between Congresses.
+    columns:
+      - name: district_year_key
+        tests: [not_null, unique]
+      - name: district_geoid
+        tests: [not_null]
+      - name: district_boundary_vintage
+        tests: [not_null]
+      - name: tax_year
+        tests: [not_null]
+      - name: congress
+        tests: [not_null]
+      - name: returns
+        tests: [not_null]
+      - name: caveat
+        tests: [not_null]
+
+  - name: mart_school_district_finance_year
+    description: >
+      Public school system finances (Census F-33) joined to SAIPE school-district child poverty, one row per year x
+      state x system. Finance amounts in thousands; per-pupil dollars NULL when pupils is zero (33,297 rows). Unmatched
+      systems keep finance data and carry poverty_match_status (no_poverty_data_for_year is checked before nces_id
+      problems). 1993-1994 are samples with weight; do not sum across systems. school_district_geoid joins core.geography
+      school_district_combined when a valid 7-digit nces_id is present.
+    columns:
+      - name: district_year_key
+        tests: [not_null, unique]
+      - name: year
+        tests: [not_null]
+      - name: state_fips
+        tests: [not_null]
+      - name: school_district_geoid
+        description: Valid 7-digit NCES id whose first two digits equal state_fips; joins core.geography school_district_combined.
+      - name: poverty_match_status
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [matched, no_nces_id, invalid_nces_id, no_poverty_data_for_year, not_in_poverty_file]
+      - name: caveat
+        tests: [not_null]
