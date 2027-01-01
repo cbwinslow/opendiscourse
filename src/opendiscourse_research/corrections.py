@@ -7,16 +7,16 @@ whoever receives a copy of the database sees them. Published rows are never chan
 from __future__ import annotations
 
 import csv
+from pathlib import Path
 from typing import Any
 
 import psycopg
 import yaml
 
 from . import spans
-from .identity_merge import EXCEPTIONS_PATH
 from .repositories.people import merge_reviewed_people
 
-FOLDER = EXCEPTIONS_PATH.parent / "corrections"
+FOLDER = Path(__file__).resolve().parents[2] / "inventory" / "corrections"
 
 _TABLES = {
     "core.known_error": ("error_id", "dataset_id", "record", "published", "correct", "evidence", "note", "found_on", "reported"),
