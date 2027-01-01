@@ -371,8 +371,15 @@ def records_month(*bills: tuple[int, str, str], sponsors: tuple[str, ...] = ("Sm
 EARLY, LATE = "2026-07-01 00:00:00+00", "2026-12-01 00:00:00+00"
 
 
+INDEXES = "SELECT indexdef FROM pg_indexes WHERE schemaname = 'core' AND tablename = 'openstates_bill' ORDER BY 1"
+
+
 @pytest.mark.db
-def test_bills_are_joined_by_number_or_by_session_type_and_number(load: Files) -> None:
+@pytest.mark.parametrize("many", [kept.MANY, 1])
+def test_bills_are_joined_by_number_or_by_session_type_and_number(load: Files, monkeypatch: pytest.MonkeyPatch, many: int) -> None:
+    """Whether the links are written row by row or, as in a first load, with the indexes dropped and built again."""
+    monkeypatch.setattr(kept, "MANY", many)
+    indexes = rows(INDEXES)
     with connect() as conn:
         conn.execute("INSERT INTO core.bill (jurisdiction, legislative_session, bill_type, bill_number, ocd_id) VALUES ('nj', '217', 'hjrca', '3', %s), ('us', '119', 's', '12', NULL)", (f"ocd-bill/{number(7)}",))
     # A bill listed twice is one of ours; one that we do not hold is reported.
@@ -384,6 +391,7 @@ def test_bills_are_joined_by_number_or_by_session_type_and_number(load: Files) -
     report = load(group="bill-records", m2026_12=records_month((11, "S 12", LATE), session="119", state=""))
     assert report["linked"] == {"bills": 4, "published": 1, "without_bill": 0}
     assert rows("SELECT b.jurisdiction FROM core.openstates_bill o JOIN core.bill b USING (bill_id) WHERE o.identifier = 'S 12'") == [("us",)]
+    assert rows(INDEXES) == indexes
     assert problems("openstates-bills-joined") == []
     # A corrected number takes the bill to another of ours, or to none.
     with connect() as conn:
