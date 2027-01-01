@@ -685,7 +685,7 @@ datasets:
     gate: slice_proven
     status: partial
     verified: true
-    notes: 2025 (523,578 rows; its 21,396 facilities linked in fact.epa_tri_facility_geography) and 1987 (437,053 rows, facilities not linked yet) loaded; 1988-2024 queued (CLO-359).
+    notes: All 39 reporting years loaded, 1987-2025 (19,723,736 rows); the four checks passed on 2027-01-01 (CLO-359). No total of EPA is compared yet.
   - id: epa.aqs
     priority: P2
     stage: 17

@@ -1,5 +1,5 @@
 source_id: epa.tri
-status: loading          # 1987 and 2025 loaded and compared on 2026-12-31; 1988-2024 are in the load queue
+status: active           # all 39 reporting years loaded, 1987-2025, and the four checks passed on 2027-01-01
 coverage:
   vintages: ["Basic Plus files of every reporting year EPA lists, 1987-2025 (39), all states, DC and the territories in the files"]
   publisher_limits: >-
@@ -8,7 +8,7 @@ coverage:
 grain: one row per record of each of ten file types and reporting year; in most files one form, which is one chemical at one facility
 keys: {person: none, organisation: "EPA facility number (TRIFID); FRS facility ID, RCRA and D-U-N-S numbers in payload; company names are never used to join", geography: "latitude and longitude, state, county name, ZIP", time: reporting year, legislation: none}
 entities: [facility, chemical]
-size_estimate_gb: 57     # in the database: 2.9 GB for the two loaded years (measured 2026-12-31) times 39/2; the kept ZIPs are 52 and 61 MB for those years
+size_estimate_gb: 45     # in the database, all 39 years (measured 2027-01-01)
 licence_terms: "U.S. government work; terms page not read for this charter (unverified)"
 storage_tier: hot
 ingest: {connector: "research-db load-epa-tri", endpoint: "https://www.epa.gov/toxics-release-inventory-tri-program/tri-basic-plus-data-files-calendar-years-1987-present", resume: "each year is saved by itself; --year loads one", retry: "run the year again; a kept ZIP is used while EPA lists its address"}
