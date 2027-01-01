@@ -1147,6 +1147,7 @@ def _promote_in_transaction(
                 )
             )
         bill_sponsorships_upserted = 0
+        sponsorships_rekeyed = 0
         if bs_batch:
             cur.execute(
                 "CREATE TEMP TABLE _os_bs ("
@@ -1160,6 +1161,18 @@ def _promote_in_transaction(
             ) as copy:
                 for bs_row in bs_batch:
                     copy.write_row(bs_row)
+            # A sponsor is keyed by person once linked and by record number before, so a person resolved since the last reading of this
+            # file would stand twice. The batch holds every sponsor of these bills: what it does not name is an entry of that earlier reading.
+            cur.execute("ANALYZE _os_bs")
+            cur.execute(
+                "DELETE FROM core.bill_sponsorship h "
+                "WHERE h.bill_id IN (SELECT bill_id FROM _os_bs) AND h.source_artifact_id = %s "
+                "AND h.source_member = 'opencivicdata_billsponsorship' "
+                "AND NOT EXISTS (SELECT 1 FROM _os_bs n WHERE n.bill_id = h.bill_id "
+                "AND n.member_namespace = h.member_namespace AND n.member_external_id = h.member_external_id AND n.role = h.role)",
+                (artifact_id,),
+            )
+            sponsorships_rekeyed = cur.rowcount
             cur.execute(
                 "INSERT INTO core.bill_sponsorship "
                 "(bill_id, person_id, member_namespace, member_external_id, role, "
@@ -1272,6 +1285,7 @@ def _promote_in_transaction(
         "bill_actions_upserted": bill_actions_upserted,
         "bill_sponsorships_total": len(bs_batch),
         "bill_sponsorships_upserted": bill_sponsorships_upserted,
+        "bill_sponsorships_rekeyed": sponsorships_rekeyed,
         "unresolved_person_sponsorships": unresolved_person_sponsorships,
         "organization_sponsorships": organization_sponsorships,
         "roll_calls_total": len(vote_map),
