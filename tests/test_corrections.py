@@ -112,7 +112,10 @@ def test_a_known_error_explains_its_own_seats_only() -> None:
 
 
 def test_the_refresh_joins_people_before_it_loads_their_votes() -> None:
-    from opendiscourse_research.ingestion.refresh_openstates import OPENSTATES_STEP_ORDER, build_openstates_refresh_plan
+    from opendiscourse_research.ingestion.refresh_openstates import (
+        OPENSTATES_STEP_ORDER,
+        build_openstates_refresh_plan,
+    )
 
     steps = [step.name for step in build_openstates_refresh_plan()]
     assert steps == list(OPENSTATES_STEP_ORDER)

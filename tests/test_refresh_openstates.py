@@ -24,8 +24,9 @@ def test_build_openstates_refresh_plan_order_and_flags() -> None:
     assert plan[0].argv[-7:] == ("bootstrap", "openstates-dump", "--data", "--year", "2026", "--month", "8")
     assert plan[1].argv[-3:] == ("restore-openstates", "--month", "2026-08")
     assert plan[2].argv[-1] == "activate-openstates"
-    assert "--limit" in plan[4].argv and "5" in plan[4].argv
-    assert "--snapshot-key" in plan[4].argv and "data-2026-08" in plan[4].argv
+    promote = next(s for s in plan if s.name == "promote_states").argv
+    assert "--limit" in promote and "5" in promote
+    assert "--snapshot-key" in promote and "data-2026-08" in promote
     assert plan[0].network is True
     assert all(not s.network for s in plan[1:])
 
