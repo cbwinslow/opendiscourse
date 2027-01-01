@@ -120,6 +120,14 @@ FORMER = {"openstates_vote": "voter_number"}
 
 FEDERAL = "ocd-jurisdiction/country:us/government"
 MANY = 1_000_000  # from this many written rows on, a table's indexes are dropped and built once at the end
+FEW = 50_000  # below this many never, whatever the size of the table
+
+
+def _rebuilds(written: int, held: int) -> bool:
+    """Whether building the indexes once is quicker than changing them row by row: for many rows, or for one in fifty of the table.
+
+    With little memory for the database each changed row costs several reads and writes all over the disk: some 300 rows a second were measured."""
+    return written >= min(MANY, max(FEW, held // 50))
 
 
 def _drop_indexes(cur: Any, target: str) -> list[dict[str, Any]]:
@@ -188,8 +196,11 @@ def _merge(cur: Any, target: str, published: tuple[str, dict[str, str]], month: 
         put += (f", former_{column} = CASE WHEN {replaced} THEN t.{column} WHEN {newer} THEN n.{column} ELSE t.former_{column} END"
                 f", former_month = CASE WHEN {replaced} THEN {held_in} WHEN {newer} THEN %(month)s ELSE t.former_month END")
         differs += f" OR {newer}"
-    writes = cur.execute(f"SELECT count(*) AS n FROM _new n LEFT JOIN core.{target} t ON t.{key} = n.{key} WHERE t.{key} IS NULL OR {differs}", parameters).fetchone()["n"]
-    indexes = _drop_indexes(cur, target) if writes >= MANY else []
+    current = "t.gone_month IS NOT DISTINCT FROM %(after)s AND t.first_month <= %(month)s"  # the rows that _finish marks as gone where this file lacks them
+    found = cur.execute(
+        f"SELECT count(*) FILTER (WHERE t.{key} IS NULL OR {differs}) AS writes, count(*) FILTER (WHERE {current}) AS stay FROM _new n LEFT JOIN core.{target} t ON t.{key} = n.{key}", parameters).fetchone()
+    held = cur.execute(f"SELECT count(*) AS n, count(*) FILTER (WHERE {current}) AS current FROM core.{target} t", parameters).fetchone()
+    indexes = _drop_indexes(cur, target) if _rebuilds(found["writes"] + held["current"] - found["stay"], held["n"]) else []
     changed = cur.execute(f"UPDATE core.{target} t SET {put} FROM _new n WHERE n.{key} = t.{key} AND ({differs})", parameters).rowcount
     added = cur.execute(
         f"INSERT INTO core.{target} ({', '.join(names)}, first_month, gone_month) SELECT {', '.join(f'n.{n}' for n in names)}, %(month)s, %(after)s FROM _new n "

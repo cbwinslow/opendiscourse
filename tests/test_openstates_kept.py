@@ -587,3 +587,24 @@ def test_bills_on_an_agenda_are_joined_with_our_bill(load: Files) -> None:
     with connect() as conn:
         conn.execute("DELETE FROM core.openstates_event_participant")
     assert problems("openstates-events-complete") == [("core.openstates_event_participant", "0 held, 1 published in 2026-12")]
+
+
+def test_a_change_of_one_row_in_fifty_rebuilds_the_indexes() -> None:
+    assert not kept._rebuilds(49_999, 100) and not kept._rebuilds(200_000, 13_300_000)
+    assert kept._rebuilds(600_000, 13_300_000) and kept._rebuilds(1_000_000, 500_000_000)
+
+
+@pytest.mark.db
+def test_rows_that_only_went_away_count_as_changes(load: Files, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A month that lacks many rows and has nothing new drops the indexes too, and puts them back."""
+    monkeypatch.setattr(kept, "MANY", 2)
+    dropped: list[str] = []
+    drop = kept._drop_indexes
+    monkeypatch.setattr(kept, "_drop_indexes", lambda cur, target: dropped.append(target) or drop(cur, target))
+    load(m2026_07=month(vote(1), vote(2), vote(3)))
+    before = rows("SELECT indexdef FROM pg_indexes WHERE schemaname = 'core' AND tablename = 'openstates_vote' ORDER BY 1")
+    dropped.clear()
+    load(m2026_10=month(vote(1)))
+    assert dropped == ["openstates_vote"]
+    assert rows("SELECT count(*) FILTER (WHERE gone_month = '2026-10') AS gone, count(*) AS held FROM core.openstates_vote") == [(2, 3)]
+    assert rows("SELECT indexdef FROM pg_indexes WHERE schemaname = 'core' AND tablename = 'openstates_vote' ORDER BY 1") == before
