@@ -1,0 +1,328 @@
+state,name,kept_id,joined_id,status,outside_source,source_was,reason
+AK,Kevin Meyer,ocd-person/d3a387fa-c0b9-4022-a8b4-a26ebc9e7fa3,ocd-person/ef900e86-8c72-426a-8a78-1d47e5122367,likely,https://www.wikidata.org/wiki/Q16187204,matched,
+AK,Mike Dunleavy,ocd-person/80f0f5f8-976d-427b-b980-ce3a23a23e84,AKL000063,confirmed,https://www.wikidata.org/wiki/Q16209663,read,
+AL,John Merrill,ocd-person/5c06e1c9-7b24-4796-94de-eea8651a83f7,ocd-person/6a69be8a-7d2c-4291-9d18-a03b7fdfd29d,confirmed,https://www.wikidata.org/wiki/Q18385403,read,
+AL,Mack Butler,ocd-person/5071243c-3e2d-4acb-ac8d-0d3a8af3eb8a,ALL000141,confirmed,https://en.wikipedia.org/wiki/Mack_Butler,read,
+AR,Ashley Hudson,ocd-person/0e0e799b-70de-4472-b289-4a0c2aba3a26,ocd-person/1099474b-8219-43f8-a71e-1ff9bd1efe5f,likely,https://www.wikidata.org/wiki/Q105565369,matched,
+AR,Brian Evans,ocd-person/a1614a7c-f5f0-4fe1-a2b1-c8390e4bf106,ocd-person/844b8ab2-d68c-4aa6-9b98-647b2c380e0a,likely,https://www.wikidata.org/wiki/Q113485067,matched,
+AR,Bryan King,ocd-person/ac9a90a0-dfba-4bf0-a07d-ca2232b21a90,ocd-person/a89e0832-a0ed-4b5f-98b1-21f74833dd60,confirmed,https://senate.arkansas.gov/senators/629/,read,
+AR,Carol Dalby,ocd-person/247b430e-d46a-474a-87bc-24d03c636fd8,ocd-person/495926c5-ea19-4140-9c7b-2a67cc5cdc50,likely,https://www.wikidata.org/wiki/Q78365066,matched,
+AR,Clarke Tucker,ocd-person/cdb599f1-f956-430d-9ba2-87ce18d3fd53,ocd-person/27859771-43ae-4b7b-b33c-832f4e294d6f,confirmed,https://www.wikidata.org/wiki/Q27662996,read,
+AR,Clint Penzo,ocd-person/6c773215-c5d7-4039-bcb2-d2abe9053e39,ocd-person/73f7d9f8-e8fc-448d-939e-683dd0d49669,review,,,no outside source yet
+AR,Danny Watson,ocd-person/6dbac93f-c202-42a6-bd91-87baf5c1bb86,ocd-person/4e317d99-bb6f-45ea-a9fc-802b463edce6,review,,,no outside source yet
+AR,Dave Wallace,ocd-person/f009d442-b840-4308-b48e-f38591e5d0d4,ocd-person/01055e2b-ca1d-48a0-9351-ca596bf812de,review,,,two seats at once from 2017-01-09: upper 19 and lower 54; no outside source yet
+AR,Gary Stubblefield,ocd-person/b4087806-94ad-43fd-b4a1-31a4f923bf2f,ocd-person/616dd7e2-7ff0-4577-9857-c395a31008d8,review,,,no outside source yet
+AR,Grant Hodges,ocd-person/fffc4c69-eca0-47c2-81b0-1f7c7a60f07f,ocd-person/62260ac2-8904-4532-9eb8-a5c13b6eddc1,likely,https://www.wikidata.org/wiki/Q19880261,matched,
+AR,Jay Richardson,ocd-person/65961429-87cb-4c8c-b9c9-006622ea63c7,ocd-person/2e8688ce-44eb-4d59-8cd1-ce47a4582fa9,likely,https://www.wikidata.org/wiki/Q60735252,matched,
+AR,Jimmy Hickey,ocd-person/c083823a-b0f6-43dd-87b9-f1f398b84a00,ocd-person/58934086-405c-4944-a679-d2631b596af9,review,,,no outside source yet
+AR,Jon Eubanks,ocd-person/3220c1b9-f133-47fa-8ef9-9944493fbb2c,ocd-person/d6eb5613-d3b5-4cdc-80c4-22c2b5e031d0,review,,,no outside source yet
+AR,Josh Miller,ocd-person/ad87b082-c8f3-4ad3-9051-4f765b4836b6,ocd-person/c3c73d2f-7c05-4f6a-99d2-e3500dce2c76,likely,https://www.wikidata.org/wiki/Q16221449,matched,
+AR,Justin Gonzales,ocd-person/96dbbbb4-8a04-42bc-a553-e178d47ce838,ocd-person/71773db4-6549-42b9-a88b-a76990ae4e99,likely,https://www.wikidata.org/wiki/Q19866787,matched,
+AR,Keith Brooks,ocd-person/d4c881c3-3d11-4cc4-a40d-64d3d0e11c60,ocd-person/421c662e-d0d6-41af-b440-4aa59260a606,review,,,no outside source yet
+AR,Lane Jean,ocd-person/e04b2e49-1a8c-46e5-b9fc-c23d35e10393,ocd-person/b68672f5-0505-420c-bd07-3ab440c3c9c8,likely,https://www.wikidata.org/wiki/Q16192774,matched,
+AR,Lee Johnson,ocd-person/4a794d08-4a71-424a-a17d-d35af3c979ae,ocd-person/3e79119d-2d88-484c-b20e-0f47213a42f0,likely,https://www.wikidata.org/wiki/Q123219642,matched,
+AR,Les Eaves,ocd-person/7d85c10d-346f-4c4f-a4e5-470799f7b21c,ocd-person/e0974602-c00a-4a98-9377-a2ed444d5acd,likely,https://www.wikidata.org/wiki/Q19867750,matched,
+AR,Rick McClure,ocd-person/9b76655d-a7c5-474d-8a35-5a30e8bf9d3a,ocd-person/bcd154e4-75dc-4b86-9605-dac8ada6cf6b,review,,,no outside source yet
+AR,Ricky Hill,ocd-person/faf89935-181a-4d19-9e4b-dce4657d4d3a,ocd-person/24a31239-d467-46e5-931a-c1faea5fd5d1,review,,,no outside source yet
+AR,Ron McNair,ocd-person/c45493e9-afbd-4f5e-bb69-e6caed58936a,ocd-person/dd44b7ab-309f-4cdd-810a-1446d4171f35,review,,,no outside source yet
+AR,Sonia Barker,ocd-person/bd3c22f6-b1b5-4089-b03b-f8198ca843a2,ocd-person/ca6b1551-7881-419c-bc8b-176a3fb66ac4,likely,https://www.wikidata.org/wiki/Q98924500,matched,
+AR,Stephanie Flowers,ocd-person/536c6536-294f-499b-a261-120a685297f0,ocd-person/8d8f904b-b0e6-4b48-8945-313ab3e3cd59,likely,https://www.wikidata.org/wiki/Q16729027,matched,
+AR,Tony Furman,ocd-person/55779b79-fd86-4991-882f-05819d80a87d,ocd-person/29f5644d-c2f0-47a1-af09-90d778bccd7b,review,,,no outside source yet
+AZ,Anthony Kern,ocd-person/82385dc6-0d39-4d02-aa6d-95dbc2534972,ocd-person/5053d803-8513-47ed-9ad1-d49c1b12f012,confirmed,https://www.wikidata.org/wiki/Q26703340,read,
+AZ,Anthony Kern,ocd-person/82385dc6-0d39-4d02-aa6d-95dbc2534972,ocd-person/f4ea36ef-3e74-4753-be45-43d3029a8a0d,confirmed,https://www.wikidata.org/wiki/Q26703340,read,
+AZ,Catherine Miranda,ocd-person/6241112b-910b-4ad8-9c0d-9caad318874f,AZL000164,confirmed,https://www.wikidata.org/wiki/Q16732655,read,
+AZ,David Gowan,ocd-person/51520de4-0e87-475b-91d2-99aa18addf72,ocd-person/ca382858-d04d-4fc9-9861-00be4bda1363,confirmed,https://www.wikidata.org/wiki/Q16224458,read,
+AZ,Justin Olson,ocd-person/448cb969-a498-4826-ad1e-c443fe9b8057,AZL000167,confirmed,https://ballotpedia.org/Justin_Olson_(Arizona),read,
+AZ,Katie Hobbs,ocd-person/6e522a2a-e7b7-4713-a40f-c897e4341a87,ocd-person/b2e74e17-c184-4a98-921f-0683e513de6c,confirmed,https://www.wikidata.org/wiki/Q16226012,read,
+AZ,Katie Hobbs,ocd-person/6e522a2a-e7b7-4713-a40f-c897e4341a87,ocd-person/cd668109-5466-4c61-96cf-f5448ea118bd,confirmed,https://www.wikidata.org/wiki/Q16226012,read,
+AZ,Lela Alston,ocd-person/030638cb-5fcd-4637-8c59-c129e28db988,ocd-person/7bb65fd8-141d-49f5-a37d-98f92d6b522d,confirmed,https://www.wikidata.org/wiki/Q16105836,read,
+AZ,Martin J. Quezada,ocd-person/705bec87-a9ff-455b-a63f-ec3108e64f57,ocd-person/63396e5e-c77d-4f2c-b700-ff240eea75f5,confirmed,https://en.wikipedia.org/wiki/Mart%C3%ADn_Quezada,read,
+AZ,Regina Cobb,ocd-person/55cdd789-761a-415a-8a35-c83306e1e4fc,ocd-person/c1216de5-2070-43b3-8398-7cf074dbf336,confirmed,https://www.wikidata.org/wiki/Q23015903,read,
+AZ,Reginald Bolding,ocd-person/97d71f2f-9518-43fa-8076-5a78809563ff,ocd-person/e7896fe6-b6a8-4fee-99d2-efb539262b7d,confirmed,https://www.wikidata.org/wiki/Q26703636,read,
+AZ,Rosanna Gabaldón,ocd-person/6de57177-1b9e-4864-bb87-97c528842030,AZL000255,confirmed,https://www.wikidata.org/wiki/Q16241820,read,
+AZ,Sarah Liguori,ocd-person/99f91f84-b1db-4a48-897a-4f87593357ea,ocd-person/f62fec81-65ec-4893-aa8a-ea6b7c8b8df8,confirmed,https://www.wikidata.org/wiki/Q110474720,read,
+AZ,T.J. Shope,ocd-person/bde26535-68ee-4eef-bbc8-bfa8a4380015,AZL000289,confirmed,https://www.wikidata.org/wiki/Q7670522,read,
+AZ,T.J. Shope,ocd-person/bde26535-68ee-4eef-bbc8-bfa8a4380015,AZL000309,confirmed,https://www.wikidata.org/wiki/Q7670522,read,
+AZ,Warren Petersen,ocd-person/66e496a4-a407-4af1-add3-ef6899b89807,ocd-person/5fc1f722-4689-47b1-873a-16a26d234e3c,confirmed,https://www.wikidata.org/wiki/Q16734452,read,
+CA,Roger Niello,ocd-person/ee85bc79-20ee-4046-905e-ad797995fa41,ocd-person/917e90ed-3ac1-4ee9-a143-789ad0cf5e72,review,,,no outside source yet
+CA,Shirley Weber,ocd-person/c8e67d27-47c2-4565-8e29-79bc78ae9495,ocd-person/71cfb6c2-577a-4813-8bdf-a1083314c491,confirmed,https://www.wikidata.org/wiki/Q7498880,read,
+CO,Dafna Michaelson Jenet,ocd-person/3818c80e-ca06-40d5-be21-ae570f6a21b5,ocd-person/a37712a4-bcbe-4179-83c7-ab0574fccedc,likely,https://www.wikidata.org/wiki/Q32829313,matched,
+CO,Joseph Salazar,ocd-person/47348619-f5e3-494f-bf03-f6a6248e28ef,ocd-person/2a7df723-73e9-431c-94a2-a646bfcd1e0c,likely,https://www.wikidata.org/wiki/Q17091369,matched,
+CO,"Leroy M. Garcia, Jr.",ocd-person/6aa0113f-e293-4be5-b0e2-715581e84878,ocd-person/ce857cd8-6a5f-4bf7-8faa-58a4a858e253,review,https://www.wikidata.org/wiki/Q16729183,matched,"the name carries Jr., Sr. or a number: rule out a parent or child"
+CO,Perry Will,ocd-person/c4686ac9-e2d6-454a-b101-d33b9f32255f,ocd-person/221d86f6-e78f-4381-8826-e48451a8a97f,likely,https://www.wikidata.org/wiki/Q96813399,matched,
+CO,Tom Sullivan,ocd-person/dc9056b8-fb9c-4a66-99b8-210acce64bff,ocd-person/7a09a2fa-0249-4751-8dd1-caa100395438,likely,https://www.wikidata.org/wiki/Q60735409,matched,
+CO,Tony Exum,ocd-person/473bd095-778d-4418-8e61-96a2b8005c8e,ocd-person/a7c5f656-26d8-4ad1-bef4-24bb2d667964,review,,,no outside source yet
+CT,Aundré Bumgardner,ocd-person/32ad6577-b1ee-411f-9dca-e40e06226703,CTL000271,confirmed,http://www.housedems.ct.gov/Bumgardner/Biography/,read,
+CT,James Maroney,ocd-person/f37ce303-e106-4972-b453-4287b7915762,ocd-person/71aa6702-6b26-45d5-8101-e30a6b36b6b2,review,,,no outside source yet
+CT,Len Suzio Jr.,ocd-person/dfa7d6da-abfd-48b2-b6fc-ea76a31cd616,ocd-person/f07d1ea1-34a5-4a50-ab43-c77a7843eabe,review,https://www.wikidata.org/wiki/Q55915379,matched,"the name carries Jr., Sr. or a number: rule out a parent or child"
+CT,Marilyn Moore,ocd-person/41d83b98-d5ab-48db-b847-3a3e08194b4c,ocd-person/8d113751-6123-4181-a3a7-eb5c3c9e70e5,likely,https://www.wikidata.org/wiki/Q55622181,matched,
+CT,Stephanie Thomas,ocd-person/e54205b6-c824-4f64-9a68-301d01318457,ocd-person/ea5497d0-5a3b-4dcc-9d13-5d50a586cf2b,confirmed,https://www.wikidata.org/wiki/Q107014855,read,
+DC,Robert White,ocd-person/07b9c384-a232-40d5-b445-61db9e4bb65b,ocd-person/039d6153-d791-42ff-9fb1-3326c4565c53,likely,https://www.wikidata.org/wiki/Q25190359,matched,
+DE,Earl G. Jaques Jr.,ocd-person/107bd04c-d4e1-4b41-86f2-bfd8dbcdabf3,ocd-person/5ed571c2-c769-4a1e-8ea9-8c5c77d4cf73,review,,,"no outside source yet; the name carries Jr., Sr. or a number: rule out a parent or child"
+FL,Ana Maria Rodriguez,ocd-person/afd55a58-b8f6-4dd7-9d93-a2207b65e425,ocd-person/c4c4b831-6a8a-4819-afe4-063decb1273c,review,https://www.wikidata.org/wiki/Q60190990,matched,two seats at once from 2022-11-08: upper 40 and upper 39
+FL,Bobby Powell,ocd-person/1f25e279-3bd4-423b-8d2d-c2d09154540d,ocd-person/efe6dfff-38e5-4a7f-822e-8cb4cfba7e71,likely,https://www.wikidata.org/wiki/Q16734672,matched,
+FL,Bruce Antone,ocd-person/617888c1-3369-49cd-a264-18ab663d2e8a,ocd-person/46ab1d9a-c958-4fa8-b26d-512195838adb,likely,https://www.wikidata.org/wiki/Q4977076,matched,
+FL,Cord Byrd,ocd-person/bf19e4db-85d0-4b4e-a980-e30d84905d8a,ocd-person/52b678b9-cb9c-4e65-bd81-32bc7c2bdf0c,likely,https://www.wikidata.org/wiki/Q54862568,matched,
+FL,Daphne Campbell,ocd-person/d344349d-157c-46cd-9b54-90ecdaf764e5,ocd-person/4197ba56-4123-411b-b9a8-5f6213511b06,review,,,no outside source yet
+FL,Geri Thompson,ocd-person/86161c8c-5e83-429e-a451-8dab38b2a979,ocd-person/996f4f51-80be-4700-bc36-152d9feef09a,likely,https://www.wikidata.org/wiki/Q5549746,matched,
+FL,Geri Thompson,ocd-person/86161c8c-5e83-429e-a451-8dab38b2a979,ocd-person/a26db915-ec42-4abf-9462-3a6bbb633b2e,likely,https://www.wikidata.org/wiki/Q5549746,matched,
+FL,Heather Fitzenhagen,ocd-person/737bedf7-ea9c-4177-bfd9-98e3b72af927,ocd-person/86feda61-2f70-4018-bc3a-2500807a3d64,likely,https://www.wikidata.org/wiki/Q16193581,matched,
+FL,Holly Raschein,ocd-person/788fd221-0fed-4b4f-a646-da55bb57625d,ocd-person/5e7307f2-2223-45f2-9ab2-f21bbe19ae4d,likely,https://www.wikidata.org/wiki/Q16221130,matched,
+FL,Jason Brodeur,ocd-person/b1525f57-c2db-407e-bca9-66675cc4d3ff,ocd-person/c82b28f1-75b1-44b4-b224-d85efe2bd3ec,likely,https://www.wikidata.org/wiki/Q6162111,matched,
+FL,Jason Brodeur,ocd-person/b1525f57-c2db-407e-bca9-66675cc4d3ff,ocd-person/cd669d62-d957-4a41-b7e7-9fe2bd6a94ab,likely,https://www.wikidata.org/wiki/Q6162111,matched,
+FL,Jason Pizzo,ocd-person/42278250-8dc9-4fcc-ab11-964aa8e369e7,ocd-person/882dc3ef-f5f4-450d-8fc7-0af7faec0d6f,likely,https://www.wikidata.org/wiki/Q58757008,matched,
+FL,Jay Trumbull,ocd-person/29c38853-2773-45d3-bc17-0979def1ab54,ocd-person/423a0d95-471e-4da5-853c-3cd55a29498c,likely,https://www.wikidata.org/wiki/Q18637989,matched,
+FL,Jeff Clemens,ocd-person/a5324bcf-40f6-4dac-af52-a9d37e666b5f,ocd-person/89b85b1c-d734-4ecf-9d09-f61c5bece4d6,likely,https://www.wikidata.org/wiki/Q16210777,matched,
+FL,Jennifer Bradley,ocd-person/68e0a17f-338b-497b-ba07-1f74e9623f1d,ocd-person/4fa3d065-c48d-46a7-9dca-ab85fad5c5f8,likely,https://www.wikidata.org/wiki/Q104878089,matched,
+FL,Joe Negron,ocd-person/401f6e59-730d-45c5-900c-f4cc73468fb4,ocd-person/826d9906-3894-49ea-a397-ebb7b8fb489e,likely,https://www.wikidata.org/wiki/Q6211526,matched,
+FL,Kathleen Passidomo,ocd-person/ae123d54-1076-49b2-84f9-2897b7d60ebd,ocd-person/d360a7bc-12c0-48ba-896e-0c01d306d2dd,likely,https://www.wikidata.org/wiki/Q16185515,matched,
+FL,Kelly Skidmore,ocd-person/8eff1a19-557d-4a5d-8a3b-c77015a7babe,ocd-person/232b7507-aca7-41d0-8efd-95276b13081a,likely,https://www.wikidata.org/wiki/Q6386297,matched,
+FL,Kristen Arrington,ocd-person/e4a84025-e4fd-4d36-8e12-64bd9f61ed6d,ocd-person/1fbfb34c-7357-48fd-ab09-a6b7f7027ff1,likely,https://www.wikidata.org/wiki/Q107302651,matched,
+FL,Lawrence McClure,ocd-person/56263ea0-3c5c-45cb-998d-ac7cf8db5446,FLL000592,confirmed,https://en.wikipedia.org/wiki/Lawrence_McClure,read,
+FL,Melony Bell,ocd-person/90758296-368c-4352-ac00-0db0d77fcf75,ocd-person/7ff2475d-8aa5-44e8-925a-e79f78a39d7b,likely,https://www.wikidata.org/wiki/Q28848678,matched,
+FL,Michele Rayner,ocd-person/9b6f17f5-ec19-4302-8a45-2b40175bb39b,ocd-person/fa91b661-cde0-4c09-a382-3e334c1f9162,likely,https://www.wikidata.org/wiki/Q101167507,matched,
+FL,Thad Altman,ocd-person/24c94be4-a2b4-4efc-b3cd-4ef4b8bc4224,ocd-person/8ae6fdaf-d47d-46a8-b69c-118459f23ecd,likely,https://www.wikidata.org/wiki/Q16148429,matched,
+FL,Tina Polsky,ocd-person/8c728fd0-2a3b-48ea-88a9-c7d675eb05d0,ocd-person/f0abfae1-3634-4595-9260-d90fea4ccffa,review,https://www.wikidata.org/wiki/Q58813153,matched,two seats at once from 2022-11-08: upper 30 and upper 29
+FL,Tom Leek,ocd-person/04066eef-919c-4dc9-a655-ebc5e185f0c7,ocd-person/7d2d4694-39b3-4154-91b9-86e7bc0e741b,review,,,no outside source yet
+FL,Tracie Davis,ocd-person/03362949-948c-415d-a5b6-f99e8fbc6495,ocd-person/f98f9fd7-e1e7-4c5b-aa2f-b6096c39cfd3,likely,https://www.wikidata.org/wiki/Q29473606,matched,
+GA,Brad Raffensperger,ocd-person/02e75ac0-4350-4305-980e-8dc0462c5cc1,ocd-person/1e5d1b04-a659-45b4-9c43-0945df52b1a3,confirmed,https://www.wikidata.org/wiki/Q55314981,read,
+GA,Derrick Jackson,ocd-person/9046fcb2-f3eb-4233-bd92-32c94e60f9df,ocd-person/9c6d1032-c14f-4b57-90df-eaa1273cc336,likely,https://www.wikidata.org/wiki/Q95519444,matched,
+GA,Doug Stoner,ocd-person/52457c0b-9f25-469e-958c-30327af42ee1,ocd-person/1bb829c7-7da3-4e9e-87f4-0f3a9b72bf8a,review,,,no outside source yet
+GA,Scott Hilton,ocd-person/91abe321-5ea4-4f17-b8d8-573d7cb913e6,GAL000449,confirmed,https://www.wikidata.org/wiki/Q28873707,read,
+HI,Carol Fukunaga,ocd-person/ca85a087-4a1f-450b-9386-11c13eb8c280,HIL000006,confirmed,https://www.wikidata.org/wiki/Q29918953,read,
+HI,James Kunane Tokioka,ocd-person/c2096cdc-d6cd-4d6a-98eb-4276e0389386,ocd-person/d9351eed-1650-4caf-b96f-3683f91c0633,likely,https://www.wikidata.org/wiki/Q16886149,matched,
+HI,Josh Green,ocd-person/c7e5e0d4-7a5d-42dc-a3cc-d7b54b1dc51b,ocd-person/342ddd0b-d580-4790-8aa1-3ffceed3cecc,likely,https://www.wikidata.org/wiki/Q16224583,matched,
+HI,Linda Ichiyama,ocd-person/546ef7bf-9015-4a09-b8d3-f37fd87ed97f,ocd-person/f263427a-454f-46b6-ba94-2e05fe82e802,likely,https://www.wikidata.org/wiki/Q16730021,matched,
+HI,Mike Gabbard,ocd-person/9f87e7d6-a307-45ab-b384-96a8599dab56,ocd-person/926b2548-5882-4163-9dcd-317ff923698d,likely,https://www.wikidata.org/wiki/Q4130854,matched,
+HI,Richard P. Creagan,ocd-person/b8877741-38eb-417e-be87-7a7ae5baa984,ocd-person/0e1a9a28-2ae6-428b-a64c-c4dd2994e35a,likely,https://www.wikidata.org/wiki/Q124605472,matched,
+HI,Sam Kong,ocd-person/cbf4fe33-42cf-41c2-b689-5e4c0ff150f6,ocd-person/ba497986-3d54-48f6-85c2-fa1a87b17a1e,likely,https://www.wikidata.org/wiki/Q23016807,matched,
+IA,Amy Nielsen,ocd-person/0ed1d7f1-1471-4055-b674-582bf19c28b3,ocd-person/14aced68-fa51-4bb7-8f79-ae7996e55fa2,likely,https://www.wikidata.org/wiki/Q28862274,matched,
+IA,Anne Osmundson,ocd-person/5afd80c1-3f96-4ccc-92b1-19bc26d72f4e,ocd-person/f7c967d7-bd1b-4cd6-aa35-dfbf0966b382,likely,https://www.wikidata.org/wiki/Q107208793,matched,
+IA,Bob Kressig,ocd-person/bdd055a7-677f-4df3-ba42-72c09d75a2ad,ocd-person/5f79b082-fcb1-431d-98ad-27150167210d,likely,https://www.wikidata.org/wiki/Q4933069,matched,
+IA,Bobby Kaufmann,ocd-person/657c7d2d-2444-4809-93fb-d1701d77f528,ocd-person/96b02859-9182-4192-8e4c-e8be15cb4002,likely,https://www.wikidata.org/wiki/Q22278538,matched,
+IA,Brian Lohse,ocd-person/e0d66082-fd49-47ff-acd7-2f8106bc9837,ocd-person/076d9aaa-b357-4f27-aa57-05bb3c8f2075,likely,https://www.wikidata.org/wiki/Q84066826,matched,
+IA,Cherielynn Westrich,ocd-person/f4803b48-80d4-43aa-86cd-fe78d268e77a,ocd-person/5ef366c0-449c-4bfe-9631-275cd0a894d0,likely,https://www.wikidata.org/wiki/Q101204311,matched,
+IA,Cindy Winckler,ocd-person/84279bc7-04df-475e-8d6f-9f9703c73101,ocd-person/70a12248-3bd4-4bd9-9028-004fb34f3191,review,,,no outside source yet
+IA,Dave Jacoby,ocd-person/55c46119-e6fa-4b22-ade6-18990aeacf0c,ocd-person/4c535bc4-4b3c-4def-9332-700a1ebb5c6a,likely,https://www.wikidata.org/wiki/Q5235544,matched,
+IA,Dawn Driscoll,ocd-person/fe90f2b2-0892-4abd-9d6d-4b2ac1dae632,ocd-person/20af7fbf-7d15-402a-bf78-b5b2cd7edec3,likely,https://www.wikidata.org/wiki/Q106762801,matched,
+IA,Dennis Guth,ocd-person/1e11235a-f4c8-4124-9f3a-3bb7a219636d,ocd-person/306bac58-f624-4f62-80e9-16fa1d172396,likely,https://www.wikidata.org/wiki/Q24572478,matched,
+IA,Eddie Andrews,ocd-person/258e0f31-d71a-42b5-98ff-3f2263f95f65,ocd-person/93b7c1cc-9339-4236-920b-596d61547df4,likely,https://www.wikidata.org/wiki/Q108070096,matched,
+IA,Eric Giddens,ocd-person/83a23151-4c51-4466-954c-c27005186f54,ocd-person/5d41736d-437f-4b53-a9a2-5ebc1d088e35,review,,,no outside source yet
+IA,Eric Gjerde,ocd-person/8e424b53-9531-4b76-bd44-a8008f34b539,ocd-person/bcc8455f-8ea2-49ff-a778-5ff5c812cea9,likely,https://www.wikidata.org/wiki/Q104554749,matched,
+IA,Heather Matson,ocd-person/ba713234-dc5e-4646-9f74-c25d84f648cc,ocd-person/79d03429-b53d-472b-bd89-18b4b273a973,review,,,no outside source yet
+IA,Herman Quirmbach,ocd-person/d3b3bc8e-ab0c-4ee2-ba3d-de78040274af,ocd-person/f1658c80-10e7-4309-a9f5-9be524ccae68,likely,https://www.wikidata.org/wiki/Q5740123,matched,
+IA,Jennifer Konfrst,ocd-person/522b14b8-b82f-4336-a7fb-a0f782d5509a,ocd-person/f8a5dfc0-e8e0-4f38-a29f-4e3d3ddf87cb,likely,https://www.wikidata.org/wiki/Q96591987,matched,
+IA,John Forbes,ocd-person/0695ec27-a347-429b-8f47-ed8fcc2dfcf9,ocd-person/2f46318a-682d-40b2-a7f5-793a6014939c,likely,https://www.wikidata.org/wiki/Q16212271,matched,
+IA,Jon Dunwell,ocd-person/7a97018b-eb0e-46cf-8bd8-26520ff0d1e0,ocd-person/273104f3-ad0c-484e-b4ad-22e08809c146,likely,https://www.wikidata.org/wiki/Q108886757,matched,
+IA,Lindsay James,ocd-person/2f43be90-4912-41fa-acf3-735e3a9ef557,ocd-person/5d24f3bc-b000-4283-bf2d-4b279610da00,likely,https://www.wikidata.org/wiki/Q85776738,matched,
+IA,Ross Wilburn,ocd-person/068a7290-ab67-4ff5-abe5-8e23a7715097,ocd-person/4c300623-1add-49f4-a8e3-2356d78d188f,likely,https://www.wikidata.org/wiki/Q107208465,matched,
+IA,Shannon Latham,ocd-person/90ea16da-2e10-470e-a004-a5e2688e6331,ocd-person/15a5304e-8fa9-410e-8c95-19b7a4ede1b4,likely,https://www.wikidata.org/wiki/Q107208633,matched,
+ID,Christy Perry,ocd-person/4eb7f9b3-8cba-4041-aef3-b41efba9cd63,ocd-person/7d210a5b-d725-430b-944f-55f3cfb1c0ba,likely,https://www.wikidata.org/wiki/Q5113672,matched,
+ID,Jeff Thompson,ocd-person/06d76e92-9a46-4e4f-b15f-0a1131a0296f,ocd-person/7e518268-126e-4661-bc5e-0390fc3e06df,review,,,no outside source yet
+ID,Jim L. Patrick,ocd-person/54d254b5-070b-4aad-9cdb-a38c60ff39ea,ocd-person/eee10503-d086-48f4-9b9a-6c5b3694840c,likely,https://www.wikidata.org/wiki/Q6141012,matched,
+ID,Lawerence Denney,ocd-person/5704ac44-e3e6-4da6-b5d6-5ba7de015620,ocd-person/66ed85af-de58-4af0-822d-6f268606d52c,likely,https://www.wikidata.org/wiki/Q6503593,matched,
+ID,Mathew W. “Mat” Erpelding,ocd-person/1903ff33-9ae0-4c0f-98b5-84a9e79cdcec,ocd-person/6979490b-4a7e-41a3-b884-a359a34fae1e,likely,https://www.wikidata.org/wiki/Q16215247,matched,
+ID,Phil Hart,ocd-person/202344ed-fa6e-4d6d-b746-516abb5c962d,ocd-person/013a5528-b35c-4c65-990a-bbb9edb98d4c,review,,,no outside source yet
+IL,Kimberly du Buclet,ocd-person/3b2af944-b2b7-4b13-87db-1c8cdd45de3c,ILL000091,confirmed,https://repkim.com/about.html,read,
+IL,Mary Edly-Allen,ocd-person/1a1cd310-b42c-4da3-b9ac-6278b1e95a02,ocd-person/4961384a-0200-48da-a027-5b8a21103c37,confirmed,https://www.wikidata.org/wiki/Q59160132,read,
+IL,Wayne Rosenthal,ocd-person/5a23473f-1af0-4f7d-8b08-cb287d93db6f,ocd-person/002fb74d-0879-4be4-947e-6914148b073f,likely,https://www.wikidata.org/wiki/Q7976574,matched,
+IN,Connie Lawson,ocd-person/81fd1ddd-e2ff-4c20-bd91-e8fea723153b,ocd-person/8382a68a-7cd7-4d7c-8ad3-69a38567f0c3,likely,https://www.wikidata.org/wiki/Q5161888,matched,
+KS,Brandon Woodard,ocd-person/c56cf970-39c2-4821-8723-a85dfe09cd6b,ocd-person/7e82e21f-443a-4d81-b4a8-c41af07913b1,likely,https://www.wikidata.org/wiki/Q58974701,matched,
+KS,Dan Goddard,ocd-person/2d7cf122-fd6c-406c-a158-de6c61ff0afa,ocd-person/804bbf3c-f3b3-4666-a50a-d55f3716f741,review,,,no outside source yet
+KS,Laura Kelly,ocd-person/2654d836-700f-464d-a0dd-81cb0bd77b9e,ocd-person/2a1eea1d-1624-4146-a322-a69f8d02e7f4,likely,https://www.wikidata.org/wiki/Q6499080,matched,
+KS,Scott Schwab,ocd-person/5ef16835-fd08-407d-abaf-0407a665ada1,ocd-person/6a7ea31f-d4d3-4259-a518-4162aaddea54,likely,https://www.wikidata.org/wiki/Q7437215,matched,
+LA,Cameron Henry,ocd-person/684d1cc7-cce3-4545-a6ab-d689c7c56105,ocd-person/7ab1d262-f01a-483c-866f-eeec5fc3de38,likely,https://www.wikidata.org/wiki/Q5026265,matched,
+LA,John Bel Edwards,ocd-person/149f1e2a-4cda-4433-a95b-2aa968d4aef2,ocd-person/52134ed5-805e-4ab0-8d97-547580f054a8,likely,https://www.wikidata.org/wiki/Q6221385,matched,
+LA,Regina Barrow,ocd-person/8710f3da-9aea-41a9-acd2-181377cc6ae7,ocd-person/bcfc9c78-88c4-452d-9038-19272892cc1c,confirmed,https://www.wikidata.org/wiki/Q19873071,read,
+MA,Aaron Michlewitz,ocd-person/4183f327-e2a6-4b1a-9d23-161da1b5e261,ocd-person/9d25e0a4-81f7-4b0f-9c9c-87cf84b1fc91,likely,https://www.wikidata.org/wiki/Q4662260,matched,
+MA,Adrian Madaro,ocd-person/f8772f1e-29f7-42e2-8a8c-ab4005153b05,ocd-person/cf3448cf-989e-43d1-a003-48ec8dbf6281,likely,https://www.wikidata.org/wiki/Q64735269,matched,
+MA,Angelo Puppolo,ocd-person/8302648f-4ed2-454e-ad1e-d7389e25b8dc,ocd-person/53918ad0-5fc9-46cd-ae86-d1fe4300efb3,likely,https://www.wikidata.org/wiki/Q4762944,matched,
+MA,Barbara A. L'Italien,ocd-person/44d678cb-ac3c-4f3d-a665-ea7cf6c6273d,ocd-person/330d78ce-5492-4d8f-80d3-845dad4fa641,likely,https://www.wikidata.org/wiki/Q4859073,matched,
+MA,Daniel R. Cullinane,ocd-person/2c809d40-ca4d-47e4-bfe5-14eaa37ecf43,ocd-person/2247ed2c-6931-432e-86b2-5eaec873300b,likely,https://www.wikidata.org/wiki/Q16241245,matched,
+MA,"Harold P. Naughton, Jr.",ocd-person/33017dde-3525-43ff-8c3a-fb44a4a9d833,ocd-person/9a42cd75-9298-4aee-b940-10e8c4feb634,review,,,"no outside source yet; the name carries Jr., Sr. or a number: rule out a parent or child"
+MA,"James J. Lyons, Jr.",ocd-person/c86cc627-0708-45f8-98b8-f951e435234b,ocd-person/0991e0b6-5748-45a5-829c-5aa3bf851993,review,,,"no outside source yet; the name carries Jr., Sr. or a number: rule out a parent or child"
+MA,John Lawn,ocd-person/1ea6937d-a39e-41e2-92fb-47c2966cd52e,ocd-person/4d955a7b-082e-46d3-9687-1f3634cd28d0,likely,https://www.wikidata.org/wiki/Q16731300,matched,
+MA,Lenny Mirra,ocd-person/06d8e7f7-fc49-4dcf-bf23-33d36a6dcb38,ocd-person/a7f48a11-ca12-440b-a8e3-622548c92694,likely,https://www.wikidata.org/wiki/Q16732666,matched,
+MA,Paul Brodeur,ocd-person/771bc657-03b1-41fc-b8f4-008a98a94361,ocd-person/dc686187-37f3-45d8-84bd-5ff42924b448,likely,https://www.wikidata.org/wiki/Q75124892,matched,
+MA,Paul F. Tucker,ocd-person/4246ee2e-3e90-40c2-ae05-76bf836889ee,ocd-person/3bd33dbb-8eee-4da3-a3e6-47a326d28dad,likely,https://www.wikidata.org/wiki/Q18739221,matched,
+MA,Paul Schmid,ocd-person/51c2533b-95e0-45c5-9100-0c6d68efb192,ocd-person/4029179a-0be9-44d8-9644-4a5446c13c44,likely,https://www.wikidata.org/wiki/Q7153468,matched,
+MA,"Thomas A. Golden, Jr.",ocd-person/c51da7d7-aaf6-4621-a544-6910d5113fc2,ocd-person/bfc246c3-e697-472e-8a54-890f599f2cec,review,,,"no outside source yet; the name carries Jr., Sr. or a number: rule out a parent or child"
+MD,Barbara Robinson,ocd-person/0728c86e-8fca-4d87-bdfb-f735ed99e88c,ocd-person/cf149010-43b2-487a-9d40-07d5d4354969,review,,,no outside source yet
+MD,Jill Carter,ocd-person/d2a4d2c5-192b-4545-bd00-58024b65e7b4,ocd-person/ec8f0c98-4f08-451b-b641-1c24814d0c17,review,https://www.wikidata.org/wiki/Q6192998,matched,two seats at once from 2018-05-04: upper 41 and lower 41
+MD,Jon Cardin,ocd-person/13771198-ddf4-4dfd-80f1-b4069ec55914,ocd-person/7ffd25b4-46f7-42fb-8346-fb3fc88059e3,review,https://www.wikidata.org/wiki/Q16207382,matched,two seats at once from 2007-01-01: lower 11B and lower 11
+MD,"Joseph C. Boteler, III",ocd-person/849b2ad5-f22a-4d8b-aaf5-d079b01e5916,ocd-person/cd091ba3-849a-438d-8e3e-f97b396bdd97,review,,,"no outside source yet; the name carries Jr., Sr. or a number: rule out a parent or child"
+MD,Mary-Dulany James,ocd-person/72a5c405-0523-4ea4-9029-024c49d76cb3,ocd-person/c0832fae-fa24-4cd4-a104-a2f09fae8c77,confirmed,https://msa.maryland.gov/msa/mdmanual/05sen/html/msa02778.html,read,
+MD,Melony G. Griffith,ocd-person/e79608fa-7921-49f2-ba2e-d10f70008a5b,ocd-person/ab4ed24e-32f8-4f09-8f58-890ce6946504,likely,https://www.wikidata.org/wiki/Q6813552,matched,
+MD,Veronica Turner,ocd-person/b982cab0-0d2e-46ae-8e22-51f68e7aac82,ocd-person/ce1f293b-747f-4f90-a4e6-49acb235712e,review,,,no outside source yet
+ME,Anne-Marie Mastraccio,ocd-person/56960ccd-b154-42ae-9fb3-c323e07c23b1,ocd-person/d432631f-c2ec-40e2-afbb-3f55cf6a7b64,likely,https://www.wikidata.org/wiki/Q19519907,matched,
+ME,Bob Foley,ocd-person/8292a538-3cda-492f-8686-da248f432df3,ocd-person/f505499c-36f6-4e16-a667-a3179cb0a3c4,likely,https://www.wikidata.org/wiki/Q96318781,matched,
+ME,Dick Campbell,ocd-person/0f9ba178-89fb-439e-afa2-c327414d966d,ocd-person/c8f79569-16ba-4650-be76-00fc6f3387b9,confirmed,https://www.wikidata.org/wiki/Q124963562,read,
+ME,Eric Brakey,ocd-person/d24ac656-4b2e-416f-83ce-b5f32e3d5825,ocd-person/ce76aa12-2996-4720-9f89-b4fd6af3c4cc,review,,,no outside source yet
+ME,Gregg Swallow,ocd-person/90989c27-4cd8-409e-8325-9bd50dac9cf4,ocd-person/24e3b62c-9257-42fa-b0de-815ed7288641,likely,https://www.wikidata.org/wiki/Q124810420,matched,
+ME,Larry Dunphy,ocd-person/62fbaabc-63da-4026-849c-3d2e444ea444,ocd-person/80e659b4-0182-4ce6-8d2e-1ddb9de5422c,likely,https://www.wikidata.org/wiki/Q128447622,matched,
+ME,Linda Sanborn,ocd-person/ad8f214d-08a9-4ee6-818b-fa829287de4b,ocd-person/83638647-de1c-45d5-bc4c-549c82e1aac7,likely,https://www.wikidata.org/wiki/Q18631768,matched,
+ME,Lydia C. Blume,ocd-person/9fc89f91-5eb8-428b-97e0-1833fb687300,ocd-person/7b64ca81-856c-4edc-b4d9-fb36a8a4d24c,likely,https://www.wikidata.org/wiki/Q18921451,matched,
+ME,Margaret Craven,ocd-person/0b6d7994-8ba7-48cc-aaaf-b1210c3d3f2e,ocd-person/f9f8dc08-3d31-400a-a165-ca3c95cb3bbb,likely,https://www.wikidata.org/wiki/Q6759304,matched,
+ME,Michael James Willette,ocd-person/beb61c7f-4641-4ada-9527-c998c6f6c0c5,ocd-person/076750df-d16a-4e40-84b1-32203a1f4d87,review,,,no outside source yet
+ME,Nate Wadsworth,ocd-person/bed16528-b0ae-40e0-89a0-7303b946fb71,ocd-person/b1501164-edd8-47ee-a2d2-df80cf8e9356,likely,https://www.wikidata.org/wiki/Q127695535,matched,
+ME,Paul Davis,ocd-person/bd258c94-db3f-419f-83c1-707886c98ff5,ocd-person/0dd8bc2b-7237-4f5c-955a-478c7fb57654,likely,https://www.wikidata.org/wiki/Q16114487,matched,
+ME,Peggy Rotundo,ocd-person/062977a2-a482-4c4f-b053-75cae4bdce31,ocd-person/b045479f-334f-45f9-8d07-7102a9d56955,confirmed,https://www.wikidata.org/wiki/Q6759852,read,
+ME,Pinny Beebe-Center,ocd-person/db11e611-94a4-4451-8486-f941a532789d,ocd-person/283a0d7c-98df-40fd-8fdf-44d7e0378e6b,confirmed,https://www.legislature.maine.gov/district12,read,
+ME,Shenna Bellows,ocd-person/a641743d-e1c1-4bb6-bba0-ad1f143dbf20,ocd-person/57f42a08-7404-484b-8885-05d10679cab7,likely,https://www.wikidata.org/wiki/Q16215184,matched,
+ME,Sue Bernard,ocd-person/2c0651f3-bbea-49c8-9da3-a713953ff4d8,ocd-person/a88e5460-4d48-4035-97bd-d963e21e42f3,review,https://www.wikidata.org/wiki/Q134303606,matched,two seats at once from 2020-12-02: upper 1 and lower 149
+MI,David Knezek,ocd-person/bc665a6c-14a9-4e4d-a8b4-e3743da91dd4,ocd-person/457cee8a-fc19-4d73-9b58-41cb06cd1194,likely,https://www.wikidata.org/wiki/Q16231380,matched,
+MI,Gretchen Whitmer,ocd-person/9b425a88-36ae-439c-b2f9-8da167b9ff27,ocd-person/28c5d139-0c87-49da-b868-0d0b160e463a,likely,https://www.wikidata.org/wiki/Q5607720,matched,
+MI,Jim Runestad,ocd-person/e0a8928d-8ccc-4e1e-9ca5-d7f50642ff91,ocd-person/15eed21e-264a-48bc-a990-978bebb4e36a,review,,,no outside source yet
+MI,John Bizon,ocd-person/3c1b73ef-2ecb-4fe9-93c1-f457bd515949,ocd-person/1278c5a5-ac6e-491b-9f84-311e46812fa8,likely,https://www.wikidata.org/wiki/Q25513796,matched,
+MI,Michael Webber,ocd-person/be2c96ad-1304-4c25-8cab-2c8ec5d6475f,ocd-person/80e3da2e-46db-468c-8d19-0bf8535ea10b,likely,https://www.wikidata.org/wiki/Q74779474,matched,
+MI,Michele Hoitenga,ocd-person/0c9a2c44-5a9a-44cd-8470-5dad5c7b2c53,ocd-person/a228a84e-8f2e-49f6-b38a-ab8ce2bbf177,likely,https://www.wikidata.org/wiki/Q60639130,matched,
+MI,Mike Harris,ocd-person/a93eaebe-bdac-4292-a28f-6a3b04efd191,ocd-person/73f715f3-eb5d-46c8-8dc0-b034f84060ab,likely,https://www.wikidata.org/wiki/Q113144138,matched,
+MI,Mike Mueller,ocd-person/bdbada04-5616-4e9c-91db-f709e24d43f3,ocd-person/02fd81f5-6105-4b97-b865-d21946eb8c02,likely,https://www.wikidata.org/wiki/Q85785453,matched,
+MI,Mike Shirkey,ocd-person/e0135597-4e92-4777-aa3b-0013286075a4,ocd-person/422664f9-725c-4d9b-9835-10ede639dbd1,likely,https://www.wikidata.org/wiki/Q17708854,matched,
+MI,Nate Shannon,ocd-person/af52f259-fe60-4903-98b8-739a114a8deb,ocd-person/47409ebc-de08-42f1-b6d6-47ec083904c0,likely,https://www.wikidata.org/wiki/Q74621853,matched,
+MI,Pauline Wendzel,ocd-person/f749bf7e-46bc-482d-ac6e-60288f3b722e,ocd-person/262428ec-422f-42ec-a206-51dfe2bba93a,likely,https://www.wikidata.org/wiki/Q74724230,matched,
+MN,Alice Mann,ocd-person/c5f2a744-0a3e-481f-9224-e4d5a58b9c9d,ocd-person/00ac39dc-6cee-4f9b-b740-e513bb485122,likely,https://www.wikidata.org/wiki/Q58491310,matched,
+MN,Brad Tabke,ocd-person/05f634e6-f8d3-4983-9604-dfc8dddc574e,ocd-person/769f1153-4288-413a-91e6-49d38a3e7c57,likely,https://www.wikidata.org/wiki/Q58491010,matched,
+MN,Jeff Brand,ocd-person/6864cbde-4569-4710-90ef-a492a1d560db,ocd-person/9bf2790e-2c31-4464-872f-869bc387312e,likely,https://www.wikidata.org/wiki/Q58489156,matched,
+MN,Steve Simon,ocd-person/029aa632-cefd-431d-bba0-e2ed611b2151,ocd-person/622a885e-63a3-4d9f-853b-3c8598b81d39,likely,https://www.wikidata.org/wiki/Q7613930,matched,
+MN,Torrey Westrom,ocd-person/1c19414e-994b-46d4-8971-432ed482ca39,ocd-person/af972763-4704-4ee9-95e8-fdca5ae58807,review,https://www.wikidata.org/wiki/Q7827107,matched,two seats at once from 2013-01-08: upper 12 and lower 11A
+MO,Adam Schwadron,ocd-person/0035304c-e314-4d57-8fc8-addf19b16111,ocd-person/c9efc84d-7adb-462d-9e86-b545fe52f6ae,review,,,no outside source yet
+MO,Bennie Cook,ocd-person/9c485ac1-4ad5-4466-9392-a9014827ef56,ocd-person/5effdbcd-6045-436c-8f70-a67131c27ac4,likely,https://www.wikidata.org/wiki/Q113201528,matched,
+MO,Bill Hardwick,ocd-person/6b7c5c9c-05ba-4a2e-8f23-117edbf2969b,ocd-person/b71be68e-7289-4744-bacf-0e98bf375f0d,review,,,no outside source yet
+MO,Curtis Trent,ocd-person/c5e38dee-7f82-4795-a134-b984b6878458,ocd-person/a4977829-21d4-4668-ae6e-16a3d0f444ec,review,,,no outside source yet
+MO,David Smith,ocd-person/c509449e-070c-462c-810e-f14315c9df42,ocd-person/c8f4ccf3-c7c4-4e71-8226-6ee92bdf501e,likely,https://www.wikidata.org/wiki/Q106782700,matched,
+MO,Deb Lavender,ocd-person/3135abbd-6e12-4847-9b19-e2a57337724a,ocd-person/c92b2810-9dcd-41e9-9d3b-7c65e1e36011,likely,https://www.wikidata.org/wiki/Q27063620,matched,
+MO,Josh Hurlbert,ocd-person/1da3a25b-64fa-48d4-8441-e1dca4526f7f,ocd-person/08e6cc95-8f83-4e3f-a9d4-1b22d12d23b6,review,,,no outside source yet
+MO,Mark Matthiesen,ocd-person/661f49f4-e075-491e-aad8-4dde65ecb6df,ocd-person/f7a7b094-3b7f-470c-aed3-9e9bc60f68b5,likely,https://www.wikidata.org/wiki/Q55075516,matched,
+MO,Mary Elizabeth Coleman,ocd-person/f1d83642-4aa6-4fea-80f1-4c3f422c63ed,ocd-person/54d1ac92-5c3c-4f59-91c4-fbfd23d3eb0f,likely,https://www.wikidata.org/wiki/Q110551977,matched,
+MO,Mike Parson,ocd-person/49049354-68cd-45da-849f-b8ddbc629bab,MOL000023,confirmed,https://www.wikidata.org/wiki/Q6848323,read,
+MO,Rusty Black,ocd-person/bb98b6a0-ba5f-45f8-ad14-b798515fa8a0,ocd-person/c46e8275-c962-4530-af84-563236b03e37,likely,https://www.wikidata.org/wiki/Q96813434,matched,
+MO,Stephen Webber,ocd-person/63dea1c8-8916-4ca8-8821-223a7fef95a9,ocd-person/385fd852-bd78-4f3c-8a3d-9fb2233297e0,review,,,no outside source yet
+MO,Tracy McCreery,ocd-person/802c155f-8979-418f-b13b-b75de93caf31,ocd-person/704c5c98-77bc-47e7-9df5-10b5c5ecb4ec,likely,https://www.wikidata.org/wiki/Q59779120,matched,
+MO,Travis Fitzwater,ocd-person/0889a1d5-7416-4391-b235-6c7772dc5ce2,ocd-person/c9758b3c-066c-40b4-9d40-a93880fda67a,confirmed,https://www.wikidata.org/wiki/Q27050050,read,
+MS,Kelvin Butler,ocd-person/02de97f6-5b78-4211-9d7d-92d5a4c7375e,ocd-person/20df1611-31cf-4300-9ffe-669f792434aa,likely,https://www.wikidata.org/wiki/Q6386633,matched,
+MS,Michael Watson,ocd-person/a9b2b93d-b993-4a20-af9e-3e9e2c9cd770,ocd-person/d7615aed-6496-4efd-91db-d25ca1c9d965,likely,https://www.wikidata.org/wiki/Q85785236,matched,
+MS,Walter Michel,ocd-person/61c65e25-07c9-445c-8cef-1e6d53cbbfb3,ocd-person/f4aa52fd-c29d-4db0-90f6-3d2610fe19a3,review,,,no outside source yet
+MT,Daniel Zolnikov,ocd-person/afffd4a2-fd6b-4cc5-8eff-8aa1f696db3a,ocd-person/8d10ea79-663e-4f1e-8d8d-019b8b8ec948,review,,,no outside source yet
+MT,Doug Flament,ocd-person/2e12034d-e190-440a-ba07-322865a5320d,ocd-person/2c6a890f-c0f4-45e7-aba5-d516f55173f8,likely,https://www.wikidata.org/wiki/Q112274056,matched,
+MT,Forrest Mandeville,ocd-person/40c484e9-cba9-4fd5-8f99-7bcaf25fc4ac,MTL000229,confirmed,https://www.wikidata.org/wiki/Q60677525,read,
+MT,Kelly Mccarthy,ocd-person/5b97f82c-ef27-40c6-8037-5cfe18534905,ocd-person/2b168dc8-9282-4a66-8072-10705e299323,likely,https://www.wikidata.org/wiki/Q20707720,matched,
+NC,Ben Moss,ocd-person/fdc7d25a-085c-4100-b5f4-a8ae51979292,ocd-person/cd5c9c5e-fe42-4110-886a-8fc2b50e98ee,review,,,no outside source yet
+NC,Gale Adcock,ocd-person/1ba9c7a6-3a28-47ec-9704-6f3437463845,ocd-person/bf4bb2bf-abd4-4b0c-b3a1-721a98f82fbd,likely,https://www.wikidata.org/wiki/Q60621079,matched,
+NC,Graig Meyer,ocd-person/dea063a9-3548-4ec7-b226-a126d2eea0b2,ocd-person/730906aa-0f36-4d9e-a0bd-6c3c06b51645,likely,https://www.wikidata.org/wiki/Q20707248,matched,
+NC,Kandie Smith,ocd-person/5afbb4dc-a121-414a-b600-53af0936beb8,ocd-person/84982a59-9454-4528-b0b1-cd5a01c09bf5,likely,https://www.wikidata.org/wiki/Q58494727,matched,
+NC,Tricia Cotham,ocd-person/6045737f-cc7a-4cf5-b7e6-12419deed77b,ocd-person/ed627d49-21cf-49e8-871e-ae7052764eb9,likely,https://www.wikidata.org/wiki/Q7841107,matched,
+ND,George Keiser,ocd-person/5db91a7e-928c-40f4-aa90-62ae2c45a23b,ocd-person/9894fad1-e089-4e11-8863-6dd34361f49e,likely,https://www.wikidata.org/wiki/Q18343957,matched,
+ND,Jim Roers,ocd-person/22f8f645-3aeb-4918-b026-1182683144de,ocd-person/abe021f1-e5f4-4f5c-be00-56224a1ba203,likely,https://www.wikidata.org/wiki/Q111915807,matched,
+ND,Michael Howe,ocd-person/31c83885-ce7e-4b8f-ac6d-bf310c12acb8,NDL000478,confirmed,https://www.sos.nd.gov/about-office,read,
+NE,Danielle Conrad,ocd-person/bf280e36-3547-4d6a-b5aa-d6c32bb5547a,NEL000046,confirmed,https://nebraskalegislature.gov/senators/landing-pages/index.php?District=46,read,
+NE,Merv Riepe,ocd-person/3c015cf9-e3de-42cf-a364-64607ecc70ce,NEL000079,confirmed,https://nebraskalegislature.gov/senators/landing-pages/index.php?District=12,read,
+NH,Benjamin Baroody,ocd-person/018987e5-d731-41ed-8cce-b3266df24b64,ocd-person/7e50ab19-481f-4813-a748-27a4ab6de306,review,,,no outside source yet
+NH,Bill Gannon,ocd-person/d3c437bd-532d-458b-961f-4f6dccec1e4b,ocd-person/4c202b3f-19f5-4e07-b034-653e361ee361,review,,,no outside source yet
+NH,Bill Gannon,ocd-person/d3c437bd-532d-458b-961f-4f6dccec1e4b,ocd-person/54ccbeac-d705-44d1-856b-01a8b4efec83,review,,,two seats at once from 2015-01-01: upper 23 and lower Rockingham 4; no outside source yet
+NH,Chuck Grassie,ocd-person/152fbcf7-564b-483f-b6b3-aa3f0cae47ee,ocd-person/8ee07d33-9189-4bfe-b1a1-e15c79fd1114,likely,https://www.wikidata.org/wiki/Q124333397,matched,
+NH,Chuck Morse,ocd-person/72b8f708-a22d-477d-9c55-e5d14b8308a6,ocd-person/f1987686-85f9-4eb2-a3ab-25268676ce7e,likely,https://www.wikidata.org/wiki/Q16193758,matched,
+NH,Dan McGuire,ocd-person/f67d5fcc-0dac-4bf0-b1ab-b63f73162d0b,ocd-person/cf5aa19f-0023-4a3a-bd88-ec423bf19ea5,review,https://www.wikidata.org/wiki/Q130442835,matched,two seats at once from 2011-01-01: lower Merrimack 14 and lower Merrimack 8
+NH,Daniel Eaton,ocd-person/566f423e-75f7-474c-b57f-7e53bffcd411,ocd-person/58818151-3b11-41f9-87ac-0fc7d51ffc6c,review,,,no outside source yet
+NH,David A. Welch,ocd-person/b8201b25-9bdd-45d3-819d-5bae4c670ad0,ocd-person/718467b7-182a-426d-a100-68a244184533,likely,https://www.wikidata.org/wiki/Q60734097,matched,
+NH,Donovan Fenton,ocd-person/8e013e93-3dd2-4530-a42f-d9ba62ea5f04,ocd-person/34b5aacc-cc43-49c8-af70-c692639b2e4a,review,,,no outside source yet
+NH,Fenton Groen,ocd-person/1396a02f-8c77-4f09-b9c7-10f2070721bd,ocd-person/9a5bfca1-f35f-4050-93d4-0abedb8ba436,review,,,no outside source yet
+NH,Fred Doucette,ocd-person/db4ec0a8-f70c-4510-ae01-c9050646a503,ocd-person/b544733a-d241-4568-88c2-7521cb67bf04,confirmed,https://www.wikidata.org/wiki/Q24572232,read,
+NH,Gary Daniels,ocd-person/281c916b-4280-41ff-9ee1-ba183d838536,ocd-person/4c8ac73e-dca4-48ca-b50c-25d0d41425bc,review,,,both voted in 985 of the same roll calls; no outside source yet
+NH,John A. Graham,ocd-person/05a586d8-4c39-4578-95f6-7aaa30b3c67c,ocd-person/f8c301d4-e3bd-4839-8159-40bba675b68f,review,,,no outside source yet
+NH,John Reagan,ocd-person/f516d40a-3676-4437-8285-a931d7c2885b,ocd-person/6fae3b68-faa2-4965-834d-94a8e28de553,likely,https://www.wikidata.org/wiki/Q63258818,matched,
+NH,Katherine Prudhomme-O'Brien,ocd-person/a0a8c9d8-1f27-4d28-a249-8a5856ea5c05,NHL001175,confirmed,https://www.wikidata.org/wiki/Q124458538,read,
+NH,Keith Murphy,ocd-person/7ec573c3-d961-4d08-a71c-d239490b5c1a,ocd-person/f5a60d8c-c900-4e53-9095-b9fdfeb7f506,likely,https://www.wikidata.org/wiki/Q120127012,matched,
+NH,Latha Mangipudi,ocd-person/4f71f9e1-ce78-46d3-9665-00dd404a0f1b,ocd-person/1a33f5ef-fe58-44dd-98dc-d496a1e76275,likely,https://www.wikidata.org/wiki/Q86715370,matched,
+NH,Linda Harriott-Gathright,ocd-person/1e2b57f6-dbb9-4069-a71b-d40828c80cfa,ocd-person/ed01f9a8-0365-4c84-89ca-fea490faf27b,likely,https://www.wikidata.org/wiki/Q111337215,matched,
+NH,Linda Massimilla,ocd-person/c018f667-a248-4b79-b8be-63740191e1ff,ocd-person/884bc06a-e0a0-488b-be42-162f6d763b8e,likely,https://www.wikidata.org/wiki/Q125728887,matched,
+NH,Lorrie Carey,ocd-person/c1f83f4d-e410-4642-b973-0ec4cd924ab4,ocd-person/2b100e9f-2721-4836-ae23-32a4172f1f87,likely,https://www.wikidata.org/wiki/Q126142005,matched,
+NH,Mark Vallone,ocd-person/248ddc70-c3e0-4ec2-94ff-1d1de0d0e9fc,ocd-person/208012dd-f741-412c-9727-d7e8aa0fe8b0,likely,https://www.wikidata.org/wiki/Q123479506,matched,
+NH,Mary E. Griffin,ocd-person/347fa364-852b-49c9-9610-99a813965a69,ocd-person/9f1eb082-5364-4c35-8b9a-32eb4b355296,likely,https://www.wikidata.org/wiki/Q56678421,matched,
+NH,Norman J. Silber,ocd-person/2f3c984e-640c-49ec-aba9-4928db0e9edc,ocd-person/93ce2392-c7cf-46cc-97bd-2cc0a1bca111,review,,,no outside source yet
+NH,Phyllis Katsakiores,ocd-person/19404ada-b556-4609-9814-f19db9c0a0ad,ocd-person/a90280ce-b44d-4f0a-a496-bbb9b1cd5f29,likely,https://www.wikidata.org/wiki/Q7188581,matched,
+NH,Ralph Boehm,ocd-person/ac6ce16b-a462-4727-8e4b-724c7c19e58c,ocd-person/094453b5-f953-4bed-b813-62359f625036,likely,https://www.wikidata.org/wiki/Q123532997,matched,
+NH,Robert Cushing,ocd-person/cdb3279c-243a-4ca0-8e83-fcb10a975736,ocd-person/ce5ff509-d3f5-46df-8cae-2310ac2b5aa2,likely,https://www.wikidata.org/wiki/Q27949803,matched,
+NH,Robert L. Theberge,ocd-person/7127cb81-a4d0-46c2-a25e-e9f1e770cf31,ocd-person/994345f8-cb25-4ff7-a6d3-ce88a0800ec1,likely,https://www.wikidata.org/wiki/Q136380786,matched,
+NH,Skip Rollins,ocd-person/31d4d765-be08-4393-8e9a-21444cf8b411,ocd-person/bb0d8c96-c276-49a7-8ab4-02d45410f959,review,,,no outside source yet
+NH,Steve Shurtleff,ocd-person/8572ae91-584f-45b3-8882-b33fa9588de2,ocd-person/5faefb6a-67fa-47ea-907a-8f4f545862be,likely,https://www.wikidata.org/wiki/Q19605072,matched,
+NH,Sue DeLemus,ocd-person/62edd52b-364d-4f60-a796-107ca302fdc5,ocd-person/0d0e2536-4b7b-49ad-823c-e636099eef9a,confirmed,https://www.legistorm.com/person/bio/193170/Susan_C_DeLemus.html,read,
+NH,Sue DeLemus,ocd-person/62edd52b-364d-4f60-a796-107ca302fdc5,ocd-person/0e3a4612-9179-4659-a512-86322f4ff0ef,confirmed,https://www.legistorm.com/person/bio/193170/Susan_C_DeLemus.html,read,
+NH,Susan Almy,ocd-person/e13283b4-defe-4f4e-8e67-4d89b8e3790c,ocd-person/856da428-f5e9-4fa4-92c7-d08575cae4a2,review,https://www.wikidata.org/wiki/Q7647509,matched,two seats at once from 2011-01-01: lower Grafton 13 and lower Grafton 11
+NH,Ted V. Rokas,ocd-person/88ea3db4-12b1-4a76-97c7-f03528b2569c,ocd-person/c148c301-5a02-4711-b27f-167fc111b832,review,,,no outside source yet
+NH,Tracy Emerick,ocd-person/fb61041a-a20a-409c-988b-cdbcf276b0f2,ocd-person/1fbd29f5-e3eb-49b0-a483-b29f02428d8c,confirmed,https://www.wikidata.org/wiki/Q124479819,read,
+NH,Victoria Sullivan,ocd-person/dbf39ca6-e569-4078-b150-f63c51784d80,ocd-person/0b69a6f5-30a2-4ae2-88a3-1a5de0644a31,confirmed,https://www.wikidata.org/wiki/Q108545699,read,
+NH,Will Infantine,ocd-person/93966021-59f3-4dbf-9cae-3cb69f19585d,ocd-person/d308c5ae-1c8e-4198-8d45-8be5c4b748fc,confirmed,https://www.wikidata.org/wiki/Q124623967,read,
+NJ,Joe Cryan,ocd-person/5dcef6ac-7dbe-4c65-a53b-670c89a615e7,ocd-person/eb87a7b0-2ad9-4400-b643-f4c510a1b3d8,confirmed,https://www.wikidata.org/wiki/Q6282358,read,
+NJ,Jon Bramnick,ocd-person/08a758f9-92fb-4e59-ac8f-edc75aaf3390,ocd-person/f201aae9-beef-450e-82c4-68e50aa241fa,likely,https://www.wikidata.org/wiki/Q6270434,matched,
+NM,"Rodolpho ""Rudy"" S. Martinez",ocd-person/3cf00e3d-4d32-4813-9b28-6c06f477ecb6,ocd-person/437d0428-411e-4afa-b9b2-5a0d2b7ba511,review,,,no outside source yet
+NV,C.H. Miller,ocd-person/d268d408-a5c3-410e-8ca7-d292de1ac2c5,ocd-person/53cb6c67-5f07-4a64-9571-4fb1de35a601,likely,https://www.wikidata.org/wiki/Q104668169,matched,
+NV,Ellen B. Spiegel,ocd-person/de3a576a-63ed-4a42-a780-f633d5ca3cf0,ocd-person/c5ef702d-5e04-400d-9924-839b74608370,likely,https://www.wikidata.org/wiki/Q16194820,matched,
+NV,Heidi Gansert,ocd-person/a9c5b02b-6b3c-42ab-9085-104a6f673f00,ocd-person/61ba1ce5-9bcd-462d-9c31-045106ae744e,likely,https://www.wikidata.org/wiki/Q19560536,matched,
+NV,Keith F. Pickard,ocd-person/08269c01-28ee-4862-ab45-9ea9bbd4f0a4,ocd-person/1b3b55a8-ba25-408a-bae7-183e43cffa0e,likely,https://www.wikidata.org/wiki/Q46994983,matched,
+NV,Shea Backus,ocd-person/1fa69460-c910-4cf1-acfb-1d44c342e658,ocd-person/9c694eea-ad2d-4678-99c4-1ebba457a857,review,,,no outside source yet
+NV,Skip Daly,ocd-person/a0553b6f-7142-4321-9e3a-c089447d3a78,ocd-person/3c8ae405-5bc3-4bf5-bb90-eca7fcd67ffd,review,,,no outside source yet
+NV,Skip Daly,ocd-person/a0553b6f-7142-4321-9e3a-c089447d3a78,ocd-person/7e1c5e59-cf07-416e-a1d7-a6fd34762671,review,,,two seats at once from 2011-01-01: upper 13 and lower 31; no outside source yet
+NY,Alec Brook-Krasny,ocd-person/69640dce-9d99-45a3-83b5-cbdc1dc2f2e5,ocd-person/9b2bff3a-c7ec-458e-94ad-a2ae4bfaeba5,likely,https://www.wikidata.org/wiki/Q4097149,matched,
+NY,Brian Curran,ocd-person/5d0016e7-6394-4abc-81b9-226723acd5c7,ocd-person/01f6baef-d2d4-41b0-af8b-fefcbd478bf1,likely,https://www.wikidata.org/wiki/Q4963693,matched,
+NY,Dan Stec,ocd-person/7bb8c8bc-0238-4fd2-8dff-e5f2b2aaa92a,ocd-person/eccc0711-76bd-4312-af2c-a2036f960333,likely,https://www.wikidata.org/wiki/Q16213231,matched,
+NY,Dean Murray,ocd-person/8ff653e0-5aa6-4692-ac54-25ed36e32f97,ocd-person/869e7026-c395-43b4-a026-da6e834abdad,review,,,no outside source yet
+NY,Helene Weinstein,ocd-person/d796d2c5-66a3-44b6-9ef8-39beeebce9b7,ocd-person/06610649-ee0c-4c67-a1ea-b1fd5042f09b,likely,https://www.wikidata.org/wiki/Q5703909,matched,
+NY,Jack Martins,ocd-person/7f031836-0a9e-46d2-bcab-7cc6a14848df,ocd-person/2a7dc723-92be-47d8-8462-e346b4394842,likely,https://www.wikidata.org/wiki/Q6113911,matched,
+NY,Luis Sepúlveda,ocd-person/1e5af6bc-1643-4cfd-b4c1-8b2e86b02c2d,ocd-person/55cd565f-8f75-4d4c-842a-c9fdf8597a6d,review,,,no outside source yet
+OH,Al Landis,ocd-person/debec71d-fcfb-4422-9c9e-c6a8709cbb3a,ocd-person/2ddf0efa-75c0-45ea-a1ed-9cdf2a47a4bb,likely,https://www.wikidata.org/wiki/Q4704271,matched,
+OH,Frank LaRose,ocd-person/eaeed96a-2f5c-43f2-aef4-fa3432d33451,ocd-person/56038e50-64a7-40b8-a748-a772003e6c24,likely,https://www.wikidata.org/wiki/Q5487827,matched,
+OH,Kyle Koehler,ocd-person/f2e79c7c-7e3a-496d-8f87-d43b62eb54a5,OHL000275,confirmed,https://ohiosenate.gov/members/kyle-koehler/biography,read,
+OH,Mark Romanchuk,ocd-person/2ae62dc8-e902-4a8e-99b7-182477c50bc3,ocd-person/257a1a5f-8888-49e4-a652-69db47e75832,likely,https://www.wikidata.org/wiki/Q16932326,matched,
+OH,Niraj Antani,ocd-person/5c7158e0-2f04-4021-8947-50d1d4cd5cae,ocd-person/61a15c05-6623-49f8-a421-3d56a29eed23,likely,https://www.wikidata.org/wiki/Q18749119,matched,
+OH,Sandra R. Williams,ocd-person/925ef313-4409-48dd-b1be-d37c6077b0af,ocd-person/efe05fc4-5f09-42cf-80b9-51bca7c62f1b,likely,https://www.wikidata.org/wiki/Q7416801,matched,
+OH,Sean J. O'Brien,ocd-person/a0a3005d-fb90-46cc-9c3b-59d40398a863,ocd-person/49ef2e8f-c4fb-4113-ba9d-d645afc7a479,review,,,no outside source yet
+OH,Steven M. Arndt,ocd-person/193ef670-8329-47fc-bb7f-536ee4d5d09e,ocd-person/965dc59e-80bf-41e4-9711-8999f45bdf0c,likely,https://www.wikidata.org/wiki/Q21197572,matched,
+OH,Tom Patton,ocd-person/a57f6c78-ac58-4f7d-870e-0d8052984cd9,ocd-person/1956dfd2-6203-4d3c-aecc-7c957dd5f114,likely,https://www.wikidata.org/wiki/Q16185517,matched,
+OH,"William P. Coley, II",ocd-person/b7e9da77-eede-4662-bfc9-21651a275aa5,ocd-person/a988a4a6-21b1-4051-ad70-356db84869a1,review,,,"no outside source yet; the name carries Jr., Sr. or a number: rule out a parent or child"
+OK,John Michael Montgomery,ocd-person/749f91d3-e8a4-466b-aa3a-2572ae91988f,ocd-person/bc5f44c1-951c-4dc1-b5cb-98b96b538b5d,likely,https://www.wikidata.org/wiki/Q108131103,matched,
+OR,Tina Kotek,ocd-person/c136922d-c34a-4b53-a56b-2201b139d469,ocd-person/818b4cd1-9ced-461e-9c59-8b5e6ed858cf,likely,https://www.wikidata.org/wiki/Q1452454,matched,
+PA,Josh Shapiro,ocd-person/ac7497c7-0a0d-495f-98ce-75dedbfeb0c7,ocd-person/0aa38ee7-e429-4d67-9dc6-0220117ef1b9,likely,https://www.wikidata.org/wiki/Q6289368,matched,
+PR,José Pérez Cordero,ocd-person/65f91ca5-2401-4bd4-b146-79b08b12fad6,ocd-person/49054128-56f7-4c06-ad4c-74e13c62be28,confirmed,https://ballotpedia.org/Jos%C3%A9_P%C3%A9rez_Cordero,read,
+PR,Migdalia González,ocd-person/8b62caa9-ef8b-44ff-872c-030c6e33096c,ocd-person/a5036514-440a-4db9-a089-349caea8ca73,review,,,no outside source yet
+RI,Gregg Amore,ocd-person/18b9f6aa-ba50-4c0a-953c-fba2720ef2a6,RIL000135,confirmed,https://opengov.sos.ri.gov/GOVDirectoryPublic/ViewGOVDirectoryDetails?EntityID=3388&RelationID=6141,read,
+SD,Bruce Rampelberg,ocd-person/4ddf243d-8b56-4f21-b655-9f13297e465f,ocd-person/bcfa1997-0219-47da-9ac2-7298faea5398,review,,,no outside source yet
+SD,Burt Tulson,ocd-person/923b72f8-13cb-4e4e-9b96-b33c457fca17,ocd-person/76c34b23-57cf-4c62-8114-7bd89180e4ab,likely,https://www.wikidata.org/wiki/Q16886224,matched,
+SD,Craig Tieszen,ocd-person/38c95291-8e01-4e5b-96be-a2977894c36a,ocd-person/5bf1fe4c-25a4-4a7a-b85b-54470c23fa88,likely,https://www.wikidata.org/wiki/Q16886133,matched,
+SD,David Johnson,ocd-person/19b6f18f-5afe-411f-a791-ed81213eafd0,ocd-person/5d7e12d0-3fe0-41ef-a32e-43767d99b97b,likely,https://www.wikidata.org/wiki/Q104804184,matched,
+SD,Dean Wink,ocd-person/2de0c972-4ac8-48eb-8754-23f214079b40,ocd-person/1a428591-a0bf-4955-adb0-a8f118e76fc5,likely,https://www.wikidata.org/wiki/Q16887075,matched,
+SD,Fred Romkema,ocd-person/27d6c066-1871-4459-8c41-872791730f92,ocd-person/4f653dcb-145c-4479-90ac-cb1016dc8581,review,,,no outside source yet
+SD,Jean Hunhoff,ocd-person/c80f69e1-70f3-4ee8-b74b-53f532db335b,ocd-person/dcd05ac1-1d62-47c2-8421-5a2da8b93536,likely,https://www.wikidata.org/wiki/Q15713233,matched,
+SD,Julie Frye-Mueller,ocd-person/ba5d7a37-c0f2-42fe-b262-685623f0be32,ocd-person/014e29e7-d4db-4800-adf3-17d12a114454,likely,https://www.wikidata.org/wiki/Q55584731,matched,
+SD,Karen Soli,ocd-person/947fb182-7242-4ece-b83e-61e89a88f8a0,ocd-person/6f9c73d2-5873-44b6-b6f1-a7142a75adaf,likely,https://www.wikidata.org/wiki/Q16885784,matched,
+SD,Kristi Noem,ocd-person/e76e3662-0567-4615-9142-655989f08ff4,ocd-person/8e08e266-1113-4cce-9c78-a8ee68332a74,likely,https://www.wikidata.org/wiki/Q465749,matched,
+SD,Kyle Schoenfish,ocd-person/bd74c8bf-cc11-4bfc-a721-269a01a6ccb1,ocd-person/38a7ca91-fc3b-4ddf-94e4-eef20bc3bb79,review,,,no outside source yet
+SD,Larry J. Tidemann,ocd-person/9c0c3e49-c7db-4ad1-8bb5-be861c3a7a7c,ocd-person/ecbedda7-00f6-41ad-8190-a6f09483b9f0,review,,,no outside source yet
+SD,Mark K. Willadsen,ocd-person/ce233e8e-a3dc-4c28-a5b5-e40d271a4156,ocd-person/04468e3c-2c34-4c42-a007-c551cee0b5a1,review,,,no outside source yet
+SD,Mary K. Duvall,ocd-person/a804ddc2-54cd-411b-b536-ecda7cfabc26,ocd-person/df0dfab0-9fb0-415d-a892-8929f4e0cf2c,likely,https://www.wikidata.org/wiki/Q16209792,matched,
+SD,Ried Holien,ocd-person/a5625668-7b2f-4c5c-a7cc-3fa941a78e44,ocd-person/3fcb0cab-1359-4fc4-b777-65f8ba3a357a,review,,,no outside source yet
+TX,Jane Nelson,ocd-person/ff63d52e-ec3f-4749-9b96-8e8323cd655f,TXL000199,confirmed,https://content.govdelivery.com/accounts/TXSOS/bulletins/33eae1e,read,
+TX,John Lujan,ocd-person/fbd66d9f-2a93-4cbf-b75d-b51cb01e955e,ocd-person/ed08c61f-905c-4887-b99b-368d7c398e75,review,,,no outside source yet
+TX,Pete Flores,ocd-person/682e8ef8-8fc1-4490-a04d-63a7c6d92185,ocd-person/7a497d46-5c50-4bf4-9be7-26fcf13aa659,review,,,no outside source yet
+UT,Derrin Owens,ocd-person/ef1c9af3-b4f9-4eeb-b63d-a22f01c84262,ocd-person/003f2796-d3b3-411b-b55c-0ee1c29210e4,likely,https://www.wikidata.org/wiki/Q23883669,matched,
+UT,Don Ipson,ocd-person/cbfab19e-80f2-4edc-ae55-08f9e03a6d2f,ocd-person/dc1f963b-a45d-418e-9005-48c9dea8fb93,review,,,two seats at once from 2016-09-21: upper 29 and lower 75; no outside source yet
+UT,Kim F. Coleman,ocd-person/53895be7-c7bb-482d-b812-f710b41282ce,ocd-person/3adca5e3-7bac-4051-aab6-ed97de9508bd,likely,https://www.wikidata.org/wiki/Q23883657,matched,
+UT,Spencer Cox,ocd-person/52dd3ff2-e7a2-458e-b8f1-797fdab69e4a,UTL000137,confirmed,https://www.wikidata.org/wiki/Q16208237,read,
+VA,Bill DeSteph,ocd-person/ec14a514-ce1c-4fba-b053-fcf133793445,ocd-person/1c1e24bb-4e9c-43f7-a51f-96bcefda35c8,likely,https://www.wikidata.org/wiki/Q16208268,matched,
+VA,Lionell Spruill,ocd-person/3321a69e-2055-4673-bf1b-47feec15f9cc,ocd-person/bd1e992b-4c13-4e7f-bba5-120709c93810,review,https://www.wikidata.org/wiki/Q6555847,matched,two seats at once from 2016-11-23: upper 5 and lower 77
+VA,Ralph Northam,ocd-person/dd95825c-d102-4418-beb8-24ca8c54a22c,ocd-person/8214605b-76b4-4ee9-aed5-54e3347b3131,likely,https://www.wikidata.org/wiki/Q7287916,matched,
+VA,Scott Surovell,ocd-person/50a6c704-2ba7-4ecc-a24c-8f55b400709b,ocd-person/db0733fb-d920-4772-a20a-6da372b452d3,likely,https://www.wikidata.org/wiki/Q7437337,matched,
+VT,Christopher A. Pearson,ocd-person/48d31a41-0a4a-4fd4-997c-220b93c28881,ocd-person/44656e87-18e9-4049-89f8-5dc26628ef6c,likely,https://www.wikidata.org/wiki/Q16734332,matched,
+VT,David Ainsworth,ocd-person/34b05847-9606-47cc-8939-bcdebd1e7791,ocd-person/0062fcbd-f9a1-4f3d-b227-6a4269b99a01,review,,,no outside source yet
+VT,Jim Carroll,ocd-person/e0dc51a6-8a81-4140-8693-15106fd1a000,ocd-person/439f6541-dcf9-4661-9088-fa7dd39734be,likely,https://www.wikidata.org/wiki/Q85771230,matched,
+VT,Martine Gulick,ocd-person/a1812863-f6a9-4ce2-8131-d701923dd507,ocd-person/ae0ecb9d-9899-484c-b634-2fd85a77eb9d,likely,https://www.wikidata.org/wiki/Q115211639,matched,
+VT,Phil Scott,ocd-person/f3e613ff-3cd6-4b2c-b268-f6460d029f05,VTL000025,confirmed,https://www.wikidata.org/wiki/Q7185808,read,
+VT,Sarah L. Copeland Hanzas,ocd-person/19d6cf01-f77c-4db7-8765-af838a00bc75,VTL000055,confirmed,https://www.wikidata.org/wiki/Q18685503,read,
+WA,Monica Stonier,ocd-person/fabb9834-0e6d-476b-ba0f-50d4ecf74a43,ocd-person/9e740364-9ccf-4f3c-b2df-0ea498dd9118,likely,https://www.wikidata.org/wiki/Q6900088,matched,
+WA,Steve Hobbs,ocd-person/4a203502-87b1-49f6-8cf2-8cbf4dedb954,ocd-person/14816361-a653-4221-9673-416581c9d97d,likely,https://www.wikidata.org/wiki/Q16729857,matched,
+WV,Jeff Campbell,ocd-person/81cad520-b015-42c8-b533-64a9e4596197,ocd-person/3d8e0acc-c57d-450e-aacf-3b4a656e213d,review,,,no outside source yet
+WY,Chuck Gray,ocd-person/fc4a66ba-5fc1-47e2-8e8a-4fec762c7af6,ocd-person/11bc0b6a-d71c-4d2f-83e2-8209be24e2d9,likely,https://www.wikidata.org/wiki/Q28132603,matched,
+WY,Dan Laursen,ocd-person/982cdb50-2a81-47b4-97e8-cf80b92d1412,ocd-person/f3ae6a07-a963-47fb-87af-c6dda696f6be,likely,https://www.wikidata.org/wiki/Q24852168,matched,
+WY,David Northrup,ocd-person/d7089cdb-4701-4777-82ea-b17217194aad,ocd-person/b6a82760-a924-4d26-bcce-1b8a8c0fccf2,likely,https://www.wikidata.org/wiki/Q16194234,matched,
+WY,Edward Buchanan,ocd-person/30b24955-fd52-42da-878b-6a33873e9d1a,ocd-person/a00fbae0-ff30-4b08-a442-64a6f0d98581,likely,https://www.wikidata.org/wiki/Q5342049,matched,
+WY,Eric Barlow,ocd-person/afa67bb0-3191-4dce-94ab-ddb3a9e7475c,ocd-person/d54d2b39-7361-46f7-b4be-b5f4cb11f7b3,review,,,no outside source yet

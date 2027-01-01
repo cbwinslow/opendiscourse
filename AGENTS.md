@@ -140,7 +140,8 @@ Several AI sessions (Claude, Gemini/Antigravity) work on this repo at once. Ever
   record); `docs/adr/0002-schema-invariants.md` (identity, provenance,
   ownership, schema ≠ ingest); `docs/adr/0006-district-period-and-packed-acs.md`
   (jurisdiction-time boundaries, crosswalks, packed ACS facts)
-- Project skills: `.agents/skills/opendiscourse-connector`, `opendiscourse-schema-change`, `opendiscourse-provenance`, `opendiscourse-testing`
+- Project skills (`.agents/skills/opendiscourse-*`, linked in `.claude/skills/`): `connector`, `schema-change`, `provenance`, `testing`, `rebuild`,
+  `corrections` (wrong published data, one person with two records), `study` (a research question), `ship` (worktree to merged PR)
 - Data registry: `inventory/sources.yaml`, `plans.yaml`, `contracts/`
 - HTTP only: `src/opendiscourse_research/providers/`
 - Pipelines: `src/opendiscourse_research/ingestion/`
@@ -246,6 +247,13 @@ Code, specs, ADRs and commit messages keep their normal precision; this rule is 
 
 - **Free & open-source tools only.** Never add paid SaaS tools, paid API tiers, or paid plugins without explicit operator approval.
 - **Authority to build our own tooling.** Agents may proactively create and maintain specialized agent definitions (in `~/.gemini/config/agents/`), skills, and reusable helper scripts (such as `scripts/status.sh`, `scripts/new_connector.py`, and `scripts/discover_datagov.py`) whenever doing so improves data quality, speed, reliability, or usage efficiency.
+- **Turn repeated work into a tool and a skill, without being asked (operator, 2027-01-01).** The second time you do the same work, before doing it by hand again:
+  - A step with one right answer (compare, count, match by number, convert, list, merge) becomes a tested script in `scripts/` or a `research-db` command. Do not spend model time on it.
+  - Work that needs judgement between such steps becomes a project skill: when to use it, the commands, a loop with a stated end, and when to stop and ask.
+    Link it in `.claude/skills/` and name it under "Where things are". Extend an existing skill before adding one.
+  - A skill that misled you is corrected in the same PR. Nothing repeated lives only on one machine or in a chat.
+- **An error found in published data is written to `inventory/corrections/` with its source, never fixed by hand in the database (operator, 2027-01-01).**
+  Use the `opendiscourse-corrections` skill. How corrections are applied for other users is proposed in ADR 0018 and not yet decided.
 - **Proactive initiative & data expansion.** Do not wait to be asked for obvious high-value improvements. Continuously look for free, official government datasets, missing published fields, unlinked IDs/geographies, broken checks, and better open-source tools; propose and execute them within the project's safety and coverage rules.
 - **Three improvement recommendations in every reply (operator, 2026-12-28).** At the end of every response to the operator, recommend **three concrete ways to improve the work done in that prompt**, with **at least one recommendation related to the project as a whole or general workflow/infrastructure**. Explain briefly *why* each helps and any trade-off.
 - **Maintain GitHub and Linear together (operator, 2026-12-28).** Every meaningful piece of work must be kept current in **both**:

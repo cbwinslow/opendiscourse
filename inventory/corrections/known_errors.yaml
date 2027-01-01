@@ -1,0 +1,87 @@
+# Errors in published data that we know of. Our tables keep what the publisher printed; this file says what is
+# wrong and what the better source says. Nothing here changes a stored row (docs/adr/0018-corrections-that-travel.md).
+#   dataset    the source in inventory/sources.yaml
+#   record     the publisher's own number of the record, or the data check that lists the records
+#   published  what the publisher prints
+#   correct    what the better source says; "unknown" when no source settles it (never a guess)
+#   evidence   pages that say so, official ones first
+#   explains_seats  two seats that seem held at once only because of this error
+#   reported   whether the publisher has been told: no, or the link
+version: 1
+errors:
+  - id: koehler-oh-house-not-senate
+    dataset: openstates.legislation
+    record: ocd-person/f2e79c7c-7e3a-496d-8f87-d43b62eb54a5
+    published: Kyle Koehler, Ohio Senate 10 from 2015-01-05 to 2022-12-31
+    correct: Ohio House from 2015 to 2022; Ohio Senate 10 since January 2025
+    evidence: ["https://ohiosenate.gov/members/kyle-koehler/biography"]
+    explains_seats: [upper 10, lower 79]
+    found: 2027-01-01
+    reported: no
+  - id: james-md-house-not-senate
+    dataset: openstates.legislation
+    record: ocd-person/72a5c405-0523-4ea4-9029-024c49d76cb3
+    published: Mary-Dulany James, Maryland Senate 34 from 1999-01 to 2015-01 (file of December 2026; the publisher has since removed it)
+    correct: House of Delegates 34A from 1999-01-13 to 2015-01-14; Senate 34 since 2023-01-11
+    evidence: ["https://msa.maryland.gov/msa/mdmanual/05sen/html/msa02778.html", "https://mgaleg.maryland.gov/mgawebsite/Members/Details/james01"]
+    explains_seats: [upper 34, lower 34A]
+    found: 2027-01-01
+    reported: no
+  - id: delemus-nh-strafford-24
+    dataset: openstates.legislation
+    record: ocd-person/62edd52b-364d-4f60-a796-107ca302fdc5
+    published: Susan DeLemus, New Hampshire House Strafford 1 from 2020-12 to 2022-12 (file of December 2026; the publisher has since corrected it)
+    correct: Strafford 24 from 2020-12-02 to 2022-12-06
+    evidence: ["https://www.legistorm.com/person/bio/193170/Susan_C_DeLemus.html", "https://votedash.net/state/nh/sue-delemus"]
+    explains_seats: [lower Strafford 1, lower Strafford 24]
+    found: 2027-01-01
+    reported: no
+  - id: dunleavy-ak-senate-end
+    dataset: openstates.legislation
+    record: ocd-person/80f0f5f8-976d-427b-b980-ce3a23a23e84
+    published: Mike Dunleavy, Alaska Senate E until 2018-12-31, four weeks into his term as governor
+    correct: left the Senate in January 2018
+    evidence: ["https://www.wikidata.org/wiki/Q16209663"]
+    found: 2027-01-01
+    reported: no
+  - id: riepe-ne-first-term-start
+    dataset: openstates.legislation
+    record: ocd-person/3c015cf9-e3de-42cf-a364-64607ecc70ce
+    published: Merv Riepe, Nebraska Legislature 12 from 2013-01
+    correct: first elected in 2014, so the term began in January 2015
+    evidence: ["https://nebraskalegislature.gov/senators/landing-pages/index.php?District=12"]
+    found: 2027-01-01
+    reported: no
+  - id: house-trades-dated-after-their-report
+    dataset: disclosures.financial
+    record: check trades-after-filing
+    published: 64 trades in 50 House reports are dated after the report that lists them
+    correct: unknown
+    evidence: ["the 50 filed House reports, kept as downloaded files; compared by the research session on 2026-12-31"]
+    found: 2027-01-01
+    reported: no
+    note: Every one was compared with the filed report and is printed that way. Leave them out of any measure of days between trade and report, and say how many were left out.
+  - id: nelson-tx-secretary-end
+    dataset: openstates.legislation
+    record: ocd-person/ff63d52e-ec3f-4749-9b96-8e8323cd655f
+    published: Jane Nelson, Texas Secretary of State until 2027-01-04
+    correct: resigned in July 2026
+    evidence: ["https://en.wikipedia.org/wiki/Jane_Nelson"]
+    found: 2027-01-01
+    reported: no
+  - id: toxic-release-rows-with-a-tab-in-a-value
+    dataset: epa.tri
+    record: check epa-tri-columns-line-up
+    published: 23 rows of the 2025 file hold a tab inside a value, which moves every later value one column along
+    correct: 20 rows are fully repaired when loaded and 3 partly; a column stays empty where more than one reading is possible, and the original line is kept
+    evidence: ["the kept 2025 file itself; docs/log/2026-12-31-epa-tri-shifted-rows.md"]
+    found: 2026-12-31
+    reported: no
+  - id: texas-2020-presidential-total
+    dataset: fec.election_results
+    record: check election-results-add-up
+    published: the votes printed for each candidate for president in Texas in 2020 differ by 460 from the printed state total
+    correct: unknown
+    evidence: ["the kept FEC file itself; inventory/checks.yaml, check election-results-add-up"]
+    found: 2026-12-31
+    reported: no

@@ -17,6 +17,7 @@ exact state, and the ordered work. Read this file and `AGENTS.md`; that is enoug
 - Be proactive: fix what is in reach. Keep usage low (the operator is on a $20 plan): short outputs, no needless reading, no agents or
   workflows unless asked.
 - Replies: plain language, answer first, what happens next last. See "Talking to the operator" in `AGENTS.md`.
+- **Repeated work becomes a tool or a skill (objective, 2027-01-01).** The rule is in AGENTS.md; the next candidates are on Linear CLO-368 and its follow-ups.
 
 ## 2. Decisions already made (do not reopen)
 
