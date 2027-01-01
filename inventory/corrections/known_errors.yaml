@@ -5,6 +5,7 @@
 #   published  what the publisher prints
 #   correct    what the better source says; "unknown" when no source settles it (never a guess)
 #   evidence   pages that say so, official ones first
+#   explains_seats  two seats that seem held at once only because of this error
 #   reported   whether the publisher has been told: no, or the link
 version: 1
 errors:
@@ -14,6 +15,7 @@ errors:
     published: Kyle Koehler, Ohio Senate 10 from 2015-01-05 to 2022-12-31
     correct: Ohio House from 2015 to 2022; Ohio Senate 10 since January 2025
     evidence: ["https://ohiosenate.gov/members/kyle-koehler/biography"]
+    explains_seats: [upper 10, lower 79]
     found: 2027-01-01
     reported: no
   - id: james-md-house-not-senate
@@ -22,6 +24,7 @@ errors:
     published: Mary-Dulany James, Maryland Senate 34 from 1999-01 to 2015-01 (file of December 2026; the publisher has since removed it)
     correct: House of Delegates 34A from 1999-01-13 to 2015-01-14; Senate 34 since 2023-01-11
     evidence: ["https://msa.maryland.gov/msa/mdmanual/05sen/html/msa02778.html", "https://mgaleg.maryland.gov/mgawebsite/Members/Details/james01"]
+    explains_seats: [upper 34, lower 34A]
     found: 2027-01-01
     reported: no
   - id: delemus-nh-strafford-24
@@ -30,6 +33,7 @@ errors:
     published: Susan DeLemus, New Hampshire House Strafford 1 from 2020-12 to 2022-12 (file of December 2026; the publisher has since corrected it)
     correct: Strafford 24 from 2020-12-02 to 2022-12-06
     evidence: ["https://www.legistorm.com/person/bio/193170/Susan_C_DeLemus.html", "https://votedash.net/state/nh/sue-delemus"]
+    explains_seats: [lower Strafford 1, lower Strafford 24]
     found: 2027-01-01
     reported: no
   - id: dunleavy-ak-senate-end
@@ -64,4 +68,20 @@ errors:
     correct: resigned in July 2026
     evidence: ["https://en.wikipedia.org/wiki/Jane_Nelson"]
     found: 2027-01-01
+    reported: no
+  - id: toxic-release-rows-with-a-tab-in-a-value
+    dataset: epa.tri
+    record: check epa-tri-columns-line-up
+    published: 23 rows of the 2025 file hold a tab inside a value, which moves every later value one column along
+    correct: 20 rows are fully repaired when loaded and 3 partly; a column stays empty where more than one reading is possible, and the original line is kept
+    evidence: ["the kept 2025 file itself; docs/log/2026-12-31-epa-tri-shifted-rows.md"]
+    found: 2026-12-31
+    reported: no
+  - id: texas-2020-presidential-total
+    dataset: fec.election_results
+    record: check election-results-add-up
+    published: the votes printed for each candidate for president in Texas in 2020 differ by 460 from the printed state total
+    correct: unknown
+    evidence: ["the kept FEC file itself; inventory/checks.yaml, check election-results-add-up"]
+    found: 2026-12-31
     reported: no

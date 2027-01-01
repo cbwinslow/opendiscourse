@@ -32,11 +32,12 @@ Never decide by name, even when it is rare.
    `git clone --depth 1 https://github.com/openstates/people.git <folder>`
 2. `uv run python scripts/find_merged_people.py --people <folder>` rewrites `inventory/corrections/openstates_joined_people.csv`.
    It only reads the database, and needs a few minutes while loads run.
-3. Work through the rows with `status: review`, and stop when every row is confirmed or has a reason that only the operator can settle:
+3. Work through the rows with `status: review`, then `likely` (the source was only matched by name and state), and stop when every row is
+   confirmed or has a reason that only the operator can settle:
    - Find a source other than OpenStates that gives **both** offices for one person: the legislature's or office's own page, then Wikidata
      (ask for all names in one SPARQL query), then Ballotpedia.
    - Two people of that name in that state, or Jr., Sr. or a number in the name: read both biographies. Different birth years mean two people.
-   - Put `openstates_id,source` in a CSV and run the tool again with `--outside <csv>`.
+   - Put `openstates_id,source,how` in a CSV, with `read` only for a page you opened and read, otherwise `matched`, and run the tool again with `--outside <csv>`.
 4. If the publisher has not joined them but the evidence is clear, add one `same_person` entry to `inventory/identity_exceptions.yaml`. Add
    `different_person` when they are two.
 

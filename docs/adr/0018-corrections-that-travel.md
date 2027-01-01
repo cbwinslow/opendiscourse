@@ -25,7 +25,7 @@ Option 3, with three kinds of correction that are treated differently.
 
 - **Never by name.** A pair enters the list only when one file of the publisher holds both numbers. The publisher looks for its doubles by name
   within a state, so each pair must also pass our tests (no shared roll call, no other birthday, no two seats at once) and have a source other
-  than the publisher. Anything else is `review` and is not joined.
+  than the publisher that somebody has read. `likely` (a source matched only by name and state) and `review` are not joined.
 - **A source rebuild** applies the joins as a last step of `research-db build`, after the state records, and again after each refresh.
 - **A copied database** already has the joins. Both old numbers stay in `core.person_identifier` and point to the one person, so a user's own
   list with the old numbers still works. `ingest.person_merge` says what was joined and when.
@@ -41,5 +41,6 @@ Option 3, with three kinds of correction that are treated differently.
 
 ## Consequences
 - A new correction is one line in a file, reviewed in a pull request, and reaches everyone with the next version.
+- First made from commit `62845fdc` of openstates/people and our OpenStates files of July, October and December 2026.
 - The list must be made again at each refresh, because the publisher is still joining records: `scripts/find_merged_people.py --check`.
 - Undoing a join stays manual work. That is why a doubtful pair waits.

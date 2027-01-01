@@ -252,8 +252,8 @@ Code, specs, ADRs and commit messages keep their normal precision; this rule is 
   - Work that needs judgement between such steps becomes a project skill: when to use it, the commands, a loop with a stated end, and when to stop and ask.
     Link it in `.claude/skills/` and name it under "Where things are". Extend an existing skill before adding one.
   - A skill that misled you is corrected in the same PR. Nothing repeated lives only on one machine or in a chat.
-- **An error in published data becomes a correction file, never a hand edit (operator, 2027-01-01).** Use the `opendiscourse-corrections` skill
-  (`inventory/corrections/`, ADR 0018), so that everyone who loads or receives the data gets it.
+- **An error found in published data is written to `inventory/corrections/` with its source, never fixed by hand in the database (operator, 2027-01-01).**
+  Use the `opendiscourse-corrections` skill. How corrections are applied for other users is proposed in ADR 0018 and not yet decided.
 - **Proactive initiative & data expansion.** Do not wait to be asked for obvious high-value improvements. Continuously look for free, official government datasets, missing published fields, unlinked IDs/geographies, broken checks, and better open-source tools; propose and execute them within the project's safety and coverage rules.
 - **Three improvement recommendations in every reply (operator, 2026-12-28).** At the end of every response to the operator, recommend **three concrete ways to improve the work done in that prompt**, with **at least one recommendation related to the project as a whole or general workflow/infrastructure**. Explain briefly *why* each helps and any trade-off.
 - **Maintain GitHub and Linear together (operator, 2026-12-28).** Every meaningful piece of work must be kept current in **both**:
