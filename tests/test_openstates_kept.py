@@ -396,7 +396,7 @@ def test_bills_are_joined_by_number_or_by_session_type_and_number(load: Files, m
     # A corrected number takes the bill to another of ours, or to none.
     with connect() as conn:
         conn.execute("INSERT INTO core.bill (jurisdiction, legislative_session, bill_type, bill_number) VALUES ('us', '119', 's', '13')")
-    for corrected, ours in (("S 13", "13"), ("S 14", None), ("S 12", "12")):
+    for corrected, ours in (("S 13", "13"), ("S 14", None), ("S 0012", "12"), ("S 12", "12")):
         load(group="bill-records", m2026_12=records_month((11, corrected, LATE), session="119", state=""))
         assert rows("SELECT b.bill_number FROM core.openstates_bill o LEFT JOIN core.bill b USING (bill_id) WHERE o.gone_month IS NULL") == [(ours,)]
     # Our bill may be removed and loaded again: the next load joins it once more.

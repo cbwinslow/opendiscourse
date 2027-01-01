@@ -18,6 +18,7 @@ from psycopg import sql
 
 from ..db import connect
 from ..feedback import spinner
+from ..openstateslink import federal_bill_key
 from ..openstatessnapshot import checksum
 from ..repositories.artifacts import current_artifacts
 from ..spans import span, traced
@@ -255,8 +256,9 @@ def _link_bills(cur: Any) -> dict[str, int]:
     cur.execute("CREATE TEMP TABLE _named (number uuid, jurisdiction text, session text, bill_type text, bill_number text) ON COMMIT DROP")
     with cur.copy("COPY _named FROM STDIN") as copy:
         for row in rows:
+            federal = federal_bill_key(row["session"], row["identifier"]) if row["jurisdiction_ocd_id"] == FEDERAL else None
             state = "us" if row["jurisdiction_ocd_id"] == FEDERAL else jurisdiction_code_from_ocd(row["jurisdiction_ocd_id"])
-            copy.write_row((row["bill_number"], state, row["session"], *parse_state_bill_identifier(row["identifier"])))
+            copy.write_row((row["bill_number"], state, *(federal or (row["session"], *parse_state_bill_identifier(row["identifier"])))))
     cur.execute("ANALYZE _named")
     cur.execute(
         "INSERT INTO _links SELECT o.bill_number, b.bill_id FROM _named n JOIN core.openstates_bill o ON o.bill_number = n.number LEFT JOIN core.bill b ON b.jurisdiction = n.jurisdiction "
