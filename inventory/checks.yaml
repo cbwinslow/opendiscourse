@@ -1020,14 +1020,17 @@ checks:
   - id: census-tables-complete
     dataset: census.decennial
     needs: "fact.decennial_table"
-    title: Every table of a loaded census is held (the publisher lists 286 for 2000, 333 for 2010 and 249 for 2020, the same 249 for the districts of the 118th and 119th Congress, and 6 in the redistricting file)
+    title: Every table of a loaded census is held (the publisher lists 286 for 2000, 333 for 2010 and 249 for 2020, the same 249 for the districts of the 118th and 119th Congress, 6 in the redistricting file, and 584 to 631 for each island territory)
     parts: |
       WITH published (year, product, name, n) AS (VALUES (2000, 'decennial_sf1', '2000 census', 286), (2010, 'decennial_sf1', '2010 census', 333), (2020, 'decennial_dhc', '2020 census', 249),
-        (2020, 'decennial_cd118', '2020 census, districts of the 118th Congress', 249), (2020, 'decennial_cd119', '2020 census, districts of the 119th Congress', 249), (2020, 'decennial_pl', '2020 census, redistricting file', 6))
+        (2020, 'decennial_cd118', '2020 census, districts of the 118th Congress', 249), (2020, 'decennial_cd119', '2020 census, districts of the 119th Congress', 249), (2020, 'decennial_pl', '2020 census, redistricting file', 6),
+        (2020, 'decennial_island_as', '2020 census, American Samoa', 584), (2020, 'decennial_island_gu', '2020 census, Guam', 610),
+        (2020, 'decennial_island_mp', '2020 census, Northern Mariana Islands', 609), (2020, 'decennial_island_vi', '2020 census, U.S. Virgin Islands', 631))
       SELECT p.name AS item, 'tables' AS unit, count(t.product) AS held, p.n AS published
       FROM published p LEFT JOIN fact.decennial_table t ON t.census_year = p.year AND t.product = p.product GROUP BY p.name, p.n
     sql: |
-      WITH published (year, product, n) AS (VALUES (2000, 'decennial_sf1', 286), (2010, 'decennial_sf1', 333), (2020, 'decennial_dhc', 249), (2020, 'decennial_cd118', 249), (2020, 'decennial_cd119', 249), (2020, 'decennial_pl', 6)),
+      WITH published (year, product, n) AS (VALUES (2000, 'decennial_sf1', 286), (2010, 'decennial_sf1', 333), (2020, 'decennial_dhc', 249), (2020, 'decennial_cd118', 249), (2020, 'decennial_cd119', 249), (2020, 'decennial_pl', 6),
+        (2020, 'decennial_island_as', 584), (2020, 'decennial_island_gu', 610), (2020, 'decennial_island_mp', 609), (2020, 'decennial_island_vi', 631)),
       held AS (SELECT census_year AS year, product, count(*) AS n FROM fact.decennial_table GROUP BY 1, 2)
       SELECT h.year || ' ' || h.product AS item, h.n || ' tables held, ' || p.n || ' published' AS detail FROM held h JOIN published p USING (year, product) WHERE h.n <> p.n
       UNION ALL SELECT year || ' ' || product, 'the publisher''s number of tables is not in this check yet' FROM held WHERE (year, product) NOT IN (SELECT year, product FROM published)
@@ -1037,7 +1040,7 @@ checks:
     needs: "fact.decennial_table WHERE product LIKE 'decennial_cd%'"
     title: The congressional districts of the 118th and 119th Congress cover all 50 states, DC and Puerto Rico and hold exactly the people and homes of each state in 2020
     sql: |
-      WITH state AS (SELECT state, pop100, hu100 FROM fact.decennial_area WHERE census_year = 2020 AND sumlev = '040' AND geocomp = '00'),
+      WITH state AS (SELECT state, pop100, hu100 FROM fact.decennial_area WHERE census_year = 2020 AND sumlev = '040' AND geocomp = '00' AND state NOT IN ('60', '66', '69', '78')),
       loaded AS (SELECT DISTINCT right(product, 3)::int AS congress FROM fact.decennial_table WHERE product LIKE 'decennial_cd%'),
       district AS (
         SELECT area_no % 10000000 / 1000000 + 113 AS congress, state, count(*) FILTER (WHERE geoid NOT LIKE '%ZZ') AS n, sum(pop100) AS people, sum(hu100) AS homes FROM fact.decennial_area
@@ -1062,6 +1065,19 @@ checks:
       FROM block b FULL JOIN district d USING (state, county, vtd) WHERE (b.people, b.homes) IS DISTINCT FROM (d.pop100, d.hu100)
         AND (vtd <> '' OR d.pop100 IS NOT NULL)  -- a county can have blocks without a district; some states print a line for them
       ORDER BY 1
+  - id: census-islands-add-up
+    dataset: census.decennial
+    needs: "fact.decennial_table WHERE product LIKE 'decennial_island%'"
+    title: In 2020 the counties, tracts and block groups of American Samoa, Guam, the Northern Mariana Islands and the U.S. Virgin Islands add up to the people and homes Census published for each territory, and so do the homes of their blocks
+    sql: |
+      WITH territory (state, code, people, homes) AS (VALUES ('60', 'as', 49710, 11807), ('66', 'gu', 153836, 51555), ('69', 'mp', 47329, 18290), ('78', 'vi', 87146, 57257)),
+      asked AS (SELECT t.*, l.level, f.field FROM territory t CROSS JOIN (VALUES ('040'), ('050'), ('140'), ('150'), ('100')) l (level) CROSS JOIN (VALUES ('P1_001N'), ('H1_001N')) f (field)
+        WHERE (l.level, f.field) <> ('100', 'P1_001N') AND EXISTS (SELECT 1 FROM fact.decennial_table d WHERE d.product = 'decennial_island_' || t.code AND d.table_id = left(f.field, 2)))
+      SELECT a.code || ' level ' || a.level || ' ' || a.field AS item, coalesce(n.total::text, 'nothing') || ' held, ' || CASE a.field WHEN 'P1_001N' THEN a.people ELSE a.homes END || ' published' AS detail
+      FROM asked a CROSS JOIN LATERAL (SELECT sum(figure) AS total FROM fact.decennial_numbers(a.field, 2020, a.level, a.state)) n
+      WHERE n.total IS DISTINCT FROM CASE a.field WHEN 'P1_001N' THEN a.people ELSE a.homes END
+      UNION ALL SELECT code, 'not loaded, although another territory is' FROM territory t WHERE NOT EXISTS (SELECT 1 FROM fact.decennial_table d WHERE d.product = 'decennial_island_' || t.code)
+        AND EXISTS (SELECT 1 FROM fact.decennial_table d WHERE d.product LIKE 'decennial_island%') ORDER BY 1
   - id: population-groups-complete
     dataset: census.decennial
     needs: "fact.population_group_count"

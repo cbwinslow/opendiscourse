@@ -122,6 +122,63 @@ products:
         include: ['[a-z]{2}2020\.cd19\.zip']
         expect: ['pr2020\.cd19\.zip']
         state_pattern: '^([a-z]{2})2020\.cd19\.zip'
+  decennial_islands:
+    dataset: census.decennial
+    title: 2020 census of American Samoa, Guam, the Northern Mariana Islands and the U.S. Virgin Islands, every table down to the block or block group
+    years: [2020]                 # 46 files, 50 MB: three data files, two table lists, four summary tables and the API's two lists for each territory, and two guides
+    pause: 20
+    host: "https://"               # two servers: the files, and the API's public lists of the tables
+    folders:
+      - expect: ['(as|gu|mp|vi)2020\.h1\.dhc\.zip', '(as|gu|mp|vi)2020\.dhc\.zip', '(as|gu|mp|vi)2020\.dp\.zip']
+        files:
+          - "www2.census.gov/programs-surveys/decennial/2020/data/island-areas/american-samoa/demographic-and-housing-characteristics-file/as2020.h1.dhc.zip"
+          - "www2.census.gov/programs-surveys/decennial/2020/data/island-areas/american-samoa/demographic-and-housing-characteristics-file/as2020.dhc.zip"
+          - "www2.census.gov/programs-surveys/decennial/2020/data/island-areas/american-samoa/demographic_profile/as2020.dp.zip"
+          - "www2.census.gov/programs-surveys/decennial/2020/data/island-areas/american-samoa/population-and-housing-unit-counts/american-samoa-phc-table01.csv"
+          - "www2.census.gov/programs-surveys/decennial/2020/data/island-areas/american-samoa/population-and-housing-unit-counts/american-samoa-phc-table02.csv"
+          - "www2.census.gov/programs-surveys/decennial/2020/data/island-areas/american-samoa/population-and-housing-unit-counts/american-samoa-phc-table03.csv"
+          - "www2.census.gov/programs-surveys/decennial/2020/data/island-areas/american-samoa/population-and-housing-unit-counts/american-samoa-phc-table04.csv"
+          - "www2.census.gov/programs-surveys/decennial/2020/technical-documentation/island-areas-tech-docs/dhc/2020-iac-dhc-american-samoa-table-matrix.xlsx"
+          - "www2.census.gov/programs-surveys/decennial/2020/technical-documentation/island-areas-tech-docs/demographic_profile/2020-iac-american-samoa-table-matrix.xlsx"
+          - "www2.census.gov/programs-surveys/decennial/2020/data/island-areas/guam/demographic-and-housing-characteristics-file/gu2020.h1.dhc.zip"
+          - "www2.census.gov/programs-surveys/decennial/2020/data/island-areas/guam/demographic-and-housing-characteristics-file/gu2020.dhc.zip"
+          - "www2.census.gov/programs-surveys/decennial/2020/data/island-areas/guam/demographic_profile/gu2020.dp.zip"
+          - "www2.census.gov/programs-surveys/decennial/2020/data/island-areas/guam/population-and-housing-unit-counts/guam-phc-table01.csv"
+          - "www2.census.gov/programs-surveys/decennial/2020/data/island-areas/guam/population-and-housing-unit-counts/guam-phc-table02.csv"
+          - "www2.census.gov/programs-surveys/decennial/2020/data/island-areas/guam/population-and-housing-unit-counts/guam-phc-table03.csv"
+          - "www2.census.gov/programs-surveys/decennial/2020/data/island-areas/guam/population-and-housing-unit-counts/guam-phc-table04.csv"
+          - "www2.census.gov/programs-surveys/decennial/2020/technical-documentation/island-areas-tech-docs/dhc/2020-iac-dhc-guam-table-matrix.xlsx"
+          - "www2.census.gov/programs-surveys/decennial/2020/technical-documentation/island-areas-tech-docs/demographic_profile/2020-iac-guam-table-matrix.xlsx"
+          - "www2.census.gov/programs-surveys/decennial/2020/data/island-areas/commonwealth-of-the-northern-mariana-islands/demographic-and-housing-characteristics-file/mp2020.h1.dhc.zip"
+          - "www2.census.gov/programs-surveys/decennial/2020/data/island-areas/commonwealth-of-the-northern-mariana-islands/demographic-and-housing-characteristics-file/mp2020.dhc.zip"
+          - "www2.census.gov/programs-surveys/decennial/2020/data/island-areas/commonwealth-of-the-northern-mariana-islands/demographic_profile/mp2020.dp.zip"
+          - "www2.census.gov/programs-surveys/decennial/2020/data/island-areas/commonwealth-of-the-northern-mariana-islands/population-and-housing-unit-counts/commonwealth-northern-mariana-islands-phc-table01.csv"
+          - "www2.census.gov/programs-surveys/decennial/2020/data/island-areas/commonwealth-of-the-northern-mariana-islands/population-and-housing-unit-counts/commonwealth-northern-mariana-islands-phc-table02.csv"
+          - "www2.census.gov/programs-surveys/decennial/2020/data/island-areas/commonwealth-of-the-northern-mariana-islands/population-and-housing-unit-counts/commonwealth-northern-mariana-islands-phc-table03.csv"
+          - "www2.census.gov/programs-surveys/decennial/2020/data/island-areas/commonwealth-of-the-northern-mariana-islands/population-and-housing-unit-counts/commonwealth-northern-mariana-islands-phc-table04.csv"
+          - "www2.census.gov/programs-surveys/decennial/2020/technical-documentation/island-areas-tech-docs/dhc/2020-iac-dhc-cnmi-table-matrix.xlsx"
+          - "www2.census.gov/programs-surveys/decennial/2020/technical-documentation/island-areas-tech-docs/demographic_profile/2020-iac-cnmi-table-matrix.xlsx"
+          - "www2.census.gov/programs-surveys/decennial/2020/data/island-areas/us-virgin-islands/demographic-and-housing-characteristics-file/vi2020.h1.dhc.zip"
+          - "www2.census.gov/programs-surveys/decennial/2020/data/island-areas/us-virgin-islands/demographic-and-housing-characteristics-file/vi2020.dhc.zip"
+          - "www2.census.gov/programs-surveys/decennial/2020/data/island-areas/us-virgin-islands/demographic_profile/vi2020.dp.zip"
+          - "www2.census.gov/programs-surveys/decennial/2020/data/island-areas/us-virgin-islands/population-and-housing-unit-counts/us-virgin-islands-phc-table01.csv"
+          - "www2.census.gov/programs-surveys/decennial/2020/data/island-areas/us-virgin-islands/population-and-housing-unit-counts/us-virgin-islands-phc-table02.csv"
+          - "www2.census.gov/programs-surveys/decennial/2020/data/island-areas/us-virgin-islands/population-and-housing-unit-counts/us-virgin-islands-phc-table03.csv"
+          - "www2.census.gov/programs-surveys/decennial/2020/data/island-areas/us-virgin-islands/population-and-housing-unit-counts/us-virgin-islands-phc-table04.csv"
+          - "www2.census.gov/programs-surveys/decennial/2020/technical-documentation/island-areas-tech-docs/dhc/2020-iac-dhc-usvi-table-matrix.xlsx"
+          - "www2.census.gov/programs-surveys/decennial/2020/technical-documentation/island-areas-tech-docs/demographic_profile/2020-iac-usvi-table-matrix.xlsx"
+          - "www2.census.gov/programs-surveys/decennial/2020/technical-documentation/island-areas-tech-docs/dhc/2020-iac-dhc-technical-documentation.pdf"
+          - "www2.census.gov/programs-surveys/decennial/2020/technical-documentation/island-areas-tech-docs/demographic_profile/2020-iac-dpsf-technical-documentation.pdf"
+      - expect: ['dhcas-groups\.json', 'dhcgu-groups\.json', 'dhcmp-groups\.json', 'dhcvi-groups\.json']
+        files:
+          - {path: "api.census.gov/data/2020/dec/dhcas/groups.json", name: "dhcas-groups.json"}
+          - {path: "api.census.gov/data/2020/dec/dhcas/variables.json", name: "dhcas-variables.json"}
+          - {path: "api.census.gov/data/2020/dec/dhcgu/groups.json", name: "dhcgu-groups.json"}
+          - {path: "api.census.gov/data/2020/dec/dhcgu/variables.json", name: "dhcgu-variables.json"}
+          - {path: "api.census.gov/data/2020/dec/dhcmp/groups.json", name: "dhcmp-groups.json"}
+          - {path: "api.census.gov/data/2020/dec/dhcmp/variables.json", name: "dhcmp-variables.json"}
+          - {path: "api.census.gov/data/2020/dec/dhcvi/groups.json", name: "dhcvi-groups.json"}
+          - {path: "api.census.gov/data/2020/dec/dhcvi/variables.json", name: "dhcvi-variables.json"}
   decennial_pl:
     dataset: census.decennial
     title: 2020 census redistricting file (P.L. 94-171), race, voting age, group quarters and vacancy for voting districts

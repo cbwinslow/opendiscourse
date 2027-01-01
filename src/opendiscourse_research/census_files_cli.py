@@ -114,17 +114,25 @@ def load_decennial(
     year: int = typer.Option(2020, "--year", help="Census year: 2000, 2010 or 2020."),
     congress: int = typer.Option(0, "--congress", help="118 or 119: the 2020 census for the districts of that Congress and the state legislative districts of its time."),
     redistricting: bool = typer.Option(False, "--redistricting", help="The 2020 redistricting file: race, voting age, group quarters and vacancy for voting districts."),
+    islands: bool = typer.Option(False, "--islands", help="The 2020 census of American Samoa, Guam, the Northern Mariana Islands and the U.S. Virgin Islands."),
     reload: bool = typer.Option(False, "--reload", help="Replace a census that is already loaded."),
     parts: int | None = typer.Option(None, "--parts", min=1, help="Stop after this many of the 44 (2010: 48, 2000: 39) file parts; a rerun continues."),
 ) -> None:
     """Load every table of the decennial census for every area down to the block, checked figure by figure against the files."""
     try:
         from .ingestion.decennial_areas import DecennialAreasConnector
+        from .ingestion.decennial_islands import load_islands
     except ModuleNotFoundError as exc:
         typer.secho(f"load-decennial needs {exc.name}; run `uv sync --extra ingest`", err=True, fg=typer.colors.RED)
         raise typer.Exit(1) from None
     try:
+        if islands and (year != 2020 or congress or redistricting):
+            raise ValueError("--islands is a census of its own: 2020, without --congress or --redistricting")
         apply_migrations()
+        if islands:
+            with spinner("Loading the 2020 census of the island territories") as update:
+                typer.echo(json.dumps(load_islands(reload=reload, parts=parts, report=update), default=str))
+            return
         with spinner(f"Loading the {year} census") as update:
             connector = DecennialAreasConnector(year, congress=congress, redistricting=redistricting, reload=reload, parts=parts, report=update)
             run_connector(connector)

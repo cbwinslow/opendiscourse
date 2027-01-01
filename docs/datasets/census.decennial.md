@@ -21,6 +21,9 @@ block groups and single blocks. Use it for exact counts of people by age, sex, r
   call. These are counts of the census, not estimates by area, so they are the best weights for moving tract figures to a district.
 - **Voting districts of 2020:** `fact.decennial_numbers('P1_001N', 2020, '700', '10')` counts the people of each in Delaware. Fields are named as in Census's API: `P1_` race, `P2_` Hispanic origin and race, `P3_` and `P4_` the same
   for people of 18 and over, `P5_` group quarters (prisons, dormitories), `H1_` occupied and vacant homes. Load with `research-db download-census decennial_pl --year 2020` and `research-db load-decennial --year 2020 --redistricting`.
+- **American Samoa, Guam, the Northern Mariana Islands and the U.S. Virgin Islands (2020):** `fact.decennial_numbers('P1_001N', 2020, '050', '66')` counts the people of Guam; the codes are `60`, `66`, `69` and `78`.
+  The territory must be named, because the national files leave these four out. Their census also asked about income, work, schooling, birthplace and homes, which the survey tables do not cover there.
+  Load with `research-db download-census decennial_islands --year 2020` and `research-db load-decennial --year 2020 --islands`. Each has its own `product` in `fact.decennial_table` (`decennial_island_gu`).
 - **Read every table of one area:** `fact.decennial_profile('0500000US51059', 2020)`.
 - **Find a field:** search `fact.decennial_field.label` and `fact.decennial_table.title`. Labels are indented by meaning only: read them in order of `position`.
 - **Join** on the code after `US` in `geoid`: `0500000US51059` is county `51059`. Blocks have 15 digits.
@@ -29,6 +32,9 @@ block groups and single blocks. Use it for exact counts of people by age, sex, r
 - **The same table can have another name in the other census**, and its fields always do (`P0010001` in 2020, `P001001` in 2010 and 2000). Compare titles and labels, not names.
 - **Areas change between censuses.** Tracts, block groups and blocks were redrawn; districts of 2010 are those of the 111th Congress and of 2000 those of the 106th. Metro areas of 2000 follow older rules (`msacmsa`, `pmsa`, `necma`). States and most counties can be compared directly.
 - **Without a Congress, level `500` of 2020 means the old lines of the 116th Congress** (elected in 2018). For districts drawn after the census, always give 118 or 119. Their GEOIDs differ in the version: `5001600US`, `5001800US`, `5001900US`.
+- **A table number of one island territory often means something else in another.** Of the 443 numbers that all four share, only 56 have the same title everywhere; races and birthplaces differ most. Compare titles.
+  Homes are counted down to the block there, people to the block group, and most tables stop at the tract. `pop100` and `hu100` are filled only for areas in the demographic profile; use `P1` and `H1`.
+- **Many figures of small areas of Guam are withheld** because too few homes answered every question; they are empty, not zero.
 - Census prints no GEOID for 2010 or 2000. Ours follow the API's pattern: about 42,000 of 25 kinds of area were compared for 2010 and 48,670 of 66 kinds for 2000. The rarer kinds of 2010 (parts
   of tribal and metro areas) were not.
 - **Blocks are level 101 in the 2000 area list** and 100 in the other two. `fact.decennial_numbers` takes 100 for all three.
