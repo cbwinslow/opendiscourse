@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field
 
 from ..find_dataset import find_datasets
 from ..repositories.published_datasets import search_published
-from . import brief, census, queries, series, studies
+from . import brief, census, progress, queries, series, studies
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -112,6 +112,11 @@ def create_app(
     def stats() -> dict[str, Any]:
         with open_conn() as conn:
             return queries.get_warehouse_stats(conn)
+
+    @app.get("/api/progress")
+    def loading_progress() -> dict[str, Any]:
+        with open_conn() as conn:
+            return progress.get_progress(conn)
 
     @app.get("/api/search")
     def search(

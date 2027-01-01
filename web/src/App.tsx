@@ -16,10 +16,12 @@ import { PersonDossier } from "./components/PersonDossier";
 import { OrganizationDossier } from "./components/OrganizationDossier";
 import { BillDossier } from "./components/BillDossier";
 import { StateBillDossier } from "./components/StateBillDossier";
+import { ProgressPage } from "./components/Progress";
 import { CensusPage, DatasetResults, FigureResults, SeriesPage } from "./components/Figures";
 
 type Route =
   | { kind: "home" }
+  | { kind: "progress" }
   | { kind: "person"; namespace: string; externalId: string }
   | { kind: "series"; id: string }
   | { kind: "census"; figure: string; geoId: string | null }
@@ -32,6 +34,7 @@ function parseRoute(pathname: string): Route {
   if (parts[0] === "person" && parts[1] && parts[2]) {
     return { kind: "person", namespace: parts[1], externalId: parts.slice(2).join("/") };
   }
+  if (parts[0] === "progress") return { kind: "progress" };
   if (parts[0] === "series" && parts[1]) return { kind: "series", id: parts[1] };
   if (parts[0] === "census" && parts[1]) {
     return { kind: "census", figure: parts[1], geoId: parts[2] || null };
@@ -160,6 +163,13 @@ export function App() {
           </button>
 
           <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => navigate("/progress")}
+              className="text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
+            >
+              What is loaded
+            </button>
             <a
               href="/docs"
               target="_blank"
@@ -225,6 +235,8 @@ export function App() {
             onOpenPerson={(ns, id) => navigate(`/person/${encodeURIComponent(ns)}/${encodeURIComponent(id)}`)}
           />
         )}
+
+        {route.kind === "progress" && <ProgressPage onBack={() => navigate("/")} />}
 
         {route.kind === "series" && <SeriesPage key={route.id} id={route.id} onBack={() => navigate("/")} />}
 

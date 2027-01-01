@@ -45,6 +45,7 @@ class Check:
     slow: bool = False
     needs: str = ""  # the table, with a WHERE where several datasets share it, that has rows once this data is loaded
     each: str = ""  # a query listing values; the check runs once per value (%(each)s), so each part gets its own time limit
+    parts: str = ""  # a quick query (item, unit, held, published) for the loading page, for a source that arrives in parts
 
 
 def load_checks(path: Path = MANIFEST) -> list[Check]:
