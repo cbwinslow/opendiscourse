@@ -124,7 +124,7 @@ together: whatever is in the database can be downloaded, loaded, refreshed, chec
 
 ## Working beside other AI sessions
 
-Several AI sessions (Claude, Gemini/Antigravity) work on this repo at once. Every session:
+One session builds at a time (operator, 2027-01-01); a new task gets a fresh session, and loads run without one. Should another be active, every session:
 
 - Reads the newest notes in `docs/log/` (`ls docs/log | tail`) and `gh pr list` before starting, and rebases on `origin/main` before a PR.
 - Works in its own `git worktree` on its own branch. Never switch branches, stash or discard edits in a checkout you did not create.
