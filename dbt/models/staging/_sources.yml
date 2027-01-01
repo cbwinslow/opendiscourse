@@ -75,6 +75,14 @@ sources:
       - name: county_migration
       - name: local_unemployment
       - name: local_unemployment_area
+      - name: cdc_places_estimate
+      - name: cdc_places_measure
+      - name: election_line
+      - name: election_vote
+      - name: election_party
+      - name: irs_soi_district_value
+      - name: school_finance
+      - name: poverty_school_district
   - name: ingest
     schema: ingest
     tables:

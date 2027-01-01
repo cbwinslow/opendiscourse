@@ -15,6 +15,7 @@ Congressional and state legislative districts, their borders through time, and f
 | `fact.award_district_total` | federal awards ([guide](usaspending.awards.md)) | `load-award-districts` |
 
 - **Start with** `mart.mart_congressional_district_period` (one wide row per district and Census survey) or `mart.mart_district_metric_history` (one row per figure and year).
+- **Study marts:** `mart.mart_congressional_district_income` holds IRS district income for 2018–2023 (436 districts, `district_geoid` plus `district_boundary_vintage`). Join district figures on `district_geoid` **and** `boundary_vintage`: odd first years for the 108th–118th, 2024 for the 119th. The [join map](joins.md) has the measured coverage and gaps.
 - **Who represents it:** `mart.mart_district_members`, by `district_geoid`: two digits for the state and two for the district (`2408`), `00` for a state with one seat.
 - **Maps for every Congress since 1789** come from Lewis, DeVine, Pitcher and Martis, *Digital Boundary Definitions of United States Congressional Districts* (UCLA).
 

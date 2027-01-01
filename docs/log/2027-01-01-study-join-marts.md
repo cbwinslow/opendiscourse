@@ -1,0 +1,13 @@
+# Four study marts and a measured join map
+
+2027-01-01, no Linear issue. No schema change.
+
+- Added four table marts with dbt tests: `mart_county_health_year` (229,218 rows; 3,144 counties; 2022–2023; US aggregate excluded; 66 NULL values kept), `mart_federal_election_results` (54,561 rows from 39,825 candidate lines, 2002–2024; 19 stages including `not_reported`; 461 district geoids), `mart_congressional_district_income` (2,616 rows; 2018–2023 × 436 districts; DC `1100` mapped to `1198`), and `mart_school_district_finance_year` (487,470 rows; 1992–2024; 51 state FIPS codes; 17,570 `nces_id` values).
+- District joins use `district_geoid` plus `boundary_vintage`: 2003–2023 odd first years for the 108th–118th, and 2024 for the 119th. The 2024 TIGER file has 444 rows: 435 voting districts, six delegate districts and three `ZZ` undefined rows; 441 match election results. Historical Lewis files hold voting districts plus DC from 2017, not territorial delegates.
+- The `fec.election_results` `person_join` gate stays blocked. The election mart keeps printed `fec_ids` and attaches no `person_id`: 19,315 distinct printed FEC ids exist, but only 1,513 are in `core.person_identifier` (1,427 people, 7,307 candidate lines). No name matching.
+- Join gaps measured and written up in `docs/datasets/joins.md`: all 1,975,952 organizations have exactly one identifier namespace (no EIN/UEI/LDA/OCD crosswalk); 5,301 candidate lines lack a party name; 61,925 finance rows with a valid NCES id do not match current school-district geography; government finance has no study mart because 216 used item codes include no clear total revenue/expenditure code and six codes are untitled.
+- Not done: government-finance mart; a person bridge for FEC election candidates; a complete OpenStates person bridge (`core.openstates_person_link` matches 19,778 of 21,241 core OpenStates people and 992 rows have no `person_id`).
+- Checked: `uv run research-db build-marts --select` for all four marts, run and 30 dbt tests passed; `uv run ruff check src` passed. `just check-fast` was started, but its pytest workers stayed in disk wait under machine load and were stopped, so the wider suite was not verified here.
+- Reviewed the same day before merging: row counts, unique keys and the district match (436 of 436 in all six years) repeated on the live tables. The 37 IRS codes used were compared with the publisher's six guides;
+  three columns now say `taxable`, and the years without a figure are named. General-election winners are marked only for 2012-2022 and primary winners only for 2020 and 2022, which the table and the guide now say.
+  Added `tests/test_study_marts.py`.

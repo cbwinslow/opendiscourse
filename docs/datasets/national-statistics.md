@@ -64,6 +64,8 @@ SELECT year, population, personal_income_per_person, poor_pct, uninsured_under_6
 FROM mart.mart_county_year WHERE county_geoid = '48453' ORDER BY year;
 ```
 
+**School finance study mart:** `mart.mart_school_district_finance_year` joins Census F-33 finance to SAIPE child poverty with per-pupil metrics and `poverty_match_status`. Keep unmatched rows and filter on the status; 1993–1994 are samples, and `system_id` changes after 2022, so follow a system by `nces_id`.
+
 ## Joins
 County: `state_fips || county_fips` equals the five-digit code used elsewhere; `county_fips = '000'` is the state, and `state_fips = '00'` in the poverty table is the nation.
 House prices use `area_code`: 11 digits for a tract, 5 for a county, and a two-digit state code at level `cbsa` for the part of a state outside metro areas.

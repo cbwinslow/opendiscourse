@@ -56,7 +56,8 @@ Not sure where to look? `uv run research-db find-dataset poverty county` names t
 | [American Housing Survey](census.american_housing_survey.md) | Condition and cost of homes, 1973-2023 |
 
 **Joining them.** People: BioGuide number. Organizations: official numbers in `core.organization_identifier`. Places: `core.geography.geoid`, or the state and county FIPS codes in
-the national statistics tables. Bills: Congress, type and number, or `bill_id`. Never by name.
+the national statistics tables. Bills: Congress, type and number, or `bill_id`. Never by name. See the
+[join map](joins.md) for measured coverage, district boundary vintages and missing links.
 
 Related: the [source registry](../../inventory/sources.yaml), [field lists](../../inventory/fields/), [source charters](../../inventory/charters/),
 [data checks](../../inventory/checks.yaml), [load order](../../inventory/build.yaml), the
