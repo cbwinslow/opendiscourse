@@ -3,6 +3,16 @@
 # without rows the result is "not loaded", never "passed". Mark one that reads a whole large table slow: true.
 # `parts` is optional: a quick query (item, unit, held, published) that lets the loading page of the website show "34 of 39 years".
 checks:
+  - id: confirmed-doubles-joined
+    dataset: openstates.legislation
+    needs: "core.person_double"
+    title: Every politician confirmed to have had two records is one person here
+    sql: |
+      SELECT d.state || ' ' || d.name AS item, d.joined_id || ' still belongs to another person than ' || d.kept_id AS detail
+      FROM core.person_double d
+      JOIN core.person_identifier k ON k.external_id = d.kept_id AND k.namespace = 'openstates'
+      JOIN core.person_identifier j ON j.external_id = d.joined_id AND j.namespace IN ('openstates', 'legacy_openstates')
+      WHERE d.status = 'confirmed' AND j.person_id <> k.person_id ORDER BY 1
   - id: votes-no-gaps
     dataset: congress.house_votes
     needs: "core.roll_call WHERE jurisdiction = 'us'"

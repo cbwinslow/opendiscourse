@@ -337,7 +337,8 @@ def merge_person(
     survivor also cast is kept whole in ``ingest.person_merge_vote`` and dropped from
     the fact table; a term that would collide with the survivor's aborts the merge. Name
     assertions move too; where the survivor asserts the same kind, dataset and vintage its
-    own stands and the duplicate's is dropped (counted). The duplicate is deleted last.
+    own stands and the duplicate's is dropped (counted). The survivor takes a birthday or gender
+    it lacks. The duplicate's whole record is kept in ``ingest.person_merge`` and deleted last.
     Already merged (or never created) is a no-op.
     """
     with conn.transaction():
@@ -374,6 +375,8 @@ def merge_person(
                 "run_id": run_id,
             },
         )
+        cur.execute(_query("merge_keep_record"), {**params, "merge_id": merge_id})
+        cur.execute(_query("merge_fill_gaps"), params)
         cur.execute(_query("merge_preserve_colliding_votes"), {**params, "merge_id": merge_id})
         counts: dict[str, int] = {"member_vote_preserved": cur.rowcount}
         # The survivor's assertion stands where both have one; the duplicate's is dropped and counted.

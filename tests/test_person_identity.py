@@ -57,7 +57,8 @@ def _cleanup() -> None:
     with connect() as conn:
         conn.execute("DELETE FROM ingest.person_merge_vote WHERE person_merge_id IN "
                      "(SELECT person_merge_id FROM ingest.person_merge WHERE exception_id LIKE %s)", (like,))
-        conn.execute("DELETE FROM ingest.person_merge WHERE exception_id LIKE %s", (like,))
+        conn.execute("DELETE FROM ingest.person_merge WHERE exception_id LIKE %s OR survivor_person_id IN "
+                     "(SELECT person_id FROM core.person WHERE metadata->>'identity_test' = 'true')", (like,))
         conn.execute("DELETE FROM ingest.identity_conflict WHERE subject LIKE %s", (f"%{PREFIX}-%",))
         conn.execute(
             "DELETE FROM fact.member_vote WHERE person_id IN (SELECT person_id FROM core.person "
@@ -83,7 +84,8 @@ def _cleanup() -> None:
             "(SELECT roll_call_id FROM core.roll_call WHERE jurisdiction = %s)", (f"{PREFIX}-jurisdiction",)
         )
         conn.execute("DELETE FROM core.roll_call WHERE jurisdiction = %s", (f"{PREFIX}-jurisdiction",))
-        conn.execute("DELETE FROM core.person_identifier WHERE external_id LIKE %s", (like,))
+        conn.execute("DELETE FROM core.person_identifier WHERE external_id LIKE %s OR person_id IN "
+                     "(SELECT person_id FROM core.person WHERE metadata->>'identity_test' = 'true')", (like,))
         conn.execute("DELETE FROM core.person WHERE metadata->>'identity_test' = 'true'")
         # Loader-made people carry the loader's metadata; ours are the ones with these names
         # and no identifier left (their identifiers were deleted above).
@@ -753,3 +755,105 @@ def test_duplicate_first_then_legislators_makes_one_person(catalog_database: Non
     result = _legislators(bg)
     assert result["people_created"] == 0 and result["conflicts"] == []
     assert _owner("bioguide", bg) == first["person_id"]
+
+
+def test_a_merge_keeps_the_whole_joined_record_and_fills_gaps(catalog_database: None) -> None:
+    kept_id, joined_id = _ids(2)
+    kept = _resolve([("openstates", kept_id)])["person_id"]
+    joined = _resolve([("openstates", joined_id)])["person_id"]
+    with connect() as conn:
+        conn.execute("UPDATE core.person SET gender = 'Female' WHERE person_id = %s", (kept,))
+        conn.execute("UPDATE core.person SET gender = 'F', birthday = '1950-02-03', metadata = '{\"image\": \"old.jpg\"}' WHERE person_id = %s", (joined,))
+        conn.commit()
+    exception = SamePerson(f"{PREFIX}-whole-{joined_id}", ("openstates", kept_id), ("openstates", joined_id))
+    assert _merge(exception)["status"] == "merged"
+    with connect() as conn:
+        person = conn.execute("SELECT birthday, gender FROM core.person WHERE person_id = %s", (kept,)).fetchone()
+        record = conn.execute("SELECT duplicate_record AS r FROM ingest.person_merge WHERE exception_id = %s", (exception.id,)).fetchone()["r"]
+    assert str(person["birthday"]) == "1950-02-03" and person["gender"] == "Female"  # filled, not overwritten
+    assert record["person"]["metadata"] == {"image": "old.jpg"} and record["person"]["gender"] == "F"
+    assert [i["external_id"] for i in record["identifiers"]] == [joined_id] and "names_dropped" in record
+
+
+def _corrections(tmp_path, monkeypatch, *rows: str):
+    """A private inventory folder with one reviewed list, used by the loaders and by apply-corrections."""
+    from opendiscourse_research import corrections, identity_merge
+
+    folder = tmp_path / "corrections"
+    folder.mkdir()
+    (tmp_path / "identity_exceptions.yaml").write_text("exceptions: []\n")
+    header = "state,name,kept_id,joined_id,status,outside_source,source_was,reason\n"
+    (folder / "openstates_joined_people.csv").write_text(header + "".join(f"{row}\n" for row in rows))
+    (folder / "known_errors.yaml").write_text((corrections.FOLDER / "known_errors.yaml").read_text())
+    monkeypatch.setattr(identity_merge, "EXCEPTIONS_PATH", tmp_path / "identity_exceptions.yaml")
+    monkeypatch.setattr(corrections, "FOLDER", folder)
+
+
+def test_only_confirmed_rows_are_joined_and_a_second_run_changes_nothing(catalog_database: None, tmp_path, monkeypatch) -> None:
+    from opendiscourse_research.corrections import apply_corrections
+
+    ids = [f"ocd-person/{uuid.uuid4()}" for _ in range(4)]
+    people = [_resolve([("openstates", number)])["person_id"] for number in ids]
+    _corrections(
+        tmp_path, monkeypatch,
+        f"OH,A,{ids[0]},{ids[1]},confirmed,https://example.org,read,",
+        f"OH,B,{ids[2]},{ids[3]},likely,https://example.org,matched,",
+    )
+    with connect() as conn:
+        first = apply_corrections(conn)
+        conn.commit()
+        second = apply_corrections(conn)
+        conn.commit()
+        stored = conn.execute("SELECT status, reason FROM core.person_double ORDER BY status").fetchall()
+    assert first["people"] == {"merged": 1} and second["people"] == {"already_merged": 1}
+    assert [row["status"] for row in stored] == ["confirmed", "likely"] and stored[0]["reason"] is None
+    assert first["stored"] == second["stored"] and first["stored"]["core.known_error"] > 0
+    assert _owner("openstates", ids[1]) == people[0] and _owner("openstates", ids[3]) == people[3]
+
+
+def test_a_rebuild_never_creates_the_double(catalog_database: None, tmp_path, monkeypatch) -> None:
+    """A loader that meets the old number first, as an old monthly file prints it, makes one person, not two."""
+    new, old = f"ocd-person/{uuid.uuid4()}", f"OHL{uuid.uuid4().hex[:8]}"
+    _corrections(tmp_path, monkeypatch, f"OH,A,{new},{old},confirmed,https://example.org,read,")
+    first = _resolve([("legacy_openstates", old)], exceptions=None)["person_id"]
+    assert _resolve([("openstates", new)], exceptions=None)["person_id"] == first
+
+
+def _picture() -> tuple:
+    """Everything apply-corrections may change."""
+    with connect() as conn:
+        return tuple(
+            tuple(map(str, conn.execute(query).fetchall()))
+            for query in (
+                "SELECT to_jsonb(p) AS r FROM core.person p ORDER BY person_id",
+                "SELECT to_jsonb(i) AS r FROM core.person_identifier i ORDER BY namespace, external_id",
+                "SELECT to_jsonb(m) AS r FROM ingest.person_merge m ORDER BY person_merge_id",
+                "SELECT to_jsonb(d) AS r FROM core.person_double d ORDER BY joined_id",
+                "SELECT to_jsonb(e) AS r FROM core.known_error e ORDER BY error_id",
+            )
+        )
+
+
+def test_apply_corrections_dry_run_and_failure_change_nothing(catalog_database: None, tmp_path, monkeypatch) -> None:
+    import json
+
+    from typer.testing import CliRunner
+
+    from opendiscourse_research import corrections
+    from opendiscourse_research.cli import app
+
+    kept, joined = (f"ocd-person/{uuid.uuid4()}" for _ in range(2))
+    for number in (kept, joined):
+        _resolve([("openstates", number)])
+    _corrections(tmp_path, monkeypatch, f"OH,A,{kept},{joined},confirmed,https://example.org,read,")
+    before = _picture()
+    result = CliRunner().invoke(app, ["apply-corrections", "--dry-run"])
+    assert result.exit_code == 0 and json.loads(result.output)["people"] == {"merged": 1}
+    assert _picture() == before
+
+    def broken() -> list:
+        raise RuntimeError("the list cannot be read")
+
+    monkeypatch.setattr(corrections, "read_doubles", broken)  # read after the join was made
+    assert CliRunner().invoke(app, ["apply-corrections"]).exit_code != 0
+    assert _picture() == before

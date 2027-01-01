@@ -41,8 +41,8 @@ Never decide by name, even when it is rare.
 4. If the publisher has not joined them but the evidence is clear, add one `same_person` entry to `inventory/identity_exceptions.yaml`. Add
    `different_person` when they are two.
 
-Joining on the live database (`research-db merge-people`) deletes a person record and is hard to undo. It needs the operator's yes for that
-list, the open items of ADR 0018 done, a `--dry-run`, and no load running on those tables. Afterwards rebuild the `mart` tables that hold people.
+Joining on the live database (`research-db apply-corrections`) folds one person record into another and is hard to undo. It needs the operator's
+yes for the newly confirmed rows, a second run of the tool with `--check`, a `--dry-run`, and no load running on those tables. Afterwards rebuild the `mart` tables that hold people.
 
 ## Done when
 

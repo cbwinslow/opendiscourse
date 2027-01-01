@@ -3712,3 +3712,37 @@ def document_chunk_table():
 def embedding_table():
     """Return the Alembic-adopted portable embedding table."""
     return core_embedding
+
+
+# Written from inventory/corrections by ``research-db apply-corrections`` (ADR 0018).
+core_known_error = Table(
+    "known_error",
+    SQLModel.metadata,
+    Column("error_id", Text, primary_key=True),
+    Column("dataset_id", Text, nullable=False),
+    Column("record", Text, nullable=False),
+    Column("published", Text, nullable=False),
+    Column("correct", Text, nullable=False),
+    Column("evidence", ARRAY(Text), nullable=False),
+    Column("note", Text),
+    Column("found_on", Date, nullable=False),
+    Column("reported", Text),
+    schema="core",
+    comment="Errors that publishers printed. The rows in other tables stay as published; this says what the better source says (inventory/corrections/known_errors.yaml).",
+)
+
+core_person_double = Table(
+    "person_double",
+    SQLModel.metadata,
+    Column("joined_id", Text, primary_key=True),
+    Column("kept_id", Text, nullable=False),
+    Column("state", Text, nullable=False),
+    Column("name", Text, nullable=False),
+    Column("status", Text, nullable=False),
+    Column("outside_source", Text),
+    Column("source_was", Text),
+    Column("reason", Text),
+    CheckConstraint("status IN ('confirmed', 'likely', 'review')", name="person_double_status_check"),
+    schema="core",
+    comment="State politicians for whom OpenStates once had two or more records. Only confirmed ones are joined here; the others may still be two rows in core.person.",
+)

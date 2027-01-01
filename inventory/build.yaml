@@ -126,6 +126,7 @@ steps:
   - {id: vote-links, title: Link votes to their bills, group: derived, profile: core, derived: true, needs: [bills, house-votes, senate-votes], run: link-vote-bills}
   - {id: vote-kinds, title: Sort votes by kind, group: derived, profile: core, derived: true, needs: [house-votes, senate-votes], run: classify-votes}
   - {id: bill-sections, title: Split bill text into searchable sections, group: derived, profile: standard, derived: true, needs: [bill-text], run: chunk-bills, gb: 10, gaps: true}
+  - {id: corrections, title: "Corrections: people with two records joined, known errors of publishers listed", group: derived, profile: core, derived: true, run: apply-corrections, gb: 0.01}
   - {id: summaries, title: Summary tables for reports, group: derived, profile: core, derived: true, run: build-marts, gb: 1, gaps: true}
   - {id: data-checks, title: "Check the data for gaps, broken joins and wrong totals", group: derived, profile: core, derived: true, run: check-data, gaps: true}
 
