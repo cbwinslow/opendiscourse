@@ -76,15 +76,20 @@ checks:
   - id: laws-numbered-without-gap
     dataset: govinfo.laws
     needs: "core.law_file"
-    title: The numbers of the public and private laws of each Congress since the 82nd run from 1 without a gap (a law can be published late)
+    title: The numbers of the public and private laws of each Congress since the 82nd run from 1 without a gap (a law signed in the last 60 days may still be unpublished)
     severity: warning
     # Before 1951 the publisher numbers laws by chapter. GovInfo's volume 69 lacks Public Law 84-120, and volume 70 holds pages 84 to 86 twice instead of Public Laws 84-468 to 84-484.
     sql: |
-      WITH n AS (SELECT law_type, congress, split_part(law_number, '-', 2)::int AS number FROM core.public_law WHERE congress >= 82)
-      SELECT t.law_type || ' ' || t.congress || '-' || g AS item, 'missing between 1 and ' || t.last AS detail
-      FROM (SELECT law_type, congress, max(number) AS last FROM n GROUP BY 1, 2) t CROSS JOIN LATERAL generate_series(1, t.last) g
-      WHERE NOT EXISTS (SELECT 1 FROM n WHERE (n.law_type, n.congress, n.number) = (t.law_type, t.congress, g))
-        AND NOT (t.law_type = 'Public Law' AND t.congress = 84 AND (g = 120 OR g BETWEEN 468 AND 484)) ORDER BY t.law_type, t.congress, g
+      WITH n AS (SELECT law_type, congress, split_part(law_number, '-', 2)::int AS number FROM core.public_law WHERE congress >= 82),
+      m AS MATERIALIZED ( -- first what is missing, then the date of only those laws: the actions of bills are a very large table
+        SELECT t.law_type, t.congress, g AS number, t.congress || '-' || g AS law_number, t.last
+        FROM (SELECT law_type, congress, max(number) AS last FROM n GROUP BY 1, 2) t CROSS JOIN LATERAL generate_series(1, t.last) g
+        WHERE NOT EXISTS (SELECT 1 FROM n WHERE (n.law_type, n.congress, n.number) = (t.law_type, t.congress, g))
+          AND NOT (t.law_type = 'Public Law' AND t.congress = 84 AND (g = 120 OR g BETWEEN 468 AND 484)))
+      SELECT law_type || ' ' || law_number AS item, 'missing between 1 and ' || last AS detail FROM m
+      WHERE coalesce((SELECT max(a.action_date) FROM core.bill_law w JOIN core.bill_action a USING (bill_id)
+        WHERE w.law_type = m.law_type AND w.law_number = m.law_number AND a.description ILIKE 'Became P% Law%'), '-infinity') <= current_date - 60
+      ORDER BY law_type, congress, number
   - id: laws-one-law-per-number
     dataset: govinfo.laws
     needs: "core.law_file"
@@ -96,11 +101,16 @@ checks:
   - id: laws-of-bills-have-text
     dataset: govinfo.laws
     needs: "core.law_file"
-    title: Every law that a bill became has its text (a new law can be published late)
+    title: Every law that a bill became has its text (a law signed in the last 60 days may still be unpublished)
     severity: warning
     sql: |
-      SELECT DISTINCT b.law_type || ' ' || b.law_number AS item, 'named by a bill, no text' AS detail FROM core.bill_law b
-      WHERE EXISTS (SELECT 1 FROM core.law_file) AND NOT EXISTS (SELECT 1 FROM core.public_law l WHERE (l.law_type, l.law_number) = (b.law_type, b.law_number)) ORDER BY 1
+      WITH m AS MATERIALIZED (
+        SELECT DISTINCT b.law_type, b.law_number FROM core.bill_law b
+        WHERE EXISTS (SELECT 1 FROM core.law_file) AND NOT EXISTS (SELECT 1 FROM core.public_law l WHERE (l.law_type, l.law_number) = (b.law_type, b.law_number)))
+      SELECT law_type || ' ' || law_number AS item, 'named by a bill, no text' AS detail FROM m
+      WHERE coalesce((SELECT max(a.action_date) FROM core.bill_law w JOIN core.bill_action a USING (bill_id)
+        WHERE w.law_type = m.law_type AND w.law_number = m.law_number AND a.description ILIKE 'Became P% Law%'), '-infinity') <= current_date - 60
+      ORDER BY 1
   - id: cfr-editions-complete
     dataset: govinfo.cfr
     needs: "core.cfr_volume"

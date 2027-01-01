@@ -31,10 +31,11 @@ def test_build_refresh_plan_orders_dependencies_and_validates_inputs() -> None:
     assert plan[0].argv == ("/usr/bin/python3", "-m", "opendiscourse_research.cli", "load-legislators")
     assert "--congress" in plan[2].argv and "119" in plan[2].argv
     assert [step.name for step in plan if not step.network] == ["link_bills", "classify_votes", "amendment_words"]
-    assert plan[-4].argv[3:] == ("sync-executive-business", "treaty", "--congress", "119")
-    assert plan[-3].argv[3:] == ("sync-executive-business", "amendment", "--congress", "119")
-    assert plan[-2].argv[3:] == ("sync-executive-business", "amendment-text", "--congress", "119")
-    assert plan[-1].argv[3:] == ("load-amendment-words", "--congress", "119")
+    assert plan[-5].argv[3:] == ("sync-executive-business", "treaty", "--congress", "119")
+    assert plan[-4].argv[3:] == ("sync-executive-business", "amendment", "--congress", "119")
+    assert plan[-3].argv[3:] == ("sync-executive-business", "amendment-text", "--congress", "119")
+    assert plan[-2].argv[3:] == ("load-amendment-words", "--congress", "119")
+    assert plan[-1].argv[3:] == ("sync-laws", "--congress", "119")
 
     with pytest.raises(ValueError, match="unknown refresh step"):
         build_refresh_plan([119], skip=["not_a_step"])
@@ -42,6 +43,11 @@ def test_build_refresh_plan_orders_dependencies_and_validates_inputs() -> None:
         build_refresh_plan([])
     with pytest.raises(ValueError, match="outside the GovInfo"):
         build_refresh_plan([107])
+
+
+def test_new_laws_are_asked_for_only_where_they_are_published_one_by_one() -> None:
+    assert build_refresh_plan([112, 119])[-1].argv[3:] == ("sync-laws", "--congress", "119")
+    assert "laws" not in [step.name for step in build_refresh_plan([112])]  # without a Congress the command would load every volume since 1789
 
 
 def test_dry_run_executes_nothing_and_returns_exact_plan() -> None:

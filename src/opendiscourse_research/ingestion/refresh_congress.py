@@ -14,6 +14,8 @@ dependency order:
 9. ``nominations``, ``treaties``, ``treaty_amendments`` and ``amendment_texts`` — Senate executive business, and the addresses of the amendments'
    texts, from Congress.gov; late, and left out without a ``CONGRESS_API_KEY``, because nothing else needs them
 10. ``amendment_words`` — the words of the Senate amendments, cut out of the Congressional Record issues already held
+11. ``laws`` — the texts of new laws from GovInfo, which publishes them one to several weeks after signing; only from the 113th Congress,
+    because older laws come in yearly volumes that no longer change
 
 Designed to run identically on any citizen's checkout (using ``sys.executable -m
 opendiscourse_research.cli`` so no machine-specific paths are embedded). Each
@@ -47,7 +49,9 @@ STEP_ORDER: tuple[str, ...] = (
     "treaty_amendments",
     "amendment_texts",
     "amendment_words",
+    "laws",
 )
+FIRST_CONGRESS_OF_SINGLE_LAWS = 113
 NEEDS_KEY = frozenset({"nominations", "treaties", "treaty_amendments", "amendment_texts"})
 
 
@@ -85,6 +89,7 @@ def build_refresh_plan(
     for c in sorted(set(congresses)):
         congress_flags.extend(["--congress", str(c)])
     cflags = tuple(congress_flags)
+    law_flags = tuple(flag for c in sorted(set(congresses)) if c >= FIRST_CONGRESS_OF_SINGLE_LAWS for flag in ("--congress", str(c)))
 
     all_steps = [
         RefreshStep("legislators", (*base, "load-legislators"), network=True),
@@ -104,10 +109,13 @@ def build_refresh_plan(
         RefreshStep("treaty_amendments", (*base, "sync-executive-business", "amendment", *cflags), network=True),
         RefreshStep("amendment_texts", (*base, "sync-executive-business", "amendment-text", *cflags), network=True),
         RefreshStep("amendment_words", (*base, "load-amendment-words", *cflags), network=False),
+        RefreshStep("laws", (*base, "sync-laws", *law_flags), network=True),
     ]
     skip_set = set(skip)
     if not (bool(settings.congress_api_key) if has_key is None else has_key):
         skip_set |= NEEDS_KEY
+    if not law_flags:  # without a Congress, sync-laws would ask for every volume since 1789
+        skip_set.add("laws")
     return [step for step in all_steps if step.name not in skip_set]
 
 
