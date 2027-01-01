@@ -817,3 +817,43 @@ def test_a_rebuild_never_creates_the_double(catalog_database: None, tmp_path, mo
     _corrections(tmp_path, monkeypatch, f"OH,A,{new},{old},confirmed,https://example.org,read,")
     first = _resolve([("legacy_openstates", old)], exceptions=None)["person_id"]
     assert _resolve([("openstates", new)], exceptions=None)["person_id"] == first
+
+
+def _picture() -> tuple:
+    """Everything apply-corrections may change."""
+    with connect() as conn:
+        return tuple(
+            tuple(map(str, conn.execute(query).fetchall()))
+            for query in (
+                "SELECT to_jsonb(p) AS r FROM core.person p ORDER BY person_id",
+                "SELECT to_jsonb(i) AS r FROM core.person_identifier i ORDER BY namespace, external_id",
+                "SELECT to_jsonb(m) AS r FROM ingest.person_merge m ORDER BY person_merge_id",
+                "SELECT to_jsonb(d) AS r FROM core.person_double d ORDER BY joined_id",
+                "SELECT to_jsonb(e) AS r FROM core.known_error e ORDER BY error_id",
+            )
+        )
+
+
+def test_apply_corrections_dry_run_and_failure_change_nothing(catalog_database: None, tmp_path, monkeypatch) -> None:
+    import json
+
+    from typer.testing import CliRunner
+
+    from opendiscourse_research import corrections
+    from opendiscourse_research.cli import app
+
+    kept, joined = (f"ocd-person/{uuid.uuid4()}" for _ in range(2))
+    for number in (kept, joined):
+        _resolve([("openstates", number)])
+    _corrections(tmp_path, monkeypatch, f"OH,A,{kept},{joined},confirmed,https://example.org,read,")
+    before = _picture()
+    result = CliRunner().invoke(app, ["apply-corrections", "--dry-run"])
+    assert result.exit_code == 0 and json.loads(result.output)["people"] == {"merged": 1}
+    assert _picture() == before
+
+    def broken() -> list:
+        raise RuntimeError("the list cannot be read")
+
+    monkeypatch.setattr(corrections, "read_doubles", broken)  # read after the join was made
+    assert CliRunner().invoke(app, ["apply-corrections"]).exit_code != 0
+    assert _picture() == before

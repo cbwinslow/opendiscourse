@@ -33,8 +33,8 @@ OPENSTATES_STEP_ORDER: tuple[str, ...] = (
     "restore_copy",
     "activate_copy",
     "drift_check",
-    "promote_states",
     "corrections",
+    "promote_states",
     "people_records",
     "vote_records",
     "bill_details",
@@ -117,8 +117,10 @@ def build_openstates_refresh_plan(
         OpenStatesRefreshStep("restore_copy", restore_argv, network=False),
         OpenStatesRefreshStep("activate_copy", (*cli, "activate-openstates"), network=False),
         OpenStatesRefreshStep("drift_check", drift_argv, network=False),
-        OpenStatesRefreshStep("promote_states", tuple(promote_args), network=False),
+        # Before the promotion: it skips the votes of a person whose two numbers still belong to two records.
+        # The promotion reads the same list, so it makes no new doubles.
         OpenStatesRefreshStep("corrections", (*cli, "apply-corrections"), network=False),
+        OpenStatesRefreshStep("promote_states", tuple(promote_args), network=False),
         OpenStatesRefreshStep("people_records", (*cli, "load-openstates-people-records"), network=False),
         OpenStatesRefreshStep("vote_records", (*cli, "load-openstates-vote-records"), network=False),
         OpenStatesRefreshStep("bill_details", (*cli, "load-openstates-bill-details"), network=False),

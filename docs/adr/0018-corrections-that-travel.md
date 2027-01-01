@@ -26,7 +26,8 @@ Option 3, with three kinds of correction that are treated differently.
 - **Never by name.** A pair enters the list only when one file of the publisher holds both numbers. The publisher looks for its doubles by name
   within a state, so each pair must also pass our tests (no shared roll call, no other birthday, no two seats at once) and have a source other
   than the publisher that somebody has read. `likely` (a source matched only by name and state) and `review` are not joined.
-- **A source rebuild** applies the joins as a last step of `research-db build`, and the monthly OpenStates refresh repeats them.
+- **A source rebuild** applies the joins as a last step of `research-db build`, and the monthly OpenStates refresh applies them before
+  it loads the states: a person whose two numbers still belong to two records would be skipped, with their votes.
 - **A copied database** already has the joins. Both old numbers stay in `core.person_identifier` and point to the one person, so a user's own
   list with the old numbers still works. `ingest.person_merge` says what was joined and when.
 
