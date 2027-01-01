@@ -91,6 +91,20 @@ def test_a_check_can_run_once_per_listed_value(database: None) -> None:
     assert (result["status"], result["problems"]) == ("fail", ["1: odd", "3: odd"])
 
 
+@pytest.mark.db
+def test_a_check_that_a_busy_server_slows_down_gets_a_second_longer_try(database: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(dc, "FAST_LIMIT", "100ms")
+    monkeypatch.setattr(dc, "SECOND_LIMIT", "20s")
+    sleepy = dc.Check("sleepy", "all", "Sleepy", "SELECT 'x' AS item, 'y' AS detail FROM pg_sleep(0.5)")
+    said: list[str] = []
+    result = dc.run_checks([sleepy], report=said.append)[0]
+    assert (result["status"], result["problems"], said[1:]) == ("fail", ["x: y"], ["sleepy: no answer within 100ms"])
+    monkeypatch.setattr(dc, "SECOND_LIMIT", "100ms")
+    result = dc.run_checks([sleepy])[0]
+    assert result["status"] == "could_not_run"
+    assert "stopped after 100ms" in result["problems"][0]
+
+
 def test_a_changed_or_missing_file_is_found(tmp_path: Path) -> None:
     good, changed = tmp_path / "good", tmp_path / "changed"
     good.write_bytes(b"same")
