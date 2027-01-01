@@ -17,7 +17,7 @@ Status: accepted (operator direction 2026-12-19). **Amended 2026-12-19: one data
 Chosen B. Revisit if cross-engine joins prove slow; first remedy is materialising the needed slice into Postgres.
 
 ## Consequences
-New `parquet` Connector base and catalog registration (Wave 0); capacity preview reports free space after load; evidence files are never deleted to save space.
+New `parquet` Connector base and catalog registration (Wave 0); capacity preview reports free space after load; evidence files are never deleted to save space (one opt-in exception: ADR 0015).
 
 ## Amendment: one database (operator, 2026-12-19)
 The operator wants a single database and uses DataGrip. Decision: PostgreSQL only. Compression levers, cheapest first:

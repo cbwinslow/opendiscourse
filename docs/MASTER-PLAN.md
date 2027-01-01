@@ -75,7 +75,7 @@ The existing `contracts/`, `fields/` and `dataset-roadmap.yaml` stay; the charte
   bulk (ACS packed series for old years, FEC individual contributions, LODES, CBP detail, CourtListener text). A
   view or foreign table exposes it next to hot data. Decision and alternatives: ADR 0007.
 - **Budget:** keep at least 300 GB free on the data volume; preview must show free space after load. At today's usage
-  that leaves about 1 TB of headroom. Compression/tiering is the first response to pressure, deletion of evidence never.
+  that leaves about 1 TB of headroom. Compression/tiering is the first response to pressure, deletion of evidence never (one opt-in exception, not built yet, is in `docs/adr/0015-optional-release-of-downloaded-files.md`).
 - **Estimates (unverified, confirm at preview):** ACS 2009-2020 packed about 300-400 GB raw if all tables; FEC 1980-2026
   about 60-100 GB; LODES all states and years about 150-250 GB; CourtListener bulk several hundred GB; USAspending
   full archive several hundred GB. These drive the cold tier decision.
