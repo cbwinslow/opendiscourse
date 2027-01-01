@@ -355,6 +355,72 @@ def test_the_check_reports_votes_without_an_event_and_missing_rows(load: Files) 
     assert found["core.openstates_vote"] == "1 held, 2 published in 2026-07" and "core.openstates_vote_event" in found and found["votes without their event"] == "1"
 
 
+def records_month(*bills: tuple[int, str, str], sponsors: tuple[str, ...] = ("Smith",), session: str = "217", state: str = "state:nj/") -> Rows:
+    """Bills as (number, printed number, last change), each with one step and these sponsors."""
+    return {
+        "opencivicdata_legislativesession": [{"id": number(8), "jurisdiction_id": f"ocd-jurisdiction/country:us/{state}government", "identifier": session, "name": "Session", "classification": "",
+            "start_date": "2026-01-01", "end_date": "", "active": "t"}],
+        "opencivicdata_bill": [{"id": f"ocd-bill/{number(n)}", "legislative_session_id": number(8), "identifier": printed_number, "title": "Water", "classification": "{bill}", "subject": "{}",
+            "latest_action_description": "", "citations": "[]", "extras": "{}", "created_at": stamp, "updated_at": stamp} for n, printed_number, stamp in bills],
+        "opencivicdata_billaction": [{"id": number(n + 100), "bill_id": f"ocd-bill/{number(n)}", "order": "1", "date": "2026-01-02", "description": "Introduced", "classification": "{}",
+            "organization_id": "ocd-organization/x"} for n, _, _ in bills],
+        "opencivicdata_billsponsorship": [{"id": number(n + 200 + i), "bill_id": f"ocd-bill/{number(n)}", "name": name, "entity_type": "person", "primary": "t" if i == 0 else "f",
+            "classification": "primary"} for n, _, _ in bills for i, name in enumerate(sponsors)]}
+
+
+EARLY, LATE = "2026-07-01 00:00:00+00", "2026-12-01 00:00:00+00"
+
+
+INDEXES = "SELECT indexdef FROM pg_indexes WHERE schemaname = 'core' AND tablename = 'openstates_bill' ORDER BY 1"
+
+
+@pytest.mark.db
+@pytest.mark.parametrize("many", [kept.MANY, 1])
+def test_bills_are_joined_by_number_or_by_session_type_and_number(load: Files, monkeypatch: pytest.MonkeyPatch, many: int) -> None:
+    """Whether the links are written row by row or, as in a first load, with the indexes dropped and built again."""
+    monkeypatch.setattr(kept, "MANY", many)
+    indexes = rows(INDEXES)
+    with connect() as conn:
+        conn.execute("INSERT INTO core.bill (jurisdiction, legislative_session, bill_type, bill_number, ocd_id) VALUES ('nj', '217', 'hjrca', '3', %s), ('us', '119', 's', '12', NULL)", (f"ocd-bill/{number(7)}",))
+    # A bill listed twice is one of ours; one that we do not hold is reported.
+    report = load(group="bill-records", m2026_07=records_month((7, "HJRCA 3", EARLY), (9, "HJR CA3", EARLY), (10, "A 5", EARLY)))
+    assert report["linked"] == {"bills": 3, "published": 3, "without_bill": 1}
+    assert rows("SELECT o.identifier, b.bill_type FROM core.openstates_bill o LEFT JOIN core.bill b USING (bill_id) ORDER BY 1") == [("A 5", None), ("HJR CA3", "hjrca"), ("HJRCA 3", "hjrca")]
+    assert problems("openstates-bills-joined") == [("ocd-jurisdiction/country:us/state:nj/government 217", "1 bills, such as A 5")]
+    # A federal bill is found by Congress, type and number. The bills that left the publication keep their link and are no problem any more.
+    report = load(group="bill-records", m2026_12=records_month((11, "S 12", LATE), session="119", state=""))
+    assert report["linked"] == {"bills": 4, "published": 1, "without_bill": 0}
+    assert rows("SELECT b.jurisdiction FROM core.openstates_bill o JOIN core.bill b USING (bill_id) WHERE o.identifier = 'S 12'") == [("us",)]
+    assert rows(INDEXES) == indexes
+    assert problems("openstates-bills-joined") == []
+    # A corrected number takes the bill to another of ours, or to none.
+    with connect() as conn:
+        conn.execute("INSERT INTO core.bill (jurisdiction, legislative_session, bill_type, bill_number) VALUES ('us', '119', 's', '13')")
+    for corrected, ours in (("S 13", "13"), ("S 14", None), ("S 0012", "12"), ("S 12", "12")):
+        load(group="bill-records", m2026_12=records_month((11, corrected, LATE), session="119", state=""))
+        assert rows("SELECT b.bill_number FROM core.openstates_bill o LEFT JOIN core.bill b USING (bill_id) WHERE o.gone_month IS NULL") == [(ours,)]
+    # Our bill may be removed and loaded again: the next load joins it once more.
+    with connect() as conn:
+        conn.execute("DELETE FROM core.bill WHERE jurisdiction = 'us'")
+        assert problems("openstates-bills-joined") == []
+    assert [row[1] for row in problems("openstates-bills-joined")] == ["1 bills, such as S 12"]
+
+
+@pytest.mark.db
+def test_a_withdrawn_sponsor_and_the_last_values_of_a_bill_are_kept(load: Files) -> None:
+    load(group="bill-records", m2026_07=records_month((7, "A 1", EARLY), sponsors=("Smith", "Jones")))
+    report = load(group="bill-records", m2026_12=records_month((7, "A 1", LATE)))
+    assert report["months"]["2026-12"]["openstates_bill"] == {"published": 1, "new": 0, "changed": 1, "gone": 0}
+    assert rows("SELECT name, is_primary, first_month, gone_month FROM core.openstates_bill_sponsorship ORDER BY name") == [("Jones", False, "2026-07", "2026-12"), ("Smith", True, "2026-07", None)]
+    assert rows("SELECT publisher_updated_at, subjects, citations FROM core.openstates_bill") == [(datetime(2026, 12, 1, tzinfo=UTC), None, None)]
+    assert problems("openstates-bill-details-complete") == []
+    with connect() as conn:
+        conn.execute("DELETE FROM core.openstates_bill_action")
+        conn.execute("DELETE FROM core.openstates_session")
+    assert problems("openstates-bill-details-complete") == [
+        ("core.openstates_bill_action", "0 held, 1 published in 2026-12"), ("core.openstates_session", "0 held, 1 published in 2026-12")]
+
+
 def bill_month(*versions: int) -> Rows:
     bill = f"ocd-bill/{number(7)}"
     return {
@@ -371,6 +437,7 @@ def test_details_of_bills_are_stored_and_joined_with_our_bill(load: Files) -> No
     assert report["linked"] == {"versions": 2, "without_bill": 2}
     with connect() as conn:
         conn.execute("INSERT INTO core.bill (jurisdiction, legislative_session, bill_type, bill_number, ocd_id) VALUES ('nj', '217', 'a', '1', %s)", (f"ocd-bill/{number(7)}",))
+        conn.execute("INSERT INTO core.openstates_bill (bill_number, session_number, identifier, title, bill_id, first_month) SELECT %s, %s, 'A 1', '', bill_id, '2026-07' FROM core.bill", (number(7), number(8)))
     report = load(group="bills", m2026_12=bill_month(32))
     assert report["linked"] == {"versions": 1, "without_bill": 0}
     assert report["months"]["2026-12"]["openstates_bill_version_link"] == {"published": 1, "new": 0, "changed": 0, "gone": 1}
@@ -386,7 +453,27 @@ def test_details_of_bills_are_stored_and_joined_with_our_bill(load: Files) -> No
 BILL, N = f"ocd-bill/{number(7)}", UUID
 MEETING, NJ = f"ocd-event/{number(70)}", "ocd-jurisdiction/country:us/state:nj/government"
 #: Published table -> a row with every column filled, and what each column of our table must hold.
-FILLED: dict[str, dict[str, tuple[dict[str, str], dict[str, Any]]]] = {"bills": {
+FILLED: dict[str, dict[str, tuple[dict[str, str], dict[str, Any]]]] = {"bill-records": {
+    "opencivicdata_legislativesession": (
+        {"id": number(8), "jurisdiction_id": NJ, "identifier": "217", "name": "217th", "classification": "primary", "start_date": "2026-01-01", "end_date": "2027-12-31", "active": "t"},
+        {"session_number": N(int=8), "jurisdiction_ocd_id": NJ, "identifier": "217", "name": "217th", "classification": "primary", "start_printed": "2026-01-01", "end_printed": "2027-12-31", "active": True}),
+    "opencivicdata_bill": (
+        {"id": BILL, "legislative_session_id": number(8), "identifier": "A 1", "title": "Water", "classification": "{bill}", "subject": "{Health}", "from_organization_id": "ocd-organization/x",
+         "first_action_date": "2026-01-02", "latest_action_date": "2026-03-04", "latest_action_description": "Signed", "latest_passage_date": "2026-02-03", "citations": '[{"c": 1}]', "extras": '{"a": 1}',
+         "created_at": "2026-01-01 00:00:00+00", "updated_at": "2026-01-02 00:00:00+00"},
+        {"bill_number": N(int=7), "session_number": N(int=8), "identifier": "A 1", "title": "Water", "classification": ["bill"], "subjects": ["Health"], "from_organization_ocd_id": "ocd-organization/x",
+         "first_action_printed": "2026-01-02", "latest_action_printed": "2026-03-04", "latest_action_description": "Signed", "latest_passage_printed": "2026-02-03", "citations": [{"c": 1}],
+         "extras": {"a": 1}, "publisher_created_at": datetime(2026, 1, 1, tzinfo=UTC), "publisher_updated_at": datetime(2026, 1, 2, tzinfo=UTC)}),
+    "opencivicdata_billaction": (
+        {"id": number(30), "bill_id": BILL, "order": "3", "date": "2026-01-02", "description": "Read", "classification": "{reading-1}", "organization_id": "ocd-organization/x"},
+        {"openstates_id": N(int=30), "bill_number": N(int=7), "position": 3, "date_printed": "2026-01-02", "description": "Read", "classification": ["reading-1"], "organization_ocd_id": "ocd-organization/x"}),
+    "opencivicdata_billsponsorship": (
+        {"id": number(32), "bill_id": BILL, "name": "Ann", "entity_type": "person", "primary": "t", "classification": "primary", "organization_id": "ocd-organization/x", "person_id": ANN},
+        {"openstates_id": N(int=32), "bill_number": N(int=7), "name": "Ann", "entity_type": "person", "is_primary": True, "classification": "primary", "organization_ocd_id": "ocd-organization/x", "person_number": N(int=1)}),
+    "opencivicdata_billdocument": (
+        {"id": number(33), "bill_id": BILL, "note": "Fiscal note", "date": "2026", "classification": "fiscal-note", "extras": '{"a": 1}'},
+        {"openstates_id": N(int=33), "bill_number": N(int=7), "note": "Fiscal note", "date_printed": "2026", "classification": "fiscal-note", "extras": {"a": 1}}),
+}, "bills": {
     "opencivicdata_billabstract": (
         {"id": number(20), "bill_id": BILL, "abstract": "What it does", "note": "summary"},
         {"openstates_id": N(int=20), "bill_number": N(int=7), "abstract": "What it does", "note": "summary"}),
@@ -495,6 +582,7 @@ def event_month(*bills: int, start: str = "2026-01-02T15:00:00+00:00") -> Rows:
 def test_bills_on_an_agenda_are_joined_with_our_bill(load: Files) -> None:
     with connect() as conn:
         conn.execute("INSERT INTO core.bill (jurisdiction, legislative_session, bill_type, bill_number, ocd_id) VALUES ('nj', '217', 'a', '1', %s)", (f"ocd-bill/{number(7)}",))
+    load(group="bill-records", m2026_07=records_month((7, "A 1", EARLY)))
     report = load(group="events", m2026_07=event_month(0, 7, 8))
     assert report["linked"] == {"bills_on_agendas": 3, "only_in_print": 1, "without_bill": 1}
     assert rows("SELECT bill_printed, bill_id IS NOT NULL AS ours, starts_at IS NOT NULL AS timed, location, deleted, gone_month FROM core.openstates_event_bill ORDER BY 1") == [
@@ -507,3 +595,24 @@ def test_bills_on_an_agenda_are_joined_with_our_bill(load: Files) -> None:
     with connect() as conn:
         conn.execute("DELETE FROM core.openstates_event_participant")
     assert problems("openstates-events-complete") == [("core.openstates_event_participant", "0 held, 1 published in 2026-12")]
+
+
+def test_a_change_of_one_row_in_fifty_rebuilds_the_indexes() -> None:
+    assert not kept._rebuilds(49_999, 100) and not kept._rebuilds(200_000, 13_300_000)
+    assert kept._rebuilds(600_000, 13_300_000) and kept._rebuilds(1_000_000, 500_000_000)
+
+
+@pytest.mark.db
+def test_rows_that_only_went_away_count_as_changes(load: Files, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A month that lacks many rows and has nothing new drops the indexes too, and puts them back."""
+    monkeypatch.setattr(kept, "MANY", 2)
+    dropped: list[str] = []
+    drop = kept._drop_indexes
+    monkeypatch.setattr(kept, "_drop_indexes", lambda cur, target: dropped.append(target) or drop(cur, target))
+    load(m2026_07=month(vote(1), vote(2), vote(3)))
+    before = rows("SELECT indexdef FROM pg_indexes WHERE schemaname = 'core' AND tablename = 'openstates_vote' ORDER BY 1")
+    dropped.clear()
+    load(m2026_10=month(vote(1)))
+    assert dropped == ["openstates_vote"]
+    assert rows("SELECT count(*) FILTER (WHERE gone_month = '2026-10') AS gone, count(*) AS held FROM core.openstates_vote") == [(2, 3)]
+    assert rows("SELECT indexdef FROM pg_indexes WHERE schemaname = 'core' AND tablename = 'openstates_vote' ORDER BY 1") == before

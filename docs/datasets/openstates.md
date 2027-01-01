@@ -45,6 +45,19 @@ SELECT voter_name, option, person_id IS NOT NULL AS known FROM core.openstates_v
 WHERE roll_call_id = '…' AND gone_month IS NULL ORDER BY voter_name;
 ```
 
+## Bills in every month
+`research-db load-openstates-bill-records` stores bills as published, from every kept month:
+
+| Table | Holds |
+|---|---|
+| `core.openstates_bill` | Every published field of a bill, and our `bill_id`. Two published bills can be one of ours |
+| `core.openstates_bill_action`, `core.openstates_bill_sponsorship`, `core.openstates_bill_document` | Steps, sponsors and papers, also those that a later month left out |
+| `core.openstates_session` | Sessions with their dates |
+
+- A row that a later month left out has a `gone_month`. That can be a withdrawn sponsor, a corrected wording, or only a new number for the same step: compare the words before you call it a change.
+- To count what the newest month publishes, keep the rows where `gone_month` is empty.
+- `core.bill_action` and `core.bill_sponsorship` hold steps and sponsors in the shape shared with federal bills.
+
 ## Details of bills
 `research-db load-openstates-bill-details` stores what the publisher lists for each bill, as published:
 
@@ -56,7 +69,7 @@ WHERE roll_call_id = '…' AND gone_month IS NULL ORDER BY voter_name;
 | `core.openstates_bill_source`, `core.openstates_bill_document_link` | Pages the publisher read, and web copies of other papers such as fiscal notes |
 | `core.openstates_bill_action_entity` | Committees and people whom an action names |
 
-- **Joining:** `core.bill.ocd_id = 'ocd-bill/' || bill_number`. For the rows of today, filter on `gone_month IS NULL`.
+- **Joining:** `bill_number` is that of `core.openstates_bill`, which has our `bill_id`; this also finds federal bills. For the rows of today, filter on `gone_month IS NULL`.
 - The version tables hold addresses, not words. A state may have moved the page since.
 
 ## Traps

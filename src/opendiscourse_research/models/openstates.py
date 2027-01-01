@@ -124,7 +124,7 @@ openstates_vote_source = _kept(
 )
 
 
-# Details of bills. ``bill_number`` is the UUID in ``core.bill.ocd_id``.
+# Details of bills. ``bill_number`` is that of ``core.openstates_bill``.
 openstates_bill_abstract = _kept(
     "bill_abstract", "openstates_id", _uuid("bill_number", False), Column("abstract", Text, nullable=False), Column("note", Text),
     Index("openstates_bill_abstract_parent_idx", "bill_number"),
@@ -195,4 +195,28 @@ openstates_event_agenda_entity = _kept(
     "event_agenda_entity", "openstates_id", _uuid("agenda_item_number", False), Column("name", Text, nullable=False), Column("entity_type", Text), Column("note", Text), _uuid("bill_number"), Column("organization_ocd_id", Text), _uuid("person_number"), _uuid("vote_event_number"),
     Index("openstates_event_agenda_entity_parent_idx", "agenda_item_number"),
     Index("openstates_event_agenda_entity_bill_idx", "bill_number"),
+)
+
+# Bills as published, with every field and in every kept month. ``bill_id`` is our bill: one of ours can have two published numbers.
+openstates_session = _kept(
+    "session", "session_number", Column("jurisdiction_ocd_id", Text, nullable=False), Column("identifier", Text, nullable=False), Column("name", Text, nullable=False), Column("classification", Text), Column("start_printed", Text), Column("end_printed", Text), Column("active", Boolean, nullable=False),
+    Index("openstates_session_jurisdiction_idx", "jurisdiction_ocd_id"),
+)
+openstates_bill = _kept(
+    "bill", "bill_number", _uuid("session_number", False), Column("identifier", Text, nullable=False), Column("title", Text, nullable=False), Column("classification", ARRAY(Text)), Column("subjects", ARRAY(Text)), Column("from_organization_ocd_id", Text), Column("first_action_printed", Text), Column("latest_action_printed", Text), Column("latest_action_description", Text), Column("latest_passage_printed", Text), Column("citations", JSONB), Column("extras", JSONB), Column("publisher_created_at", DateTime(timezone=True)), Column("publisher_updated_at", DateTime(timezone=True)), Column("bill_id", PostgreSQLUUID(as_uuid=True), ForeignKey("core.bill.bill_id", ondelete="SET NULL")),
+    Index("openstates_bill_session_idx", "session_number"),
+    Index("openstates_bill_bill_idx", "bill_id"),
+)
+openstates_bill_action = _kept(
+    "bill_action", "openstates_id", _uuid("bill_number", False), Column("position", Integer, nullable=False), Column("date_printed", Text), Column("description", Text, nullable=False), Column("classification", ARRAY(Text)), Column("organization_ocd_id", Text, nullable=False),
+    Index("openstates_bill_action_parent_idx", "bill_number"),
+)
+openstates_bill_sponsorship = _kept(
+    "bill_sponsorship", "openstates_id", _uuid("bill_number", False), Column("name", Text, nullable=False), Column("entity_type", Text), Column("is_primary", Boolean, nullable=False), Column("classification", Text), Column("organization_ocd_id", Text), _uuid("person_number"),
+    Index("openstates_bill_sponsorship_parent_idx", "bill_number"),
+    Index("openstates_bill_sponsorship_person_idx", "person_number"),
+)
+openstates_bill_document = _kept(
+    "bill_document", "openstates_id", _uuid("bill_number", False), Column("note", Text), Column("date_printed", Text), Column("classification", Text), Column("extras", JSONB),
+    Index("openstates_bill_document_parent_idx", "bill_number"),
 )

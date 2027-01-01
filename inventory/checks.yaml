@@ -1524,11 +1524,16 @@ checks:
     dataset: openstates.dump
     needs: "core.openstates_bill_version"
     slow: true
-    title: Every abstract, title, number, source, version, web copy and related bill in the newest OpenStates file is held
+    title: Every bill, step, sponsor, paper, title, version and other detail of bills in the newest OpenStates file is held
     sql: |
       WITH told AS (SELECT DISTINCT ON (t.target) t.target, t.coverage_key AS month, t.rows_parsed AS n FROM ingest.run_target t JOIN ingest.run r USING (run_id)
-        WHERE r.dataset_id = 'openstates.dump' AND t.status = 'succeeded' AND t.target LIKE 'core.openstates\_bill%' ORDER BY t.target, t.coverage_key DESC, t.recorded_at DESC),
+        WHERE r.dataset_id = 'openstates.dump' AND t.status = 'succeeded' AND (t.target LIKE 'core.openstates\_bill%' OR t.target = 'core.openstates_session') ORDER BY t.target, t.coverage_key DESC, t.recorded_at DESC),
       held AS (SELECT 'core.openstates_bill_abstract' AS target, count(*) AS n FROM core.openstates_bill_abstract WHERE gone_month IS NULL
+        UNION ALL SELECT 'core.openstates_session', count(*) FROM core.openstates_session WHERE gone_month IS NULL
+        UNION ALL SELECT 'core.openstates_bill', count(*) FROM core.openstates_bill WHERE gone_month IS NULL
+        UNION ALL SELECT 'core.openstates_bill_action', count(*) FROM core.openstates_bill_action WHERE gone_month IS NULL
+        UNION ALL SELECT 'core.openstates_bill_sponsorship', count(*) FROM core.openstates_bill_sponsorship WHERE gone_month IS NULL
+        UNION ALL SELECT 'core.openstates_bill_document', count(*) FROM core.openstates_bill_document WHERE gone_month IS NULL
         UNION ALL SELECT 'core.openstates_bill_identifier', count(*) FROM core.openstates_bill_identifier WHERE gone_month IS NULL
         UNION ALL SELECT 'core.openstates_bill_source', count(*) FROM core.openstates_bill_source WHERE gone_month IS NULL
         UNION ALL SELECT 'core.openstates_bill_title', count(*) FROM core.openstates_bill_title WHERE gone_month IS NULL
@@ -1539,6 +1544,13 @@ checks:
         UNION ALL SELECT 'core.openstates_bill_action_entity', count(*) FROM core.openstates_bill_action_entity WHERE gone_month IS NULL)
       SELECT target AS item, coalesce(h.n, 0) || ' held, ' || t.n || ' published in ' || t.month AS detail FROM told t LEFT JOIN held h USING (target) WHERE coalesce(h.n, 0) <> t.n
       ORDER BY 1
+  - id: openstates-bills-joined
+    dataset: openstates.dump
+    needs: "core.openstates_bill"
+    title: Every bill in the newest OpenStates file is joined with one of our bills
+    sql: |
+      SELECT s.jurisdiction_ocd_id || ' ' || s.identifier AS item, count(*) || ' bills, such as ' || min(o.identifier) AS detail
+      FROM core.openstates_bill o JOIN core.openstates_session s USING (session_number) WHERE o.gone_month IS NULL AND o.bill_id IS NULL GROUP BY 1 ORDER BY 1
   - id: openstates-events-complete
     dataset: openstates.dump
     needs: "core.openstates_event"
