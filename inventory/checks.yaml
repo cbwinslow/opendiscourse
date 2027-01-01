@@ -1544,6 +1544,21 @@ checks:
         UNION ALL SELECT 'core.openstates_bill_action_entity', count(*) FROM core.openstates_bill_action_entity WHERE gone_month IS NULL)
       SELECT target AS item, coalesce(h.n, 0) || ' held, ' || t.n || ' published in ' || t.month AS detail FROM told t LEFT JOIN held h USING (target) WHERE coalesce(h.n, 0) <> t.n
       ORDER BY 1
+  - id: openstates-register-complete
+    dataset: openstates.dump
+    needs: "core.openstates_person"
+    title: Every legislature, district, organization, seat, person and personal number in the newest OpenStates file is held
+    sql: |
+      WITH told AS (SELECT DISTINCT ON (t.target) t.target, t.coverage_key AS month, t.rows_parsed AS n FROM ingest.run_target t JOIN ingest.run r USING (run_id)
+        WHERE r.dataset_id = 'openstates.dump' AND r.parameters->>'step' = 'register' AND t.status = 'succeeded' ORDER BY t.target, t.coverage_key DESC, t.recorded_at DESC),
+      held AS (SELECT 'core.openstates_jurisdiction' AS target, count(*) AS n FROM core.openstates_jurisdiction WHERE gone_month IS NULL
+        UNION ALL SELECT 'core.openstates_division', count(*) FROM core.openstates_division WHERE gone_month IS NULL
+        UNION ALL SELECT 'core.openstates_organization', count(*) FROM core.openstates_organization WHERE gone_month IS NULL
+        UNION ALL SELECT 'core.openstates_post', count(*) FROM core.openstates_post WHERE gone_month IS NULL
+        UNION ALL SELECT 'core.openstates_person', count(*) FROM core.openstates_person WHERE gone_month IS NULL
+        UNION ALL SELECT 'core.openstates_person_identifier', count(*) FROM core.openstates_person_identifier WHERE gone_month IS NULL)
+      SELECT target AS item, coalesce(h.n, 0) || ' held, ' || t.n || ' published in ' || t.month AS detail FROM told t LEFT JOIN held h USING (target) WHERE coalesce(h.n, 0) <> t.n
+      ORDER BY 1
   - id: openstates-bills-joined
     dataset: openstates.dump
     needs: "core.openstates_bill"
