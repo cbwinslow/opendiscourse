@@ -67,7 +67,7 @@ export function ProgressPage({ onBack }: { onBack: () => void }) {
             {data.running.length === 0 && <p className={MUTED}>No load is writing at this moment. One may be waiting for its turn.</p>}
             {data.running.map((r) => (
               <div key={`${r.dataset_id}|${r.started_at}`} className={CARD}>
-                <span className="font-medium">{r.title}</span> <span className={MUTED}>since {when(r.started_at)}</span>
+                <span className="font-medium">{r.title}</span> <span className={MUTED}>since {when(r.started_at)}{r.long && ". More than a day: it may still run, or it was cut off without a word."}</span>
               </div>
             ))}
           </section>
@@ -100,7 +100,7 @@ export function ProgressPage({ onBack }: { onBack: () => void }) {
                   <span className="text-sm">{STATES[s.state]}{s.checks > 0 && ` (${s.passed} of ${s.checks} passed)`}</span>
                 </div>
                 <div className="mt-1 text-xs text-[var(--ink-muted)]">
-                  Last load: {s.loaded_at ? when(s.loaded_at) : "not recorded"}{s.checked_at && ` · oldest check: ${when(s.checked_at)}`}
+                  Last finished load: {s.loaded_at ? when(s.loaded_at) : "not recorded"}{s.checked_at && ` · oldest check: ${when(s.checked_at)}`}
                 </div>
                 {s.failing.map((f) => (
                   <details key={f.check_id} className="mt-2 text-sm">

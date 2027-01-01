@@ -8,5 +8,5 @@
 - The build list (`inventory/build.yaml`) is not used for this. It knows a load only by its exact command, so it reported 0 of 20 years of federal awards while those tables are full.
   They were loaded per family (`--family contracts`, then `assistance`), which the list does not recognise, so `research-db build` would start them
   again. That loader then sees that the year is held; whether every loader does was not checked. Not fixed here.
-- Measured on the live database on 2027-01-01: 80 sources; 37 passed their checks, 12 were loaded again since, 4 have checks that found problems, 1 a check that could not run, 26 have had no check.
+- Measured on the live database on 2027-01-01: 80 sources; 37 passed their checks, 12 were loaded again since, 4 have checks that found problems, 1 a check that could not run, 1 a failed last load, 25 have had no check.
 - Not done: a load that waits for its turn is not shown, because the database does not know of it.

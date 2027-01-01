@@ -56,6 +56,7 @@ def test_a_source_is_called_passed_only_when_its_newest_load_was_checked() -> No
     assert progress._state(_source()) == "passed"
     assert progress._state(_source(checked_at=NOW - timedelta(hours=1))) == "changed"
     assert progress._state(_source(checks=0, checked_at=None)) == "unchecked"
+    assert progress._state(_source(last_status="failed")) == "failed", "an earlier good load does not hide a failed one"
     assert progress._state(_source(loaded_at=None, last_status="failed", checks=0, checked_at=None)) == "failed"
     assert progress._state(_source(failing=[{"status": "could_not_run"}, {"status": "fail"}])) == "problems"
     assert progress._state(_source(failing=[{"status": "could_not_run"}])) == "could_not_run"
@@ -112,3 +113,19 @@ def test_the_page_answers_on_an_empty_database(database: None) -> None:
     assert answer.status_code == 200
     found = answer.json()
     assert found["parts_unread"] == [] and all(p["held"] <= p["published"] for p in found["parts"])
+
+
+@pytest.mark.db
+def test_a_load_of_several_days_is_shown_while_it_runs_and_after_it_ends(database: None) -> None:
+    with connect() as conn:
+        conn.execute("INSERT INTO catalog.provider (provider_id, name) VALUES ('p', 'P') ON CONFLICT DO NOTHING")
+        conn.execute("INSERT INTO catalog.dataset (dataset_id, provider_id, title, access_method, grain_description) VALUES ('p.long', 'p', 'Long load', 'file', 'row')")
+        conn.execute("INSERT INTO ingest.run (dataset_id, mode, status, started_at) VALUES ('p.long', 'manual', 'running', now() - interval '3 days')")
+        conn.execute(
+            "INSERT INTO ingest.command_run (command_id, command, started_at, finished_at, seconds, exit_code) "
+            "VALUES ('long', 'load-long', now() - interval '3 days', now(), 259200, 0)"
+        )
+        found = progress.get_progress(conn)
+        conn.rollback()
+    assert [(r["title"], r["long"]) for r in found["running"]] == [("Long load", True)]
+    assert [r["line"] for r in found["recent"]] == ["load-long"]

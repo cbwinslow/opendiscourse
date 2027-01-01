@@ -250,7 +250,7 @@ function encodePathId(id: string): string {
 }
 
 export interface LoadingProgress {
-  running: Array<{ dataset_id: string; title: string; started_at: string }>;
+  running: Array<{ dataset_id: string; title: string; started_at: string; long: boolean }>;
   recent: Array<{ line: string; finished_at: string; seconds: number; exit_code: number; error: string | null }>;
   parts: Array<{ dataset_id: string; title: string; unit: string; held: number; published: number }>;
   parts_unread: string[];

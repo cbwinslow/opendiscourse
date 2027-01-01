@@ -17,13 +17,13 @@ from .queries import ReadOnlyConnection, serialize_rows
 LOADING = ("load-%", "sync-%", "download-%", "backfill-%", "refresh-%", "link-%", "build-marts%", "recover-%", "ingest%")
 
 _RUNNING = """
-SELECT r.dataset_id, coalesce(d.title, r.dataset_id) AS title, r.started_at
+SELECT r.dataset_id, coalesce(d.title, r.dataset_id) AS title, r.started_at, r.started_at < now() - interval '24 hours' AS long
 FROM ingest.run r LEFT JOIN catalog.dataset d USING (dataset_id)
-WHERE r.status = 'running' AND r.started_at > now() - interval '24 hours' ORDER BY r.started_at DESC
+WHERE r.status = 'running' ORDER BY r.started_at DESC
 """
 _RECENT = """
 SELECT command, argv, started_at, finished_at, seconds, exit_code, error FROM ingest.command_run
-WHERE started_at > now() - interval '24 hours' AND command LIKE ANY(%s) ORDER BY finished_at DESC LIMIT 50
+WHERE finished_at > now() - interval '24 hours' AND command LIKE ANY(%s) ORDER BY finished_at DESC LIMIT 50
 """
 _SOURCES = """
 WITH load AS (
@@ -53,12 +53,12 @@ def _checks(path: Path) -> list[Check]:
 
 def _state(row: dict[str, Any]) -> str:
     """One word for the page. Passing its checks is all that "passed" says: a check can only see what it was written for."""
+    if row["last_status"] == "failed":  # also after an earlier good load: the failed one may have left changed rows behind
+        return "failed"
     if any(check["status"] == "fail" for check in row["failing"]):
         return "problems"
     if row["failing"]:
         return "could_not_run"
-    if not row["loaded_at"] and row["last_status"] == "failed":
-        return "failed"
     if not row["checks"]:
         return "unchecked"
     if row["loaded_at"] and row["loaded_at"] > row["checked_at"]:
