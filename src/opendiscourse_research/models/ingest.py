@@ -232,7 +232,11 @@ ingest_person_merge = Table(
     Column("survivor_person_id", PostgreSQLUUID(as_uuid=True), ForeignKey("core.person.person_id"), nullable=False),
     Column("duplicate_person_id", PostgreSQLUUID(as_uuid=True), nullable=False),
     Column("counts", JSONB, nullable=False),
-    Column("duplicate_record", JSONB),
+    Column(
+        "duplicate_record",
+        JSONB,
+        comment="The joined record as it was: its core.person row, its identifiers, and the name assertions that gave way to those of the kept record.",
+    ),
     Column("run_id", PostgreSQLUUID(as_uuid=True), ForeignKey("ingest.run.run_id")),
     Column("merged_at", DateTime(timezone=True), nullable=False, server_default=text("now()")),
     schema="ingest",

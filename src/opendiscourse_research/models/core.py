@@ -3728,6 +3728,7 @@ core_known_error = Table(
     Column("found_on", Date, nullable=False),
     Column("reported", Text),
     schema="core",
+    comment="Errors that publishers printed. The rows in other tables stay as published; this says what the better source says (inventory/corrections/known_errors.yaml).",
 )
 
 core_person_double = Table(
@@ -3743,4 +3744,5 @@ core_person_double = Table(
     Column("reason", Text),
     CheckConstraint("status IN ('confirmed', 'likely', 'review')", name="person_double_status_check"),
     schema="core",
+    comment="State politicians for whom OpenStates once had two or more records. Only confirmed ones are joined here; the others may still be two rows in core.person.",
 )
