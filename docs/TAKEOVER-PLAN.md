@@ -6,7 +6,7 @@ findings and details, is `docs/archive/TAKEOVER-PLAN-2026-12-25.md`: search it, 
 
 ## 0. How we work (operator, 2027-01-01)
 
-- **One building session at a time.** Sessions side by side waited on each other and spent the week's limit on messages. Start a fresh session
+- **One building session at a time per tool.** Claude, OpenCode and Gemini share the project by the rules in `AGENTS.md`, "Working beside other AI sessions". Sessions side by side waited on each other and spent the week's limit on messages. Start a fresh session
   for a new task; this file and Linear carry the state, not the chat.
 - Loads run in the waiting lists without any session: `od-queue@disk`, `@web`, `@congress`, `@bls`. Steps are in `meta/queue/LANE.list`, what
   happened in `meta/queue/LANE.log`, each step's output in `meta/NAME.log`. To repeat a failed step, delete its `.failed` and `.tries` files and start the unit.
@@ -34,7 +34,7 @@ findings and details, is `docs/archive/TAKEOVER-PLAN-2026-12-25.md`: search it, 
 |---|---|
 | **PostgreSQL is the only database** | No Parquet tier, ClickHouse or DuckDB store. DuckDB may be used inside a loader. ADR 0007, last amendment |
 | **Storage design approved** | `docs/superpowers/specs/2026-12-23-postgres-only-storage-design.md`: typed columns, TimescaleDB compression for large yearly tables, optional for cloners |
-| **Claude owns the whole project** | Gemini/Antigravity has finished and all its work is merged. Keep and reuse it wherever it fits these decisions |
+| **Three tools share the project** (2027-01-02) | Claude keeps the plan and backlog in order; OpenCode and Gemini/Antigravity own the issues they claim. Another tool checks work before it merges |
 | **FEC individual donations move into PostgreSQL** | Phase 10C wrote Parquet under the older plan |
 | Official government votes come first | Voteview only for votes before 1989/1990 and for ideology scores |
 | FEC `pas2` data stays loaded and published | Approved |

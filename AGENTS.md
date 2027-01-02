@@ -124,13 +124,18 @@ together: whatever is in the database can be downloaded, loaded, refreshed, chec
 
 ## Working beside other AI sessions
 
-One session builds at a time (operator, 2027-01-01); a new task gets a fresh session, and loads run without one. Should another be active, every session:
+Claude, OpenCode and Gemini/Antigravity all work on this project (operator, 2027-01-02). Each tool runs one building session at a time; a new task gets a fresh session, and loads run without one. Every session:
 
 - Reads the newest notes in `docs/log/` (`ls docs/log | tail`) and `gh pr list` before starting, and rebases on `origin/main` before a PR.
+- Claims its task first: set the Linear issue to `In Progress` and name the tool and branch in a comment. Skip an issue that is `Done` or that another tool has claimed; if
+  finished work looks wrong, comment with the evidence instead of redoing it. Claiming one issue does not claim its neighbours.
+- Commits and pushes its branch at least at every stop, as a draft pull request if unfinished. Work that exists only as unsaved files can be lost and nobody can review it.
+- Checks the files of open pull requests (`gh pr diff N --name-only`) before editing the same ones, and leaves another tool's branch and folder alone: comment on its pull request.
+- Has its work checked by a different tool, or by the operator, before merging, with the claimed numbers and tests run again.
 - Works in its own `git worktree` on its own branch. Never switch branches, stash or discard edits in a checkout you did not create.
 - Adds one short note per change as a new file, `docs/log/YYYY-MM-DD-<subject>.md` (see `docs/log/README.md`), so parallel branches do not collide.
 - Does not start a second copy of a running load, or restart PostgreSQL. Check `systemctl --user list-units 'od-*'`.
-- Claude owns the whole project since 2026-12-23. The plan and state are in `docs/TAKEOVER-PLAN.md`.
+- Claude keeps the plan and the backlog in order; the other tools own the issues they claim. The plan and state are in `docs/TAKEOVER-PLAN.md`.
 
 ## Where things are
 
