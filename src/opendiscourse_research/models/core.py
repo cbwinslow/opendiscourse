@@ -63,6 +63,7 @@ housing_archive_release_table = Table(
     UniqueConstraint("dataset_id", "product", "period", "component", "source_artifact_id"),
     CheckConstraint("status IN ('standard', 'nonstandard', 'gap')", name="housing_archive_release_status_check"),
     schema="core",
+    comment="Empty on purpose: releases of the housing survey archive. Filled only by the older archive loader (ingestion/acs_archive.py), which is run by hand. The Census survey records themselves are in fact.acs_pums_person, fact.acs_pums_housing and fact.ahs_record.",
 )
 
 
@@ -93,6 +94,7 @@ housing_microdata_projection_table = Table(
     Column("year_built", Integer),
     CheckConstraint("record_type IN ('housing', 'person', 'unit')", name="housing_projection_record_type_check"),
     schema="core",
+    comment="Empty on purpose: a short selection of housing survey columns. Filled only by the older archive loader (ingestion/acs_archive.py), which is run by hand. The Census survey records themselves are in fact.acs_pums_person, fact.acs_pums_housing and fact.ahs_record.",
 )
 
 
@@ -3584,6 +3586,7 @@ core_instrument = Table(
     Column("currency", Text),
     Column("metadata", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
     schema="core",
+    comment="Empty on purpose: no loaded source identifies securities yet. Kept because disclosures may later need an identifier for a security (docs/adr/0002-schema-invariants.md).",
 )
 
 
@@ -3601,6 +3604,7 @@ core_instrument_symbol = Table(
     Column("valid_from", Date, primary_key=True, nullable=False),
     Column("valid_to", Date),
     schema="core",
+    comment="Empty on purpose: ticker symbols of core.instrument, which is empty too. Kept because disclosures may later need an identifier for a security (docs/adr/0002-schema-invariants.md).",
 )
 
 
@@ -3628,6 +3632,7 @@ fact_market_bar = Table(
         nullable=False,
     ),
     schema="fact",
+    comment="Empty on purpose: market prices are not loaded. Kept with core.instrument (docs/adr/0002-schema-invariants.md).",
 )
 
 
@@ -3701,6 +3706,7 @@ core_embedding = Table(
     CheckConstraint("cardinality(vector_values) = dimensions", name="embedding_check"),
     UniqueConstraint("chunk_id", "model"),
     schema="core",
+    comment="Empty on purpose: waits for the search of bill text by meaning (docs/adr/0016-pgvector-hnsw-hybrid-rag.md). Word search uses core.document_chunk.",
 )
 
 
