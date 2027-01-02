@@ -57,6 +57,13 @@ def test_request_body_uses_award_level_and_one_group() -> None:
 def test_unapproved_year_group_or_scope_refused() -> None:
     with pytest.raises(ValueError, match="not approved"):
         ad.AwardDistrictConnector(fiscal_year=2007)
+
+
+def test_a_new_fiscal_year_opens_on_the_first_of_october() -> None:
+    assert ad.approved_years(date(2026, 9, 30))[-1] == 2026
+    assert ad.approved_years(date(2026, 10, 1))[-1] == 2027
+    assert ad.approved_years(date(2027, 1, 2))[-1] == 2027
+    assert ad.approved_years(date(2027, 1, 2))[0] == 2008
     with pytest.raises(ValueError, match="unknown award group"):
         ad.AwardDistrictConnector(groups=("nope",))
 
