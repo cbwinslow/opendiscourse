@@ -171,6 +171,37 @@ def attach(cur: Any) -> dict[str, dict[str, int]]:
     return report
 
 
+@traced()
+def relink_people_records() -> dict[str, Any]:
+    """Point the OpenStates person records at our people again after people were added or merged.
+
+    Uses the same identifier-only rule as :func:`attach`, inside the same person-identity and
+    load locks, and reports how many links were filled, cleared or moved for each table.
+    """
+    changes: dict[str, dict[str, int]] = {}
+    with connect() as conn:
+        conn.execute("SELECT pg_advisory_lock(hashtextextended('openstates people records', 0))")
+        conn.commit()
+        with conn.transaction(), conn.cursor() as cur:
+            lock_person_identity(cur)
+            for target in RECORDS:
+                cur.execute(
+                    f"CREATE TEMP TABLE _relink_before_{target} ON COMMIT DROP AS "
+                    f"SELECT openstates_id, person_id FROM core.{target}"
+                )
+            report = attach(cur)
+            for target in RECORDS:
+                changes[target] = dict(cur.execute(
+                    f"""
+                    SELECT count(*) FILTER (WHERE b.person_id IS NULL AND t.person_id IS NOT NULL) AS filled,
+                           count(*) FILTER (WHERE b.person_id IS NOT NULL AND t.person_id IS NULL) AS cleared,
+                           count(*) FILTER (WHERE b.person_id IS NOT NULL AND t.person_id IS NOT NULL AND b.person_id <> t.person_id) AS reassigned
+                    FROM _relink_before_{target} b JOIN core.{target} t USING (openstates_id)
+                    """
+                ).fetchone())
+    return {"records": report, "changes": changes}
+
+
 def loaded_months(conn: Any, tables: Iterable[str]) -> dict[str, set[str]]:
     """The months that are complete in all these tables of core, each with the files it was read from."""
     targets = [f"core.{table}" for table in tables]

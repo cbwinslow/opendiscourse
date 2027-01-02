@@ -46,6 +46,7 @@ def test_every_known_error_names_its_source_and_record() -> None:
         assert error["published"] and error["correct"] and error["evidence"], error["id"]
         kind, _, name = str(error["record"]).partition(" ")
         assert PERSON.fullmatch(error["record"]) or (kind == "check" and name in checks), error["id"]
+        assert not error.get("problems") or (kind == "check" and len(set(error["problems"])) == len(error["problems"])), error["id"]
 
 
 def test_a_pair_needs_one_file_with_both_numbers() -> None:

@@ -11,7 +11,7 @@ from typing import Any
 
 import psycopg
 
-from ..data_checks import MANIFEST, Check, load_checks
+from ..data_checks import KNOWN, MANIFEST, Check, load_checks, load_known
 from .queries import ReadOnlyConnection, serialize_rows
 
 LOADING = ("load-%", "sync-%", "download-%", "backfill-%", "refresh-%", "link-%", "build-marts%", "recover-%", "ingest%")
@@ -83,15 +83,21 @@ def _parts(conn: ReadOnlyConnection, checks: list[Check]) -> tuple[list[dict[str
     return sorted(found, key=lambda p: (p["held"] >= p["published"], p["title"])), unread
 
 
-def get_progress(conn: ReadOnlyConnection, manifest: Path = MANIFEST) -> dict[str, Any]:
+def get_progress(conn: ReadOnlyConnection, manifest: Path = MANIFEST, known_errors: Path = KNOWN) -> dict[str, Any]:
     """Loads running now, loads of the last 24 hours, sources loaded in parts, and every source with its checks."""
     checks = _checks(manifest)
     titles = {c.id: c.title for c in checks}
     known = list(titles) or None  # a check that was renamed or removed keeps its last result for ever; leave it out
     parts, unread = _parts(conn, checks)
     sources = conn.execute(_SOURCES, (known, known)).fetchall()
+    lines = load_known(known_errors) if known_errors.is_file() else {}
+    confirmed: dict[str, int] = {}
+    for check in checks:
+        confirmed[check.dataset] = confirmed.get(check.dataset, 0) + len(lines.get(check.id, ()))
     for row in sources:
         row["state"] = _state(row)
+        if printed := confirmed.get(row["dataset_id"]):  # these do not fail a check, so "passed" alone would hide them
+            row["title"] += f" ({printed:,} known {'error' if printed == 1 else 'errors or gaps'} of the publisher)"
         for problem in row["failing"]:
             problem["title"] = titles.get(problem["check_id"], problem["check_id"])
     recent = conn.execute(_RECENT, (list(LOADING),)).fetchall()

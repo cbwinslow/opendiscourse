@@ -826,10 +826,7 @@ checks:
     dataset: bls.laus
     needs: "fact.local_unemployment"
     title: Employed and unemployed make the labor force, the printed rate follows from them, and the counties of a state add up to it
-    # Known publisher quirk (verified 2026-12-28): Michigan 1998-07 county unemployed sums to 304,351 vs
-    # state 261,674 (+42,677) during the June 5 - July 29, 1998 GM Flint strike (Genesee County spiked).
-    # Surrounding months match (1998-06: 198,413 = 198,413; 1998-08: 179,620 vs 179,623). Kept failing
-    # intentionally so operators see the historical anomaly rather than hiding a real BLS figure.
+    # Michigan, July 1998, is the publisher's own: see michigan-unemployed-1998-07 in inventory/corrections/known_errors.yaml.
     sql: |
       WITH months AS (
         SELECT a.kind, left(a.geoid, 2) AS state, a.name, u.* FROM fact.local_unemployment u JOIN fact.local_unemployment_area a USING (area_code)

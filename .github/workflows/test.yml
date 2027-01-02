@@ -29,6 +29,23 @@ jobs:
       - name: Fast checks
         run: bash scripts/ci/check_fast.sh
 
+  dbt:
+    # Parse the dbt project without a database connection. Model tests need a populated warehouse and run
+    # through `research-db build-marts`, not here.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: '3.12'
+          enable-cache: true
+      - name: Install dbt dependencies
+        run: uv sync --locked --extra marts
+      - name: Parse dbt project (no database connection)
+        env:
+          DBT_ALLOW_EXPERIMENTAL_ADAPTERS: 'true'
+        run: uv run dbt parse --project-dir dbt --profiles-dir dbt --no-partial-parse
+
   portable:
     # Windows runs the fast lane without bash, so anyone can run the project. macOS runs the same lint and
     # tests at the end of portable-db: GitHub has few macOS machines, and a second job often never got one.

@@ -22,6 +22,8 @@ Open the retained file (`ingest.current_artifact`) and compare it with our row.
 ## 2. Publisher's error
 
 Add an entry to `inventory/corrections/known_errors.yaml` with an official page as evidence where there is one. The stored row stays.
+If a data check found it, copy the check's exact lines into the entry's `problems` after confirming each one at the source: the check then counts them
+but fails only on a new or changed line. Never list a line that nobody confirmed.
 In a study, leave such records out or show both values, and say how many.
 
 ## 3. Two records of one person

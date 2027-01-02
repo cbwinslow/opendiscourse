@@ -6,7 +6,7 @@ findings and details, is `docs/archive/TAKEOVER-PLAN-2026-12-25.md`: search it, 
 
 ## 0. How we work (operator, 2027-01-01)
 
-- **One building session at a time.** Sessions side by side waited on each other and spent the week's limit on messages. Start a fresh session
+- **One building session at a time per tool.** Claude, OpenCode and Gemini share the project by the rules in `AGENTS.md`, "Working beside other AI sessions". Sessions side by side waited on each other and spent the week's limit on messages. Start a fresh session
   for a new task; this file and Linear carry the state, not the chat.
 - Loads run in the waiting lists without any session: `od-queue@disk`, `@web`, `@congress`, `@bls`. Steps are in `meta/queue/LANE.list`, what
   happened in `meta/queue/LANE.log`, each step's output in `meta/NAME.log`. To repeat a failed step, delete its `.failed` and `.tries` files and start the unit.
@@ -23,7 +23,7 @@ findings and details, is `docs/archive/TAKEOVER-PLAN-2026-12-25.md`: search it, 
   `inventory/build.yaml` always updated together.
 - Validation in every load, and logging, errors and progress in one command center.
 - Documentation of every dataset, based on the publisher's own documents.
-- Be proactive: fix what is in reach. Keep usage low (the operator is on a $20 plan): short outputs, no needless reading, no agents or
+- Backlog first (2027-01-02, rule in AGENTS.md): finish or fix what we have before adding anything. Keep usage low (the operator is on a $20 plan): short outputs, no needless reading, no agents or
   workflows unless asked.
 - Replies: plain language, answer first, what happens next last. See "Talking to the operator" in `AGENTS.md`.
 - **Repeated work becomes a tool or a skill (objective, 2027-01-01).** The rule is in AGENTS.md; the next candidates are on Linear CLO-368 and its follow-ups.
@@ -34,7 +34,7 @@ findings and details, is `docs/archive/TAKEOVER-PLAN-2026-12-25.md`: search it, 
 |---|---|
 | **PostgreSQL is the only database** | No Parquet tier, ClickHouse or DuckDB store. DuckDB may be used inside a loader. ADR 0007, last amendment |
 | **Storage design approved** | `docs/superpowers/specs/2026-12-23-postgres-only-storage-design.md`: typed columns, TimescaleDB compression for large yearly tables, optional for cloners |
-| **Claude owns the whole project** | Gemini/Antigravity has finished and all its work is merged. Keep and reuse it wherever it fits these decisions |
+| **Three tools share the project** (2027-01-02) | Claude keeps the plan and backlog in order; OpenCode and Gemini/Antigravity own the issues they claim. Another tool checks work before it merges |
 | **FEC individual donations move into PostgreSQL** | Phase 10C wrote Parquet under the older plan |
 | Official government votes come first | Voteview only for votes before 1989/1990 and for ideology scores |
 | FEC `pas2` data stays loaded and published | Approved |
@@ -62,9 +62,8 @@ their files; spending money; new accounts or keys; non-government or licensed so
 
 ## 4. Work, in order
 
-1. **Published mistakes.** Three daily checks fail on what the publisher printed: `trades-after-filing` (64 House trades dated after their report),
-   `unemployment-adds-up` (Michigan, July 1998) and `us-code-titles-absent` (30). Confirm each at its source, then record it
-   (`opendiscourse-corrections` skill), so that a new problem stands out.
+1. **Published mistakes: done 2027-01-02.** The confirmed ones are listed line by line in `inventory/corrections/known_errors.yaml`; a check fails only on a
+   new or changed one. None was reported to its publisher yet.
 2. **Marts after a refresh.** `refresh-sources` (daily, 10:30 UTC) loads what is due but does not rebuild the dbt marts that read it. Rebuild only the
    affected ones: `mart_lobbying_bill_links` alone takes almost two hours.
    Also open: foreign agents (FARA), EPA toxic releases and CBO are loaded but missing from `inventory/build.yaml`, so nothing refreshes them. Test a second
@@ -72,8 +71,10 @@ their files; spending money; new accounts or keys; non-government or licensed so
 3. **Small leftovers.** `docs/adr-0015-corrections` belongs to open pull request #333. The four unsaved files in `od-wt-census` are an older rule that
    #441 replaced: do not merge them. Compare `fix/amendments-without-bill`, `fix/382-order` and `feat/discover-catalogs` (#381, closed) with the
    current code, then recommend keeping or deleting each. One OpenStates number is still claimed by two people (Arizona; no votes missing).
-4. **First research question** (CLO-366), chosen by the operator.
-5. **New sources:** the federal budget (CLO-357), then FEMA disasters (CLO-345).
+4. **The rest of the open "finish or fix" issues in Linear**, at most two `In Progress` at a time.
+
+**On hold until those are done** (backlog first, 2027-01-02), unless the operator asks: the first research question (CLO-366), and new sources,
+starting with the federal budget (CLO-357) and FEMA disasters (CLO-345).
 
 After joining two records of a state politician, load that state again (`promote-openstates --jurisdiction ...`): votes are skipped while two records claim one number.
 

@@ -124,13 +124,20 @@ together: whatever is in the database can be downloaded, loaded, refreshed, chec
 
 ## Working beside other AI sessions
 
-One session builds at a time (operator, 2027-01-01); a new task gets a fresh session, and loads run without one. Should another be active, every session:
+Claude, OpenCode and Gemini/Antigravity all work on this project (operator, 2027-01-02). Each tool runs one building session at a time; a new task gets a fresh session, and loads run without one. Every session:
 
 - Reads the newest notes in `docs/log/` (`ls docs/log | tail`) and `gh pr list` before starting, and rebases on `origin/main` before a PR.
+- Starts from its own queue, without waiting to be told: first answer review comments on its open pull requests, then take the top open issue under
+  its own name on the coordination board (Linear CLO-319). Finish one, push, comment what was done and checked, then take the next. Claude keeps the board. An empty queue means stop, not invent work.
+- Claims its task first: set the Linear issue to `In Progress` and name the tool and branch in a comment. Skip an issue that is `Done` or that another tool has claimed; if
+  finished work looks wrong, comment with the evidence instead of redoing it. Claiming one issue does not claim its neighbours.
+- Commits and pushes its branch at least at every stop, as a draft pull request if unfinished. Work that exists only as unsaved files can be lost and nobody can review it.
+- Checks the files of open pull requests (`gh pr diff N --name-only`) before editing the same ones, and leaves another tool's branch and folder alone: comment on its pull request.
+- Has its work checked by a different tool, or by the operator, before merging, with the claimed numbers and tests run again.
 - Works in its own `git worktree` on its own branch. Never switch branches, stash or discard edits in a checkout you did not create.
 - Adds one short note per change as a new file, `docs/log/YYYY-MM-DD-<subject>.md` (see `docs/log/README.md`), so parallel branches do not collide.
 - Does not start a second copy of a running load, or restart PostgreSQL. Check `systemctl --user list-units 'od-*'`.
-- Claude owns the whole project since 2026-12-23. The plan and state are in `docs/TAKEOVER-PLAN.md`.
+- Claude keeps the plan and the backlog in order; the other tools own the issues they claim. The plan and state are in `docs/TAKEOVER-PLAN.md`.
 
 ## Where things are
 
@@ -184,10 +191,11 @@ One session builds at a time (operator, 2027-01-01); a new task gets a fresh ses
   failure, idempotency, resume, and provenance cases when they apply.
 - Small cohesive commits; agents may commit and push focused work. Imperative
   subject plus body when the why is not obvious.
-- Do not delegate to Antigravity/Gemini ("AGY"). Its merged work was reverted
-  in #26 after independent review (operator, 2026-09-19). Any AGY-authored code
-  still in the tree (e.g. Story 1.6 tests) is unverified: re-run the gates and
-  get independent review before building on it. Never trust its "tests passed".
+- Gemini/Antigravity ("AGY") may take issues from its queue (operator, 2027-01-02), but never merges its own work: four unreviewed merges broke evidence
+  and were reverted in #26. Claude or the operator reviews it first, running the tests and the claimed numbers again. Older AGY-authored code still in the
+  tree (e.g. Story 1.6 tests) is unverified until that is done. Never trust "tests passed" on its own.
+- Tools hand work over through Linear and GitHub, or through a provider's own command (`opencode run`, `opencode acp`, `agy --print`, `agy acp`). Never use one
+  provider's login or token inside another tool, and never let an unattended tool approve everything against the live database.
 - Merge your own PRs once CI is green (standing operator instruction, 2026-09-19);
   do not ask. Squash merge, subject ending `(#N)`. Reproduce CI failures locally
   (CI runs all DB tests against one shared database, so tests that write rows
@@ -254,8 +262,12 @@ Code, specs, ADRs and commit messages keep their normal precision; this rule is 
   - A skill that misled you is corrected in the same PR. Nothing repeated lives only on one machine or in a chat.
 - **An error found in published data is written to `inventory/corrections/` with its source, never fixed by hand in the database (operator, 2027-01-01).**
   Use the `opendiscourse-corrections` skill. `research-db apply-corrections` applies them for everyone who loads the data (ADR 0018).
-- **Proactive initiative & data expansion.** Do not wait to be asked for obvious high-value improvements. Continuously look for free, official government datasets, missing published fields, unlinked IDs/geographies, broken checks, and better open-source tools; propose and execute them within the project's safety and coverage rules.
-- **Three improvement recommendations in every reply (operator, 2026-12-28).** At the end of every response to the operator, recommend **three concrete ways to improve the work done in that prompt**, with **at least one recommendation related to the project as a whole or general workflow/infrastructure**. Explain briefly *why* each helps and any trade-off.
+- **Backlog first (operator, 2027-01-02).** Replaces "proactive initiative" and "three recommendations in every reply".
+  - Finish or fix what we have before adding anything: no new source, feature or study until the open "finish or fix" issues in Linear are done,
+    unless the operator asks for it. At most two issues are `In Progress` at a time.
+  - No routine recommendations. Raise something only when it is broken, risky, or needs the operator's decision. A real defect found on the way
+    is fixed if it is small, otherwise it becomes one Linear issue.
+  - Replies are short: what is done, what is next, what is needed from the operator.
 - **Maintain GitHub and Linear together (operator, 2026-12-28).** Every meaningful piece of work must be kept current in **both**:
   - **GitHub** (source of truth for code, PRs, CI, and ADRs in `docs/DECISIONS.md` / `docs/adr/`). Always link PRs to their Linear issue.
   - **Linear** project **`opendiscourse.com` (`P-CLO-1`)** when connected via MCP: create issues for new workstreams, keep statuses accurate (`Backlog` / `Todo` / `In Progress` / `Done`), use priorities, labels, milestones, relationships, and post short comments at **each verified milestone** (not only PR open/close) with PR links and verified counts.

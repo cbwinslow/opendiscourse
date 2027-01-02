@@ -1,0 +1,50 @@
+version: 1
+description: >-
+  Pending-review person-join contract for FEC federal election result sheets
+  (fec.election_results), which are loaded into fact.election_line and
+  fact.election_vote. It proposes an exact identifier bridge from candidate lines
+  to core.person_identifier(namespace='fec') and then BioGuide. It is not enabled
+  and does not change any mart until the operator approves it. Never join on names.
+contracts:
+  - id: fecelections
+    provider: elections
+    dataset: fec.election_results
+    kind: fec_election_results_join
+    target: mart.mart_federal_election_results
+    cadence: per_election
+    enabled: false
+    approval: pending_review
+    selection:
+      source_table: fact.election_line
+      source_kind: candidate
+      id_column: fec_ids
+      identifier_namespace: fec
+      target_key: bioguide
+      candidate_id_pattern: "^([HS][0-9][A-Z]{2}[0-9]{5}|P[0-9]{8})$"
+      match_rule: >-
+        Exact equality between a printed id in fact.election_line.fec_ids that
+        matches candidate_id_pattern and core.person_identifier.external_id where
+        namespace = 'fec'. Collect distinct owner person_ids across all printed ids
+        on the candidate line; attach person_id and bioguide_id only when exactly
+        one distinct person matches and that person holds a core.person_identifier
+        row with namespace = 'bioguide'.
+      ambiguous_rule: unlinked_multi_person
+      missing_rule: unlinked_no_person_or_no_bioguide
+      malformed_rule: unlinked_and_visible
+      misprinted_column: fec_id_printed
+      misprinted_policy: evidence_only_never_matched_or_corrected
+      name_matching: false
+    notes: >-
+      Measured on 2027-01-02. Of 39,825 candidate lines, 34,498 carry fec_ids
+      (19,315 distinct ids; 19,314 match candidate_id_pattern; the one malformed
+      id is H81D02064 on the 2012 House sheet entry 1148, Simpson, Mike, and
+      matches no person_identifier). 14 candidate lines keep a misprinted id in
+      fec_id_printed only (13 printed-only, 1 also has a parsed id); it is never
+      matched or corrected. Under this rule 7,119 lines reach 1,426 distinct
+      BioGuide-identified people through 1,513 distinct matching fec ids. Other
+      lines stay unlinked: 188 lines match a person with a fec id but no BioGuide
+      id (Donald Trump), 32 multi-id lines match no person, 5 multi-id lines match
+      one BioGuide person and are included, and the remaining lines have no
+      matching identifier. Zero lines are ambiguous under exact matching today.
+      The gate in inventory/sources.yaml stays blocked until this contract is
+      reviewed and approved by the operator.

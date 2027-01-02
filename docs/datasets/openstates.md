@@ -10,6 +10,7 @@ Bills, actions, sponsors, votes and legislators of the states, DC and Puerto Ric
 
 ## Offices, names and contacts of people
 `research-db load-openstates-people-records` reads them from every monthly file we keep ([why](../adr/0017-openstates-records-from-the-file.md)); `refresh-openstates` runs it.
+`research-db relink-openstates-people-records` points these records at our people again, by OpenStates number only, after people were added or merged. It is idempotent and reports filled, cleared and reassigned links for each table; it does not create people or use names.
 
 | Table | Holds |
 |---|---|

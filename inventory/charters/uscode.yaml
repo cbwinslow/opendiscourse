@@ -5,7 +5,7 @@ coverage:
   vintages:
     - "the current Code and the 12 earlier releases the Law Revision Counsel still offers (Public Law 119-102 to 119-162, July to December 2026)"
     - "every yearly edition on GovInfo, 1994 to 2025: 1,561 titles; their 1,695 pages of text, 138 of them appendices, take 11.55 GB"
-  publisher_limits: "47 PDFs of 1994-2005, mostly appendices, have no text and no name in the record. Some titles are missing from some years (check us-code-titles-absent). The edition of 2025 has 9 titles so far. Editions before 1994 are not offered as text by either publisher's lists read here"
+  publisher_limits: "47 PDFs of 1994-2005, mostly appendices, have no text and no name in the record. Some titles are missing from some years (listed in inventory/corrections/known_errors.yaml; check us-code-titles-absent). The edition of 2025 has 9 titles so far. Editions before 1994 are not offered as text by either publisher's lists read here"
 grain: "a section, or a heading above sections, in one edition; its notes; what it cites"
 keys:
   person: none
