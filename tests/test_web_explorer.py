@@ -345,6 +345,9 @@ def test_mcp_server_protocol_and_tools() -> None:
         "find_census_places",
         "get_census_place_history",
         "get_census_figure_by_place",
+        "browse_datasets",
+        "get_dataset_detail",
+        "preview_table",
     }
     assert lines[2]["result"]["isError"] is False
     payload = json.loads(lines[2]["result"]["content"][0]["text"])
