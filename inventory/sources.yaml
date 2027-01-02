@@ -773,7 +773,10 @@ providers:
           blocked_by: [reviewed_join_contract]
           notes: >-
             The sheets print FEC candidate ids, so an exact id join is possible. It needs a reviewed
-            contract first, because some ids are misprinted and about 4 in 100 are missing. Never join on names.
+            contract first, because some ids are misprinted and about 4 in 100 are missing. A
+            pending-review contract (inventory/contracts/fec_elections.yaml, id fecelections)
+            proposes an exact id-only route to BioGuide; it is disabled and this gate stays
+            blocked until the operator approves it. Never join on names.
       - id: elections.results
         title: Election results and precinct/district crosswalks
         access: State authorities, MIT Election Lab, and VEST where licensing permits

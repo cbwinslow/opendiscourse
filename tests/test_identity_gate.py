@@ -7,6 +7,7 @@ import copy
 import pytest
 
 from opendiscourse_research.catalog import load_inventory, validate_inventory
+from opendiscourse_research.contracts import get_contract, load_contracts, validate_contracts
 from opendiscourse_research.identitygate import (
     PERSON_JOIN_DATASETS,
     PersonJoinBlocked,
@@ -116,3 +117,40 @@ def test_enabled_contract_may_not_write_core_while_blocked() -> None:
 
 def test_shipped_contracts_do_not_promote_blocked_sources() -> None:
     assert validate_person_joins() == []
+    assert validate_contracts() == []
+
+
+def test_fec_election_results_pending_contract_leaves_gate_blocked() -> None:
+    gate = person_join("fec.election_results")
+    assert gate["state"] == "blocked"
+    assert gate["blocked_by"] == ["reviewed_join_contract"]
+    with pytest.raises(PersonJoinBlocked, match="blocked by"):
+        require_person_join("fec.election_results")
+    contract = get_contract("fecelections")
+    assert contract["dataset"] == "fec.election_results"
+    assert contract["approval"] == "pending_review"
+    assert contract["enabled"] is False
+    assert contract["selection"]["identifier_namespace"] == "fec"
+    assert contract["selection"]["target_key"] == "bioguide"
+    assert contract["selection"]["name_matching"] is False
+    # The shipped gate must not point at the pending contract yet.
+    assert "contract" not in gate
+
+
+def test_approving_the_fec_election_contract_requires_an_inventory_change() -> None:
+    """Even an approved contract would not open the shipped blocked gate until the inventory changes."""
+    contracts = [
+        {**c, "approval": "approved", "enabled": True} if c["id"] == "fecelections" else c
+        for c in load_contracts()
+    ]
+    errors = validate_person_joins(contracts=contracts)
+    assert any("writes mart.mart_federal_election_results" in e for e in errors)
+    with pytest.raises(PersonJoinBlocked):
+        require_person_join("fec.election_results")
+    ready = copy.deepcopy(load_inventory())
+    for provider in ready["providers"]:
+        for dataset in provider["datasets"]:
+            if dataset["id"] == "fec.election_results":
+                dataset["person_join"] = {"state": "ready", "key": "bioguide", "via": "fec", "contract": "fecelections"}
+    assert validate_person_joins(ready, contracts) == []
+    assert require_person_join("fec.election_results", ready)["contract"] == "fecelections"
