@@ -598,6 +598,25 @@ def test_no_published_bills_congresses_is_a_clear_error_not_an_index_error(
     assert origin.downloads == []
 
 
+@pytest.mark.parametrize("state", ["no folder", "no session", "no files"])
+def test_a_new_congress_without_texts_succeeds_and_is_named(
+    origin: FakeOrigin, monkeypatch: pytest.MonkeyPatch, state: str
+) -> None:
+    def no_session(congress: int) -> list[int]:
+        raise GovInfoNotFound("no session folders listed")
+
+    monkeypatch.setattr("opendiscourse_research.ingestion.bill_text.may_be_unpublished", lambda c: c == CONGRESS)
+    origin.publish({})
+    origin.absent = {"hr"}
+    if state == "no folder":
+        origin.listed_congresses = [997]
+    if state == "no session":
+        monkeypatch.setattr(origin, "sessions", no_session)
+    connector = _sync(origin)
+    assert connector.result["not_published_yet"] == [CONGRESS]
+    assert connector.result["partial"] is False and origin.downloads == [] and _records() == 0
+
+
 def test_stored_records_equal_the_xml(origin: FakeOrigin) -> None:
     _seed_bills(1, 2, 3)
     _sync(origin)

@@ -28,6 +28,7 @@ from xml.etree import ElementTree
 
 from ..artifact_storage import validate_retained
 from ..capacity import GiB, RemoteObject, storage_preview
+from ..congress_calendar import may_be_unpublished
 from ..coverage import FIRST_BILLS_CONGRESS as FIRST_CONGRESS
 from ..coverage import LAST_CONGRESS
 from ..db import connect
@@ -188,6 +189,7 @@ class BillTextConnector:
         self._finished = False
         self._partial = False
         self._not_published: list[str] = []
+        self._not_published_yet: list[int] = []
         self._problems: list[str] = []
         self._stale_dublin_core = 0
         self.result: dict[str, Any] = {}
@@ -213,6 +215,8 @@ class BillTextConnector:
             if self.congresses
             else [c for c in published if c <= LAST_CONGRESS]
         )
+        self._not_published_yet = [c for c in wanted if c not in published and may_be_unpublished(c)]
+        wanted = [c for c in wanted if c not in self._not_published_yet]
         missing = [c for c in wanted if c not in published]
         if missing:
             if not published:
@@ -225,7 +229,12 @@ class BillTextConnector:
                 f"not {missing}"
             )
         for congress in sorted(set(wanted)):
-            available = self._govinfo.sessions(congress)
+            try:
+                available = self._govinfo.sessions(congress)
+            except GovInfoNotFound:  # a folder without a session in it
+                if not may_be_unpublished(congress):
+                    raise
+                continue
             session_list = list(self.sessions) if self.sessions else available
             unknown_sessions = [s for s in session_list if s not in available]
             if unknown_sessions:
@@ -237,7 +246,9 @@ class BillTextConnector:
                 for bill_type in self.bill_types:
                     self._report(f"checking origin: {congress}/{session} {bill_type}")
                     self._discover_type(congress, session, bill_type)
-        if not self._items:
+        if not self._items and all(may_be_unpublished(c) for c in wanted):
+            self._not_published_yet = sorted({*self._not_published_yet, *wanted})
+        elif not self._items:
             raise RuntimeError(
                 f"GovInfo publishes none of the requested BILLS zips ({self._not_published})"
             )
@@ -293,7 +304,7 @@ class BillTextConnector:
         """Capacity gate on the bytes to fetch; unknown or excessive size stops the run."""
         downloads = [i for i in self._items if i.action == "download"]
         congresses = ctx.extras["congresses"]
-        ctx.plan_id = f"{SOURCE_ID}:{congresses[0]}-{congresses[-1]}"
+        ctx.plan_id = f"{SOURCE_ID}:{congresses[0]}-{congresses[-1]}" if congresses else f"{SOURCE_ID}:nothing-published-yet"
         ctx.artifact_urls = tuple(i.remote.url for i in downloads)
         if downloads:
             preview = storage_preview(
@@ -510,6 +521,7 @@ class BillTextConnector:
         self._finished = True
         self.result = {
             "congresses": ctx.extras["congresses"],
+            "not_published_yet": self._not_published_yet,
             "zips": sum(1 for i in self._items if i.kind == "zip"),
             "xml_fallbacks": sum(1 for i in self._items if i.kind == "xml"),
             "downloaded": sum(i.action == "download" for i in self._items),

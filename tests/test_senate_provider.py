@@ -117,6 +117,18 @@ def test_a_menu_that_redirects_is_not_published_a_past_year_fails_and_a_new_year
     assert new.roll_numbers(120, 1, 2027) == []
 
 
+def test_an_earlier_menu_sent_for_a_new_session_means_no_votes_yet_but_only_early_in_the_year() -> None:
+    """Live on 2027-01-02: asked for 120/1, the Senate answered 200 with the menu of 119/2."""
+    def asked(day: date, menu: bytes = _menu_xml(119, 2, 2026)) -> SenateVotes:
+        return SenateVotes(send=_Script({menu_url(120, 1): [{"content": menu}]}), pace_seconds=0, sleep=lambda _s: None, today=lambda: day)
+
+    assert asked(date(2027, 1, 2)).roll_numbers(120, 1, 2027) == []
+    with pytest.raises(SenateError, match="not that menu"):
+        asked(date(2027, 3, 4)).roll_numbers(120, 1, 2027)
+    with pytest.raises(SenateError, match="not that menu"):  # a later menu is never "nothing yet"
+        asked(date(2027, 1, 2), _menu_xml(121, 1, 2029)).roll_numbers(120, 1, 2027)
+
+
 def test_roll_info_reads_size_last_modified_and_the_menu_line() -> None:
     script = _Script(
         {menu_url(109, 1): [{"content": _menu_xml()}], vote_url(109, 1, 2): [{**_headers()}]}

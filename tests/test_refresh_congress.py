@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from datetime import date
 
 import pytest
 
@@ -46,6 +47,7 @@ def test_build_refresh_plan_orders_dependencies_and_validates_inputs() -> None:
 
 
 def test_new_laws_are_asked_for_only_where_they_are_published_one_by_one() -> None:
+    assert [s.congress for s in build_refresh_plan([112, 119]) if s.name == "laws"] == [119]
     assert build_refresh_plan([112, 119])[-1].argv[3:] == ("sync-laws", "--congress", "119")
     assert "laws" not in [step.name for step in build_refresh_plan([112])]  # without a Congress the command would load every volume since 1789
 
@@ -73,7 +75,7 @@ def test_runner_stops_on_failure_and_preserves_partial_status() -> None:
             return 1, "", "network timeout"
         return 0, "ok", ""
 
-    failed = run_refresh_congress([119], runner=failing_runner)
+    failed = run_refresh_congress([119, 120], runner=failing_runner)
     assert failed["status"] == "failed"
     assert calls == ["load-legislators", "sync-committee-membership"]
     assert failed["steps"][-1]["error_tail"] == "network timeout"
@@ -84,3 +86,23 @@ def test_runner_stops_on_failure_and_preserves_partial_status() -> None:
     partial = run_refresh_congress([119], runner=partial_runner)
     assert partial["status"] == "partial"
     assert len(partial["steps"]) == len(STEP_ORDER)
+
+
+def test_a_failing_congress_stops_only_itself_and_an_empty_one_is_named() -> None:
+    def runner(argv: Sequence[str]) -> tuple[int, str, str]:
+        if argv[3] == "sync-billstatus" and argv[-1] == "119":
+            return 1, "", "GovInfo is down"
+        return 0, '{"not_published_yet": [120]}' if argv[3] == "sync-laws" else "{}", ""
+
+    report = run_refresh_congress([120, 119], runner=runner)
+    assert report["status"] == "failed"
+    assert [s["name"] for s in report["steps"] if s["congress"] == 119] == ["billstatus"]
+    assert [s["name"] for s in report["steps"] if s["congress"] == 120] == list(STEP_ORDER[2:])
+    assert report["steps"][-1]["not_published_yet"] == [120]
+
+
+def test_without_a_number_the_date_chooses_the_congresses(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("opendiscourse_research.congress_calendar.today", lambda: date(2027, 1, 4))
+    plan = build_refresh_plan()
+    assert list(dict.fromkeys(s.congress for s in plan)) == [None, 119, 120]
+    assert all(str(s.congress) == s.argv[-1] for s in plan if s.congress and s.name != "classify_votes")
