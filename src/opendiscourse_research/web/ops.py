@@ -14,8 +14,14 @@ from typing import Any
 
 import psycopg
 
+from ..telemetry import redact, redact_fields
 from .datasets import _json_safe
 from .queries import ReadOnlyConnection
+
+
+def _shown(row: dict[str, Any]) -> dict[str, Any]:
+    """Make one recorded row safe to show: plain JSON values with keys and tokens masked."""
+    return redact_fields({k: [redact(v) if isinstance(v, str) else v for v in x] if isinstance(x, list) else x for k, x in _json_safe(dict(row)).items()})
 
 
 def get_ops_overview(
@@ -62,7 +68,7 @@ def get_ops_overview(
             """,
             (capped,),
         ).fetchall()
-        commands = [_json_safe(dict(r)) for r in cmd_rows]
+        commands = [_shown(r) for r in cmd_rows]
     except psycopg.errors.UndefinedTable:
         if isinstance(conn, psycopg.Connection):
             conn.rollback()
@@ -102,15 +108,15 @@ def get_ops_overview(
               FROM ingest.data_check
               ORDER BY check_id, checked_at DESC
             )
-            SELECT check_id, dataset_id, status, problem_count, checked_at
+            SELECT check_id, dataset_id, status, problem_count, checked_at, count(*) OVER () AS failing
             FROM newest
             WHERE status IN ('fail', 'could_not_run')
             ORDER BY checked_at DESC
             LIMIT 25
             """
         ).fetchall()
-        failing_checks = [_json_safe(dict(r)) for r in check_rows]
-        summary["failing_checks"] = len(failing_checks)
+        summary["failing_checks"] = int(check_rows[0]["failing"]) if check_rows else 0  # all of them, not only the 25 listed
+        failing_checks = [_json_safe({k: v for k, v in r.items() if k != "failing"}) for r in check_rows]
     except psycopg.errors.UndefinedTable:
         if isinstance(conn, psycopg.Connection):
             conn.rollback()
@@ -154,6 +160,6 @@ def get_command_spans(conn: ReadOnlyConnection, command_id: str) -> dict[str, An
         (command_id,),
     ).fetchall()
     return {
-        "command": _json_safe(dict(cmd)),
-        "spans": [_json_safe(dict(s)) for s in spans],
+        "command": _shown(cmd),
+        "spans": [_shown(s) for s in spans],
     }

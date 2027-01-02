@@ -18,13 +18,14 @@ changing API routes or frontend rendering.
 
 from __future__ import annotations
 
+import math
 import re
 from collections import Counter
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, runtime_checkable
 from uuid import UUID
 
 import psycopg
@@ -101,12 +102,45 @@ class DatasetAdapter(Protocol):
         """Return full normalized detail for ``dataset_id``, or ``None`` if absent."""
 
 
+@dataclass(frozen=True)
+class CardSummary:
+    """Counts over everything that matches, for a source too large to load into memory."""
+
+    total: int = 0
+    statuses: Counter[str] = field(default_factory=Counter)
+    catalogs: Counter[str] = field(default_factory=Counter)
+    join_keys: Counter[str] = field(default_factory=Counter)
+    warnings: list[str] = field(default_factory=list)
+
+
+@runtime_checkable
+class PagedDatasetAdapter(Protocol):
+    """A source the database counts and pages itself; all its cards have status ``published``."""
+
+    kind: str
+
+    def summarize(
+        self, conn: ReadOnlyConnection | None, *, q: str = "", status: str = "", catalog: str = "", join_key: str = ""
+    ) -> CardSummary:
+        """Count all matching entries."""
+
+    def page(
+        self, conn: ReadOnlyConnection | None, *, q: str = "", catalog: str = "", join_key: str = "", limit: int, offset: int
+    ) -> list[DatasetCard]:
+        """Return one page of matching entries."""
+
+    def get_detail(self, conn: ReadOnlyConnection | None, dataset_id: str, *, root: Path = ROOT) -> dict[str, Any] | None:
+        """Return full normalized detail for ``dataset_id``, or ``None`` if absent."""
+
+
 def _json_safe(value: Any) -> Any:
     """Convert database values into clean JSON-serializable primitives."""
     if isinstance(value, (datetime, date)):
         return value.isoformat()
     if isinstance(value, Decimal):
-        return float(value)
+        return str(value)  # a float would change long amounts
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)  # JSON has no NaN or infinity
     if isinstance(value, UUID):
         return str(value)
     if isinstance(value, (bytes, bytearray, memoryview)):
@@ -306,23 +340,12 @@ class PublishedDatasetAdapter:
 
     kind = "published"
 
-    def list_cards(
-        self,
-        conn: ReadOnlyConnection | None,
-        *,
-        q: str = "",
-        status: str = "",
-        catalog: str = "",
-        join_key: str = "",
-        root: Path = ROOT,
-    ) -> tuple[list[DatasetCard], list[str]]:
-        if conn is None:
-            return [], ["Database connection is unavailable; published agency catalogs cannot be listed."]
-        if status and status != "published":
-            return [], []
-        terms = _tokens(q)
+    @staticmethod
+    def _where(q: str, catalog: str, join_key: str) -> tuple[str, dict[str, Any]]:
+        """One filter for the count, the facets and the page, so they cannot disagree."""
         clauses = ["removed_at IS NULL"]
         params: dict[str, Any] = {}
+        terms = _tokens(q)
         if terms:
             clauses.append("search @@ to_tsquery('english', %(query)s)")
             params["query"] = " & ".join(f"{t}:*" for t in terms)
@@ -332,57 +355,96 @@ class PublishedDatasetAdapter:
         if join_key:
             clauses.append("join_keys @> %(keys)s::text[]")
             params["keys"] = [join_key]
-        where_sql = " AND ".join(clauses)
-        params["cap"] = 500
+        return " AND ".join(clauses), params
+
+    def summarize(
+        self,
+        conn: ReadOnlyConnection | None,
+        *,
+        q: str = "",
+        status: str = "",
+        catalog: str = "",
+        join_key: str = "",
+    ) -> CardSummary:
+        """Count every matching entry in the database, never only the ones on the page."""
+        if status and status != "published":
+            return CardSummary()
+        if conn is None:
+            return CardSummary(warnings=["Database connection is unavailable; published agency catalogs cannot be listed."])
+        where, params = self._where(q, catalog, join_key)
         try:
-            rows = conn.execute(
-                f"""
-                SELECT catalog, record_key, title, publisher, description, modified, years,
-                       page_url, file_urls, formats, join_keys
-                FROM catalog.published_dataset
-                WHERE {where_sql}
-                ORDER BY modified DESC NULLS LAST, cardinality(join_keys) DESC, title, catalog
-                LIMIT %(cap)s
-                """,
+            catalogs = conn.execute(
+                f"SELECT catalog AS name, count(*) AS found FROM catalog.published_dataset WHERE {where} GROUP BY catalog", params
+            ).fetchall()
+            keys = conn.execute(
+                "SELECT k.name, count(*) AS found FROM catalog.published_dataset, unnest(join_keys) AS k(name) "
+                f"WHERE {where} GROUP BY k.name",
                 params,
             ).fetchall()
         except psycopg.errors.UndefinedTable:
             if isinstance(conn, psycopg.Connection):
                 conn.rollback()
-            return [], [
-                (
-                    "The agencies' dataset lists are not in this database yet. "
-                    "Upgrade migrations, then run `research-db load-dataset-lists`."
-                )
-            ]
-        cards: list[DatasetCard] = []
-        for row in rows:
-            desc = str(row.get("description") or "")
-            if len(desc) > 220:
-                desc = desc[:217].rstrip() + "..."
-            urls = [u for u in (row.get("file_urls") or []) if _safe_http_url(u)]
-            cards.append(
-                DatasetCard(
-                    uid=f"published:{row['catalog']}/{row['record_key']}",
-                    kind="published",
-                    id=f"{row['catalog']}/{row['record_key']}",
-                    title=str(row.get("title") or row["record_key"]),
-                    summary=desc,
-                    status="published",
-                    status_label="published (not linked yet)",
-                    source_group=str(row["catalog"]),
-                    publisher=str(row.get("publisher") or row["catalog"]),
-                    modified=str(row.get("modified") or ""),
-                    years=str(row.get("years") or ""),
-                    formats=list(row.get("formats") or []),
-                    join_keys=list(row.get("join_keys") or []),
-                    tables=[],
-                    field_count=0,
-                    has_preview=False,
-                    url=_safe_http_url(row.get("page_url")) or (urls[0] if urls else None),
-                )
-            )
-        return cards, []
+            return CardSummary(warnings=[(
+                "The agencies' dataset lists are not in this database yet. "
+                "Upgrade migrations, then run `research-db load-dataset-lists`."
+            )])
+        by_catalog = Counter({str(r["name"]): int(r["found"]) for r in catalogs})
+        return CardSummary(
+            total=sum(by_catalog.values()),
+            statuses=Counter({"published": sum(by_catalog.values())}) if by_catalog else Counter(),
+            catalogs=by_catalog,
+            join_keys=Counter({str(r["name"]): int(r["found"]) for r in keys}),
+        )
+
+    def page(
+        self,
+        conn: ReadOnlyConnection | None,
+        *,
+        q: str = "",
+        catalog: str = "",
+        join_key: str = "",
+        limit: int,
+        offset: int,
+    ) -> list[DatasetCard]:
+        """Return one page of matching entries, in an order that never changes between pages."""
+        if conn is None:
+            return []
+        where, params = self._where(q, catalog, join_key)
+        rows = conn.execute(
+            f"""
+            SELECT catalog, record_key, title, publisher, description, modified, years,
+                   page_url, file_urls, formats, join_keys
+            FROM catalog.published_dataset
+            WHERE {where}
+            ORDER BY modified DESC NULLS LAST, cardinality(join_keys) DESC, title, catalog, record_key
+            LIMIT %(limit)s OFFSET %(offset)s
+            """,
+            {**params, "limit": limit, "offset": offset},
+        ).fetchall()
+        return [self._card(row) for row in rows]
+
+    @staticmethod
+    def _card(row: dict[str, Any]) -> DatasetCard:
+        desc = str(row.get("description") or "")
+        if len(desc) > 220:
+            desc = desc[:217].rstrip() + "..."
+        urls = [u for u in (row.get("file_urls") or []) if _safe_http_url(u)]
+        return DatasetCard(
+            uid=f"published:{row['catalog']}/{row['record_key']}",
+            kind="published",
+            id=f"{row['catalog']}/{row['record_key']}",
+            title=str(row.get("title") or row["record_key"]),
+            summary=desc,
+            status="published",
+            status_label="published (not linked yet)",
+            source_group=str(row["catalog"]),
+            publisher=str(row.get("publisher") or row["catalog"]),
+            modified=str(row.get("modified") or ""),
+            years=str(row.get("years") or ""),
+            formats=list(row.get("formats") or []),
+            join_keys=list(row.get("join_keys") or []),
+            url=_safe_http_url(row.get("page_url")) or (urls[0] if urls else None),
+        )
 
     def get_detail(
         self,
@@ -440,7 +502,7 @@ class PublishedDatasetAdapter:
         }
 
 
-def _default_adapters() -> tuple[DatasetAdapter, ...]:
+def _default_adapters() -> tuple[DatasetAdapter | PagedDatasetAdapter, ...]:
     from .catalog_adapters import ProviderCatalogAdapter
 
     return (
@@ -450,7 +512,7 @@ def _default_adapters() -> tuple[DatasetAdapter, ...]:
     )
 
 
-DEFAULT_ADAPTERS: tuple[DatasetAdapter, ...] = _default_adapters()
+DEFAULT_ADAPTERS: tuple[DatasetAdapter | PagedDatasetAdapter, ...] = _default_adapters()
 
 
 def browse_datasets(
@@ -464,29 +526,52 @@ def browse_datasets(
     limit: int = 30,
     offset: int = 0,
     root: Path = ROOT,
-    adapters: tuple[DatasetAdapter, ...] = DEFAULT_ADAPTERS,
+    adapters: tuple[DatasetAdapter | PagedDatasetAdapter, ...] = DEFAULT_ADAPTERS,
 ) -> dict[str, Any]:
     """Return paginated normalized dataset cards and facet counts across adapters."""
-    all_cards: list[DatasetCard] = []
+    cards: list[DatasetCard] = []
+    large: list[tuple[PagedDatasetAdapter, CardSummary]] = []
     warnings: list[str] = []
     for adapter in adapters:
         if kind and adapter.kind != kind:
             continue
-        cards, adapter_warnings = adapter.list_cards(
-            conn, q=q, status=status, catalog=catalog, join_key=join_key, root=root
-        )
-        all_cards.extend(cards)
+        if isinstance(adapter, PagedDatasetAdapter):
+            summary = adapter.summarize(conn, q=q, status=status, catalog=catalog, join_key=join_key)
+            large.append((adapter, summary))
+            warnings.extend(summary.warnings)
+            continue
+        found, adapter_warnings = adapter.list_cards(conn, q=q, status=status, catalog=catalog, join_key=join_key, root=root)
+        cards.extend(found)
         warnings.extend(adapter_warnings)
 
-    all_cards.sort(key=lambda c: (_STATUS_ORDER.get(c.status, 99), c.kind != "internal", c.title.lower(), c.id))
+    cards.sort(key=lambda c: (_STATUS_ORDER.get(c.status, 99), c.kind != "internal", c.title.lower(), c.id))
+    kind_counts = Counter(c.kind for c in cards)
+    status_counts = Counter(c.status for c in cards)
+    catalog_counts = Counter(c.source_group for c in cards)
+    join_key_counts = Counter(k for c in cards for k in c.join_keys)
+    for adapter, summary in large:
+        if summary.total:
+            kind_counts[adapter.kind] += summary.total
+        status_counts.update(summary.statuses)
+        catalog_counts.update(summary.catalogs)
+        join_key_counts.update(summary.join_keys)
 
-    kind_counts = Counter(c.kind for c in all_cards)
-    status_counts = Counter(c.status for c in all_cards)
-    catalog_counts = Counter(c.source_group for c in all_cards)
-    join_key_counts = Counter(k for c in all_cards for k in c.join_keys)
-
-    total = len(all_cards)
-    page = all_cards[offset : offset + limit]
+    # Three runs, one after the other: our own and provider cards up to "published", then the
+    # entries held in the database, then candidates and exclusions. Each is sliced on its own.
+    published_rank = _STATUS_ORDER["published"]
+    before = [c for c in cards if _STATUS_ORDER.get(c.status, 99) <= published_rank]
+    after = [c for c in cards if _STATUS_ORDER.get(c.status, 99) > published_rank]
+    page = before[offset : offset + limit]
+    start = len(before)
+    for adapter, summary in large:
+        skip, room = max(0, offset - start), limit - len(page)
+        if room > 0 and skip < summary.total:
+            page.extend(adapter.page(conn, q=q, catalog=catalog, join_key=join_key, limit=room, offset=skip))
+        start += summary.total
+    skip, room = max(0, offset - start), limit - len(page)
+    if room > 0:
+        page.extend(after[skip : skip + room])
+    total = start + len(after)
     return {
         "query": q,
         "total": total,
@@ -509,7 +594,7 @@ def get_dataset_detail(
     dataset_id: str,
     *,
     root: Path = ROOT,
-    adapters: tuple[DatasetAdapter, ...] = DEFAULT_ADAPTERS,
+    adapters: tuple[DatasetAdapter | PagedDatasetAdapter, ...] = DEFAULT_ADAPTERS,
 ) -> dict[str, Any] | None:
     """Look up full normalized detail for one dataset by adapter ``kind`` and ``id``."""
     adapter = next((a for a in adapters if a.kind == kind), None)

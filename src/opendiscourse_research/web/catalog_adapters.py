@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import re
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -27,8 +28,8 @@ from ..dataset_board import ROOT
 from .datasets import DatasetCard, _matches, _tokens
 from .queries import ReadOnlyConnection
 
-# Official API catalog collections for active OpenDiscourse providers that do not
-# publish a DCAT-US ``data.json`` file.
+# A hand-written selection from providers without a DCAT-US ``data.json`` file. It is not
+# their full list, and the page says so (``_SELECTION``).
 _API_COLLECTIONS: tuple[dict[str, Any], ...] = (
     # Congress.gov
     {"group": "congress.gov", "publisher": "Library of Congress (Congress.gov)", "id": "bill", "title": "Congressional Bills", "summary": "Bill metadata, actions, cosponsors, subjects, summaries, and text versions across Congresses.", "formats": ["json", "xml"], "join_keys": ["congress", "bill_id", "bioguide"], "url": "https://api.congress.gov/v3/bill"},
@@ -80,8 +81,19 @@ def _slug_title(raw: str) -> str:
     return re.sub(r"\s+", " ", raw).strip()
 
 
+_SELECTION = "provider catalog (a selection, not the full list)"
+_MANIFESTS = ("core_fred_series.yaml", "bls_surveys.yaml", "treasury_tables.json")
+
+
 def _load_records(root: Path) -> list[dict[str, Any]]:
-    """Build normalized catalog records from checked-in manifests and API registry."""
+    """Return the catalog records, reading the files again only after one of them changes."""
+    paths = [root / "inventory" / name for name in _MANIFESTS]
+    return _build_records(root, tuple(p.stat().st_mtime_ns if p.is_file() else 0 for p in paths))
+
+
+@lru_cache(maxsize=4)
+def _build_records(root: Path, _changed: tuple[int, ...]) -> list[dict[str, Any]]:
+    """Build normalized catalog records from checked-in manifests and the selection above."""
     inventory = root / "inventory"
     records: list[dict[str, Any]] = []
 
@@ -99,6 +111,7 @@ def _load_records(root: Path) -> list[dict[str, Any]]:
                 "formats": list(item["formats"]),
                 "join_keys": list(item["join_keys"]),
                 "url": item["url"],
+                "label": _SELECTION,
                 "fields": [],
                 "raw_metadata": dict(item),
             }
@@ -124,6 +137,7 @@ def _load_records(root: Path) -> list[dict[str, Any]]:
                 "formats": ["json", "csv"],
                 "join_keys": ["date"],
                 "url": f"https://fred.stlouisfed.org/series/{sid}",
+                "label": _SELECTION,
                 "fields": [],
                 "raw_metadata": dict(s),
             }
@@ -169,6 +183,8 @@ def _load_records(root: Path) -> list[dict[str, Any]]:
             if c
         ]
         summary = _slug_title(str(tbl.get("description") or tbl.get("row_means") or ""))
+        if tbl.get("frequency"):
+            summary = f"{summary} Updated: {tbl['frequency']}.".strip()
         records.append(
             {
                 "group": "treasury",
@@ -177,7 +193,7 @@ def _load_records(root: Path) -> list[dict[str, Any]]:
                 "summary": summary,
                 "publisher": "U.S. Department of the Treasury (Fiscal Data)",
                 "modified": "",
-                "years": str(tbl.get("frequency") or ""),
+                "years": "",
                 "formats": ["json", "csv"],
                 "join_keys": ["record_date"],
                 "url": f"https://api.fiscaldata.treasury.gov/services/api/fiscal_service{path}" if path else None,
@@ -228,7 +244,7 @@ class ProviderCatalogAdapter:
                     title=rec["title"],
                     summary=summary,
                     status="published",
-                    status_label="provider catalog",
+                    status_label=rec.get("label", "provider catalog"),
                     source_group=rec["group"],
                     publisher=rec["publisher"],
                     modified=rec["modified"],
@@ -260,12 +276,12 @@ class ProviderCatalogAdapter:
             "title": rec["title"],
             "summary": rec["summary"],
             "status": "published",
-            "status_label": "provider catalog",
+            "status_label": rec.get("label", "provider catalog"),
             "source_group": rec["group"],
             "publisher": rec["publisher"],
             "modified": rec["modified"],
             "years": rec["years"],
-            "licence": "U.S. Government public data (verify terms at publisher)",
+            "licence": "not recorded here; check the publisher's terms",
             "access": "official API / bulk download",
             "formats": rec["formats"],
             "join_keys": rec["join_keys"],

@@ -68,7 +68,13 @@ def test_browse_datasets_returns_internal_and_published_with_facets() -> None:
             "join_keys": ["fips", "county"],
         }
     ]
-    conn = FakeConn([("FROM catalog.published_dataset", published_rows)])
+    conn = FakeConn(
+        [
+            ("GROUP BY catalog", [{"name": "census", "found": 1}]),
+            ("GROUP BY k.name", [{"name": "fips", "found": 1}, {"name": "county", "found": 1}]),
+            ("ORDER BY modified", published_rows),
+        ]
+    )
     result = datasets.browse_datasets(conn, limit=1000)
 
     assert result["total"] > 1
@@ -156,7 +162,7 @@ def test_preview_table_returns_typed_columns_and_json_safe_rows() -> None:
     assert preview["table"] == "sample_table"
     assert preview["row_estimate"] == 1234
     assert [c["name"] for c in preview["columns"]] == ["id", "filed_on", "amount"]
-    assert preview["rows"] == [[str(uid), "2026-01-15", 125.5]]
+    assert preview["rows"] == [[str(uid), "2026-01-15", "125.50"]]
 
 
 def test_web_api_dataset_routes() -> None:
@@ -203,6 +209,115 @@ def test_mcp_dataset_tools_reuse_web_datasets() -> None:
 
     preview = mcp_server.call_tool("preview_table", {"schema": "core", "table": "bill", "limit": 5}, conn_factory=_fake_open_conn(conn))
     assert preview["rows"] == [["119-hr-1"]]
+
+
+def _card(uid: str, status: str) -> datasets.DatasetCard:
+    return datasets.DatasetCard(uid=uid, kind="internal", id=uid, title=uid, summary="", status=status, status_label=status, source_group="internal")
+
+
+class _Small:
+    kind = "internal"
+
+    def list_cards(self, conn: Any, **_: Any) -> tuple[list[datasets.DatasetCard], list[str]]:
+        return [_card("a1", "stored"), _card("a2", "ready"), _card("z1", "candidate"), _card("z2", "excluded")], []
+
+
+class _Large:
+    """Seven entries that the source counts and pages itself."""
+
+    kind = "published"
+
+    def summarize(self, conn: Any, **_: Any) -> datasets.CardSummary:
+        from collections import Counter
+
+        return datasets.CardSummary(total=7, statuses=Counter(published=7), catalogs=Counter(census=7))
+
+    def page(self, conn: Any, *, limit: int, offset: int, **_: Any) -> list[datasets.DatasetCard]:
+        return [_card(f"p{n}", "published") for n in range(7)][offset : offset + limit]
+
+    def get_detail(self, conn: Any, dataset_id: str, **_: Any) -> None:
+        return None
+
+
+@pytest.mark.parametrize("size", [1, 2, 3, 4, 5, 11, 50])
+def test_pages_join_up_across_sources_without_gaps_or_repeats(size: int) -> None:
+    seen: list[str] = []
+    for offset in range(0, 11, size):
+        result = datasets.browse_datasets(None, limit=size, offset=offset, adapters=(_Small(), _Large()))
+        assert result["total"] == 11
+        assert result["facets"]["kinds"] == {"internal": 4, "published": 7}
+        seen += [item["uid"] for item in result["items"]]
+    assert seen == ["a1", "a2", *(f"p{n}" for n in range(7)), "z1", "z2"]
+    assert datasets.browse_datasets(None, limit=5, offset=11, adapters=(_Small(), _Large()))["items"] == []
+
+
+def test_json_safe_keeps_long_amounts_exact_and_has_no_nan() -> None:
+    assert datasets._json_safe(Decimal("12345678901234567.89")) == "12345678901234567.89"
+    assert datasets._json_safe([float("nan"), 1.5]) == ["nan", 1.5]
+
+
+def test_preview_over_the_time_limit_says_so_in_page_and_tool() -> None:
+    from opendiscourse_research.web import mcp_server
+
+    conn = FakeConn(
+        [
+            ("FROM pg_catalog.pg_class", [{"oid": 7, "relkind": "v", "row_estimate": -1}]),
+            ("FROM pg_catalog.pg_attribute", [{"name": "bill_id", "type": "text"}]),
+            ("SELECT", psycopg.errors.QueryCanceled("canceling statement due to statement timeout")),
+        ]
+    )
+    res = TestClient(api.create_app(conn_factory=_fake_open_conn(conn))).get("/api/datasets/preview/mart/slow_view")
+    assert res.status_code == 504
+    assert "timeout" in res.json()["detail"]
+
+    call = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "preview_table", "arguments": {"schema": "mart", "table": "slow_view"}}}
+    reply = mcp_server.handle_jsonrpc_message(call, conn_factory=_fake_open_conn(conn))
+    assert reply["result"]["isError"] is True
+    assert "timeout" in reply["result"]["content"][0]["text"]
+
+
+@pytest.mark.db
+def test_db_counts_and_pages_every_published_entry() -> None:
+    """More entries than any page or old cap: totals, facets, both seams, search syntax and odd keys."""
+    from urllib.parse import quote
+
+    from db_cluster import cloned_database
+
+    from opendiscourse_research.db import connect
+
+    odd = "a/b?c#100% real"  # not "%20": the test client decodes an address twice
+    with cloned_database(), connect() as conn:
+        dataset_id = "p.lists"
+        conn.execute("INSERT INTO catalog.provider (provider_id, name) VALUES ('p', 'P') ON CONFLICT DO NOTHING")
+        conn.execute("INSERT INTO catalog.dataset (dataset_id, provider_id, title) VALUES (%s, 'p', 'Lists')", (dataset_id,))
+        artifact = conn.execute(
+            "INSERT INTO ingest.artifact (dataset_id, remote_url, local_path, artifact_key, status) "
+            "VALUES (%s, 'https://example.gov/data.json', '/tmp/none', 'browser-test', 'downloaded') RETURNING artifact_id",
+            (dataset_id,),
+        ).fetchone()["artifact_id"]
+        insert = (
+            "INSERT INTO catalog.published_dataset (catalog, record_key, title, description, modified, join_keys, file_urls, formats, record, listed, source_artifact_id, removed_at) "
+            "SELECT %s, %s || n, %s, 'x', '2026-01-01', %s::text[], '{}', '{}', '{}'::jsonb, 1, %s, CASE WHEN n > 650 THEN now() END FROM generate_series(1, %s) n"
+        )
+        conn.execute(insert, ("epa", "k", "Water quality", ["county"], artifact, 660))
+        conn.execute(insert, ("cdc", odd, "Health", [], artifact, 1))
+        browse = lambda **kw: datasets.browse_datasets(conn, **kw)
+        everything = browse(limit=1)
+        assert everything["facets"]["kinds"]["published"] == 651
+        assert everything["facets"]["catalogs"]["epa"] == 650
+        small = everything["total"] - 651
+        assert browse(kind="published", q="water")["total"] == 650
+        assert browse(kind="published", join_key="county")["facets"]["join_keys"] == {"county": 650}
+        assert browse(kind="published", status="candidate")["total"] == 0
+        for text in ("water's & | ! :*", "foo:", "'", "(", "\\"):
+            browse(kind="published", q=text)
+        seen = [i["uid"] for offset in range(0, everything["total"], 200) for i in browse(limit=200, offset=offset)["items"]]
+        assert len(seen) == len(set(seen)) == small + 651
+        client = TestClient(api.create_app(conn_factory=_fake_open_conn(conn)))
+        res = client.get(f"/api/datasets/detail/published/{quote(f'cdc/{odd}1', safe='')}")
+        assert res.status_code == 200, res.text
+        assert res.json()["title"] == "Health"
+        conn.rollback()
 
 
 @pytest.mark.db

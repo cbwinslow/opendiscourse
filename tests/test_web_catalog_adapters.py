@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from opendiscourse_research.web import datasets
+from opendiscourse_research.web import catalog_adapters, datasets
 from opendiscourse_research.web.catalog_adapters import ProviderCatalogAdapter
 
 
@@ -35,6 +35,27 @@ def test_provider_catalog_detail_includes_treasury_columns() -> None:
     assert detail is not None
     assert detail["kind"] == "provider_catalog"
     assert len(detail["fields"]) == with_fields.field_count
+
+
+def test_catalog_admits_what_it_does_not_know() -> None:
+    adapter = ProviderCatalogAdapter()
+    detail = adapter.get_detail(None, "fred/UNRATE")
+    assert "not recorded" in detail["licence"]
+    assert "selection" in detail["status_label"]
+    assert all(card.years == "" for card in adapter.list_cards(None, catalog="treasury")[0])
+
+
+def test_manifests_are_read_again_only_after_a_change(tmp_path) -> None:
+    import os
+
+    manifest = tmp_path / "inventory" / "core_fred_series.yaml"
+    manifest.parent.mkdir()
+    manifest.write_text("series: [{series_id: A}]")
+    first = catalog_adapters._load_records(tmp_path)
+    assert catalog_adapters._load_records(tmp_path) is first
+    manifest.write_text("series: [{series_id: A}, {series_id: B}]")
+    os.utime(manifest, ns=(1, 1))
+    assert len(catalog_adapters._load_records(tmp_path)) == len(first) + 1
 
 
 def test_default_adapters_include_provider_catalog() -> None:

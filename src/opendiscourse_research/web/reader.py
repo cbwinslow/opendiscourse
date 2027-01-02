@@ -31,14 +31,14 @@ _PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "public_law",
         re.compile(
-            r"\b(?:Pub(?:lic)?\.?\s*L(?:aw)?\.?)\s*(?P<congress>\d{2,3})\s*[-–]\s*(?P<number>\d{1,5})\b",
+            r"\b(?:Pub(?:lic)?\.?\s*L(?:aw)?\.?)\s*(?:No\.?\s*)?(?P<congress>\d{2,3})\s*[-–]\s*(?P<number>\d{1,5})\b",
             re.IGNORECASE,
         ),
     ),
     (
         "bill",
         re.compile(
-            r"\b(?P<kind>H\.?\s*R\.?|S\.?|H\.?\s*J\.?\s*Res\.?|S\.?\s*J\.?\s*Res\.?|H\.?\s*Con\.?\s*Res\.?|S\.?\s*Con\.?\s*Res\.?|H\.?\s*Res\.?|S\.?\s*Res\.?)\s+(?P<number>\d{1,5})\b"
+            r"(?<![A-Za-z]\.)\b(?P<kind>H\.?\s*R\.?|S\.?|H\.?\s*J\.?\s*Res\.?|S\.?\s*J\.?\s*Res\.?|H\.?\s*Con\.?\s*Res\.?|S\.?\s*Con\.?\s*Res\.?|H\.?\s*Res\.?|S\.?\s*Res\.?)\s+(?P<number>\d{1,5})\b"
         ),
     ),
 )
@@ -68,6 +68,13 @@ class CitationSpan:
     tooltip: str = ""
     href: str | None = None
     external_url: str | None = None
+
+
+def _ordinal(number: str) -> str:
+    """``103`` becomes ``103rd``, the form congress.gov uses in its addresses."""
+    n = int(number)
+    suffix = "th" if n % 100 in (11, 12, 13) else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
 
 
 def _normalize_bill_kind(raw: str) -> str:
@@ -120,15 +127,15 @@ def _build_span(kind: str, match: re.Match[str], *, congress: int | None = None)
             end=match.end(),
             canonical_key=key,
             label="Public Law",
-            tooltip=f"Public Law {law_congress}-{number} — enacted federal statute from the {law_congress}th Congress.",
+            tooltip=f"Public Law {law_congress}-{number} — enacted federal statute from the {_ordinal(law_congress)} Congress.",
             href=f"/law/{law_congress}-{number}",
-            external_url=f"https://www.congress.gov/public-laws/{law_congress}th-congress",
+            external_url=f"https://www.congress.gov/public-laws/{_ordinal(law_congress)}-congress",
         )
     bill_type = _normalize_bill_kind(match.group("kind"))
     number = match.group("number")
     key = f"bill:{congress}:{bill_type}:{number}" if congress else f"bill:{bill_type}:{number}"
     href = f"/bill/{congress}/{bill_type}/{number}" if congress else None
-    congress_note = f" ({congress}th Congress)" if congress else ""
+    congress_note = f" ({_ordinal(str(congress))} Congress)" if congress else ""
     return CitationSpan(
         kind=kind,
         text=text,

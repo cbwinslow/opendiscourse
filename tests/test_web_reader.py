@@ -43,6 +43,17 @@ def test_extract_citations_includes_tooltips_and_official_links() -> None:
     assert found[2].external_url == "https://www.congress.gov/public-laws/117th-congress"
 
 
+def test_congress_ordinals_and_law_numbers() -> None:
+    url = lambda text: extract_citations(text)[0].external_url
+    assert url("Pub. L. 103-322").endswith("/103rd-congress")
+    assert url("Pub. L. No. 111-148").endswith("/111th-congress")
+    assert url("Public Law 101-336").endswith("/101st-congress")
+
+
+def test_supreme_court_reports_are_not_senate_bills() -> None:
+    assert extract_citations("See 410 U.S. 113 (1973).", congress=119) == []
+
+
 def test_api_reader_tokenize_endpoint() -> None:
     from contextlib import contextmanager
 

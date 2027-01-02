@@ -17,6 +17,8 @@ from contextlib import AbstractContextManager
 from datetime import date
 from typing import Any, TextIO
 
+import psycopg
+
 from . import census, datasets, queries, series
 
 SERVER_INFO = {
@@ -566,7 +568,7 @@ def handle_jsonrpc_message(
                     "isError": False,
                 },
             }
-        except (KeyError, ValueError, TypeError) as exc:
+        except (LookupError, ValueError, TypeError, psycopg.Error) as exc:
             return {
                 "jsonrpc": "2.0",
                 "id": msg_id,

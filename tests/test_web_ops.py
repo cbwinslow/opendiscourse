@@ -89,9 +89,19 @@ def test_ops_overview_returns_summary_commands_and_spans() -> None:
     assert overview["summary"]["commands_7d"] == 12
     assert overview["summary"]["failed_commands_7d"] == 2
     assert overview["summary"]["error_spans_7d"] == 1
-    assert overview["commands"][0]["seconds"] == 4.25
+    assert overview["commands"][0]["seconds"] == "4.250"
     assert overview["slow_spans"][0]["name"] == "fetch"
     assert overview["warnings"] == []
+
+
+def test_ops_counts_every_failing_check_and_masks_keys() -> None:
+    now = datetime(2027, 1, 2, 6, 0, tzinfo=UTC)
+    run = {"command_id": "c", "command": "x", "argv": ["x", "https://a.gov/?api_key=abc123"], "started_at": now, "finished_at": now, "seconds": None, "exit_code": 1, "error": "GET ?api_key=abc123 failed"}
+    check = {"check_id": "a", "dataset_id": "d", "status": "fail", "problem_count": 3, "checked_at": now, "failing": 40}
+    overview = ops.get_ops_overview(FakeConn([("commands_7d", []), ("FROM ingest.command_run", [run]), ("FROM newest", [check])]))
+    assert overview["summary"]["failing_checks"] == 40
+    assert "failing" not in overview["failing_checks"][0]
+    assert "abc123" not in str(overview)
 
 
 def test_ops_overview_warns_when_tables_missing() -> None:
