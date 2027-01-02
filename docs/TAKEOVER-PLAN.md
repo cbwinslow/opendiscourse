@@ -65,7 +65,10 @@ their files; spending money; new accounts or keys; non-government or licensed so
 1. **Published mistakes.** Three daily checks fail on what the publisher printed: `trades-after-filing` (64 House trades dated after their report),
    `unemployment-adds-up` (Michigan, July 1998) and `us-code-titles-absent` (30). Confirm each at its source, then record it
    (`opendiscourse-corrections` skill), so that a new problem stands out.
-2. **Sources that never refresh.** New laws were missing from the daily refresh until #493. Compare every source's refresh cadence with what the timers really run.
+2. **Marts after a refresh.** `refresh-sources` (daily, 10:30 UTC) loads what is due but does not rebuild the dbt marts that read it. Rebuild only the
+   affected ones: `mart_lobbying_bill_links` alone takes almost two hours.
+   Also open: foreign agents (FARA), EPA toxic releases and CBO are loaded but missing from `inventory/build.yaml`, so nothing refreshes them. Test a second
+   load of each first. Some sources show as stale because `inventory/sources.yaml` says daily and the build list says 30 or 90 days (USAspending, court cases).
 3. **Small leftovers.** `docs/adr-0015-corrections` belongs to open pull request #333. The four unsaved files in `od-wt-census` are an older rule that
    #441 replaced: do not merge them. Compare `fix/amendments-without-bill`, `fix/382-order` and `feat/discover-catalogs` (#381, closed) with the
    current code, then recommend keeping or deleting each. One OpenStates number is still claimed by two people (Arizona; no votes missing).

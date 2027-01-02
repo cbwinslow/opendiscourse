@@ -1,22 +1,23 @@
 # Everything `research-db build` loads, in dependency order. Each step is an ordinary research-db command
 # that downloads from the publisher, keeps the file, and loads it; run one by hand to load just that.
 #   profile  core < standard < full; a profile includes the smaller ones
-#   each     one command per value of {n}, newest first; this_year / this_congress / this_cycle never go stale
+#   each     one command per value of {n}, newest first; this_year / this_fiscal_year / this_congress / this_cycle never go stale
 #   needs    steps that must have loaded first
 #   derived  recomputed whenever a step it needs (or, with no needs, any step) has loaded something newer
 #   refresh_all  with refresh_days: every value of each is due again, not only the newest (cheap where only the list is read again)
+#   dataset  the one dataset id this step loads; says when it last loaded if the command ledger no longer does
 #   gaps     exit code 2 of this command means "loaded, but the publisher's set was incomplete"
 #   key      API key that must be in .env; faster_with is optional and only raises the request rate
 #   gb       rough download plus database size for the whole step; hours only where a full run was measured
 steps:
   - {id: members, title: Members of Congress and their terms, group: people, profile: core, run: load-legislators, refresh_days: 7, gb: 0.2}
-  - {id: misconduct, title: "Congressional ethics investigations, censures and expulsions since 1789", group: people, profile: core, needs: [members], run: load-misconduct, refresh_days: 7, gb: 0.01}
-  - {id: executives, title: Presidents and vice presidents, group: people, profile: core, run: load-executives, refresh_days: 30, gb: 0.1, gaps: true}
+  - {id: misconduct, title: "Congressional ethics investigations, censures and expulsions since 1789", group: people, profile: core, needs: [members], run: load-misconduct --refresh, dataset: govtrack.misconduct, refresh_days: 7, gb: 0.01}
+  - {id: executives, title: Presidents and vice presidents, group: people, profile: core, run: load-executives, dataset: congress.executives, refresh_days: 30, gb: 0.1, gaps: true}
   - {id: committees, title: Current committee seats, group: people, profile: core, needs: [members], run: sync-committee-membership, refresh_days: 7, gb: 0.1, gaps: true}
   - {id: bills, title: Bills since 2003, group: congress, profile: core, needs: [members], run: "sync-billstatus --congress {n}", each: {from: this_congress, to: 108}, refresh_days: 1, gb: 12, gaps: true}
   - {id: house-votes, title: House votes since 1990, group: congress, profile: core, needs: [members], run: "sync-votes --chamber house --congress {n}", each: {from: this_congress, to: 101}, refresh_days: 1, gb: 7, hours: 3, gaps: true}
   - {id: senate-votes, title: Senate votes since 1989, group: congress, profile: core, needs: [members], run: "sync-votes --chamber senate --congress {n}", each: {from: this_congress, to: 101}, refresh_days: 1, gb: 2, gaps: true}
-  - {id: voteview, title: Voteview ideology scores and vote index, group: congress, profile: core, needs: [members], run: sync-voteview, refresh_days: 30, gb: 1, gaps: true}
+  - {id: voteview, title: Voteview ideology scores and vote index, group: congress, profile: core, needs: [members], run: sync-voteview, dataset: congress.voteview, refresh_days: 30, gb: 1, gaps: true}
   - {id: district-maps, title: Current congressional and state legislative district maps, group: geography, profile: core, run: load-boundaries --package districts --year 2024, gb: 3}
   - {id: dataset-lists, title: "Lists of the datasets that federal agencies publish", group: organizations, profile: standard, run: load-dataset-lists, refresh_days: 7, gb: 0.5, gaps: true}
 
@@ -25,7 +26,7 @@ steps:
   - {id: laws, title: Public laws, group: congress, profile: standard, run: "backfill-govinfo-collection --collection PLAW --from-year {n} --to-year {n}", each: {from: this_year, to: 1995}, refresh_days: 7, refresh_all: true, gb: 1, hours: 2}
   - {id: committee-reports, title: Committee reports, group: congress, profile: standard, run: "backfill-govinfo-collection --collection CRPT --from-year {n} --to-year {n}", each: {from: this_year, to: 1995}, refresh_days: 7, refresh_all: true, gb: 3, hours: 7.5}
   - {id: congressional-documents, title: House and Senate documents, group: congress, profile: standard, run: "backfill-govinfo-collection --collection CDOC --from-year {n} --to-year {n}", each: {from: this_year, to: 1862}, refresh_days: 7, refresh_all: true, gb: 1, hours: 1.5}
-  - {id: nyc-laws, title: "New York City Council bills and local laws since 1998", group: congress, profile: standard, run: load-local-nyc, refresh_days: 7, gb: 0.1}
+  - {id: nyc-laws, title: "New York City Council bills and local laws since 1998", group: congress, profile: standard, run: load-local-nyc, dataset: local.nyc_council, refresh_days: 7, gb: 0.1}
   - {id: historical-district-maps, title: "District maps for every Congress, 1789-2024", group: geography, profile: standard, run: load-historical-districts, gb: 6}
   - {id: core-maps, title: "State, county, metro and ZIP-area maps, 2016-2025", group: geography, profile: standard, run: "load-boundaries --package core --year {n}", each: {from: 2025, to: 2016}, gb: 25}
   - {id: district-crosswalk, title: How old and new districts overlap, group: geography, profile: standard, needs: [district-maps], run: load-district-crosswalk, gb: 1}
@@ -35,19 +36,19 @@ steps:
   - {id: survey-records, title: "Every person and home in the yearly Census survey, 2000-2024", group: economy, profile: full, run: "load-survey-records --year {n}", each: {from: 2024, to: 2000}, gb: 110, gaps: true}
   - {id: poverty, title: "Poverty and income by state, county and school district, 1993-2025", group: economy, profile: standard, run: "load-statistics poverty_and_income --year {n}", each: {from: 2025, to: 1993, except: [1994]}, gb: 0.3}
   - {id: health-insurance, title: "Health insurance coverage by state and county, 2005-2024", group: economy, profile: standard, run: "load-statistics health_insurance --year {n}", each: {from: 2024, to: 2005}, gb: 1.5}
-  - {id: cdc-places, title: "CDC PLACES local health outcomes by county, place, tract and ZCTA (2025)", group: economy, profile: standard, run: "load-cdc-places --year 2025", refresh_days: 90, gb: 2.5}
-  - {id: medicaid-new-adults, title: "Medicaid's new adult group: people by month and spending by quarter, for every state, 2014-2025", group: economy, profile: standard, run: "load-statistics medicaid_new_adult_group --year 2026 --refresh", refresh_days: 90, gb: 0.01}
-  - {id: cdc-mortality, title: "CDC NCHS leading causes of death, weekly deaths and tract life expectancy", group: economy, profile: standard, run: load-cdc-mortality, refresh_days: 30, gb: 0.2}
-  - {id: epa-echo, title: "EPA ECHO regulated facilities, inspections, violations and penalties", group: economy, profile: full, run: load-epa-echo, refresh_days: 30, gb: 3.5}
-  - {id: fbi-crime, title: "FBI law-enforcement agencies and monthly state crime series, 1985-2025", group: economy, profile: standard, key: CONGRESS_API_KEY, run: load-fbi-crime, refresh_days: 30, gb: 0.2}
-  - {id: epa-cases, title: "EPA federal enforcement cases, defendants, penalties and linked facilities", group: economy, profile: full, needs: [epa-echo], run: load-epa-cases, refresh_days: 30, gb: 0.4}
-  - {id: epa-sdwa, title: "EPA Safe Drinking Water Act systems, lead/copper samples, violations and enforcement", group: economy, profile: full, run: load-epa-sdwa, refresh_days: 90, gb: 8.0}
+  - {id: cdc-places, title: "CDC PLACES local health outcomes by county, place, tract and ZCTA (2025)", group: economy, profile: standard, run: "load-cdc-places --year 2025 --refresh", dataset: cdc.places, refresh_days: 90, gb: 2.5}
+  - {id: medicaid-new-adults, title: "Medicaid's new adult group: people by month and spending by quarter, for every state, 2014-2025", group: economy, profile: standard, run: "load-statistics medicaid_new_adult_group --year 2026 --refresh", dataset: cms.medicaid_new_adult_group, refresh_days: 90, gb: 0.01}
+  - {id: cdc-mortality, title: "CDC NCHS leading causes of death, weekly deaths and tract life expectancy", group: economy, profile: standard, run: load-cdc-mortality --refresh, dataset: cdc.mortality, refresh_days: 30, gb: 0.2}
+  - {id: epa-echo, title: "EPA ECHO regulated facilities, inspections, violations and penalties", group: economy, profile: full, run: load-epa-echo --refresh, dataset: epa.echo, refresh_days: 30, gb: 3.5}
+  - {id: fbi-crime, title: "FBI law-enforcement agencies and monthly state crime series, 1985-2025", group: economy, profile: standard, key: CONGRESS_API_KEY, run: load-fbi-crime --refresh, dataset: fbi.crime, refresh_days: 30, gb: 0.2}
+  - {id: epa-cases, title: "EPA federal enforcement cases, defendants, penalties and linked facilities", group: economy, profile: full, needs: [epa-echo], run: load-epa-cases --refresh, dataset: epa.cases, refresh_days: 30, gb: 0.4}
+  - {id: epa-sdwa, title: "EPA Safe Drinking Water Act systems, lead/copper samples, violations and enforcement", group: economy, profile: full, run: load-epa-sdwa, dataset: epa.sdwa, refresh_days: 90, gb: 8.0}
   - {id: building-permits, title: "New homes permitted by state, county and place, 1980-2025", group: economy, profile: standard, run: "load-statistics building_permits --year {n}", each: {from: 2025, to: 1980}, gb: 0.5}
   - {id: house-prices, title: "House price index from census tracts to the nation, 1975-2025", group: economy, profile: standard, run: "load-statistics house_prices --year 2026", gb: 0.5}
   - {id: regional-economy, title: "GDP, income, jobs and prices by state, county and metro area, 1929-2025", group: economy, profile: standard, run: "load-statistics regional_economy --year 2026", gb: 1.5}
   - {id: national-accounts, title: "GDP, prices, income, saving, government budgets and fixed assets of the nation, 1901-2026", group: economy, profile: standard, run: "load-statistics national_accounts --year 2026", gb: 0.6}
-  - {id: economic-indicators, title: "Retail sales, trade, housing starts, construction, factory orders, state taxes and new businesses, from the Census Bureau, 1956-2026", group: economy, profile: standard, run: "load-statistics economic_indicators --year 2026 --refresh", refresh_days: 7, gb: 0.6}
-  - {id: federal-reserve, title: "Interest rates, money, bank loans, industry and debt of the nation, from the Federal Reserve Board, 1919-2026", group: economy, profile: standard, run: "load-statistics federal_reserve --year 2026 --refresh", refresh_days: 7, gb: 2}
+  - {id: economic-indicators, title: "Retail sales, trade, housing starts, construction, factory orders, state taxes and new businesses, from the Census Bureau, 1956-2026", group: economy, profile: standard, run: "load-statistics economic_indicators --year 2026 --refresh", dataset: census.economic_indicators, refresh_days: 7, gb: 0.6}
+  - {id: federal-reserve, title: "Interest rates, money, bank loans, industry and debt of the nation, from the Federal Reserve Board, 1919-2026", group: economy, profile: standard, run: "load-statistics federal_reserve --year 2026 --refresh", dataset: frb.releases, refresh_days: 7, gb: 2}
   - {id: government-finances, title: "Income, spending and debt of states, counties, cities and districts, 1992-2024", group: economy, profile: standard, run: "load-statistics government_finances --year {n}", each: {from: 2024, to: 1992, except: [2004]}, gb: 5}
   - {id: government-finance-history, title: "Income, spending and debt of each government, 1967 and 1970-2012, and of school systems, 1987-1991", group: economy, profile: full, run: "load-statistics government_finances_history --year 2012", gb: 9}
   - {id: population-by-age, title: "County population by age, sex, race and Hispanic origin, 2000-2025", group: economy, profile: standard, run: "load-statistics county_population_by_age --year {n}", each: {from: 2025, to: 2010, step: 5, except: [2015]}, gb: 2}
@@ -83,19 +84,20 @@ steps:
   - {id: census-2010, title: "Every 2010 census table for every area down to the block", group: economy, profile: full, needs: [census-files-2010], run: "load-decennial --year 2010", gb: 40}
   - {id: census-2000, title: "Every 2000 census table for every area down to the block", group: economy, profile: full, needs: [census-files-2000], run: "load-decennial --year 2000", gb: 30}
   - {id: survey-test-counties, title: "Census survey test counties, 1996-1998 (seven county areas, not the nation)", group: economy, profile: full, run: load-test-counties, gb: 0.2}
-  - {id: unemployment, title: "Unemployment by month for every state, county, city and metro area, 1976-2026 (several days of requests)", group: economy, profile: standard, needs: [core-maps], key: BLS_API_KEY, run: load-unemployment, refresh_days: 1, gb: 1, gaps: true}
-  - {id: bls-surveys, title: "Every BLS survey: prices, jobs, wages, productivity, benefits, workplace injuries, time use (60 GB to fetch)", group: economy, profile: full, key: BLS_CONTACT, run: load-bls, refresh_days: 7, gb: 20}
-  - {id: prices-and-unemployment, title: Consumer prices and national employment since 2000, group: economy, profile: standard, faster_with: BLS_API_KEY, run: bootstrap bls-core, refresh_days: 30, gb: 0.1}
-  - {id: economic-series, title: Federal Reserve economic series, group: economy, profile: standard, key: FRED_API_KEY, run: bootstrap fred-core, refresh_days: 7, gb: 0.3}
-  - {id: treasury, title: "The Treasury's own figures: federal debt, receipts, spending, auctions, interest and trust funds", group: economy, profile: standard, run: load-treasury, refresh_days: 1, gb: 4}
+  - {id: unemployment, title: "Unemployment by month for every state, county, city and metro area, 1976-2026 (several days of requests)", group: economy, profile: standard, needs: [core-maps], key: BLS_API_KEY, run: load-unemployment, dataset: bls.laus, refresh_days: 1, gb: 1, gaps: true}
+  - {id: bls-surveys, title: "Every BLS survey: prices, jobs, wages, productivity, benefits, workplace injuries, time use (60 GB to fetch)", group: economy, profile: full, key: BLS_CONTACT, run: load-bls, dataset: bls.time_series, refresh_days: 7, gb: 20}
+  - {id: prices-and-unemployment, title: Consumer prices and national employment since 2000, group: economy, profile: standard, faster_with: BLS_API_KEY, run: bootstrap bls-core, dataset: bls.cpi, refresh_days: 30, gb: 0.1}
+  - {id: economic-series, title: Federal Reserve economic series, group: economy, profile: standard, key: FRED_API_KEY, run: bootstrap fred-core, dataset: fred.series, refresh_days: 7, gb: 0.3}
+  - {id: treasury, title: "The Treasury's own figures: federal debt, receipts, spending, auctions, interest and trust funds", group: economy, profile: standard, run: load-treasury, dataset: treasury.fiscal_data, refresh_days: 1, gb: 4}
   - {id: treasury-rates, title: Treasury interest rates since 2000, group: economy, profile: standard, run: "bootstrap treasury-curve --year {n}", each: {from: this_year, to: 2000}, refresh_days: 7, gb: 0.1}
   - {id: business-by-county, title: "Businesses, jobs and pay by county, 2000-2023", group: economy, profile: standard, needs: [core-maps], run: "load-business-patterns --year {n}", each: {from: 2023, to: 2000}, gb: 38}
   - {id: business-by-district, title: "Businesses, jobs and pay by district, 2018-2023", group: economy, profile: standard, needs: [district-maps, historical-district-maps], run: "load-cbp-districts --year {n}", each: {from: 2023, to: 2018}, gb: 0.1}
   - {id: voting-age-citizens, title: "Voting-age citizens by race and district, 2016-2024", group: elections, profile: standard, needs: [district-maps, historical-district-maps], run: "load-cvap --release {n}", each: {from: 2024, to: 2016}, gb: 0.6}
   - {id: income-tax-by-district, title: "Income tax statistics by district, 2018-2023", group: economy, profile: standard, needs: [district-maps, historical-district-maps], run: "load-irs-soi-districts --year {n}", each: {from: 2023, to: 2018}, gb: 1}
   - {id: court-cases, title: "Federal court cases with published opinions since 2000", group: courts, profile: standard, key: CONGRESS_API_KEY, run: "load-court-cases --year {n} --refresh", each: {from: this_year, to: 2000}, refresh_days: 30, gb: 2}
-  - {id: federal-awards, title: "Every federal contract, grant, loan and payment since 2007", group: spending, profile: full, run: "load-federal-awards --fiscal-year {n}", each: {from: 2026, to: 2007}, refresh_days: 90, gb: 85}
-  - {id: awards-by-district, title: Federal award totals by district since 2008, group: spending, profile: standard, needs: [district-maps], run: "load-award-districts --fiscal-year {n} --both-scopes", each: {from: 2026, to: 2008}, refresh_days: 30, gb: 0.1, hours: 0.5}
+  - {id: federal-contracts, title: "Every federal contract since 2007", group: spending, profile: full, run: "load-federal-awards --fiscal-year {n} --family contracts", each: {from: this_fiscal_year, to: 2007}, refresh_days: 90, gb: 45}
+  - {id: federal-assistance, title: "Every federal grant, loan and payment since 2007", group: spending, profile: full, run: "load-federal-awards --fiscal-year {n} --family assistance", each: {from: this_fiscal_year, to: 2007}, refresh_days: 90, gb: 40}
+  - {id: awards-by-district, title: Federal award totals by district since 2008, group: spending, profile: standard, needs: [district-maps], run: "load-award-districts --fiscal-year {n} --both-scopes", each: {from: this_fiscal_year, to: 2008}, refresh_days: 30, gb: 0.1, hours: 0.5}
   - {id: campaign-summaries, title: "Candidates, committees and totals since 1980", group: money, profile: standard, needs: [members], run: "load-fec-summary --cycle {n}", each: {from: this_cycle, to: 1980, step: 2}, refresh_days: 7, gb: 3}
   - {id: pac-money, title: PAC money to candidates since 1980, group: money, profile: standard, needs: [campaign-summaries], run: "load-fec-pas2 --cycle {n}", each: {from: this_cycle, to: 1980, step: 2}, refresh_days: 7, gb: 18}
   - {id: individual-contributions, title: "Itemized contributions by individuals since 1980", group: money, profile: full, needs: [campaign-summaries], run: "load-fec-indiv --cycle {n}", each: {from: this_cycle, to: 1980, step: 2}, refresh_days: 7, gb: 40, hours: 5}
@@ -114,7 +116,7 @@ steps:
   - {id: federal-register, title: "Federal rules, notices and presidential documents since 1994", group: congress, profile: standard, run: "sync-federal-register --year {n}", each: {from: this_year, to: 1994}, refresh_days: 1, gb: 3, gaps: true}
   - {id: federal-regulations, title: "Code of Federal Regulations, every yearly edition since 1996", group: congress, profile: standard, run: "sync-cfr --year {n}", each: {from: this_year, to: 1996}, refresh_days: 7, gb: 10, gaps: true}
   - {id: statutes, title: "Laws as passed, 1789 to today (Statutes at Large)", group: congress, profile: standard, run: "sync-laws", refresh_days: 7, gb: 6, gaps: true}
-  - {id: us-code, title: "U.S. Code as it stands now and every yearly edition since 1994", group: congress, profile: standard, run: "sync-us-code", refresh_days: 7, gb: 17, gaps: true}
+  - {id: us-code, title: "U.S. Code as it stands now and every yearly edition since 1994", group: congress, profile: standard, run: "sync-us-code", dataset: uscode, refresh_days: 7, gb: 17, gaps: true}
   - {id: old-bills, title: "Bills, 1973-1998", group: congress, profile: full, needs: [members], key: CONGRESS_API_KEY, run: "sync-congress-bills --congress {n}", each: {from: 105, to: 93}, gb: 5, gaps: true}
   - {id: old-amendments, title: "Amendments, 1981-2002", group: congress, profile: full, needs: [old-bills, bills-2000], key: CONGRESS_API_KEY, run: "sync-executive-business amendment --congress {n}", each: {from: 107, to: 97}, gb: 1, gaps: true}
   - {id: treaty-amendments, title: "Amendments to treaties since 2003, which the bill files leave out", group: congress, profile: full, needs: [bills, treaties], key: CONGRESS_API_KEY, run: "sync-executive-business amendment --congress {n}", each: {from: this_congress, to: 108}, refresh_days: 7, gb: 0.1, gaps: true}

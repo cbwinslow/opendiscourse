@@ -1,0 +1,17 @@
+# Interim until Dagster starts loads itself (ADR 0013, stage 5); then remove this unit and its timer.
+[Unit]
+Description=OpenDiscourse: load again every source that is due
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/workspace/opendiscourse
+ExecStart=%h/.local/bin/uv run research-db refresh-sources
+# 2 = loaded with gaps, no room, or a missing key: reported, not a failed run
+SuccessExitStatus=2
+# Starts no load after 6 hours. A load that hangs is stopped here, before the next Congress refresh needs the shared lock;
+# the next run carries on with it.
+TimeoutStartSec=10h
+StandardOutput=journal
+StandardError=journal

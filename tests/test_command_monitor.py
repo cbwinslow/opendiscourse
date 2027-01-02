@@ -310,8 +310,14 @@ class TestStored:
 
     def test_prune_dry_run_and_delete_cascade(self, database) -> None:
         at = datetime.now(UTC) - timedelta(days=200)
-        cid_old, cid_new = uuid.uuid4().hex[:12], uuid.uuid4().hex[:12]
+        cid_old, cid_new, cid_only = (uuid.uuid4().hex[:12] for _ in range(3))
         with connect() as conn:
+            # The only complete run of its command: kept however old, or the load would look as if it never ran.
+            conn.execute(
+                "INSERT INTO ingest.command_run (command_id, command, argv, started_at, finished_at, "
+                "seconds, exit_code, error, os, python) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                (cid_only, "yearly", '["yearly"]', at, at, 1.0, 0, None, "Linux", "3.12"),
+            )
             for cid, when in ((cid_old, at), (cid_new, datetime.now(UTC))):
                 conn.execute(
                     "INSERT INTO ingest.command_run (command_id, command, argv, started_at, finished_at, "
@@ -333,6 +339,7 @@ class TestStored:
                 done = monitor.prune_commands(conn, keep_days=90)
                 conn.commit()
                 assert done["deleted_commands"] == 1 and done["deleted_spans"] == 1
+                assert conn.execute("DELETE FROM ingest.command_run WHERE command_id=%s RETURNING 1", (cid_only,)).fetchone()
                 assert conn.execute(
                     "SELECT count(*) AS n FROM ingest.span WHERE command_id=%s", (cid_old,)
                 ).fetchone()["n"] == 0

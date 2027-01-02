@@ -32,6 +32,7 @@ awards, elections, district maps, and Census and other national statistics for p
 ```bash
 uv run research-db build --profile standard       # adds money, maps and the economy to Congress
 uv run research-db refresh-congress               # bring Congress up to date
+uv run research-db refresh-sources                # bring every other loaded source up to date
 uv run research-db check-data                     # look for gaps, broken joins and wrong totals
 uv run research-db runs anomalies                 # failed or unusual loads
 uv run research-db build-marts                    # rebuild the summary views

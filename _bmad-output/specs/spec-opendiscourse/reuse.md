@@ -33,6 +33,7 @@ search, or export code. Wrap behind provenance.
 | DuckDB | Sidecar + Parquet |
 | pgvector | Documents only; keep `real[]` until kNN story + ADR; extension already on 5434 |
 | Dagster | **Adopted 2026-12-25 (ADR 0013)**, optional extra `orchestration`: assets generated from `inventory/build.yaml`; watch-only first, later the scheduler |
+| systemd user timers | **Interim (2027-01-02)** for `refresh-congress` and `refresh-sources`: already on the server, no new service; replaced when Dagster starts loads (ADR 0013, stage 5) |
 | Prefect | Not used: Dagster does this job, and one orchestrator is enough (ADR 0013) |
 | Meltano/Singer | Not the foundation |
 | `censusdis` | Optional convenience; not required (license) |

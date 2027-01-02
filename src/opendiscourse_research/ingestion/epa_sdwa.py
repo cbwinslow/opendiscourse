@@ -280,6 +280,8 @@ def load_epa_sdwa(
         if dest != final_path:
             if not final_path.exists():
                 dest.replace(final_path)
+            elif zip_path is None:
+                dest.unlink()  # the same bytes are kept already; left here, it would stop every later download
             dest = final_path
         byte_size = dest.stat().st_size
         source_url = api.url

@@ -24,6 +24,7 @@ from psycopg import Connection
 
 from .build import load_manifest
 from .command_tracker import current_command_id, read_events
+from .refresh_sources import command_history, dataset_history, overdue_steps
 
 # Maximum days since a dataset's last success before it counts as stale, by catalog
 # refresh_cadence text. Cadences not listed here are reported as "not assessed" so an
@@ -425,6 +426,7 @@ def build_anomalies(conn: Connection, *, days: int = 30, now: datetime | None = 
     anomalies += slow_runs(commands)
     anomalies += row_band_anomalies(targets)
     anomalies += stale
+    anomalies += overdue_steps(load_manifest(), command_history(conn), dataset_history(conn), now=now)
     anomalies += [
         {
             "kind": "stuck_run",
@@ -589,18 +591,27 @@ def write_status_html(status: dict[str, Any], output: Path, *, force: bool = Fal
     return output
 
 
+# The newest complete load of each command stays however old it is: `refresh-sources` and `build` read it to know what
+# is loaded, and a load that is due once a year would otherwise look as if it had never run.
+_PRUNABLE = """
+    SELECT c.command_id FROM ingest.command_run c
+    WHERE c.started_at < now() - make_interval(days => %(days)s)
+      AND NOT (c.exit_code IN (0, 2) AND NOT EXISTS (
+          SELECT 1 FROM ingest.command_run newer
+          WHERE newer.argv = c.argv AND newer.exit_code IN (0, 2)
+            AND (newer.finished_at, newer.command_id) > (c.finished_at, c.command_id)))
+"""
+
+
 def prune_commands(conn: Connection, *, keep_days: int = 90, dry_run: bool = False) -> dict[str, Any]:
-    """Delete command history older than ``keep_days`` (spans cascade); never touches facts."""
+    """Delete command history older than ``keep_days``, but never the newest complete run of a command; never touches facts."""
     if keep_days < 7:
         raise ValueError("keep_days must be at least 7")
     counts = conn.execute(
-        """
-        SELECT count(*) AS commands,
-               (SELECT count(*) FROM ingest.span s
-                WHERE s.command_id IN (SELECT command_id FROM ingest.command_run
-                                       WHERE started_at < now() - make_interval(days => %(days)s))) AS spans
-        FROM ingest.command_run
-        WHERE started_at < now() - make_interval(days => %(days)s)
+        f"""
+        WITH old AS MATERIALIZED ({_PRUNABLE})
+        SELECT (SELECT count(*) FROM old) AS commands,
+               (SELECT count(*) FROM ingest.span s WHERE s.command_id IN (SELECT command_id FROM old)) AS spans
         """,
         {"days": keep_days},
     ).fetchone()
@@ -617,20 +628,17 @@ def prune_commands(conn: Connection, *, keep_days: int = 90, dry_run: bool = Fal
     # Delete the spans first so the exact count removed by this call is known even if
     # another prune runs at the same moment (the foreign key would cascade them anyway).
     removed_spans = conn.execute(
-        """
+        f"""
         DELETE FROM ingest.span
-        WHERE command_id IN (
-            SELECT command_id FROM ingest.command_run
-            WHERE started_at < now() - make_interval(days => %(days)s)
-        )
+        WHERE command_id IN ({_PRUNABLE})
         RETURNING span_id
         """,
         {"days": keep_days},
     ).fetchall()
     deleted = conn.execute(
-        """
+        f"""
         DELETE FROM ingest.command_run
-        WHERE started_at < now() - make_interval(days => %(days)s)
+        WHERE command_id IN ({_PRUNABLE})
         RETURNING command_id
         """,
         {"days": keep_days},
