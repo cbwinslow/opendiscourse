@@ -440,10 +440,17 @@ class PublishedDatasetAdapter:
         }
 
 
-DEFAULT_ADAPTERS: tuple[DatasetAdapter, ...] = (
-    InternalDatasetAdapter(),
-    PublishedDatasetAdapter(),
-)
+def _default_adapters() -> tuple[DatasetAdapter, ...]:
+    from .catalog_adapters import ProviderCatalogAdapter
+
+    return (
+        InternalDatasetAdapter(),
+        ProviderCatalogAdapter(),
+        PublishedDatasetAdapter(),
+    )
+
+
+DEFAULT_ADAPTERS: tuple[DatasetAdapter, ...] = _default_adapters()
 
 
 def browse_datasets(

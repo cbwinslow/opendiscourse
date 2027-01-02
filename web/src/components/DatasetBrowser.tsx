@@ -179,6 +179,7 @@ export function DatasetBrowserPage({
           >
             <option value="">All kinds ({total})</option>
             <option value="internal">Internal warehouse & planned ({facets?.kinds.internal ?? 0})</option>
+            <option value="provider_catalog">Active provider catalogs ({facets?.kinds.provider_catalog ?? 0})</option>
             <option value="published">Published federal catalogs ({facets?.kinds.published ?? 0})</option>
           </select>
 

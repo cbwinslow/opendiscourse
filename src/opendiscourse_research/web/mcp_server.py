@@ -343,7 +343,7 @@ TOOLS: list[dict[str, Any]] = [
             "type": "object",
             "properties": {
                 "q": {"type": "string", "default": ""},
-                "kind": {"type": "string", "enum": ["", "internal", "published"], "default": ""},
+                "kind": {"type": "string", "enum": ["", "internal", "provider_catalog", "published"], "default": ""},
                 "status": {"type": "string", "default": ""},
                 "catalog": {"type": "string", "default": ""},
                 "join_key": {"type": "string", "default": ""},
@@ -359,7 +359,7 @@ TOOLS: list[dict[str, Any]] = [
         "inputSchema": {
             "type": "object",
             "properties": {
-                "kind": {"type": "string", "enum": ["internal", "published"]},
+                "kind": {"type": "string", "enum": ["internal", "provider_catalog", "published"]},
                 "id": {"type": "string", "description": "Dataset ID (e.g. 'census.acs_5' or 'cdc/places-2025')."},
             },
             "required": ["kind", "id"],

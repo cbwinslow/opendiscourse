@@ -69,13 +69,14 @@ def test_browse_datasets_returns_internal_and_published_with_facets() -> None:
         }
     ]
     conn = FakeConn([("FROM catalog.published_dataset", published_rows)])
-    result = datasets.browse_datasets(conn, limit=500)
+    result = datasets.browse_datasets(conn, limit=1000)
 
     assert result["total"] > 1
     assert result["facets"]["kinds"]["internal"] >= 1
+    assert result["facets"]["kinds"]["provider_catalog"] >= 250
     assert result["facets"]["kinds"]["published"] == 1
     assert result["facets"]["catalogs"]["census"] == 1
-    assert result["facets"]["join_keys"]["fips"] == 1
+    assert result["facets"]["join_keys"]["fips"] >= 1
     assert result["warnings"] == []
     assert any(item["kind"] == "published" and item["id"] == "census/acs5-2024" for item in result["items"])
 
