@@ -51,6 +51,7 @@ class Step:
     refresh_all: bool = False
     derived: bool = False
     gaps: bool = False
+    dataset: str | None = None
 
 
 @dataclass
@@ -64,10 +65,11 @@ class Outcome:
 
 
 def _bound(value: int | str, today: date) -> int:
-    """Resolve ``this_year``, ``this_congress`` and ``this_cycle`` so the list never goes stale."""
+    """Resolve ``this_year``, ``this_fiscal_year``, ``this_congress`` and ``this_cycle`` so the list never goes stale."""
     names = {
         "this_year": today.year,
         "last_year": today.year - 1,
+        "this_fiscal_year": today.year + (today.month >= 10),
         "this_congress": current_congress(today),
         "this_cycle": today.year + today.year % 2,
     }
@@ -94,6 +96,7 @@ def load_manifest(path: Path = MANIFEST, *, today: date | None = None) -> list[S
             gb=float(raw.get("gb", 0)), hours=float(raw.get("hours", 0)), refresh_days=raw.get("refresh_days"),
             refresh_all=bool(raw.get("refresh_all", False)),
             derived=bool(raw.get("derived", False)), gaps=bool(raw.get("gaps", False)),
+            dataset=raw.get("dataset"),
         )
         if step.id in seen or step.profile not in PROFILES:
             raise ValueError(f"build step {step.id!r} is repeated or has an unknown profile {step.profile!r}")

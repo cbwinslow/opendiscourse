@@ -147,6 +147,12 @@ def parse_summarized_json(
     return max_date, refresh_date, rows
 
 
+def last_finished_month(day: datetime.date | None = None) -> str:
+    """Last month of which every day has passed, as ``MM-YYYY``."""
+    last = (day or datetime.datetime.now(datetime.UTC).date()).replace(day=1) - datetime.timedelta(days=1)
+    return f"{last:%m-%Y}"
+
+
 class FbiCrimeConnector(BaseConnector):
     """10-stage Connector for FBI Crime Data Explorer agencies and monthly state series."""
 
@@ -158,7 +164,7 @@ class FbiCrimeConnector(BaseConnector):
         states: tuple[str, ...] | None = None,
         offenses: tuple[str, ...] | None = None,
         from_month: str = "01-1985",
-        to_month: str = "12-2025",
+        to_month: str | None = None,
         refresh: bool = False,
         client: FbiCdeClient | None = None,
         retain_dir: Path | None = None,
@@ -168,7 +174,7 @@ class FbiCrimeConnector(BaseConnector):
         self.states = tuple(s.upper() for s in (states or STATE_ABBRS))
         self.offenses = tuple(offenses or OFFENSE_SLUGS)
         self.from_month = from_month
-        self.to_month = to_month
+        self.to_month = to_month or last_finished_month()
         self.refresh = refresh
         self.retain_dir = retain_dir or (Path(settings.data_root) / "fbi" / "crime")
         self._client = client or FbiCdeClient()

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import contextlib
 import csv
 import json
+import shlex
 import subprocess
 import sys
 from collections.abc import Callable
@@ -1115,13 +1117,16 @@ def refresh_congress_command(
 ) -> None:
     """Run (or preview) the ordered federal Congress refresh pipeline (R6)."""
     targets = congress or list(congresses_to_refresh())
+    from .refresh_sources import only_one_refresh
+
     try:
-        report = run_refresh_congress(
-            targets,
-            skip=skip or (),
-            dry_run=dry_run,
-            stop_on_error=not continue_on_error,
-        )
+        with contextlib.nullcontext() if dry_run else only_one_refresh(lambda text: typer.echo(text, err=True)):
+            report = run_refresh_congress(
+                targets,
+                skip=skip or (),
+                dry_run=dry_run,
+                stop_on_error=not continue_on_error,
+            )
     except ValueError as exc:
         typer.secho(f"refresh-congress error: {exc}", err=True, fg=typer.colors.RED)
         raise typer.Exit(1) from None
@@ -1833,7 +1838,7 @@ def load_historical_districts_command(
 
 @app.command("load-award-districts")
 def load_award_districts_command(
-    fiscal_year: int = typer.Option(2025, "--fiscal-year", min=2008, max=2026, help="Federal fiscal year (2008-2026; the API starts at 2008)."),
+    fiscal_year: int = typer.Option(2025, "--fiscal-year", min=2008, max=2100, help="Federal fiscal year; the API starts at 2008."),
     both_scopes: bool = typer.Option(False, "--both-scopes", help="Also load totals by recipient location, not only place of performance."),
 ) -> None:
     """Load USAspending award totals by congressional district (small API calls, about 1 MB per year)."""
@@ -2071,7 +2076,7 @@ def load_epa_echo_command(
 def load_fbi_crime_command(
     states: list[str] | None = typer.Option(None, "--state", help="State abbreviations to load (defaults to all 50 states + DC)."),
     from_month: str = typer.Option("01-1985", "--from-month", help="Start month (MM-YYYY)."),
-    to_month: str = typer.Option("12-2025", "--to-month", help="End month (MM-YYYY)."),
+    to_month: str | None = typer.Option(None, "--to-month", help="End month (MM-YYYY); default: the last finished month."),
     refresh: bool = typer.Option(False, "--refresh", help="Download fresh JSON responses even if copies are kept."),
 ) -> None:
     """Load FBI Crime Data Explorer agencies and monthly state crime series."""
@@ -2235,6 +2240,57 @@ def load_irs_soi_districts_command(
         typer.secho(f"load-irs-soi-districts failed: {exc}", err=True, fg=typer.colors.RED)
         raise typer.Exit(1) from None
     typer.echo(json.dumps(connector.result, indent=2, sort_keys=True, default=str))
+
+
+@app.command("refresh-sources")
+def refresh_sources_command(
+    only: list[str] = typer.Option([], "--only", help="Just this step or group of inventory/build.yaml (repeatable)."),
+    hours: float = typer.Option(8.0, "--hours", min=0.01, help="Start no new load after this long; the rest waits for the next run."),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Show what is due; load nothing."),
+) -> None:
+    """Load again every source that is due, most overdue first. Made for a daily timer; safe to run again at any time.
+
+    Only sources already loaded here are refreshed (`build` loads new ones); `refresh-congress` covers Congress.
+    Exit code 0: nothing failed. 1: a load failed. 2: loaded with gaps, no room on the disk, or a key is missing.
+    """
+    from . import build as builder
+    from . import refresh_sources as refresh
+
+    try:
+        steps = builder.load_manifest()
+        wanted = {s.id for s in refresh.refreshable(steps)}
+        if unknown := [name for name in only if not any(s.id in wanted and name in (s.id, s.group) for s in steps)]:
+            raise typer.BadParameter(f"not a source this command refreshes: {', '.join(unknown)}", param_hint="--only")
+        steps = [s for s in steps if not only or s.id in only or s.group in only]
+        plan = refresh.read_plan(steps)
+        for item in plan.due if dry_run else ():
+            when = f"last loaded {item.last:%Y-%m-%d}" if item.last else "new period" if item.waiting else "no record of this period"
+            typer.echo(f"due      {item.step.id:<26} {when:<26} research-db {shlex.join(item.command)}")
+        typer.echo(f"{len(plan.due)} loads are due; {len(plan.current)} sources are up to date.")
+        for step_id in plan.not_loaded:
+            typer.echo(f"Not loaded here, so not refreshed: {step_id} (research-db build --only {step_id})")
+        for step_id, key in plan.missing_key.items():
+            typer.echo(f"Skipped: {step_id} needs {key} in .env (free)")
+        if dry_run:
+            return
+        with refresh.only_one_refresh(typer.echo):
+            plan = refresh.read_plan(steps)  # the refresh waited for may have loaded some of it
+            result = refresh.run(plan, hours=hours, report=typer.echo)
+    except psycopg.OperationalError as exc:
+        typer.secho(f"Cannot reach the database: {str(exc).splitlines()[0]}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    headings = {
+        "failed": "FAILED, tried again by the next run", "gaps": "Loaded with gaps", "waiting": "Nothing published for this period yet",
+        "no_room": "No room", "not_reached": "Not reached in the time allowed, first in line next time",
+    }
+    typer.echo(f"\nLoaded: {len(result['loaded'])} of {len(plan.due)}.")
+    for name, heading in headings.items():
+        for line in result[name]:
+            typer.echo(f"{heading}: {line}")
+    if result["failed"]:
+        raise typer.Exit(1)
+    if result["gaps"] or result["no_room"] or plan.missing_key:
+        raise typer.Exit(2)
 
 
 @app.command("build")

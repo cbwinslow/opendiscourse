@@ -12,6 +12,7 @@ from typing import Any
 
 import httpx
 
+from ..config import settings
 from ..telemetry import instrument
 
 BASE_URL = "https://api.usa.gov/crime/fbi/cde"
@@ -41,7 +42,7 @@ OFFENSE_SLUGS: tuple[str, ...] = (
 
 def resolve_fbi_api_key() -> str:
     """Return ``FBI_API_KEY`` or fallback ``CONGRESS_API_KEY`` (both ``api.data.gov`` keys)."""
-    key = (os.environ.get("FBI_API_KEY") or os.environ.get("CONGRESS_API_KEY") or "").strip()
+    key = (os.environ.get("FBI_API_KEY") or os.environ.get("CONGRESS_API_KEY") or settings.congress_api_key or "").strip()
     if not key:
         raise RuntimeError(
             "No data.gov API key found for FBI CDE. Set FBI_API_KEY or CONGRESS_API_KEY in .env."

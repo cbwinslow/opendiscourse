@@ -38,3 +38,19 @@ From another computer use `ssh -L 3070:127.0.0.1:3070 SERVER`.
 - If the copier is stopped in the middle of a batch, it copies that batch again, so an entry can appear twice with the same command id.
 - The history starts at the oldest row of `ingest.command_run`, which is kept 90 days. About 200 commands a minute are copied on first start.
 - Dagster's usage reporting is off in `scripts/ops/dagster.yaml`. `dagster dev` without that file as `$DAGSTER_HOME/dagster.yaml` has it on.
+
+## Keeping loaded sources up to date
+
+Until Dagster starts loads itself (ADR 0013, stage 5), two systemd user timers do it. Both commands share one lock, so they never run together.
+
+| Timer | Command | What it covers |
+|---|---|---|
+| `od-refresh-congress` (05:15 UTC) | `research-db refresh-congress` | Members, bills, votes, nominations and laws of the current Congress, and of the last one for six months |
+| `od-refresh-sources` (10:30 UTC) | `research-db refresh-sources` | Every other loaded step of `inventory/build.yaml` whose `refresh_days` have passed, most overdue first, for up to 8 hours |
+
+`refresh-sources --dry-run` shows what is due. It never starts a source that is not loaded; it names it. A new year or cycle that is still
+empty at the publisher is reported as waiting and asked again after a week at most. A step that is not refreshed in twice its interval plus two days
+shows as `stale` in `research-db runs anomalies` and in the alerts. It does not rebuild the dbt marts.
+
+Install: copy `scripts/ops/od-refresh-sources.*` to `~/.config/systemd/user/`, then `systemctl --user daemon-reload` and
+`systemctl --user enable --now od-refresh-sources.timer`.
