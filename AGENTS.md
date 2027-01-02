@@ -127,6 +127,8 @@ together: whatever is in the database can be downloaded, loaded, refreshed, chec
 Claude, OpenCode and Gemini/Antigravity all work on this project (operator, 2027-01-02). Each tool runs one building session at a time; a new task gets a fresh session, and loads run without one. Every session:
 
 - Reads the newest notes in `docs/log/` (`ls docs/log | tail`) and `gh pr list` before starting, and rebases on `origin/main` before a PR.
+- Starts from its own queue, without waiting to be told: first answer review comments on its open pull requests, then take the top open Linear issue labelled
+  `tool:claude`, `tool:opencode` or `tool:gemini`. Finish one, push, comment what was done and checked, then take the next. An empty queue means stop, not invent work.
 - Claims its task first: set the Linear issue to `In Progress` and name the tool and branch in a comment. Skip an issue that is `Done` or that another tool has claimed; if
   finished work looks wrong, comment with the evidence instead of redoing it. Claiming one issue does not claim its neighbours.
 - Commits and pushes its branch at least at every stop, as a draft pull request if unfinished. Work that exists only as unsaved files can be lost and nobody can review it.
@@ -189,10 +191,11 @@ Claude, OpenCode and Gemini/Antigravity all work on this project (operator, 2027
   failure, idempotency, resume, and provenance cases when they apply.
 - Small cohesive commits; agents may commit and push focused work. Imperative
   subject plus body when the why is not obvious.
-- Do not delegate to Antigravity/Gemini ("AGY"). Its merged work was reverted
-  in #26 after independent review (operator, 2026-09-19). Any AGY-authored code
-  still in the tree (e.g. Story 1.6 tests) is unverified: re-run the gates and
-  get independent review before building on it. Never trust its "tests passed".
+- Gemini/Antigravity ("AGY") may take issues from its queue (operator, 2027-01-02), but never merges its own work: four unreviewed merges broke evidence
+  and were reverted in #26. Claude or the operator reviews it first, running the tests and the claimed numbers again. Older AGY-authored code still in the
+  tree (e.g. Story 1.6 tests) is unverified until that is done. Never trust "tests passed" on its own.
+- Tools hand work over through Linear and GitHub, or through a provider's own command (`opencode run`, `opencode acp`, `agy --print`, `agy acp`). Never use one
+  provider's login or token inside another tool, and never let an unattended tool approve everything against the live database.
 - Merge your own PRs once CI is green (standing operator instruction, 2026-09-19);
   do not ask. Squash merge, subject ending `(#N)`. Reproduce CI failures locally
   (CI runs all DB tests against one shared database, so tests that write rows
