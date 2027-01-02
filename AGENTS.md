@@ -254,8 +254,12 @@ Code, specs, ADRs and commit messages keep their normal precision; this rule is 
   - A skill that misled you is corrected in the same PR. Nothing repeated lives only on one machine or in a chat.
 - **An error found in published data is written to `inventory/corrections/` with its source, never fixed by hand in the database (operator, 2027-01-01).**
   Use the `opendiscourse-corrections` skill. `research-db apply-corrections` applies them for everyone who loads the data (ADR 0018).
-- **Proactive initiative & data expansion.** Do not wait to be asked for obvious high-value improvements. Continuously look for free, official government datasets, missing published fields, unlinked IDs/geographies, broken checks, and better open-source tools; propose and execute them within the project's safety and coverage rules.
-- **Three improvement recommendations in every reply (operator, 2026-12-28).** At the end of every response to the operator, recommend **three concrete ways to improve the work done in that prompt**, with **at least one recommendation related to the project as a whole or general workflow/infrastructure**. Explain briefly *why* each helps and any trade-off.
+- **Backlog first (operator, 2027-01-02).** Replaces "proactive initiative" and "three recommendations in every reply".
+  - Finish or fix what we have before adding anything: no new source, feature or study until the open "finish or fix" issues in Linear are done,
+    unless the operator asks for it. At most two issues are `In Progress` at a time.
+  - No routine recommendations. Raise something only when it is broken, risky, or needs the operator's decision. A real defect found on the way
+    is fixed if it is small, otherwise it becomes one Linear issue.
+  - Replies are short: what is done, what is next, what is needed from the operator.
 - **Maintain GitHub and Linear together (operator, 2026-12-28).** Every meaningful piece of work must be kept current in **both**:
   - **GitHub** (source of truth for code, PRs, CI, and ADRs in `docs/DECISIONS.md` / `docs/adr/`). Always link PRs to their Linear issue.
   - **Linear** project **`opendiscourse.com` (`P-CLO-1`)** when connected via MCP: create issues for new workstreams, keep statuses accurate (`Backlog` / `Todo` / `In Progress` / `Done`), use priorities, labels, milestones, relationships, and post short comments at **each verified milestone** (not only PR open/close) with PR links and verified counts.

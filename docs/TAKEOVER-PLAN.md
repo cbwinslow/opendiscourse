@@ -23,7 +23,7 @@ findings and details, is `docs/archive/TAKEOVER-PLAN-2026-12-25.md`: search it, 
   `inventory/build.yaml` always updated together.
 - Validation in every load, and logging, errors and progress in one command center.
 - Documentation of every dataset, based on the publisher's own documents.
-- Be proactive: fix what is in reach. Keep usage low (the operator is on a $20 plan): short outputs, no needless reading, no agents or
+- Backlog first (2027-01-02, rule in AGENTS.md): finish or fix what we have before adding anything. Keep usage low (the operator is on a $20 plan): short outputs, no needless reading, no agents or
   workflows unless asked.
 - Replies: plain language, answer first, what happens next last. See "Talking to the operator" in `AGENTS.md`.
 - **Repeated work becomes a tool or a skill (objective, 2027-01-01).** The rule is in AGENTS.md; the next candidates are on Linear CLO-368 and its follow-ups.
@@ -72,8 +72,10 @@ their files; spending money; new accounts or keys; non-government or licensed so
 3. **Small leftovers.** `docs/adr-0015-corrections` belongs to open pull request #333. The four unsaved files in `od-wt-census` are an older rule that
    #441 replaced: do not merge them. Compare `fix/amendments-without-bill`, `fix/382-order` and `feat/discover-catalogs` (#381, closed) with the
    current code, then recommend keeping or deleting each. One OpenStates number is still claimed by two people (Arizona; no votes missing).
-4. **First research question** (CLO-366), chosen by the operator.
-5. **New sources:** the federal budget (CLO-357), then FEMA disasters (CLO-345).
+4. **The rest of the open "finish or fix" issues in Linear**, at most two `In Progress` at a time.
+
+**On hold until those are done** (backlog first, 2027-01-02), unless the operator asks: the first research question (CLO-366), and new sources,
+starting with the federal budget (CLO-357) and FEMA disasters (CLO-345).
 
 After joining two records of a state politician, load that state again (`promote-openstates --jurisdiction ...`): votes are skipped while two records claim one number.
 
