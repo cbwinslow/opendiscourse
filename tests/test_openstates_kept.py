@@ -99,7 +99,7 @@ def problems(name: str) -> list[tuple[Any, ...]]:
 def test_every_published_column_is_taken(group: str) -> None:
     for source, values in kept.KEPT[group].values():
         taken = " ".join(values.values()).replace('"', "")
-        assert not [column for column in FIELDS[source] if f"s.{column}" not in taken], source
+        assert not [column for column in FIELDS[source] if f"s.{column}" not in taken and (source, column) != ("opencivicdata_searchablebill", "search_vector")], source
 
 
 @pytest.mark.db
@@ -530,6 +530,10 @@ FILLED: dict[str, dict[str, tuple[dict[str, str], dict[str, Any]]]] = {"register
     "opencivicdata_billactionrelatedentity": (
         {"id": number(29), "action_id": number(30), "name": "Ann", "entity_type": "person", "organization_id": f"ocd-organization/{number(31)}", "person_id": ANN},
         {"openstates_id": N(int=29), "action_number": N(int=30), "name": "Ann", "entity_type": "person", "organization_ocd_id": f"ocd-organization/{number(31)}", "person_number": N(int=1)}),
+}, "bill-texts": {
+    "opencivicdata_searchablebill": (
+        {"id": "5", "bill_id": BILL, "version_link_id": number(25), "all_titles": "Water", "raw_text": "Be it enacted", "is_error": "f", "search_vector": "'enact':3", "created_at": "2026-01-01 00:00:00+00"},
+        {"text_number": 5, "bill_number": N(int=7), "version_link_number": N(int=25), "titles": "Water", "body": "Be it enacted", "is_error": False, "publisher_created_at": datetime(2026, 1, 1, tzinfo=UTC)}),
 }, "events": {
     "opencivicdata_event": (
         {"id": MEETING, "jurisdiction_id": NJ, "name": "Health", "description": "Hearing", "classification": "committee-meeting", "start_date": "2026-01-02", "end_date": "2026-01-03",
@@ -592,6 +596,33 @@ def test_a_large_month_is_compared_by_whole_tables(load: Files) -> None:
 
 
 
+
+
+def text_month(**words: str) -> Rows:
+    """``t7="..."`` is the text of bill 7; an empty one is a text that the publisher could not read."""
+    return {"opencivicdata_searchablebill": [
+        {"id": name[1:], "bill_id": f"ocd-bill/{number(int(name[1:]))}", "version_link_id": number(25), "all_titles": "Water", "raw_text": body, "is_error": "f" if body else "t",
+         "search_vector": "", "created_at": "2026-07-01 00:00:00+00"} for name, body in words.items()]}
+
+
+@pytest.mark.db
+def test_the_wording_of_a_bill_is_stored_and_joined_with_our_bill(load: Files) -> None:
+    with connect() as conn:
+        conn.execute("INSERT INTO core.bill (jurisdiction, legislative_session, bill_type, bill_number, ocd_id) VALUES ('nj', '217', 'a', '1', %s)", (f"ocd-bill/{number(7)}",))
+    load(group="bill-records", m2026_07=records_month((7, "A 1", EARLY), (8, "A 2", EARLY)))
+    long = "Be it enacted " * 5000
+    report = load(group="bill-texts", m2026_07=text_month(t7=long, t8="", t9="No such bill"))
+    assert report["linked"] == {"texts": 3, "with_words": 2, "unreadable": 1, "without_bill": report["linked"]["without_bill"]}
+    assert rows("SELECT identifier, session, bill_id IS NOT NULL, body, is_error FROM core.openstates_bill_text_detail WHERE text_number = 7") == [("A 1", "217", True, long, False)]
+    assert problems("openstates-bill-texts-complete") == [("texts without a bill", "1")]
+    report = load(group="bill-texts", m2026_12=text_month(t7="Amended", t8="Read at last"))
+    assert report["months"]["2026-12"]["openstates_bill_text"] == {"published": 2, "new": 0, "changed": 2, "gone": 1}
+    assert rows("SELECT text_number, body, is_error, first_month, gone_month FROM core.openstates_bill_text ORDER BY 1") == [
+        (7, "Amended", False, "2026-07", None), (8, "Read at last", False, "2026-07", None), (9, "No such bill", False, "2026-07", "2026-12")]
+    assert problems("openstates-bill-texts-complete") == [] == [p for p in problems("openstates-bill-details-complete") if "text" in p[0]]
+    with connect() as conn:
+        conn.execute("DELETE FROM core.openstates_bill_text WHERE text_number = 8")
+    assert problems("openstates-bill-texts-complete") == [("core.openstates_bill_text", "1 held, 2 published in 2026-12")]
 
 
 def event_month(*bills: int, start: str = "2026-01-02T15:00:00+00:00") -> Rows:

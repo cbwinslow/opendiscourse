@@ -1550,7 +1550,7 @@ checks:
     title: Every bill, step, sponsor, paper, title, version and other detail of bills in the newest OpenStates file is held
     sql: |
       WITH told AS (SELECT DISTINCT ON (t.target) t.target, t.coverage_key AS month, t.rows_parsed AS n FROM ingest.run_target t JOIN ingest.run r USING (run_id)
-        WHERE r.dataset_id = 'openstates.dump' AND t.status = 'succeeded' AND (t.target LIKE 'core.openstates\_bill%' OR t.target = 'core.openstates_session') ORDER BY t.target, t.coverage_key DESC, t.recorded_at DESC),
+        WHERE r.dataset_id = 'openstates.dump' AND t.status = 'succeeded' AND (t.target LIKE 'core.openstates\_bill%' AND t.target <> 'core.openstates_bill_text' OR t.target = 'core.openstates_session') ORDER BY t.target, t.coverage_key DESC, t.recorded_at DESC),
       held AS (SELECT 'core.openstates_bill_abstract' AS target, count(*) AS n FROM core.openstates_bill_abstract WHERE gone_month IS NULL
         UNION ALL SELECT 'core.openstates_session', count(*) FROM core.openstates_session WHERE gone_month IS NULL
         UNION ALL SELECT 'core.openstates_bill', count(*) FROM core.openstates_bill WHERE gone_month IS NULL
@@ -1589,6 +1589,19 @@ checks:
     sql: |
       SELECT s.jurisdiction_ocd_id || ' ' || s.identifier AS item, count(*) || ' bills, such as ' || min(o.identifier) AS detail
       FROM core.openstates_bill o JOIN core.openstates_session s USING (session_number) WHERE o.gone_month IS NULL AND o.bill_id IS NULL GROUP BY 1 ORDER BY 1
+  - id: openstates-bill-texts-complete
+    dataset: openstates.dump
+    needs: "core.openstates_bill_text"
+    title: Every bill text in the newest OpenStates file is held, each with its words or marked as unreadable, and belongs to a bill we hold
+    sql: |
+      WITH told AS (SELECT t.coverage_key AS month, t.rows_parsed AS n FROM ingest.run_target t JOIN ingest.run r USING (run_id)
+        WHERE r.dataset_id = 'openstates.dump' AND t.status = 'succeeded' AND t.target = 'core.openstates_bill_text' ORDER BY t.coverage_key DESC, t.recorded_at DESC LIMIT 1),
+      held AS (SELECT count(*) AS n FROM core.openstates_bill_text WHERE gone_month IS NULL)
+      SELECT 'core.openstates_bill_text' AS item, h.n || ' held, ' || t.n || ' published in ' || t.month AS detail FROM told t, held h WHERE h.n <> t.n
+      UNION ALL SELECT 'texts without words that are not marked as unreadable', count(*)::text FROM core.openstates_bill_text WHERE gone_month IS NULL AND body IS NULL AND NOT is_error HAVING count(*) > 0
+      UNION ALL SELECT 'texts without a bill', count(*)::text FROM core.openstates_bill_text t WHERE gone_month IS NULL
+        AND NOT EXISTS (SELECT 1 FROM core.openstates_bill b WHERE b.bill_number = t.bill_number) HAVING count(*) > 0
+      ORDER BY 1
   - id: openstates-events-complete
     dataset: openstates.dump
     needs: "core.openstates_event"

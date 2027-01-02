@@ -1,4 +1,4 @@
-"""Large tables of the OpenStates copy, stored row for row as published, from the monthly files we keep: people and bodies, votes, bills with their steps and sponsors, and events.
+"""Large tables of the OpenStates copy, stored row for row as published, from the monthly files we keep: people and bodies, votes, bills with their steps, sponsors and wording, and events.
 
 ``openstates_records`` reads the small tables about people. Here a month has tens of millions of rows of which few change, so a row names only the first
 file that held it (``first_month``) and, once the publisher drops it, the first file without it (``gone_month``). A month that repeats the one before
@@ -127,6 +127,12 @@ KEPT: dict[str, dict[str, tuple[str, dict[str, str]]]] = {
             "openstates_id": "s.id::uuid", "event_number": _number("event_id", "event"), "name": "s.name", "entity_type": _text("entity_type"), "note": _text("note"), "organization_ocd_id": _text("organization_id"), "person_number": _number("person_id", "person")}),
         "openstates_event_agenda_entity": ("opencivicdata_eventrelatedentity", {
             "openstates_id": "s.id::uuid", "agenda_item_number": "s.agenda_item_id::uuid", "name": "s.name", "entity_type": _text("entity_type"), "note": _text("note"), "bill_number": _number("bill_id", "bill"), "organization_ocd_id": _text("organization_id"), "person_number": _number("person_id", "person"), "vote_event_number": _number("vote_event_id", "vote")}),
+    },
+    # One text per bill. The publisher's search index (``search_vector``) is not stored: it repeats these words and can be built from them.
+    "bill-texts": {
+        "openstates_bill_text": ("opencivicdata_searchablebill", {
+            "text_number": "s.id::integer", "bill_number": _number("bill_id", "bill"), "version_link_number": "s.version_link_id::uuid", "titles": _text("all_titles"),
+            "body": _text("raw_text"), "is_error": "s.is_error::boolean", "publisher_created_at": "s.created_at::timestamptz"}),
     },
 }
 #: The column of a table of which the last other value is kept too, as ``former_<column>`` with ``former_month``.
@@ -314,7 +320,15 @@ def _count_events(cur: Any) -> dict[str, int]:
         "FROM core.openstates_event_agenda_entity e WHERE entity_type = 'bill' AND gone_month IS NULL").fetchone())
 
 
-LINK = {"register": _count_register, "votes": _link_votes, "bill-records": _link_bills, "bills": _count_bills, "events": _count_events}
+def _count_texts(cur: Any) -> dict[str, int]:
+    """How many bills have their wording, how many the publisher could not read, and how many texts belong to a bill that is not joined with ours."""
+    return dict(cur.execute(
+        "SELECT count(*) AS texts, count(*) FILTER (WHERE body IS NOT NULL) AS with_words, count(*) FILTER (WHERE is_error) AS unreadable, "
+        "count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM core.openstates_bill b WHERE b.bill_number = t.bill_number AND b.bill_id IS NOT NULL)) AS without_bill "
+        "FROM core.openstates_bill_text t WHERE gone_month IS NULL").fetchone())
+
+
+LINK = {"register": _count_register, "votes": _link_votes, "bill-records": _link_bills, "bills": _count_bills, "events": _count_events, "bill-texts": _count_texts}
 
 
 #: Month -> file -> when that file was first and last loaded, for months that are complete.

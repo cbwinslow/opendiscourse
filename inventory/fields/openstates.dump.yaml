@@ -6,7 +6,7 @@ origin: >-
 capture:
   whole_record: core.*_source_record / metadata jsonb
   notes: >-
-    `tables` are the ones the reader may see and the loader uses. `kept_tables` are loaded from the monthly file. `waiting_tables` hold data that no loader takes yet; `empty_tables` belong to
+    `tables` are the ones the reader may see and the loader uses. `kept_tables` are loaded from the monthly file. `waiting_tables` would hold data that no loader takes yet (none since 2027-01-02); `empty_tables` belong to
     the publisher's web site and came without rows. Together they are every table of the monthly copy: `research-db restore-openstates` refuses a
     month with a table, or a column, that none of them names. Until 2026-12-31 only the 13 linked tables were compared.
 fields:
@@ -40,9 +40,9 @@ fields:
   - name: legislatures and councils, districts, chambers and committees, seats, people and their numbers elsewhere, from every kept month; contact fields are never person-join keys
     status: typed
     where: core.openstates_jurisdiction, core.openstates_division, core.openstates_organization, core.openstates_post, core.openstates_person, core.openstates_person_identifier
-  - name: every table under waiting_tables
-    status: not_stored
-    reason: NOT LOADED YET, a mistake to be corrected (issue 444); no field was left out on purpose
+  - name: wording of state bills, one version per bill, from every kept month; the publisher's search index of the same words is left out
+    status: typed
+    where: core.openstates_bill_text
 tables:
   opencivicdata_jurisdiction:
     - {column: id, status: typed, where: core.jurisdiction.jurisdiction_id / ocd_id; core.openstates_jurisdiction.jurisdiction_ocd_id}
@@ -190,7 +190,7 @@ tables:
     - {column: option, status: typed, where: fact.member_vote.position + position_raw}
     - {column: voter_name, status: typed, where: core.openstates_vote.voter_name; fact.member_vote.name_at_vote (label only)}
     - {column: note, status: typed, where: core.openstates_vote.note}
-kept_tables:  # read from the monthly file itself by load-openstates-people-records, load-openstates-vote-records, load-openstates-bill-details and load-openstates-events; the reader of the restored copy does not see them
+kept_tables:  # read from the monthly file itself by load-openstates-people-records, load-openstates-vote-records, load-openstates-bill-details, load-openstates-bill-texts and load-openstates-events; the reader of the restored copy does not see them
   opencivicdata_membership:
     - {column: created_at, status: typed, where: core.openstates_membership.publisher_created_at}
     - {column: updated_at, status: typed, where: core.openstates_membership.publisher_updated_at}
@@ -363,8 +363,16 @@ kept_tables:  # read from the monthly file itself by load-openstates-people-reco
     - {column: organization_id, status: typed, where: core.openstates_event_agenda_entity.organization_ocd_id}
     - {column: person_id, status: typed, where: core.openstates_event_agenda_entity.person_number}
     - {column: vote_event_id, status: typed, where: core.openstates_event_agenda_entity.vote_event_number}
-waiting_tables:  # step: the pull request of issue 444 that loads the table
-  opencivicdata_searchablebill: {step: 6, columns: [id, search_vector, all_titles, raw_text, is_error, created_at, bill_id, version_link_id]}
+  opencivicdata_searchablebill:
+    - {column: id, status: typed, where: core.openstates_bill_text.text_number}
+    - {column: search_vector, status: not_stored, reason: the publisher's search index of the same titles and words; it holds nothing else and can be built again from titles and body}
+    - {column: all_titles, status: typed, where: core.openstates_bill_text.titles}
+    - {column: raw_text, status: typed, where: core.openstates_bill_text.body}
+    - {column: is_error, status: typed, where: core.openstates_bill_text.is_error}
+    - {column: created_at, status: typed, where: core.openstates_bill_text.publisher_created_at}
+    - {column: bill_id, status: typed, where: core.openstates_bill_text.bill_number}
+    - {column: version_link_id, status: typed, where: core.openstates_bill_text.version_link_number}
+waiting_tables: {}  # tables with data that no loader takes yet
 empty_tables:  # accounts, API keys, scraper runs and page settings of the publisher's web site; no rows in the copy of 2026-12, or only its own bookkeeping
   [account_emailaddress, account_emailconfirmation, auth_group, auth_group_permissions, auth_permission, auth_user, auth_user_groups,
    auth_user_user_permissions, boundaries_boundary, boundaries_boundaryset, bulk_dataexport, bundles_bundle, bundles_bundlebill,

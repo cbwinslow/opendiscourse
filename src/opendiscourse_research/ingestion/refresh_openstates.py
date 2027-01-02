@@ -10,8 +10,9 @@ Ties together the decoupled, portable OpenStates pipeline steps in strict order:
 6. ``people_records`` — add offices, names, pages and contact offices of people from the kept files (``openstates_records``)
 7. ``vote_records`` — add every vote as published from the same files, also those without a known person (``openstates_kept``)
 8. ``bill_details`` — add abstracts, titles, sources, versions and related bills from the same files
-9. ``events`` — add hearings with their agendas, participants and papers from the same files
-10. ``rebuild_marts`` — rebuild and test state & Governor dbt marts
+9. ``bill_texts`` — add the wording of bills from the same files
+10. ``events`` — add hearings with their agendas, participants and papers from the same files
+11. ``rebuild_marts`` — rebuild and test state & Governor dbt marts
 
 Designed to run identically on any citizen's checkout (using ``sys.executable``
 and zero machine-specific paths). Supports ``--dry-run`` to preview the exact
@@ -40,6 +41,7 @@ OPENSTATES_STEP_ORDER: tuple[str, ...] = (
     "register",
     "bill_records",
     "bill_details",
+    "bill_texts",
     "events",
     "rebuild_marts",
 )
@@ -128,6 +130,7 @@ def build_openstates_refresh_plan(
         OpenStatesRefreshStep("register", (*cli, "load-openstates-register"), network=False),
         OpenStatesRefreshStep("bill_records", (*cli, "load-openstates-bill-records"), network=False),
         OpenStatesRefreshStep("bill_details", (*cli, "load-openstates-bill-details"), network=False),
+        OpenStatesRefreshStep("bill_texts", (*cli, "load-openstates-bill-texts"), network=False),
         OpenStatesRefreshStep("events", (*cli, "load-openstates-events"), network=False),
         OpenStatesRefreshStep("rebuild_marts", dbt_argv, network=False),
     ]

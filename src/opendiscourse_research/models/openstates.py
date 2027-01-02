@@ -164,6 +164,13 @@ openstates_bill_action_entity = _kept(
     Index("openstates_bill_action_entity_parent_idx", "action_number"),
 )
 
+# The wording of one version of each bill. ``version_link_number`` is that of ``core.openstates_bill_version_link``.
+openstates_bill_text = _kept(
+    "bill_text", "text_number", _uuid("bill_number"), _uuid("version_link_number"), Column("titles", Text), Column("body", Text),
+    Column("is_error", Boolean, nullable=False), Column("publisher_created_at", DateTime(timezone=True)),
+    Index("openstates_bill_text_parent_idx", "bill_number"), key_type=Integer,
+)
+
 # Hearings and other events. ``event_number`` is the UUID in the publisher's ``ocd-event/`` number.
 openstates_event = _kept(
     "event", "event_number", Column("jurisdiction_ocd_id", Text, nullable=False), Column("name", Text, nullable=False), Column("description", Text), Column("classification", Text), Column("start_printed", Text, nullable=False), Column("end_printed", Text), Column("all_day", Boolean, nullable=False), Column("status", Text), Column("deleted", Boolean, nullable=False), _uuid("location_number"), Column("dedupe_key", Text), Column("upstream_id", Text), Column("links", JSONB), Column("sources", JSONB), Column("extras", JSONB), Column("publisher_created_at", DateTime(timezone=True)), Column("publisher_updated_at", DateTime(timezone=True)),
