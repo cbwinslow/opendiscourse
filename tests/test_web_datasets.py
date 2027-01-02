@@ -208,12 +208,16 @@ def test_mcp_dataset_tools_reuse_web_datasets() -> None:
 @pytest.mark.db
 def test_live_db_browse_and_preview_smoke() -> None:
     """Smoke-test real PostgreSQL read-only browsing and allowlisted table preview."""
-    from opendiscourse_research.web.queries import connect_readonly
+    from db_cluster import cloned_database
 
-    with connect_readonly() as conn:
+    from opendiscourse_research.db import connect
+
+    with cloned_database(), connect() as conn:
+        conn.read_only = True
         browsed = datasets.browse_datasets(conn, limit=10)
         assert browsed["total"] >= 1
         assert "facets" in browsed
         preview = datasets.preview_table(conn, "catalog", "dataset", limit=3)
         assert preview["columns"]
         assert len(preview["rows"]) <= 3
+        conn.rollback()
