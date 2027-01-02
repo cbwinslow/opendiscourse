@@ -22,10 +22,11 @@ import hashlib
 import re
 import time
 from collections.abc import Callable
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import httpx
 
+from ..congress_calendar import NEW_CONGRESS_DAYS
 from .official_counts import HOUSE_INDEX, HOUSE_ROOT
 from .paced import PacedClient, Send
 from .remote_roll import RemoteRoll, RollFileError, RollFileNotFound
@@ -102,6 +103,9 @@ class ClerkHouseVotes:
                 raise
             return []  # a year that has not begun has no index yet
         found = self._numbers(page_text, year)
+        new_year = self._today() < date(year, 1, 3) + timedelta(days=NEW_CONGRESS_DAYS)
+        if not found and new_year and _ROLL_LINK.search(page_text):
+            return []  # before a year's first vote the Clerk shows last year's page here, with links to lists that do not exist
         for page in dict.fromkeys(_LIST_PAGE.findall(page_text)):
             found |= self._numbers(self._client.request("GET", LIST_URL.format(year=year, page=page)).text, year)
         if not found and year < self._today().year:

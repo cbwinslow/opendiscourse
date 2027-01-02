@@ -84,6 +84,10 @@ def test_the_current_year_with_no_rolls_yet_is_not_an_error_but_a_past_year_is()
     empty = {"text": "<HTML>no votes yet</HTML>"}
     current = _Script({"https://clerk.house.gov/evslegacy/2026/index.asp": [empty]})
     assert _client(current).roll_numbers(2026) == []
+    # Seen live on 2027-01-02: the page of 2026 at the address of 2027, linking to lists that answer 404.
+    last_years_page = '<a href="ROLL_300.asp">300</a> <a href="/cgi-bin/vote.asp?year=2026&rollnumber=383">383</a>'
+    copied = _Script({"https://clerk.house.gov/evslegacy/2027/index.asp": [{"text": last_years_page}]})
+    assert _client(copied).roll_numbers(2027) == []
     future_404 = _Script({"https://clerk.house.gov/evslegacy/2027/index.asp": [{"status": 404}]})
     assert _client(future_404).roll_numbers(2027) == []
     with pytest.raises(ClerkError, match="no roll numbers"):
