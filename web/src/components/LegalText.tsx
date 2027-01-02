@@ -17,17 +17,19 @@ const TONE: Record<string, string> = {
 export function LegalText({
   text,
   congress,
+  enabled = true,
   className = "",
 }: {
   text: string;
   congress?: number | null;
+  enabled?: boolean;
   className?: string;
 }) {
   const [tokens, setTokens] = useState<LegalToken[] | null>(null);
 
   useEffect(() => {
     let active = true;
-    if (!text) {
+    if (!text || !enabled) {
       setTokens([]);
       return;
     }
@@ -43,9 +45,9 @@ export function LegalText({
     return () => {
       active = false;
     };
-  }, [text, congress]);
+  }, [text, congress, enabled]);
 
-  if (!tokens) {
+  if (!enabled || !tokens) {
     return <span className={className}>{text}</span>;
   }
 

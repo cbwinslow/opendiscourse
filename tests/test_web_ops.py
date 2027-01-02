@@ -115,9 +115,13 @@ def test_ops_api_routes_and_404() -> None:
 
 @pytest.mark.db
 def test_live_db_ops_overview_smoke() -> None:
-    from opendiscourse_research.web.queries import connect_readonly
+    from db_cluster import cloned_database
 
-    with connect_readonly() as conn:
+    from opendiscourse_research.db import connect
+
+    with cloned_database(), connect() as conn:
+        conn.read_only = True
         overview = ops.get_ops_overview(conn, limit=5)
         assert "summary" in overview
         assert isinstance(overview["commands"], list)
+        conn.rollback()

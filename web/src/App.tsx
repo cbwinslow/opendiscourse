@@ -277,6 +277,7 @@ export function App() {
             congress={route.congress}
             billType={route.billType}
             billNumber={route.billNumber}
+            highlightCitations={settings.highlightCitations}
             onBack={() => navigate("/")}
             onOpenPerson={(ns, id) => navigate(`/person/${encodeURIComponent(ns)}/${encodeURIComponent(id)}`)}
           />
