@@ -26,11 +26,18 @@ from pydantic import BaseModel, Field
 
 from ..find_dataset import find_datasets
 from ..repositories.published_datasets import search_published
-from . import brief, census, progress, queries, series, studies
+from . import brief, census, datasets, ops, progress, queries, reader, series, studies
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 ConnFactory = Callable[[], AbstractContextManager[queries.ReadOnlyConnection]]
+
+
+class TokenizeRequest(BaseModel):
+    """Request body for ``POST /api/reader/tokenize``."""
+
+    text: str = Field(..., max_length=25000)
+    congress: int | None = Field(default=None, ge=1)
 
 
 class BriefRequest(BaseModel):
@@ -346,6 +353,84 @@ def create_app(
             raise HTTPException(status_code=503, detail="The agencies' dataset lists are not in this database yet. Upgrade it, then run `research-db load-dataset-lists`.") from None
         every_word = ours["words_matched"] == len(ours["words"])
         return {"query": q, "held": [{k: d[k] for k in ("id", "title", "state", "state_means", "tables")} for d in ours["datasets"]] if every_word else [], **published}
+
+    @app.get("/api/datasets/browse")
+    def datasets_browse(
+        q: str = Query("", max_length=200),
+        kind: str = Query("", max_length=40),
+        status: str = Query("", max_length=40),
+        catalog: str = Query("", max_length=80),
+        join_key: str = Query("", max_length=60),
+        limit: int = Query(30, ge=1, le=200),
+        offset: int = Query(0, ge=0),
+    ) -> dict[str, Any]:
+        """Browse internal and published datasets through one polymorphic contract."""
+        with open_conn() as conn:
+            return datasets.browse_datasets(
+                conn,
+                q=q,
+                kind=kind,
+                status=status,
+                catalog=catalog,
+                join_key=join_key,
+                limit=limit,
+                offset=offset,
+            )
+
+    @app.get("/api/datasets/detail/{kind}/{dataset_id:path}")
+    def datasets_detail(kind: str, dataset_id: str) -> dict[str, Any]:
+        """Return full metadata and field/check details for one dataset."""
+        try:
+            with open_conn() as conn:
+                detail = datasets.get_dataset_detail(conn, kind, dataset_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+        if detail is None:
+            raise HTTPException(status_code=404, detail=f"Dataset {kind}:{dataset_id} was not found")
+        return detail
+
+    @app.get("/api/datasets/preview/{schema}/{table}")
+    def datasets_preview(
+        schema: str,
+        table: str,
+        limit: int = Query(25, ge=1, le=100),
+    ) -> dict[str, Any]:
+        """Return a bounded read-only sample of an allowlisted warehouse table or view."""
+        try:
+            with open_conn() as conn:
+                return datasets.preview_table(conn, schema, table, limit=limit)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from None
+        except psycopg.errors.InsufficientPrivilege as exc:
+            raise HTTPException(status_code=403, detail=f"Preview denied: {exc}") from None
+
+    @app.post("/api/reader/tokenize")
+    def reader_tokenize(payload: TokenizeRequest) -> dict[str, Any]:
+        """Tokenize legal prose into plain text and clickable citation spans."""
+        return {
+            "congress": payload.congress,
+            "tokens": reader.tokenize_legal_text(payload.text, congress=payload.congress),
+        }
+
+    @app.get("/api/ops/overview")
+    def ops_overview(
+        limit: int = Query(40, ge=1, le=200),
+        errors_only: bool = Query(False),
+    ) -> dict[str, Any]:
+        """Return read-only telemetry summary, command runs, slow spans, and failing checks."""
+        with open_conn() as conn:
+            return ops.get_ops_overview(conn, limit=limit, errors_only=errors_only)
+
+    @app.get("/api/ops/commands/{command_id}/spans")
+    def ops_command_spans(command_id: str) -> dict[str, Any]:
+        """Return the span waterfall for one recorded command run."""
+        try:
+            with open_conn() as conn:
+                return ops.get_command_spans(conn, command_id)
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from None
 
     @app.get("/api/series/search")
     def series_search(

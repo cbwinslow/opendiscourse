@@ -5,6 +5,7 @@ import { BillLobbying } from "./BillLobbying";
 import { BillTimeline } from "./BillTimeline";
 import { LawEffectsPanel } from "./LawEffects";
 import { BriefPanel } from "./BriefPanel";
+import { LegalText } from "./LegalText";
 
 interface BillDossierProps {
   congress: string;
@@ -12,6 +13,7 @@ interface BillDossierProps {
   billNumber: string;
   onBack: () => void;
   onOpenPerson: (ns: string, id: string) => void;
+  highlightCitations?: boolean;
 }
 
 type BillTab = "timeline" | "law" | "citations" | "clauses" | "sponsors" | "votes" | "lobbying";
@@ -20,6 +22,7 @@ export function BillDossier({
   congress,
   billType,
   billNumber,
+  highlightCitations = true,
   onBack,
   onOpenPerson,
 }: BillDossierProps) {
@@ -143,7 +146,9 @@ export function BillDossier({
         {bill.plain_language_summary && (
           <div className="mt-4 rounded-lg border border-[var(--border)] bg-[var(--surface-elevated)] p-4 text-xs leading-relaxed text-[var(--ink-muted)]">
             <div className="mb-1 font-semibold uppercase tracking-wider text-[var(--ink)]">CRS Summary</div>
-            <div className="line-clamp-6 whitespace-pre-wrap">{plainText(bill.plain_language_summary)}</div>
+            <div className="line-clamp-6 whitespace-pre-wrap">
+              <LegalText text={plainText(bill.plain_language_summary)} congress={Number(congress)} enabled={highlightCitations} />
+            </div>
           </div>
         )}
 
@@ -269,7 +274,9 @@ export function BillDossier({
                   )}
                 </div>
               </div>
-              <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-[var(--ink)]">{cl.clause_excerpt}</p>
+              <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-[var(--ink)]">
+                <LegalText text={cl.clause_excerpt || ""} congress={Number(congress)} enabled={highlightCitations} />
+              </p>
             </article>
           ))}
         </section>
