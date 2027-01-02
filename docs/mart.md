@@ -1,83 +1,45 @@
 # Mart layer (dbt)
 
-The `mart` schema holds purpose-built research views (bill timelines, member
-records, place-year panels, impact cohorts — see `docs/archive/blueprint.md`'s layer
-table) built on top of the reviewed `core`/`fact` tables. It is built with
-[dbt](https://www.getdbt.com/) rather than hand-written SQL, so marts get
-tests, documentation, and lineage for free.
+The `mart` schema holds purpose-built research models (bill timelines, member records, place-year panels, study marts — see `docs/archive/blueprint.md`'s layer table) built on top of the reviewed `core`/`fact` tables. They are written in [dbt](https://www.getdbt.com/) so marts get tests, documentation, and lineage.
 
-The `mart` schema itself is created by `sql/023_mart_schema.sql` (via
-`research-db init-db`, like every other schema) so it always exists; dbt only
-owns what's inside it.
+The `mart` schema itself is created by `sql/023_mart_schema.sql` (via `research-db init-db`, like every other schema) so it always exists; dbt only owns what is inside it.
 
-## Engine: dbt-fusion, with two caveats
+## Engine and connection
 
-This project uses [dbt-fusion](https://github.com/dbt-labs/dbt-fusion) (the
-`dbt` CLI; run `dbt --version` to confirm). As of `2.0.0-preview.202`, its
-Postgres adapter has two rough edges worth knowing before you run it:
+The `marts` extra pins `dbt-core>=1.9,<2` and `dbt-postgres>=1.9,<2` (see `pyproject.toml`). If a `dbt` binary from [dbt-fusion](https://github.com/dbt-labs/dbt-fusion) 2.x preview is first on `PATH`, its Postgres adapter is experimental and needs `DBT_ALLOW_EXPERIMENTAL_ADAPTERS=true` and a TCP loopback connection instead of a Unix socket. The checked-in `dbt/profiles.yml` uses TCP loopback (default port `5433` for Docker Compose; override for bare metal) and reads connection settings from `DATABASE_URL` (via `research-db build-marts`) or the `DBT_PG_*` variables:
 
-1. **Postgres is experimental.** You must set
-   `DBT_ALLOW_EXPERIMENTAL_ADAPTERS=true` or every command fails immediately
-   with `InvalidConfig (dbt1005)`.
-2. **It cannot connect over a Unix socket** (`host: /var/run/postgresql`
-   produces `AuthenticationFailed: empty host`, even though the path is
-   valid and `psql` connects with it fine). The app itself
-   (`src/opendiscourse_research/db.py`) uses peer auth over that socket with
-   no password, per `docs/runtime.md` — but dbt needs TCP loopback instead.
+```bash
+export DBT_PG_HOST=127.0.0.1 DBT_PG_PORT=5434
+export DBT_PG_USER=cbwinslow DBT_PG_DBNAME=opendiscourse
+export DBT_PG_PASSWORD='...'
+export DBT_ALLOW_EXPERIMENTAL_ADAPTERS=true   # only needed for dbt-fusion previews
+```
 
-   The checked-in profile defaults to database `opendiscourse` on the Docker
-   Compose port. For the
-   bare-metal cluster, `pg_hba.conf` already allows
-   `host all all 127.0.0.1/32 scram-sha-256`; give the `cbwinslow` role a
-   password and override the profile variables:
-   ```sql
-   ALTER ROLE cbwinslow WITH PASSWORD '...';
-   ```
-   ```bash
-   export DBT_PG_HOST=127.0.0.1 DBT_PG_PORT=5434
-   export DBT_PG_USER=cbwinslow DBT_PG_DBNAME=opendiscourse
-   export DBT_PG_PASSWORD='...'
-   ```
-
-   `dbt` does not read `.env` files on its own, so source or export these
-   variables before running it.
-
-If a future `dbt-fusion` release adds stable, non-experimental Postgres
-support (or Unix-socket support), both workarounds above can be dropped:
-switch `host` back to the socket path in `dbt/profiles.yml`, drop the
-`password` line, and stop setting `DBT_ALLOW_EXPERIMENTAL_ADAPTERS`. If
-dbt-fusion's Postgres support turns out not to mature, the project files are
-written in standard dbt syntax and should run unmodified under classic
-`dbt-core` + `dbt-postgres` (which does support Unix sockets) as a fallback.
+`dbt` does not read `.env` files on its own; `research-db build-marts` joins `DATABASE_URL` or the `DBT_PG_*` values for you.
 
 ## Running it
 
 ```bash
-export DBT_ALLOW_EXPERIMENTAL_ADAPTERS=true
-set -a; source .env; set +a   # provides DBT_PG_PASSWORD
+# Preferred: run + test, using the app's own connection settings
+uv run --extra marts research-db build-marts
+uv run --extra marts research-db build-marts --select mart_federal_election_results
 
-dbt debug --project-dir dbt --profiles-dir dbt   # connection check
-dbt build --project-dir dbt --profiles-dir dbt   # run models + tests
+# Direct dbt (useful while editing models)
+uv run --extra marts dbt run  --project-dir dbt --profiles-dir dbt
+uv run --extra marts dbt test --project-dir dbt --profiles-dir dbt
 ```
 
-For Docker Compose, `.env.example`'s defaults already match the checked-in
-profile, so the commands above work unmodified once you've sourced `.env`.
-Only override `DBT_PG_PASSWORD` if you chose a different `POSTGRES_PASSWORD`.
+- `build-marts` runs `dbt run` and then `dbt test`. Exit code `0` means both passed; `1` means a model failed to build; `2` means tables built but a dbt data test failed. `--select` automatically adds `+` so models built on the selected table are rebuilt too — replacing a table drops its dependent views without warning.
+- `inventory/build.yaml` has a derived step `summaries` that runs `build-marts`, so `research-db build` rebuilds the marts after loading. The `refresh-sources` timer does **not** rebuild marts yet; run `build-marts` after a refresh or data change that feeds a mart.
+- `dbt parse --project-dir dbt --profiles-dir dbt` needs no database connection. CI runs it in the `dbt` job, and `tests/test_dbt_project.py` checks the YAML files, model/YAML coverage and `ref()`/`source()` names in the fast lane.
+- **dbt data tests need a populated database.** CI checks only project parsing and file consistency; the tests run when `build-marts` runs against the loaded warehouse.
 
-## What's in it
+## Materialization and layout
 
-- `models/staging/` — thin, 1:1 views over `core`/`fact` source tables
-  (`stg_bills`, `stg_roll_calls`, `stg_member_votes`, `stg_geography`,
-  `stg_measurements`), each with `not_null`/`unique` schema tests on its key.
-- `models/marts/`:
-  - `mart_roll_call_results` — one row per roll call: bill identity,
-    chamber, jurisdiction, session, and yea/nay/other/total vote tallies.
-  - `mart_geography_year_measurement` — a geography x year panel pivoted
-    from `fact.measurement`, the join point for combining vote/bill research
-    with place-level economic/demographic series. Empty until a
-    `fact.measurement`-writing adapter (FRED, BLS, BEA) actually runs.
+Staging models (`models/staging/`) are thin views over `core`/`fact` sources. Marts (`models/marts/`) set their own config:
 
-All models are materialized as `view` for now — trivially fresh, no refresh
-step to schedule. Revisit as `table`/incremental once a `dbt build` step is
-added to the `plan-due`/systemd refresh cadence alongside the ingestion
-adapters that feed these tables.
+- **Tables (`materialized='table'`)** for marts that are expensive to recompute or read many times, including the four study marts (`mart_county_health_year`, `mart_federal_election_results`, `mart_congressional_district_income`, `mart_school_district_finance_year`) and other large summaries.
+- **Views** for lighter or always-fresh marts (for example `mart_house_disclosure_filings`, `mart_roll_call_results`, `mart_geography_year_measurement`). They are still rebuilt/checked by `build-marts` because they are dbt models.
+- Each model and its dbt tests/descriptions live in `models/marts/_marts.yml` or `models/staging/_staging.yml`; sources are declared in `models/staging/_sources.yml`.
+
+See `docs/datasets/joins.md` for the study-mart row grains, keys, coverage and join traps.

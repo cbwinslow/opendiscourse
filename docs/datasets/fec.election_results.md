@@ -17,8 +17,8 @@ ranked-choice votes. Part of the [dataset guides](README.md); for the money side
 
 ## Joins
 Places: `state` is the postal code and `district` two digits (`00` for one seat per state). Use the district map of that election's Congress.
-Money: an element of `fec_ids` equals the candidate id in the [FEC tables](fec.campaign_finance.md). About 4 in 100 candidate lines for Congress have no valid id.
-Candidates are **not** linked to members of Congress. That join is closed in `inventory/sources.yaml` until it is reviewed, and names must not be used for it.
+Money: an element of `fec_ids` equals the candidate id in the [FEC tables](fec.campaign_finance.md). About 4 in 100 candidate lines for Congress have no valid id; a misprinted id is kept only in `fec_id_printed` (14 candidate lines) and is never corrected or matched.
+Candidates are **not** linked to members of Congress. That join is closed in `inventory/sources.yaml` until it is reviewed, and names must not be used for it. A pending-review, disabled contract `fecelections` (`inventory/contracts/fec_elections.yaml`) proposes an exact `fec_ids` → `core.person_identifier(namespace='fec')` → unique BioGuide route; it does not take effect until the operator approves it. On the live data that rule would link 7,119 candidate lines to 1,426 people; 188 lines reaching the one matched person without a BioGuide id, 32 multi-id lines with no match, one malformed-id line and the rest stay unlinked. See the [join map](joins.md) for the measured counts.
 
 **Study mart:** `mart.mart_federal_election_results` has one row per candidate line × vote stage, with `party_name`, `district_geoid`, `district_boundary_vintage` (odd first year of Congress for 108th–118th; 2024 for 119th; NULL for President and specials) and printed `fec_ids`. It intentionally attaches no `person_id` while the `person_join` gate is blocked. See the [join map](joins.md) for boundary and party coverage.
 
