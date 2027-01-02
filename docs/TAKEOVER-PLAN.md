@@ -62,9 +62,8 @@ their files; spending money; new accounts or keys; non-government or licensed so
 
 ## 4. Work, in order
 
-1. **Published mistakes.** Three daily checks fail on what the publisher printed: `trades-after-filing` (64 House trades dated after their report),
-   `unemployment-adds-up` (Michigan, July 1998) and `us-code-titles-absent` (30). Confirm each at its source, then record it
-   (`opendiscourse-corrections` skill), so that a new problem stands out.
+1. **Published mistakes: done 2027-01-02.** The confirmed ones are listed line by line in `inventory/corrections/known_errors.yaml`; a check fails only on a
+   new or changed one. None was reported to its publisher yet.
 2. **Marts after a refresh.** `refresh-sources` (daily, 10:30 UTC) loads what is due but does not rebuild the dbt marts that read it. Rebuild only the
    affected ones: `mart_lobbying_bill_links` alone takes almost two hours.
    Also open: foreign agents (FARA), EPA toxic releases and CBO are loaded but missing from `inventory/build.yaml`, so nothing refreshes them. Test a second

@@ -18,7 +18,7 @@ The list of every financial report by House members and candidates since 2008, a
 - **Amounts are ranges.** `$1,001 - $15,000` can be either end. Never add them up as if exact; `amount_low` and `amount_high` give the bounds.
 - **The owner may be someone else:** `owner_code` `SP` is the spouse, `JT` joint, `DC` a dependent child; empty means the member.
 - **A trade is not proof of anything.** Many are made by advisers or funds. Show the dates; do not judge.
-- **Filers mistype dates.** Some trades are dated after their report (check `trades-after-filing`).
+- **Filers mistype dates.** Some trades are dated after their report (64 are listed in `inventory/corrections/known_errors.yaml`; check `trades-after-filing` fails on any other).
 
 ## Known gaps
 - Reports filed on paper are pictures without text. They are listed with `read_status` but their trades are not read.
