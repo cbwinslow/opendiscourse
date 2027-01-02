@@ -127,8 +127,8 @@ together: whatever is in the database can be downloaded, loaded, refreshed, chec
 Claude, OpenCode and Gemini/Antigravity all work on this project (operator, 2027-01-02). Each tool runs one building session at a time; a new task gets a fresh session, and loads run without one. Every session:
 
 - Reads the newest notes in `docs/log/` (`ls docs/log | tail`) and `gh pr list` before starting, and rebases on `origin/main` before a PR.
-- Starts from its own queue, without waiting to be told: first answer review comments on its open pull requests, then take the top open Linear issue labelled
-  `tool:claude`, `tool:opencode` or `tool:gemini`. Finish one, push, comment what was done and checked, then take the next. An empty queue means stop, not invent work.
+- Starts from its own queue, without waiting to be told: first answer review comments on its open pull requests, then take the top open issue under
+  its own name on the coordination board (Linear CLO-319). Finish one, push, comment what was done and checked, then take the next. Claude keeps the board. An empty queue means stop, not invent work.
 - Claims its task first: set the Linear issue to `In Progress` and name the tool and branch in a comment. Skip an issue that is `Done` or that another tool has claimed; if
   finished work looks wrong, comment with the evidence instead of redoing it. Claiming one issue does not claim its neighbours.
 - Commits and pushes its branch at least at every stop, as a draft pull request if unfinished. Work that exists only as unsaved files can be lost and nobody can review it.
