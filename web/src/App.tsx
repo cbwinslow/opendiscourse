@@ -10,6 +10,7 @@ import {
   Scale,
   ExternalLink,
   Loader2,
+  Settings,
 } from "lucide-react";
 import { apiClient, fmtNum, fmtUsd, type SearchResponse, type WarehouseStats } from "./api";
 import { PersonDossier } from "./components/PersonDossier";
@@ -18,10 +19,19 @@ import { BillDossier } from "./components/BillDossier";
 import { StateBillDossier } from "./components/StateBillDossier";
 import { ProgressPage } from "./components/Progress";
 import { CensusPage, DatasetResults, FigureResults, SeriesPage } from "./components/Figures";
+import {
+  DatasetBrowserPage,
+  DatasetDetailPage,
+  DEFAULT_SETTINGS,
+  SettingsDrawer,
+  type BrowserSettings,
+} from "./components/DatasetBrowser";
 
 type Route =
   | { kind: "home" }
   | { kind: "progress" }
+  | { kind: "datasets" }
+  | { kind: "dataset_detail"; sourceKind: string; id: string }
   | { kind: "person"; namespace: string; externalId: string }
   | { kind: "series"; id: string }
   | { kind: "census"; figure: string; geoId: string | null }
@@ -35,6 +45,10 @@ function parseRoute(pathname: string): Route {
     return { kind: "person", namespace: parts[1], externalId: parts.slice(2).join("/") };
   }
   if (parts[0] === "progress") return { kind: "progress" };
+  if (parts[0] === "datasets" && parts[1] && parts[2]) {
+    return { kind: "dataset_detail", sourceKind: parts[1], id: parts.slice(2).join("/") };
+  }
+  if (parts[0] === "datasets") return { kind: "datasets" };
   if (parts[0] === "series" && parts[1]) return { kind: "series", id: parts[1] };
   if (parts[0] === "census" && parts[1]) {
     return { kind: "census", figure: parts[1], geoId: parts[2] || null };
@@ -70,6 +84,15 @@ const EXAMPLE_QUERIES = [
 
 export function App() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settings, setSettings] = useState<BrowserSettings>(() => {
+    try {
+      const saved = window.localStorage.getItem("od-browser-settings");
+      return saved ? { ...DEFAULT_SETTINGS, ...JSON.parse(saved) } : DEFAULT_SETTINGS;
+    } catch {
+      return DEFAULT_SETTINGS;
+    }
+  });
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.pathname));
   const [stats, setStats] = useState<WarehouseStats | null>(null);
   const [query, setQuery] = useState("");
@@ -82,6 +105,14 @@ export function App() {
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("od-browser-settings", JSON.stringify(settings));
+    } catch {
+      // Ignore storage quota or private-mode restrictions.
+    }
+  }, [settings]);
 
   useEffect(() => {
     apiClient.getStats().then(setStats).catch(() => {});
@@ -165,10 +196,26 @@ export function App() {
           <div className="flex items-center gap-3">
             <button
               type="button"
+              onClick={() => navigate("/datasets")}
+              className="text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
+            >
+              Datasets
+            </button>
+            <button
+              type="button"
               onClick={() => navigate("/progress")}
               className="text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
             >
               What is loaded
+            </button>
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              className="inline-flex items-center gap-1 text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
+              title="Browser settings"
+            >
+              <Settings className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Settings</span>
             </button>
             <a
               href="/docs"
@@ -237,6 +284,25 @@ export function App() {
         )}
 
         {route.kind === "progress" && <ProgressPage onBack={() => navigate("/")} />}
+
+        {route.kind === "datasets" && (
+          <DatasetBrowserPage
+            settings={settings}
+            onBack={() => navigate("/")}
+            onOpenDetail={(sourceKind, id) =>
+              navigate(`/datasets/${encodeURIComponent(sourceKind)}/${encodeURIComponent(id)}`)
+            }
+          />
+        )}
+
+        {route.kind === "dataset_detail" && (
+          <DatasetDetailPage
+            kind={route.sourceKind}
+            id={route.id}
+            settings={settings}
+            onBack={() => navigate("/datasets")}
+          />
+        )}
 
         {route.kind === "series" && <SeriesPage key={route.id} id={route.id} onBack={() => navigate("/")} />}
 
@@ -557,6 +623,12 @@ export function App() {
           </div>
         )}
       </main>
+      <SettingsDrawer
+        open={settingsOpen}
+        settings={settings}
+        onChange={setSettings}
+        onClose={() => setSettingsOpen(false)}
+      />
     </div>
   );
 }

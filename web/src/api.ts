@@ -311,6 +311,31 @@ export const apiClient = {
     fetchJson<CensusComparison>(
       `/api/census/${encodeURIComponent(figure)}/level/${encodeURIComponent(level)}?window=${window}&lowest_first=${lowestFirst}&limit=${limit}`
     ),
+  browseDatasets: (params: {
+    q?: string;
+    kind?: string;
+    status?: string;
+    catalog?: string;
+    join_key?: string;
+    limit?: number;
+    offset?: number;
+  }) => {
+    const sp = new URLSearchParams();
+    if (params.q) sp.set("q", params.q);
+    if (params.kind) sp.set("kind", params.kind);
+    if (params.status) sp.set("status", params.status);
+    if (params.catalog) sp.set("catalog", params.catalog);
+    if (params.join_key) sp.set("join_key", params.join_key);
+    if (params.limit) sp.set("limit", String(params.limit));
+    if (params.offset) sp.set("offset", String(params.offset));
+    return fetchJson<DatasetBrowseResponse>(`/api/datasets/browse?${sp.toString()}`);
+  },
+  getDatasetDetail: (kind: string, id: string) =>
+    fetchJson<DatasetDetail>(`/api/datasets/detail/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`),
+  previewTable: (schema: string, table: string, limit = 25) =>
+    fetchJson<TablePreview>(
+      `/api/datasets/preview/${encodeURIComponent(schema)}/${encodeURIComponent(table)}?limit=${limit}`
+    ),
   generateBrief: (payload: Record<string, unknown>) =>
     fetchJson<BriefResponse>("/api/brief", {
       method: "POST",
@@ -318,6 +343,67 @@ export const apiClient = {
       body: JSON.stringify(payload),
     }),
 };
+
+export interface DatasetCard {
+  uid: string;
+  kind: string;
+  id: string;
+  title: string;
+  summary: string;
+  status: string;
+  status_label: string;
+  source_group: string;
+  publisher: string;
+  modified: string;
+  years: string;
+  formats: string[];
+  join_keys: string[];
+  tables: string[];
+  field_count: number;
+  has_preview: boolean;
+  url: string | null;
+}
+
+export interface DatasetBrowseResponse {
+  query: string;
+  total: number;
+  limit: number;
+  offset: number;
+  items: DatasetCard[];
+  facets: {
+    kinds: Record<string, number>;
+    statuses: Record<string, number>;
+    catalogs: Record<string, number>;
+    join_keys: Record<string, number>;
+  };
+  warnings: string[];
+}
+
+export interface DatasetDetail extends DatasetCard {
+  licence: string;
+  access: string;
+  keywords?: string;
+  previewable_tables: string[];
+  fields: Array<{ name: string; status: string; tables: string[] }>;
+  guides: Array<{ path: string; title: string }>;
+  load_state: {
+    loaded_at: string | null;
+    last_status: string | null;
+    run_count: number;
+    checks: Array<{ check_id: string; status: string; problem_count: number; checked_at: string | null }>;
+  } | null;
+  file_urls: string[];
+  raw_metadata: Record<string, unknown> | null;
+}
+
+export interface TablePreview {
+  schema: string;
+  table: string;
+  row_estimate: number | null;
+  limit: number;
+  columns: Array<{ name: string; type: string }>;
+  rows: Array<Array<unknown>>;
+}
 
 export function fmtUsd(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) return "—";
