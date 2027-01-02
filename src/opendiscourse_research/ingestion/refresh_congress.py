@@ -17,6 +17,10 @@ dependency order:
 11. ``laws`` — the texts of new laws from GovInfo, which publishes them one to several weeks after signing; only from the 113th Congress,
     because older laws come in yearly volumes that no longer change
 
+Every Congress has its own run of steps 3 to 11, the oldest first. A new Congress, for which the publishers have nothing yet, or
+whose files fail, can therefore not hold up the one before it. Without ``--congress`` the date decides which Congresses are refreshed
+(``congress_calendar.congresses_to_refresh``), so nobody has to change a number every two years.
+
 Designed to run identically on any citizen's checkout (using ``sys.executable -m
 opendiscourse_research.cli`` so no machine-specific paths are embedded). Each
 step is independently idempotent; callers can pass ``--dry-run`` to inspect the
@@ -25,6 +29,7 @@ exact command plan without downloading a single byte, or ``--skip`` to resume.
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 import time
@@ -33,8 +38,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..config import settings
+from ..congress_calendar import congresses_to_refresh
 
-DEFAULT_REFRESH_CONGRESSES: tuple[int, ...] = (119,)
 STEP_ORDER: tuple[str, ...] = (
     "legislators",
     "committees",
@@ -62,16 +67,18 @@ class RefreshStep:
     name: str
     argv: tuple[str, ...]
     network: bool
+    congress: int | None = None  # None: needed by every Congress, so its failure stops them all
 
 
 def build_refresh_plan(
-    congresses: Sequence[int] = DEFAULT_REFRESH_CONGRESSES,
+    congresses: Sequence[int] | None = None,
     *,
     skip: Sequence[str] = (),
     python_executable: str | None = None,
     has_key: bool | None = None,
 ) -> list[RefreshStep]:
-    """Build the ordered list of refresh steps for the selected Congresses."""
+    """Build the ordered list of refresh steps for the selected Congresses (default: what the date asks for)."""
+    congresses = congresses_to_refresh() if congresses is None else congresses
     unknown = sorted(set(skip) - set(STEP_ORDER))
     if unknown:
         raise ValueError(f"unknown refresh step(s): {', '.join(unknown)}")
@@ -85,38 +92,31 @@ def build_refresh_plan(
 
     py = python_executable or sys.executable
     base = (py, "-m", "opendiscourse_research.cli")
-    congress_flags: list[str] = []
-    for c in sorted(set(congresses)):
-        congress_flags.extend(["--congress", str(c)])
-    cflags = tuple(congress_flags)
-    law_flags = tuple(flag for c in sorted(set(congresses)) if c >= FIRST_CONGRESS_OF_SINGLE_LAWS for flag in ("--congress", str(c)))
-
-    all_steps = [
+    steps = [
         RefreshStep("legislators", (*base, "load-legislators"), network=True),
         RefreshStep("committees", (*base, "sync-committee-membership"), network=True),
-        RefreshStep("billstatus", (*base, "sync-billstatus", *cflags), network=True),
-        RefreshStep("bill_text", (*base, "sync-bill-text", *cflags), network=True),
-        RefreshStep(
-            "house_votes", (*base, "sync-votes", "--chamber", "house", *cflags), network=True
-        ),
-        RefreshStep(
-            "senate_votes", (*base, "sync-votes", "--chamber", "senate", *cflags), network=True
-        ),
-        RefreshStep("link_bills", (*base, "link-vote-bills", *cflags), network=False),
-        RefreshStep("classify_votes", (*base, "classify-votes"), network=False),
-        RefreshStep("nominations", (*base, "sync-executive-business", "nomination", *cflags), network=True),
-        RefreshStep("treaties", (*base, "sync-executive-business", "treaty", *cflags), network=True),
-        RefreshStep("treaty_amendments", (*base, "sync-executive-business", "amendment", *cflags), network=True),
-        RefreshStep("amendment_texts", (*base, "sync-executive-business", "amendment-text", *cflags), network=True),
-        RefreshStep("amendment_words", (*base, "load-amendment-words", *cflags), network=False),
-        RefreshStep("laws", (*base, "sync-laws", *law_flags), network=True),
     ]
+    for c in sorted(set(congresses)):
+        flag = ("--congress", str(c))
+        steps += [
+            RefreshStep("billstatus", (*base, "sync-billstatus", *flag), True, c),
+            RefreshStep("bill_text", (*base, "sync-bill-text", *flag), True, c),
+            RefreshStep("house_votes", (*base, "sync-votes", "--chamber", "house", *flag), True, c),
+            RefreshStep("senate_votes", (*base, "sync-votes", "--chamber", "senate", *flag), True, c),
+            RefreshStep("link_bills", (*base, "link-vote-bills", *flag), False, c),
+            RefreshStep("classify_votes", (*base, "classify-votes"), False, c),
+            RefreshStep("nominations", (*base, "sync-executive-business", "nomination", *flag), True, c),
+            RefreshStep("treaties", (*base, "sync-executive-business", "treaty", *flag), True, c),
+            RefreshStep("treaty_amendments", (*base, "sync-executive-business", "amendment", *flag), True, c),
+            RefreshStep("amendment_texts", (*base, "sync-executive-business", "amendment-text", *flag), True, c),
+            RefreshStep("amendment_words", (*base, "load-amendment-words", *flag), False, c),
+        ]
+        if c >= FIRST_CONGRESS_OF_SINGLE_LAWS:
+            steps.append(RefreshStep("laws", (*base, "sync-laws", *flag), True, c))
     skip_set = set(skip)
     if not (bool(settings.congress_api_key) if has_key is None else has_key):
         skip_set |= NEEDS_KEY
-    if not law_flags:  # without a Congress, sync-laws would ask for every volume since 1789
-        skip_set.add("laws")
-    return [step for step in all_steps if step.name not in skip_set]
+    return [step for step in steps if step.name not in skip_set]
 
 
 def _default_runner(argv: Sequence[str]) -> tuple[int, str, str]:
@@ -129,8 +129,17 @@ def _default_runner(argv: Sequence[str]) -> tuple[int, str, str]:
     return completed.returncode, completed.stdout, completed.stderr
 
 
+def _not_published_yet(stdout: str) -> list[int]:
+    """The Congresses a step reports as having nothing published yet, so that the daily report says so."""
+    try:
+        report = json.loads(stdout)
+    except ValueError:
+        return []
+    return list(report.get("not_published_yet") or []) if isinstance(report, dict) else []
+
+
 def run_refresh_congress(
-    congresses: Sequence[int] = DEFAULT_REFRESH_CONGRESSES,
+    congresses: Sequence[int] | None = None,
     *,
     skip: Sequence[str] = (),
     dry_run: bool = False,
@@ -138,6 +147,7 @@ def run_refresh_congress(
     runner: Callable[[Sequence[str]], tuple[int, str, str]] = _default_runner,
 ) -> dict[str, Any]:
     """Execute (or preview) the ordered federal Congress refresh pipeline."""
+    congresses = congresses_to_refresh() if congresses is None else congresses
     plan = build_refresh_plan(congresses, skip=skip)
     if dry_run:
         return {
@@ -145,7 +155,7 @@ def run_refresh_congress(
             "congresses": sorted(set(congresses)),
             "status": "planned",
             "steps": [
-                {"name": s.name, "network": s.network, "argv": list(s.argv), "status": "planned"}
+                {"name": s.name, "congress": s.congress, "network": s.network, "argv": list(s.argv), "status": "planned"}
                 for s in plan
             ],
         }
@@ -154,7 +164,10 @@ def run_refresh_congress(
     any_failed = False
     any_partial = False
 
+    stopped: set[int] = set()
     for step in plan:
+        if step.congress in stopped:
+            continue
         started = time.monotonic()
         rc, stdout, stderr = runner(step.argv)
         elapsed = round(time.monotonic() - started, 2)
@@ -168,6 +181,7 @@ def run_refresh_congress(
             any_failed = True
         entry: dict[str, Any] = {
             "name": step.name,
+            "congress": step.congress,
             "network": step.network,
             "status": status,
             "exit_code": rc,
@@ -176,9 +190,13 @@ def run_refresh_congress(
         if status != "succeeded":
             tail = (stderr or stdout).strip().splitlines()[-5:]
             entry["error_tail"] = "\n".join(tail)
+        elif waiting := _not_published_yet(stdout):
+            entry["not_published_yet"] = waiting
         results.append(entry)
         if status == "failed" and stop_on_error:
-            break
+            if step.congress is None:
+                break
+            stopped.add(step.congress)
 
     overall = "failed" if any_failed else ("partial" if any_partial else "succeeded")
     return {

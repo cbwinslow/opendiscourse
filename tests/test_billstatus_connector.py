@@ -495,6 +495,20 @@ def test_a_congress_govinfo_does_not_publish_is_an_error() -> None:
     assert _run_status(500)[0] == "failed"
 
 
+@pytest.mark.parametrize("listed", [False, True])
+def test_a_new_congress_without_files_succeeds_and_is_named(
+    origin: FakeOrigin, monkeypatch: pytest.MonkeyPatch, listed: bool
+) -> None:
+    """GovInfo first has no folder for a new Congress, then perhaps an empty one: neither is a failure."""
+    monkeypatch.setattr("opendiscourse_research.ingestion.billstatus.may_be_unpublished", lambda c: c == CONGRESS)
+    monkeypatch.setattr(origin, "congresses", lambda: [997, CONGRESS] if listed else [997])
+    origin.absent = {"hr"}
+    connector = _sync(origin)
+    assert connector.result["not_published_yet"] == [CONGRESS]
+    assert connector.result["zips"] == 0 and connector.result["partial"] is False
+    assert origin.downloads == [] and _bills() == 0
+
+
 def test_an_interrupt_mid_load_still_closes_the_run_as_failed(origin: FakeOrigin) -> None:
     with _die_on_save(2, error=KeyboardInterrupt), pytest.raises(KeyboardInterrupt):
         _sync(origin)

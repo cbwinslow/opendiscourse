@@ -45,6 +45,7 @@ from .census_files_cli import (
     load_test_counties,
 )
 from .censushealth import census_health
+from .congress_calendar import FIRST_LAW_DAYS, congresses_to_refresh, may_be_unpublished
 from .congresshealth import congressional_health, recover_stale_congressional_runs
 from .contracts import load_contracts, validate_contracts
 from .corrections import apply_corrections
@@ -138,7 +139,7 @@ from .ingestion.openstates_restore import (
 )
 from .ingestion.pep_bulk import preview_pep_bulk_plan, write_pep_bulk_plan
 from .ingestion.pep_load import load_pep, stage_pep
-from .ingestion.refresh_congress import DEFAULT_REFRESH_CONGRESSES, run_refresh_congress
+from .ingestion.refresh_congress import run_refresh_congress
 from .ingestion.refresh_openstates import run_refresh_openstates
 from .ingestion.senate_lda import SenateLdaConnector
 from .ingestion.senate_lda import backfill_year as backfill_lda_year
@@ -530,7 +531,7 @@ def validate_command(
         help="Compare one Congress's cached listing files to live GovInfo directory JSON.",
     ),
     congress: int | None = typer.Option(
-        None, min=1, max=119, help="Congress to compare when using --official."
+        None, min=1, max=LAST_CONGRESS, help="Congress to compare when using --official."
     ),
     all_congresses: bool = typer.Option(
         False,
@@ -569,7 +570,7 @@ def plan_command(
     dataset: str = typer.Argument(
         "billstatus", help="Review-only planner; currently billstatus."
     ),
-    congress: int = typer.Option(119, min=1, max=119),
+    congress: int = typer.Option(119, min=1, max=LAST_CONGRESS),
 ) -> None:
     """Create an exact disabled bulk backfill plan; never download its files."""
     if dataset != "billstatus":
@@ -596,7 +597,7 @@ def plan_command(
 
 @app.command("backfill-billstatus")
 def backfill_billstatus_command(
-    congress: int = typer.Option(119, min=1, max=119),
+    congress: int = typer.Option(119, min=1, max=LAST_CONGRESS),
 ) -> None:
     """Download approved official BILLSTATUS XML into local ZIP archives."""
     with render_spinner("Backfilling approved GovInfo BILLSTATUS files") as report:
@@ -609,7 +610,7 @@ def reconcile_command(
     dataset: str = typer.Argument(
         "billstatus", help="Read-only reconciler; currently billstatus."
     ),
-    congress: int = typer.Option(118, min=1, max=119),
+    congress: int = typer.Option(118, min=1, max=LAST_CONGRESS),
     limit: int | None = typer.Option(
         None,
         min=1,
@@ -639,7 +640,7 @@ def reconcile_command(
 
 @app.command("reconcile-openstates-votes")
 def reconcile_openstates_votes_command(
-    congress: int = typer.Option(118, min=1, max=119),
+    congress: int = typer.Option(118, min=1, max=LAST_CONGRESS),
 ) -> None:
     """Reconcile OpenStates vote-event coverage with canonical roll calls."""
     typer.echo(
@@ -649,7 +650,7 @@ def reconcile_openstates_votes_command(
 
 @app.command("load-billstatus")
 def load_billstatus_command(
-    congress: int = typer.Option(118, min=1, max=119),
+    congress: int = typer.Option(118, min=1, max=LAST_CONGRESS),
     limit: int | None = typer.Option(
         None,
         min=1,
@@ -723,7 +724,7 @@ def sync_billstatus_command(
 @app.command("sync-bill-text")
 def sync_bill_text_command(
     congress: list[int] = typer.Option(
-        None, help="Congress to sync (repeatable); default is every Congress GovInfo lists from the 113th through the 119th."
+        None, help="Congress to sync (repeatable); default is every Congress GovInfo lists from the 113th."
     ),
     session: list[int] = typer.Option(
         None, help="Session to sync (repeatable): 1 or 2; default is every session GovInfo lists."
@@ -946,14 +947,22 @@ def sync_laws_command(
     from .catalog import sync_inventory
     from .ingestion.connector import run_connector
     from .ingestion.laws import LawsConnector, every_package
-    from .providers.govinfo import GovInfoLaws
+    from .providers.govinfo import GovInfoLaws, GovInfoNotFound
 
     sync_inventory()
     client, done, saved = GovInfoLaws(), 0, 0
     failed: list[str] = []
+    not_yet: list[int] = []
     try:
         if volume or congress:
-            packages = [one for number in congress for one in client.congress(number)] + [client.volume(number) for number in volume]
+            packages = [client.volume(number) for number in volume]
+            for number in sorted(set(congress), reverse=True):
+                try:
+                    packages += client.congress(number)
+                except GovInfoNotFound:
+                    if not may_be_unpublished(number, days=FIRST_LAW_DAYS):
+                        raise
+                    not_yet.append(number)
         else:
             with render_spinner("Reading the publisher's list of laws"):
                 packages = list(every_package(client))
@@ -969,7 +978,7 @@ def sync_laws_command(
         except (OSError, RuntimeError, ValueError, psycopg.Error, SQLAlchemyError) as exc:
             failed.append(f"{package.name}: {exc}")
             typer.secho(failed[-1], err=True, fg=typer.colors.RED)
-    typer.echo(json.dumps({"listed": len(packages), "held": done, "saved": saved, "failed": failed}, sort_keys=True))
+    typer.echo(json.dumps({"listed": len(packages), "held": done, "saved": saved, "failed": failed, "not_published_yet": not_yet}, sort_keys=True))
     if failed:
         typer.echo("What is loaded stays: rerun the same command for the rest.", err=True)
         raise typer.Exit(2)
@@ -1061,7 +1070,7 @@ def recover_congress_bills_command(
 
 @app.command("link-vote-bills")
 def link_vote_bills(
-    congress: list[int] | None = typer.Option(None, "--congress", help="Repeatable; default 101-119."),
+    congress: list[int] | None = typer.Option(None, "--congress", help="Repeatable; default: every Congress since the 101st."),
 ) -> None:
     """Link stored House and Senate roll calls to the bills they officially name. Downloads nothing."""
     congresses = congress or list(range(FIRST_VOTES_CONGRESS, LAST_CONGRESS + 1))
@@ -1092,7 +1101,7 @@ def classify_votes_command() -> None:
 @app.command("refresh-congress")
 def refresh_congress_command(
     congress: list[int] | None = typer.Option(
-        None, "--congress", help="Repeatable; default 119 (current Congress)."
+        None, "--congress", help="Repeatable; default: the current Congress, and the previous one during its first 180 days."
     ),
     skip: list[str] | None = typer.Option(
         None, "--skip", help="Repeatable step name to skip when resuming."
@@ -1105,7 +1114,7 @@ def refresh_congress_command(
     ),
 ) -> None:
     """Run (or preview) the ordered federal Congress refresh pipeline (R6)."""
-    targets = congress or list(DEFAULT_REFRESH_CONGRESSES)
+    targets = congress or list(congresses_to_refresh())
     try:
         report = run_refresh_congress(
             targets,
@@ -1302,7 +1311,7 @@ def loaded_command(
 
 @app.command("coverage")
 def coverage_command(
-    congress: list[int] = typer.Option(None, help="Limit to a Congress (repeatable), 108-119."),
+    congress: list[int] = typer.Option(None, help="Limit to a Congress (repeatable), from the 108th."),
     refresh_official: bool = typer.Option(False, help="Refetch official counts, ignoring the cache."),
     json_output: bool = typer.Option(False, "--json", help="Print the full JSON report."),
 ) -> None:
@@ -2635,7 +2644,7 @@ def load_openstates_organizations_command() -> None:
 
 @app.command("load-openstates-votes")
 def load_openstates_votes_command(
-    congress: int = typer.Option(118, min=1, max=119),
+    congress: int = typer.Option(118, min=1, max=LAST_CONGRESS),
     limit: int = typer.Option(
         1, min=1, help="Vote events to load; begin with a smoke batch."
     ),

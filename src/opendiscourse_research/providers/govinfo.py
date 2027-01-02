@@ -210,7 +210,7 @@ class GovInfoBills(GovInfoBulk):
         url = f"{BILLS_ROOT_MANIFEST}/{congress}"
         found = self._numeric_folders(url)
         if not found:
-            raise GovInfoError(f"{url}: no session folders listed")
+            raise GovInfoNotFound(f"{url}: no session folders listed")
         return found
 
     def zip_info(self, congress: int, session: int, bill_type: str) -> RemoteZip:

@@ -25,6 +25,7 @@ import yaml
 from sqlalchemy import select
 
 from .config import settings
+from .congress_calendar import current_congress
 from .db import session
 from .legreconcile import _bill_details
 from .providers.official_counts import OfficialCountError, OfficialCounts
@@ -33,7 +34,7 @@ from .repositories.coverage import loaded_counts
 
 FIRST_CONGRESS = 108
 FIRST_VOTES_CONGRESS = 101  # official Clerk/Senate roll-call XML: Senate menus from 1989, House files from 1990
-LAST_CONGRESS = 119
+LAST_CONGRESS = current_congress()
 FIRST_BILLS_CONGRESS = 113
 BILL_TYPES = ("hconres", "hjres", "hr", "hres", "s", "sconres", "sjres", "sres")
 SENATE_SESSIONS = (1, 2)

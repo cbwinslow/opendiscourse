@@ -27,12 +27,13 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from urllib.parse import urlparse
 from xml.etree import ElementTree
 
 import httpx
 
+from ..congress_calendar import NEW_CONGRESS_DAYS
 from .official_counts import SENATE_MENU
 from .paced import PacedClient, Send
 from .remote_roll import RemoteRoll, RollFileError, RollFileNotFound
@@ -57,6 +58,10 @@ class SenateError(RollFileError):
 
 class SenateNotFound(SenateError, RollFileNotFound):
     """The Senate does not publish that file (a redirect to its "not available" page, or 404)."""
+
+
+class SenateOtherMenu(SenateError):
+    """The Senate answered with the vote menu of another session than the one asked for."""
 
 
 def _error(message: str, status: int | None) -> SenateError:
@@ -164,7 +169,8 @@ def parse_menu(content: bytes, congress: int, session: int) -> SenateMenu:
     got = (_int(root.findtext("congress")), _int(root.findtext("session")))
     year = _int(root.findtext("congress_year"))
     if root.tag != "vote_summary" or got != (congress, session) or year is None:
-        raise SenateError(f"vote menu {congress}/{session}: this is not that menu (congress/session {got})")
+        other = root.tag == "vote_summary" and None not in got and year is not None and got < (congress, session)
+        raise (SenateOtherMenu if other else SenateError)(f"vote menu {congress}/{session}: this is not that menu (congress/session {got})")
     entries: dict[int, MenuEntry] = {}
     for node in root.findall("./votes/vote"):
         number = _int(node.findtext("vote_number"))
@@ -203,7 +209,9 @@ class SenateVotes:
         """The vote menu of a session (once per client).
 
         An empty or missing menu fails closed for a past year (a degraded page must not read as
-        "no votes"); the current or a future year may simply have no roll calls yet.
+        "no votes"); the current or a future year may simply have no roll calls yet. For a session that
+        has not voted yet the Senate sends the newest earlier menu instead (seen 2027-01-02: asked for
+        120/1, it sent 119/2). That counts as "nothing yet" until 60 days into the year, then as an error.
         """
         key = (congress, session)
         if key in self._menus:
@@ -213,6 +221,10 @@ class SenateVotes:
             menu = parse_menu(self._client.request("GET", url).content, congress, session)
         except SenateNotFound:
             if year < self._today().year:
+                raise
+            menu = SenateMenu(congress, session, year, {})
+        except SenateOtherMenu:
+            if self._today() >= date(year, 1, 3) + timedelta(days=NEW_CONGRESS_DAYS):
                 raise
             menu = SenateMenu(congress, session, year, {})
         if menu.year != year:

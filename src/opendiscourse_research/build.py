@@ -24,6 +24,7 @@ import yaml
 from . import calm
 from .capacity import free_space_floor
 from .config import PROJECT_ROOT, settings
+from .congress_calendar import current_congress
 from .db import connect
 
 MANIFEST = PROJECT_ROOT / "inventory" / "build.yaml"
@@ -67,7 +68,7 @@ def _bound(value: int | str, today: date) -> int:
     names = {
         "this_year": today.year,
         "last_year": today.year - 1,
-        "this_congress": (today.year - 1789) // 2 + 1,
+        "this_congress": current_congress(today),
         "this_cycle": today.year + today.year % 2,
     }
     return names[value] if isinstance(value, str) else int(value)

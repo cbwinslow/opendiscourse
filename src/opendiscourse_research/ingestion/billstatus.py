@@ -29,6 +29,7 @@ from xml.etree import ElementTree
 
 from ..artifact_storage import validate_retained
 from ..capacity import GiB, RemoteObject, storage_preview
+from ..congress_calendar import may_be_unpublished
 from ..db import connect
 from ..providers.govinfo import (
     BILL_TYPES,
@@ -150,6 +151,7 @@ class BillStatusConnector:
         self._finished = False
         self._partial = False
         self._not_published: list[str] = []
+        self._not_published_yet: list[int] = []
         self._problems: list[str] = []
         self.result: dict[str, Any] = {}
 
@@ -170,6 +172,8 @@ class BillStatusConnector:
         ctx.run_id = str(self._run.run_id)
         published = self._govinfo.congresses()
         wanted = list(self.congresses) if self.congresses else published
+        self._not_published_yet = [c for c in wanted if c not in published and may_be_unpublished(c)]
+        wanted = [c for c in wanted if c not in self._not_published_yet]
         missing = [c for c in wanted if c not in published]
         if missing:
             raise ValueError(
@@ -185,7 +189,9 @@ class BillStatusConnector:
                     # Not published (yet), e.g. a type with no bills so far in a new
                     # Congress. That is the origin's state, not a failure: report it.
                     self._not_published.append(artifact_key(congress, bill_type))
-        if not self._items:
+        if not self._items and all(may_be_unpublished(c) for c in wanted):
+            self._not_published_yet = sorted({*self._not_published_yet, *wanted})
+        elif not self._items:
             raise RuntimeError(
                 f"GovInfo publishes none of the requested BILLSTATUS zips ({self._not_published})"
             )
@@ -207,7 +213,7 @@ class BillStatusConnector:
         """Capacity gate on the bytes to fetch; unknown or excessive size stops the run."""
         downloads = [i for i in self._items if i.action == "download"]
         congresses = ctx.extras["congresses"]
-        ctx.plan_id = f"{SOURCE_ID}:{congresses[0]}-{congresses[-1]}"
+        ctx.plan_id = f"{SOURCE_ID}:{congresses[0]}-{congresses[-1]}" if congresses else f"{SOURCE_ID}:nothing-published-yet"
         ctx.artifact_urls = tuple(i.remote.url for i in downloads)
         if downloads:
             # Only DATA_ROOT's filesystem is knowable here (the database may live
@@ -417,6 +423,7 @@ class BillStatusConnector:
         self._finished = True
         self.result = {
             "congresses": ctx.extras["congresses"],
+            "not_published_yet": self._not_published_yet,
             "zips": len(self._items),
             "downloaded": sum(i.action == "download" for i in self._items),
             "reused": sum(i.action == "reuse" for i in self._items),

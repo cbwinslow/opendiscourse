@@ -7,6 +7,7 @@ import re
 from typer.testing import CliRunner
 
 from opendiscourse_research.cli import app
+from opendiscourse_research.coverage import LAST_CONGRESS
 from opendiscourse_research.ingestion.house_votes import HouseVotesConnector
 from opendiscourse_research.ingestion.senate_votes import SenateVotesConnector
 from opendiscourse_research.ingestion.votes import VOTE_CONNECTORS
@@ -37,13 +38,13 @@ def test_the_senate_chamber_is_chosen_from_the_registry_and_forwards_every_optio
 
 def test_the_senate_connector_refuses_a_congress_outside_the_supported_range() -> None:
     result = runner.invoke(app, ["sync-votes", "--chamber", "senate", "--congress", "500"])
-    assert result.exit_code == 1 and "101-119" in result.output
+    assert result.exit_code == 1 and f"101-{LAST_CONGRESS}" in result.output
 
 
 def test_a_congress_outside_the_supported_range_fails_with_the_range() -> None:
     result = runner.invoke(app, ["sync-votes", "--congress", "500"])
     assert result.exit_code == 1
-    assert "101-119" in result.output
+    assert f"101-{LAST_CONGRESS}" in result.output
 
 
 def test_the_command_is_documented() -> None:
