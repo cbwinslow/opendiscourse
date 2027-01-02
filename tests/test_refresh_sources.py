@@ -129,3 +129,9 @@ def test_the_build_list_can_be_refreshed_as_written():
 def test_last_finished_month():
     assert last_finished_month(date(2027, 1, 2)) == "12-2026"
     assert last_finished_month(date(2027, 3, 31)) == "02-2027"
+
+
+def test_error_line_finds_the_error_in_a_cut_traceback():
+    assert rs.error_line('/core.py", line 740, in invoke\n    return ctx\nhttpx.ReadTimeout: too slow\n') == "httpx.ReadTimeout: too slow"
+    assert rs.error_line("HTTPStatusError: 404 for url\nFor more information check: x") == "HTTPStatusError: 404 for url"
+    assert rs.error_line(" ") is None

@@ -19,5 +19,6 @@ Tried on the live database: `--only treasury-rates --only financial-disclosures`
 Corrections are safe: they cover OpenStates people, which this job does not load.
 
 Not done: dbt marts are not rebuilt after a refresh. `dataset-lists` has no recorded run, so it is named as not loaded.
+FARA, EPA toxic releases and CBO are loaded but not in the build list, so they are not refreshed yet.
 Not checked: the FBI service answered 503, so the later end month is untested against it. `--year 2026` in three `load-statistics` steps and
 2025 for CDC PLACES are the publishers' edition labels, not stale years; `tests/test_refresh_sources.py` lists them.

@@ -12,6 +12,7 @@ from the last successful run of the step's ``dataset`` (``ingest.run``).
 from __future__ import annotations
 
 import contextlib
+import re
 import shlex
 import time
 from collections.abc import Callable, Iterator
@@ -264,13 +265,20 @@ def only_one_refresh(report: Callable[[str], None]) -> Iterator[None]:
             unlock(handle)
 
 
+def error_line(text: str | None) -> str | None:
+    """The line that names the error. A long error is stored without its start, so it can begin inside a traceback."""
+    lines = (text or "").strip().splitlines()
+    named = [line for line in lines if re.match(r"[\w.]*(Error|Exception|Timeout|Exit)\b", line)]
+    return (named or lines)[-1][:300] if lines else None
+
+
 def last_error(command: Command) -> str | None:
-    """First line of the error the newest run of this exact command left, so that a report can say why."""
+    """What the newest run of this exact command said went wrong, so that a report can say why."""
     with connect() as conn:
         row = conn.execute(
             "SELECT error FROM ingest.command_run WHERE argv = %s ORDER BY started_at DESC LIMIT 1", (Jsonb(list(command)),)
         ).fetchone()
-    return row["error"].strip().splitlines()[0][:300] if row and (row["error"] or "").strip() else None
+    return error_line((row or {}).get("error"))
 
 
 def run(
