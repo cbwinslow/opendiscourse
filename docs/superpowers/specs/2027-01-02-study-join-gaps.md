@@ -1,6 +1,6 @@
 # Study join gaps: plan and design (2027-01-02)
 
-Status: proposed; slices 1 and 2 are implemented in the first follow-up PR. No schema change is proposed yet.
+Status: slices 1–3 implemented; slices 4–5 tracked as blocked/backlog. No schema change is proposed yet.
 Tracking: GitHub [#502](https://github.com/cbwinslow/opendiscourse/issues/502)–[#506](https://github.com/cbwinslow/opendiscourse/issues/506) and Linear `CLO-378`–`CLO-382` under programme #99 / `opendiscourse.com`.
 Related: #104 (verified politician bridge), #105 (research marts), `docs/datasets/joins.md`, `docs/log/2027-01-01-study-join-marts.md`.
 
@@ -75,17 +75,19 @@ A reviewer can read one contract and say which lines would join, which are exclu
 - `core.openstates_person_link` has 46,026 rows; 45,034 have `person_id` (all match an `openstates`/`ocd` identifier owner) covering 20,436 distinct people; 992 have NULL `person_id`.
 - Of the 992 NULLs: 161 choose an OpenStates id that now has a `core.person_identifier` owner under the existing `attach()` rule; 6 point only to `ocd-person/355be281-2f88-4108-b894-62c54b67fba3`, which is an undecided `ingest.identity_conflict` (`multiple_owners`); 831 have no owner (810 distinct printed ids; 809 have no jurisdiction on `core.openstates_person`, 2 are place-scoped, mostly local officials not promoted to `core.person`).
 - Replaying `attach()` measured fills and zero clears: `openstates_person_link` +161, `openstates_membership` +275, `openstates_person_name` +33, `openstates_person_office` +5, `openstates_person_source` +288.
-- `attach()` currently runs only at the end of `load_people_records`; no standalone relink command exists.
+- `attach()` runs at the end of `load_people_records`; a standalone relink command was added in `feat/openstates-relink` after the first follow-up PR.
 
 ### Decision
 
-- Add a documented, idempotent relink command that calls the existing `attach()` rule inside the existing person-identity lock; test it against a cloned database and verify zero clears.
-- Leave the 6 conflict rows and 831 unpromoted rows NULL. Open a product decision on whether local officials may be promoted to `core.person` from OpenStates ids alone; do not match names.
-- Update `docs/datasets/joins.md` with the 45,034 / 20,436 / 992 / 161 / 6 / 831 breakdown.
+- Added `research-db relink-openstates-people-records` (`openstates_records.relink_people_records`): it calls the existing `attach()` rule inside the same load and person-identity locks, snapshots before/after links in one transaction, and reports filled/cleared/reassigned counts per table. It is idempotent, traced, and creates no people.
+- Tests use a cloned database for a person added later (fills all five record tables, second run changes nothing, CLI prints the report) and an undecided conflict (stays NULL).
+- Ran the command on the live database on 2027-01-02: 161 links filled, zero cleared or reassigned, plus 275 membership, 33 person-name, 5 office and 288 source links filled. Live `core.openstates_person_link` is now 45,195 linked / 20,436 people / 831 NULL.
+- Leave the 831 remaining rows NULL (6 touch the undecided `multiple_owners` conflict `ocd-person/355be281-2f88-4108-b894-62c54b67fba3`; all 831 have no current identifier owner). Open a product decision on whether local officials may be promoted to `core.person` from OpenStates ids alone; do not match names.
+- Updated `docs/datasets/joins.md` and `docs/datasets/openstates.md`.
 
 ### Done means
 
-Re-running relink links the 161 recoverable rows reproducibly and leaves unresolved rows visible as coverage limits.
+Re-running relink links the 161 recoverable rows reproducibly and leaves unresolved rows visible as coverage limits. (Done in this slice.)
 
 ## Slice 4: Census government-finance totals — #505 / CLO-381
 

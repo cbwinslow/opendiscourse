@@ -2858,6 +2858,14 @@ def load_openstates_people_records_command(
     typer.echo(json.dumps(load_people_records(again=again), indent=2, sort_keys=True))
 
 
+@app.command("relink-openstates-people-records")
+def relink_openstates_people_records_command() -> None:
+    """Point OpenStates people records at our people again after people were added or merged, by identifier only."""
+    from .ingestion.openstates_records import relink_people_records
+
+    typer.echo(json.dumps(relink_people_records(), indent=2, sort_keys=True))
+
+
 @app.command("load-openstates-vote-records")
 def load_openstates_vote_records_command(
     again: bool = typer.Option(False, "--again", help="Read months that are loaded already too."),

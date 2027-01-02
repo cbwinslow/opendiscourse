@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
@@ -10,9 +11,11 @@ from uuid import uuid4
 
 import pytest
 from db_cluster import cloned_database
+from typer.testing import CliRunner
 
 from opendiscourse_research import data_checks
 from opendiscourse_research.catalog import sync_inventory
+from opendiscourse_research.cli import app
 from opendiscourse_research.db import connect
 from opendiscourse_research.files import checksum
 from opendiscourse_research.ingestion import openstates_records as records
@@ -142,6 +145,47 @@ def test_a_person_added_later_is_found_without_reading_a_file(load: Files) -> No
     ann = person("Ann", ANN)
     assert load()["records"]["openstates_membership"]["without_person"] == 0
     assert rows("SELECT person_id::text FROM core.openstates_membership") == [(ann,)]
+
+
+@pytest.mark.db
+def test_relink_fills_records_after_a_person_is_added_and_is_idempotent(load: Files) -> None:
+    load(m2026_12=month(
+        seat("a", ANN),
+        opencivicdata_personname=[{"id": "n", "person_id": ANN, "name": "Annie"}],
+        opencivicdata_personlink=[{"id": "l", "person_id": ANN, "url": "https://example.org/a"}],
+        opencivicdata_personsource=[{"id": "s", "person_id": ANN, "url": "https://example.org/s"}],
+        openstates_personoffice=[{"id": "o", "person_id": ANN, "classification": "capitol"}],
+    ))
+    for target in records.RECORDS:
+        assert rows(f"SELECT count(*) FROM core.{target} WHERE person_id IS NOT NULL") == [(0,)]
+    ann = person("Ann", ANN)
+    report = records.relink_people_records()
+    assert report["changes"] == {target: {"filled": 1, "cleared": 0, "reassigned": 0} for target in records.RECORDS}
+    assert all(counts["without_person"] == 0 for counts in report["records"].values())
+    for target in records.RECORDS:
+        assert rows(f"SELECT DISTINCT person_id::text FROM core.{target}") == [(ann,)]
+    snapshot = {target: rows(f"SELECT openstates_id, person_id::text FROM core.{target} ORDER BY 1") for target in records.RECORDS}
+    again = records.relink_people_records()
+    assert again["changes"] == {target: {"filled": 0, "cleared": 0, "reassigned": 0} for target in records.RECORDS}
+    assert {target: rows(f"SELECT openstates_id, person_id::text FROM core.{target} ORDER BY 1") for target in records.RECORDS} == snapshot
+    invoked = CliRunner().invoke(app, ["relink-openstates-people-records"])
+    assert invoked.exit_code == 0, invoked.output
+    assert json.loads(invoked.output)["changes"]["openstates_person_link"] == {"filled": 0, "cleared": 0, "reassigned": 0}
+
+
+@pytest.mark.db
+def test_relink_leaves_an_undecided_conflict_unlinked(load: Files) -> None:
+    ann, bo = person("Ann", ANN), person("Bo", BO)
+    with connect() as conn:
+        conn.execute(
+            "INSERT INTO ingest.identity_conflict (dataset_id, kind, subject, person_ids, identifiers) "
+            "VALUES ('openstates.dump', 'multiple_owners', %s, %s::uuid[], '{}')",
+            (NEW, [ann, bo]),
+        )
+    load(m2026_12=month(seat("a", NEW), seat("b", ANN)))
+    report = records.relink_people_records()
+    assert rows("SELECT openstates_id, person_id::text FROM core.openstates_membership ORDER BY 1") == [("a", None), ("b", ann)]
+    assert report["changes"]["openstates_membership"] == {"filled": 0, "cleared": 0, "reassigned": 0}
 
 
 @pytest.mark.db
