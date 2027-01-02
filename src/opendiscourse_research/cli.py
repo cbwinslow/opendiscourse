@@ -2906,6 +2906,16 @@ def load_openstates_bill_details_command(
     typer.echo(json.dumps(load_kept_tables("bills", again=again), indent=2, sort_keys=True))
 
 
+@app.command("load-openstates-bill-texts")
+def load_openstates_bill_texts_command(
+    again: bool = typer.Option(False, "--again", help="Read months that are loaded already too."),
+) -> None:
+    """Load the wording of state bills, one version per bill, from every kept month."""
+    from .ingestion.openstates_kept import load_kept_tables
+
+    typer.echo(json.dumps(load_kept_tables("bill-texts", again=again), indent=2, sort_keys=True))
+
+
 @app.command("load-openstates-events")
 def load_openstates_events_command(
     again: bool = typer.Option(False, "--again", help="Read months that are loaded already too."),

@@ -84,7 +84,17 @@ WHERE roll_call_id = '…' AND gone_month IS NULL ORDER BY voter_name;
 | `core.openstates_bill_action_entity` | Committees and people whom an action names |
 
 - **Joining:** `bill_number` is that of `core.openstates_bill`, which has our `bill_id`; this also finds federal bills. For the rows of today, filter on `gone_month IS NULL`.
-- The version tables hold addresses, not words. A state may have moved the page since.
+- The version tables hold addresses, not words; the words are in the next section. A state may have moved the page since.
+
+## The wording of bills
+`research-db load-openstates-bill-texts` stores `core.openstates_bill_text`: the words that the publisher read from one version of each bill, for all states.
+`core.openstates_bill_text_detail` adds the state, session, number, our `bill_id`, the version and its web address.
+
+- One version per bill, chosen by the publisher. `version` names it; it need not be the last or the enacted one. The state's own page is the authority.
+- `is_error` marks a text the publisher could not read: `body` is then empty. That says nothing about the bill.
+- The words come from PDF and web pages: line numbers, page headings and struck-out passages may be mixed in.
+- A changed text holds the newest month's words. Earlier words are only in the kept file of that month.
+- The publisher's `search_vector` is not stored; it is an index of the same words. Searching `body` with `LIKE` reads the whole table: choose a state and session first.
 
 ## Traps
 - **States differ.** Bill types, sessions and what counts as a recorded vote are each state's own. Compare within a state, or read its rules first.
@@ -117,8 +127,5 @@ WHERE jurisdiction = 'md' ORDER BY introduced_date DESC NULLS LAST LIMIT 5;
 `core.bill_action`, `core.bill_sponsorship` and `core.bill_document` hold a state bill as the newest monthly file prints it; loading a month replaces the one before.
 `research-db promote-openstates --older-copies-only` removes copies that earlier loads left, after proving that each bill holds everything of the newest file.
 
-## Not loaded yet
-The copy has 38 tables with legislative data and 37 are loaded. Waiting ([issue 444](https://github.com/cbwinslow/opendiscourse/issues/444)): the text of bills.
-`fact.member_vote` leaves out votes without a known person: do not count absences or add up a roll call from that table.
-
-[Field list](../../inventory/fields/openstates.dump.yaml): every table and column of the copy, and which are stored.
+## Not loaded
+All 38 tables with legislative data are loaded ([issue 444](https://github.com/cbwinslow/opendiscourse/issues/444)).
