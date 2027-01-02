@@ -32,3 +32,32 @@ def test_tokenize_legal_text_preserves_full_text_roundtrip() -> None:
 def test_extract_citations_handles_empty_and_plain_text() -> None:
     assert extract_citations("") == []
     assert tokenize_legal_text("Just ordinary prose.") == [{"kind": "text", "text": "Just ordinary prose."}]
+
+
+def test_extract_citations_includes_tooltips_and_official_links() -> None:
+    found = extract_citations("See 42 U.S.C. § 1395x(a) and 21 CFR 1308.11 and Pub. L. 117-169.")
+    assert found[0].label == "U.S. Code"
+    assert found[0].external_url == "https://www.law.cornell.edu/uscode/text/42/1395x"
+    assert "United States Code" in found[0].tooltip
+    assert found[1].external_url == "https://www.law.cornell.edu/cfr/text/21/1308.11"
+    assert found[2].external_url == "https://www.congress.gov/public-laws/117th-congress"
+
+
+def test_api_reader_tokenize_endpoint() -> None:
+    from contextlib import contextmanager
+
+    from fastapi.testclient import TestClient
+
+    from opendiscourse_research.web import api
+
+    @contextmanager
+    def unused_conn():
+        yield None
+
+    client = TestClient(api.create_app(conn_factory=unused_conn))
+    resp = client.post("/api/reader/tokenize", json={"text": "Amends H.R. 1 and Pub. L. 118-50.", "congress": 119})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["congress"] == 119
+    assert [t["kind"] for t in body["tokens"]] == ["text", "bill", "text", "public_law", "text"]
+    assert body["tokens"][1]["href"] == "/bill/119/hr/1"

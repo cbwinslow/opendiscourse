@@ -26,11 +26,18 @@ from pydantic import BaseModel, Field
 
 from ..find_dataset import find_datasets
 from ..repositories.published_datasets import search_published
-from . import brief, census, datasets, progress, queries, series, studies
+from . import brief, census, datasets, progress, queries, reader, series, studies
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 ConnFactory = Callable[[], AbstractContextManager[queries.ReadOnlyConnection]]
+
+
+class TokenizeRequest(BaseModel):
+    """Request body for ``POST /api/reader/tokenize``."""
+
+    text: str = Field(..., max_length=25000)
+    congress: int | None = Field(default=None, ge=1)
 
 
 class BriefRequest(BaseModel):
@@ -398,6 +405,14 @@ def create_app(
             raise HTTPException(status_code=404, detail=str(exc)) from None
         except psycopg.errors.InsufficientPrivilege as exc:
             raise HTTPException(status_code=403, detail=f"Preview denied: {exc}") from None
+
+    @app.post("/api/reader/tokenize")
+    def reader_tokenize(payload: TokenizeRequest) -> dict[str, Any]:
+        """Tokenize legal prose into plain text and clickable citation spans."""
+        return {
+            "congress": payload.congress,
+            "tokens": reader.tokenize_legal_text(payload.text, congress=payload.congress),
+        }
 
     @app.get("/api/series/search")
     def series_search(

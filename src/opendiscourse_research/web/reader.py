@@ -64,7 +64,10 @@ class CitationSpan:
     start: int
     end: int
     canonical_key: str
+    label: str = ""
+    tooltip: str = ""
     href: str | None = None
+    external_url: str | None = None
 
 
 def _normalize_bill_kind(raw: str) -> str:
@@ -78,12 +81,34 @@ def _build_span(kind: str, match: re.Match[str], *, congress: int | None = None)
         title = match.group("title")
         section = match.group("section")
         key = f"usc:{title}:{section}"
-        return CitationSpan(kind=kind, text=text, start=match.start(), end=match.end(), canonical_key=key, href=None)
+        base_section = re.match(r"[0-9]+[A-Za-z\-]*", section)
+        lii_sec = base_section.group(0) if base_section else section
+        return CitationSpan(
+            kind=kind,
+            text=text,
+            start=match.start(),
+            end=match.end(),
+            canonical_key=key,
+            label="U.S. Code",
+            tooltip=f"United States Code, Title {title}, Section {section} — codified federal statute.",
+            href=None,
+            external_url=f"https://www.law.cornell.edu/uscode/text/{title}/{lii_sec}",
+        )
     if kind == "cfr":
         title = match.group("title")
         section = match.group("section")
         key = f"cfr:{title}:{section}"
-        return CitationSpan(kind=kind, text=text, start=match.start(), end=match.end(), canonical_key=key, href=None)
+        return CitationSpan(
+            kind=kind,
+            text=text,
+            start=match.start(),
+            end=match.end(),
+            canonical_key=key,
+            label="Code of Federal Regulations",
+            tooltip=f"CFR Title {title}, Section {section} — federal agency regulation.",
+            href=None,
+            external_url=f"https://www.law.cornell.edu/cfr/text/{title}/{section}",
+        )
     if kind == "public_law":
         law_congress = match.group("congress")
         number = match.group("number")
@@ -94,13 +119,27 @@ def _build_span(kind: str, match: re.Match[str], *, congress: int | None = None)
             start=match.start(),
             end=match.end(),
             canonical_key=key,
+            label="Public Law",
+            tooltip=f"Public Law {law_congress}-{number} — enacted federal statute from the {law_congress}th Congress.",
             href=f"/law/{law_congress}-{number}",
+            external_url=f"https://www.congress.gov/public-laws/{law_congress}th-congress",
         )
     bill_type = _normalize_bill_kind(match.group("kind"))
     number = match.group("number")
     key = f"bill:{congress}:{bill_type}:{number}" if congress else f"bill:{bill_type}:{number}"
     href = f"/bill/{congress}/{bill_type}/{number}" if congress else None
-    return CitationSpan(kind=kind, text=text, start=match.start(), end=match.end(), canonical_key=key, href=href)
+    congress_note = f" ({congress}th Congress)" if congress else ""
+    return CitationSpan(
+        kind=kind,
+        text=text,
+        start=match.start(),
+        end=match.end(),
+        canonical_key=key,
+        label="Federal Bill",
+        tooltip=f"Congressional bill {text.strip()}{congress_note}. Click to inspect the dossier when linked.",
+        href=href,
+        external_url=None,
+    )
 
 
 def extract_citations(text: str, *, congress: int | None = None) -> list[CitationSpan]:

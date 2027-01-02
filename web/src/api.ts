@@ -336,6 +336,12 @@ export const apiClient = {
     fetchJson<TablePreview>(
       `/api/datasets/preview/${encodeURIComponent(schema)}/${encodeURIComponent(table)}?limit=${limit}`
     ),
+  tokenizeLegalText: (text: string, congress?: number) =>
+    fetchJson<{ congress: number | null; tokens: LegalToken[] }>("/api/reader/tokenize", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, congress: congress ?? null }),
+    }),
   generateBrief: (payload: Record<string, unknown>) =>
     fetchJson<BriefResponse>("/api/brief", {
       method: "POST",
@@ -403,6 +409,18 @@ export interface TablePreview {
   limit: number;
   columns: Array<{ name: string; type: string }>;
   rows: Array<Array<unknown>>;
+}
+
+export interface LegalToken {
+  kind: string;
+  text: string;
+  start?: number;
+  end?: number;
+  canonical_key?: string;
+  label?: string;
+  tooltip?: string;
+  href?: string | null;
+  external_url?: string | null;
 }
 
 export function fmtUsd(value: number | null | undefined): string {
