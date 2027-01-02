@@ -342,6 +342,10 @@ export const apiClient = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text, congress: congress ?? null }),
     }),
+  getOpsOverview: (limit = 40, errorsOnly = false) =>
+    fetchJson<OpsOverview>(`/api/ops/overview?limit=${limit}&errors_only=${errorsOnly}`),
+  getCommandSpans: (commandId: string) =>
+    fetchJson<OpsCommandSpans>(`/api/ops/commands/${encodeURIComponent(commandId)}/spans`),
   generateBrief: (payload: Record<string, unknown>) =>
     fetchJson<BriefResponse>("/api/brief", {
       method: "POST",
@@ -421,6 +425,48 @@ export interface LegalToken {
   tooltip?: string;
   href?: string | null;
   external_url?: string | null;
+}
+
+export interface OpsCommandRun {
+  command_id: string;
+  command: string;
+  argv: string[];
+  started_at: string;
+  finished_at: string;
+  seconds: number;
+  exit_code: number;
+  error: string | null;
+}
+
+export interface OpsSpan {
+  span_id: number;
+  command_id?: string;
+  seq?: number;
+  parent_seq?: number | null;
+  kind: string;
+  name: string;
+  started_at: string;
+  seconds: number;
+  status: string;
+  fields?: Record<string, unknown>;
+}
+
+export interface OpsOverview {
+  summary: {
+    commands_7d: number;
+    failed_commands_7d: number;
+    error_spans_7d: number;
+    failing_checks: number;
+  };
+  commands: OpsCommandRun[];
+  slow_spans: OpsSpan[];
+  failing_checks: Array<{ check_id: string; dataset_id: string; status: string; problem_count: number; checked_at: string }>;
+  warnings: string[];
+}
+
+export interface OpsCommandSpans {
+  command: OpsCommandRun;
+  spans: OpsSpan[];
 }
 
 export function fmtUsd(value: number | null | undefined): string {

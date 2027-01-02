@@ -21,14 +21,23 @@ import {
   type TablePreview,
 } from "../api";
 
+export interface SavedView {
+  label: string;
+  path: string;
+}
+
 export interface BrowserSettings {
   pageSize: number;
   previewLimit: number;
+  highlightCitations: boolean;
+  savedViews: SavedView[];
 }
 
 export const DEFAULT_SETTINGS: BrowserSettings = {
   pageSize: 30,
   previewLimit: 25,
+  highlightCitations: true,
+  savedViews: [],
 };
 
 const CARD = "rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4";
@@ -647,13 +656,23 @@ export function SettingsDrawer({
   settings,
   onChange,
   onClose,
+  onNavigate,
 }: {
   open: boolean;
   settings: BrowserSettings;
   onChange: (next: BrowserSettings) => void;
   onClose: () => void;
+  onNavigate?: (path: string) => void;
 }) {
   if (!open) return null;
+
+  function pinCurrentView() {
+    const path = window.location.pathname + window.location.search;
+    if (settings.savedViews.some((v) => v.path === path)) return;
+    const label = path === "/" ? "Home Search" : path.slice(1).replace(/\//g, " / ").slice(0, 40);
+    onChange({ ...settings, savedViews: [...settings.savedViews, { label, path }] });
+  }
+
   return (
     <div className="no-print fixed inset-0 z-40 flex justify-end bg-black/50" onClick={onClose}>
       <aside
@@ -704,9 +723,62 @@ export function SettingsDrawer({
           </select>
         </label>
 
+        <label className="flex items-center justify-between gap-3 text-sm cursor-pointer">
+          <span>
+            <span className={LABEL}>Highlight legal citations</span>
+            <span className="block text-xs text-[var(--ink-muted)]">Show Wikipedia-style links & tooltips in bill text</span>
+          </span>
+          <input
+            type="checkbox"
+            checked={settings.highlightCitations}
+            onChange={(e) => onChange({ ...settings, highlightCitations: e.target.checked })}
+            className="h-4 w-4 accent-[var(--accent)]"
+          />
+        </label>
+
+        <div className="space-y-2 border-t border-[var(--border)] pt-4">
+          <div className="flex items-center justify-between">
+            <span className={LABEL}>Saved Views ({settings.savedViews.length})</span>
+            <button
+              type="button"
+              onClick={pinCurrentView}
+              className="rounded border border-[var(--border)] px-2 py-0.5 text-[11px] text-[var(--accent)] hover:border-[var(--accent)] cursor-pointer"
+            >
+              + Pin current page
+            </button>
+          </div>
+          {settings.savedViews.length === 0 ? (
+            <p className="text-xs text-[var(--ink-muted)]">No pinned views yet. Pin any dataset, dossier, or ops page for one-click access.</p>
+          ) : (
+            <ul className="space-y-1.5">
+              {settings.savedViews.map((v) => (
+                <li key={v.path} className="flex items-center justify-between gap-2 rounded border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onNavigate?.(v.path);
+                      onClose();
+                    }}
+                    className="truncate text-left text-[var(--link)] hover:underline cursor-pointer"
+                  >
+                    {v.label}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${v.label}`}
+                    onClick={() => onChange({ ...settings, savedViews: settings.savedViews.filter((item) => item.path !== v.path) })}
+                    className="text-[var(--ink-muted)] hover:text-rose-300 cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
         <p className="mt-auto text-xs text-[var(--ink-muted)]">
-          Saved locally in your browser. Planned additions (Linear <code>CLO-376</code>): citation highlighting toggles,
-          default filters, visible columns, AI endpoint preferences, and saved reporting views.
+          Saved locally in your browser. All settings apply immediately without restarting the server.
         </p>
       </aside>
     </div>

@@ -18,6 +18,7 @@ import { OrganizationDossier } from "./components/OrganizationDossier";
 import { BillDossier } from "./components/BillDossier";
 import { StateBillDossier } from "./components/StateBillDossier";
 import { ProgressPage } from "./components/Progress";
+import { OpsPage } from "./components/OpsPage";
 import { CensusPage, DatasetResults, FigureResults, SeriesPage } from "./components/Figures";
 import {
   DatasetBrowserPage,
@@ -30,6 +31,7 @@ import {
 type Route =
   | { kind: "home" }
   | { kind: "progress" }
+  | { kind: "ops" }
   | { kind: "datasets" }
   | { kind: "dataset_detail"; sourceKind: string; id: string }
   | { kind: "person"; namespace: string; externalId: string }
@@ -45,6 +47,7 @@ function parseRoute(pathname: string): Route {
     return { kind: "person", namespace: parts[1], externalId: parts.slice(2).join("/") };
   }
   if (parts[0] === "progress") return { kind: "progress" };
+  if (parts[0] === "ops") return { kind: "ops" };
   if (parts[0] === "datasets" && parts[1] && parts[2]) {
     return { kind: "dataset_detail", sourceKind: parts[1], id: parts.slice(2).join("/") };
   }
@@ -210,6 +213,13 @@ export function App() {
             </button>
             <button
               type="button"
+              onClick={() => navigate("/ops")}
+              className="text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
+            >
+              Ops
+            </button>
+            <button
+              type="button"
               onClick={() => setSettingsOpen(true)}
               className="inline-flex items-center gap-1 text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
               title="Browser settings"
@@ -284,6 +294,8 @@ export function App() {
         )}
 
         {route.kind === "progress" && <ProgressPage onBack={() => navigate("/")} />}
+
+        {route.kind === "ops" && <OpsPage onBack={() => navigate("/")} />}
 
         {route.kind === "datasets" && (
           <DatasetBrowserPage
@@ -628,6 +640,7 @@ export function App() {
         settings={settings}
         onChange={setSettings}
         onClose={() => setSettingsOpen(false)}
+        onNavigate={navigate}
       />
     </div>
   );

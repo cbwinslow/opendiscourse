@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field
 
 from ..find_dataset import find_datasets
 from ..repositories.published_datasets import search_published
-from . import brief, census, datasets, progress, queries, reader, series, studies
+from . import brief, census, datasets, ops, progress, queries, reader, series, studies
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -413,6 +413,24 @@ def create_app(
             "congress": payload.congress,
             "tokens": reader.tokenize_legal_text(payload.text, congress=payload.congress),
         }
+
+    @app.get("/api/ops/overview")
+    def ops_overview(
+        limit: int = Query(40, ge=1, le=200),
+        errors_only: bool = Query(False),
+    ) -> dict[str, Any]:
+        """Return read-only telemetry summary, command runs, slow spans, and failing checks."""
+        with open_conn() as conn:
+            return ops.get_ops_overview(conn, limit=limit, errors_only=errors_only)
+
+    @app.get("/api/ops/commands/{command_id}/spans")
+    def ops_command_spans(command_id: str) -> dict[str, Any]:
+        """Return the span waterfall for one recorded command run."""
+        try:
+            with open_conn() as conn:
+                return ops.get_command_spans(conn, command_id)
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from None
 
     @app.get("/api/series/search")
     def series_search(
