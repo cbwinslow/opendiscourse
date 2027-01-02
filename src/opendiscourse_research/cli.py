@@ -2245,7 +2245,7 @@ def load_irs_soi_districts_command(
 @app.command("refresh-sources")
 def refresh_sources_command(
     only: list[str] = typer.Option([], "--only", help="Just this step or group of inventory/build.yaml (repeatable)."),
-    hours: float = typer.Option(8.0, "--hours", min=0.01, help="Start no new load after this long; the rest waits for the next run."),
+    hours: float = typer.Option(6.0, "--hours", min=0.01, help="Start no new load after this long; the rest waits for the next run."),
     dry_run: bool = typer.Option(False, "--dry-run", help="Show what is due; load nothing."),
 ) -> None:
     """Load again every source that is due, most overdue first. Made for a daily timer; safe to run again at any time.
@@ -2280,7 +2280,7 @@ def refresh_sources_command(
         typer.secho(f"Cannot reach the database: {str(exc).splitlines()[0]}", err=True, fg=typer.colors.RED)
         raise typer.Exit(1) from None
     headings = {
-        "failed": "FAILED, tried again by the next run", "gaps": "Loaded with gaps", "waiting": "Nothing published for this period yet",
+        "failed": "FAILED, tried again by the next run", "gaps": "Loaded with gaps", "waiting": "Not loaded, perhaps not published yet (read the error)",
         "no_room": "No room", "not_reached": "Not reached in the time allowed, first in line next time",
     }
     typer.echo(f"\nLoaded: {len(result['loaded'])} of {len(plan.due)}.")

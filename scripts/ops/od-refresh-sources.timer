@@ -3,7 +3,9 @@ Description=Daily refresh of every loaded source that is due
 
 [Timer]
 # After the Congress refresh (05:15 UTC, up to 4.5 hours). The two share a lock, so a late one is waited for.
-OnCalendar=*-*-* 10:30:00 UTC
+# Later on Sunday, when the weekly data checks start at 14:00 UTC.
+OnCalendar=Mon..Sat *-*-* 10:30:00 UTC
+OnCalendar=Sun *-*-* 18:00:00 UTC
 RandomizedDelaySec=10m
 Persistent=true
 

@@ -2,7 +2,7 @@
 
 2027-01-02. Linear CLO-319. No schema change.
 
-`research-db refresh-sources` reads `refresh_days` in `inventory/build.yaml` and loads again what is due, most overdue first, for up to 8 hours.
+`research-db refresh-sources` reads `refresh_days` in `inventory/build.yaml` and loads again what is due, most overdue first, and starts no new load after 6 hours.
 It leaves Congress to `refresh-congress`, never starts a source that is not loaded, and never fills in old periods.
 
 Problems found while checking that a scheduled load really fetches:
@@ -14,6 +14,9 @@ Problems found while checking that a scheduled load really fetches:
 - Federal awards followed a fixed fiscal year, 2026. They now follow the calendar. The step is split into contracts and assistance, which is how
   they were loaded; `build` had listed all 85 GB as still to do.
 - `runs prune` deleted old command history, including the only record that a yearly load had run. The newest complete run of each command now stays.
+
+Tried on the live database: `--only treasury-rates --only financial-disclosures` loaded both 2026 files and reported both 2027 files as waiting (404).
+Corrections are safe: they cover OpenStates people, which this job does not load.
 
 Not done: dbt marts are not rebuilt after a refresh. `dataset-lists` has no recorded run, so it is named as not loaded.
 Not checked: the FBI service answered 503, so the later end month is untested against it. `--year 2026` in three `load-statistics` steps and

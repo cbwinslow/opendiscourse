@@ -84,8 +84,8 @@ def test_run_sorts_outcomes_and_goes_on_after_a_failure(monkeypatch):
     monkeypatch.setattr(build, "shortage", lambda step: "full disk" if step.id == "big" else None)
     codes = {"ok": 0, "bad": 1, "gap": 2, "odd": 2, "new": 1}
     steps = [(_step(n, n, gaps=n == "gap"), n == "new") for n in ("bad", "big", "gap", "odd", "new", "ok")]
-    result = rs.run(_plan(*steps), hours=1, report=lambda t: None, wait=lambda r: None, runner=lambda c: codes[c[0]], clock=lambda: 0)
-    assert result == {"loaded": ["ok"], "gaps": ["gap"], "waiting": ["new"], "failed": ["bad", "odd"], "no_room": ["big: full disk"], "not_reached": []}
+    result = rs.run(_plan(*steps), hours=1, report=lambda t: None, wait=lambda r: None, runner=lambda c: codes[c[0]], explain=lambda c: "why", clock=lambda: 0)
+    assert result == {"loaded": ["ok"], "gaps": ["gap"], "waiting": ["new: why"], "failed": ["bad: why", "odd: why"], "no_room": ["big: full disk"], "not_reached": []}
 
 
 def test_run_starts_nothing_after_its_time(monkeypatch):
@@ -104,6 +104,8 @@ def test_overdue_names_the_step_only_past_twice_its_interval():
     step = _step("s", "load-x")
     assert rs.overdue_steps([step], [_run("load-x", 15)], {}, now=NOW) == []
     assert rs.overdue_steps([step], [_run("load-x", 17)], {}, now=NOW)[0]["name"] == "step s"
+    trial = _step("s", "load-x", dataset="a.b")
+    assert rs.overdue_steps([trial], [_run("load-x", 17)], {"a.b": NOW}, now=NOW)
 
 
 #: A year that names a publisher's edition or newest release, not the calendar year. Checked 2027-01-02.

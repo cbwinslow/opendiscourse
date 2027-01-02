@@ -46,10 +46,10 @@ Until Dagster starts loads itself (ADR 0013, stage 5), two systemd user timers d
 | Timer | Command | What it covers |
 |---|---|---|
 | `od-refresh-congress` (05:15 UTC) | `research-db refresh-congress` | Members, bills, votes, nominations and laws of the current Congress, and of the last one for six months |
-| `od-refresh-sources` (10:30 UTC) | `research-db refresh-sources` | Every other loaded step of `inventory/build.yaml` whose `refresh_days` have passed, most overdue first, for up to 8 hours |
+| `od-refresh-sources` (10:30 UTC, Sunday 18:00) | `research-db refresh-sources` | Every other loaded step of `inventory/build.yaml` whose `refresh_days` have passed, most overdue first; no new load after 6 hours |
 
-`refresh-sources --dry-run` shows what is due. It never starts a source that is not loaded; it names it. A new year or cycle that is still
-empty at the publisher is reported as waiting and asked again after a week at most. A step that is not refreshed in twice its interval plus two days
+`refresh-sources --dry-run` shows what is due. It never starts a source that is not loaded; it names it. A new year or cycle that
+fails is reported as perhaps not published yet, with its error, and asked again after a week at most; after 180 days it counts as failed. A step that is not refreshed in twice its interval plus two days
 shows as `stale` in `research-db runs anomalies` and in the alerts. It does not rebuild the dbt marts.
 
 Install: copy `scripts/ops/od-refresh-sources.*` to `~/.config/systemd/user/`, then `systemctl --user daemon-reload` and

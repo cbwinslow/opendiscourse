@@ -20,6 +20,8 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from psycopg.types.json import Jsonb
+
 from . import build
 from .config import settings
 from .db import connect
@@ -227,7 +229,7 @@ def overdue_steps(steps: list[build.Step], history: list[Run], datasets: dict[st
             run.loaded_at for run in history
             if run.loaded_at and (run.exit_code == 0 or step.gaps) and (load := describe(run.command)) and first and load.what == first.what
         ]
-        if step.dataset in datasets:
+        if not times and step.dataset in datasets:  # a trial load also writes the run ledger, so the command ledger goes first
             times.append(datasets[step.dataset])
         if not times:
             continue
@@ -262,6 +264,15 @@ def only_one_refresh(report: Callable[[str], None]) -> Iterator[None]:
             unlock(handle)
 
 
+def last_error(command: Command) -> str | None:
+    """First line of the error the newest run of this exact command left, so that a report can say why."""
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT error FROM ingest.command_run WHERE argv = %s ORDER BY started_at DESC LIMIT 1", (Jsonb(list(command)),)
+        ).fetchone()
+    return row["error"].strip().splitlines()[0][:300] if row and (row["error"] or "").strip() else None
+
+
 def run(
     plan: Plan,
     *,
@@ -269,6 +280,7 @@ def run(
     report: Callable[[str], None],
     runner: Callable[[Command], int] = build.run_command,
     wait: Callable[[Callable[[str], None]], None] = build.wait_for_calm,
+    explain: Callable[[Command], str | None] = last_error,
     clock: Callable[[], float] = time.monotonic,
 ) -> dict[str, list[str]]:
     """Run what is due until ``hours`` have passed; a load that has started is always finished."""
@@ -293,6 +305,8 @@ def run(
             outcome = "gaps"
         else:
             outcome = "waiting" if item.waiting else "failed"
+        if outcome in ("waiting", "failed"):
+            line += f": {explain(item.command) or 'no error recorded'}"
         result[outcome].append(line)
         report(f"    {outcome} (exit {code}) in {(clock() - started) / 60:.1f} min")
     return result
