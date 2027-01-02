@@ -22,6 +22,9 @@ description: 'Take finished OpenDiscourse work from a worktree to a merged pull 
    `journalctl --user -u od-ship-<n>` once at the end; do not poll.
 7. **After the merge:** Linear issue to Done with the link and the counted result, your worktree and branch removed. Before removing it, run
    `git status` and check that nothing is left in it.
+   First look for source files in it: `git status --porcelain --ignored`, and count the rows of `ingest.artifact` whose
+   `local_path` starts with the folder's path. Files the database points to are evidence: copy them into `DATA_ROOT`,
+   compare the checksum, correct `local_path`, and only then remove the folder. A live load is run from the main checkout.
 
 ## Stop and ask
 
