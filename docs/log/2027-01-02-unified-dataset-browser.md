@@ -6,4 +6,6 @@
   - `src/opendiscourse_research/web/datasets.py`: polymorphic `DatasetAdapter` protocol, `InternalDatasetAdapter` (reuses `find_dataset.py` + live `ingest.run`/`ingest.data_check`), `PublishedDatasetAdapter` (over `catalog.published_dataset`), faceted `browse_datasets`, `get_dataset_detail`, and allowlisted read-only `preview_table`.
   - `src/opendiscourse_research/web/api.py`: added `/api/datasets/browse`, `/api/datasets/detail/{kind}/{dataset_id}`, and `/api/datasets/preview/{schema}/{table}`.
   - `web/src/components/DatasetBrowser.tsx`, `web/src/api.ts`, `web/src/App.tsx`: added `/datasets`, `/datasets/:kind/:id`, and `SettingsDrawer` stub (`localStorage`).
-  - `tests/test_web_datasets.py`: unit tests for adapters, `UndefinedTable` warning, detail lookup, allowlist validation, JSON serialization, and API routes.
+  - `tests/test_web_datasets.py`: unit tests for adapters, `UndefinedTable` warning, detail lookup, allowlist validation, JSON serialization, API routes, MCP tools, and live read-only PostgreSQL smoke test.
+  - `src/opendiscourse_research/web/mcp_server.py`: added read-only MCP tools `browse_datasets`, `get_dataset_detail`, and `preview_table` reusing `web/datasets.py`.
+  - `src/opendiscourse_research/web/reader.py` & `tests/test_web_reader.py`: shared legal citation tokenizer foundation for Phase 3 (`CLO-375`: `U.S.C.`, `C.F.R.`, `Pub. L.`, federal bill references).

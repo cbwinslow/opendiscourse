@@ -17,7 +17,7 @@ from contextlib import AbstractContextManager
 from datetime import date
 from typing import Any, TextIO
 
-from . import census, queries, series
+from . import census, datasets, queries, series
 
 SERVER_INFO = {
     "name": "opendiscourse-warehouse",
@@ -332,6 +332,58 @@ TOOLS: list[dict[str, Any]] = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "browse_datasets",
+        "description": (
+            "Browse internal warehouse datasets (inventory, charters, field lists) and published "
+            "federal agency catalogs (catalog.published_dataset) through one unified shape, with "
+            "facet counts and optional filters."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "q": {"type": "string", "default": ""},
+                "kind": {"type": "string", "enum": ["", "internal", "published"], "default": ""},
+                "status": {"type": "string", "default": ""},
+                "catalog": {"type": "string", "default": ""},
+                "join_key": {"type": "string", "default": ""},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 200, "default": 30},
+                "offset": {"type": "integer", "minimum": 0, "default": 0},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "get_dataset_detail",
+        "description": "Return full metadata, field inventory, guides, and live load/check state for one dataset.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "kind": {"type": "string", "enum": ["internal", "published"]},
+                "id": {"type": "string", "description": "Dataset ID (e.g. 'census.acs_5' or 'cdc/places-2025')."},
+            },
+            "required": ["kind", "id"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "preview_table",
+        "description": (
+            "Return a bounded read-only sample (max 100 rows) with column names, PostgreSQL types, "
+            "and estimated row count for an allowlisted warehouse table or view "
+            "(schemas: core, fact, mart, catalog)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "schema": {"type": "string", "enum": sorted(datasets.ALLOWED_PREVIEW_SCHEMAS)},
+                "table": {"type": "string", "description": "Table or view name inside the allowlisted schema."},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 25},
+            },
+            "required": ["schema", "table"],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 
@@ -346,6 +398,29 @@ def call_tool(
     open_conn: ConnFactory = conn_factory or queries.connect_readonly
 
     with open_conn() as conn:
+        if name == "browse_datasets":
+            return datasets.browse_datasets(
+                conn,
+                q=str(args.get("q", "")),
+                kind=str(args.get("kind", "")),
+                status=str(args.get("status", "")),
+                catalog=str(args.get("catalog", "")),
+                join_key=str(args.get("join_key", "")),
+                limit=int(args.get("limit", 30)),
+                offset=int(args.get("offset", 0)),
+            )
+        if name == "get_dataset_detail":
+            detail = datasets.get_dataset_detail(conn, str(args.get("kind", "")), str(args.get("id", "")))
+            if detail is None:
+                raise ValueError(f"Dataset {args.get('kind')}:{args.get('id')} was not found")
+            return detail
+        if name == "preview_table":
+            return datasets.preview_table(
+                conn,
+                str(args.get("schema", "")),
+                str(args.get("table", "")),
+                limit=int(args.get("limit", 25)),
+            )
         if name == "get_warehouse_stats":
             return queries.get_warehouse_stats(conn)
         if name == "search_entities":

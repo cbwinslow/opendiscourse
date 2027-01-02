@@ -181,3 +181,38 @@ def test_web_api_dataset_routes() -> None:
 
     missing_table = client.get("/api/datasets/preview/core/does_not_exist")
     assert missing_table.status_code == 404
+
+
+def test_mcp_dataset_tools_reuse_web_datasets() -> None:
+    from opendiscourse_research.web import mcp_server
+
+    names = {t["name"] for t in mcp_server.TOOLS}
+    assert {"browse_datasets", "get_dataset_detail", "preview_table"}.issubset(names)
+
+    conn = FakeConn(
+        [
+            ("FROM catalog.published_dataset", []),
+            ("FROM pg_catalog.pg_class", [{"oid": 7, "relkind": "r", "row_estimate": 3}]),
+            ("FROM pg_catalog.pg_attribute", [{"name": "bill_id", "type": "text"}]),
+            ("SELECT", [{"bill_id": "119-hr-1"}]),
+        ]
+    )
+    browsed = mcp_server.call_tool("browse_datasets", {"kind": "internal", "limit": 5}, conn_factory=_fake_open_conn(conn))
+    assert "items" in browsed and "facets" in browsed
+
+    preview = mcp_server.call_tool("preview_table", {"schema": "core", "table": "bill", "limit": 5}, conn_factory=_fake_open_conn(conn))
+    assert preview["rows"] == [["119-hr-1"]]
+
+
+@pytest.mark.db
+def test_live_db_browse_and_preview_smoke() -> None:
+    """Smoke-test real PostgreSQL read-only browsing and allowlisted table preview."""
+    from opendiscourse_research.web.queries import connect_readonly
+
+    with connect_readonly() as conn:
+        browsed = datasets.browse_datasets(conn, limit=10)
+        assert browsed["total"] >= 1
+        assert "facets" in browsed
+        preview = datasets.preview_table(conn, "catalog", "dataset", limit=3)
+        assert preview["columns"]
+        assert len(preview["rows"]) <= 3
