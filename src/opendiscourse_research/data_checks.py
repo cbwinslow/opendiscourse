@@ -5,7 +5,8 @@
 check shows up in ``research-db runs anomalies``, the alert file and the status page until it passes.
 
 Checks decide by fixed rules only. A check that finds no problem because its data is not loaded says ``not_loaded``,
-not ``pass``: nothing was proven.
+not ``pass``: nothing was proven. A problem that a person confirmed to be the publisher's own is listed, word for word, in
+``inventory/corrections/known_errors.yaml``; it is counted and shown but does not fail the check. Any other problem does.
 """
 
 from __future__ import annotations
@@ -31,6 +32,7 @@ from .telemetry import emit, redact
 MANIFEST = PROJECT_ROOT / "inventory" / "checks.yaml"
 KEEP = 20  # problems stored per check; the count is always complete
 FAST_LIMIT, SLOW_LIMIT = "60s", "30min"
+KNOWN = PROJECT_ROOT / "inventory" / "corrections" / "known_errors.yaml"
 SECOND_LIMIT = "10min"  # for a quick check that reached its limit, which a load on the same disk can cause
 
 
@@ -58,6 +60,15 @@ def load_checks(path: Path = MANIFEST) -> list[Check]:
     if silent := [c.id for c in checks if not c.needs and c.sql not in BUILT_IN]:
         raise ValueError(f"these checks do not say which data they need: {', '.join(silent)}")
     return checks
+
+
+def load_known(path: Path = KNOWN) -> dict[str, set[str]]:
+    """The confirmed problems of each check, word for word."""
+    known: dict[str, set[str]] = {}
+    for error in yaml.safe_load(path.read_text(encoding="utf-8"))["errors"]:
+        if problems := error.get("problems"):
+            known.setdefault(error["record"].removeprefix("check "), set()).update(problems)
+    return known
 
 
 def _sampled_files(conn: psycopg.Connection, sample: int = 200) -> list[str]:
@@ -140,6 +151,7 @@ def run_checks(
     if unknown:
         raise ValueError(f"unknown check or dataset: {', '.join(sorted(unknown))}")
     chosen = [c for c in checks if ({c.id, c.dataset} & only if only else (slow or not c.slow))]
+    confirmed = load_known()
     results = []
     for number, check in enumerate(chosen, start=1):
         report(f"check {number} of {len(chosen)}: {check.title}")
@@ -153,9 +165,14 @@ def run_checks(
             except psycopg.errors.QueryCanceled:
                 problems = [f"stopped after {limit}: the server may be busy; run `research-db check-data --only {check.id}` when no load runs"]
                 report(f"{check.id}: no answer within {limit}")
+        known = 0
+        if status == "fail":  # only the problems nobody confirmed at the source are new
+            new = [text for text in problems if text not in confirmed.get(check.id, ())]
+            known, problems = len(problems) - len(new), new
+            status = "fail" if new else "pass"
         result = {
             "check_id": check.id, "dataset_id": check.dataset, "title": check.title, "severity": check.severity, "status": status,
-            "problem_count": len(problems), "problems": problems[:KEEP], "seconds": round(time.monotonic() - started, 3),
+            "problem_count": len(problems), "problems": problems[:KEEP], "known": known, "seconds": round(time.monotonic() - started, 3),
         }
         if status not in ("pass", "not_loaded"):
             emit("data_check", level=check.severity, message=f"{check.id} {status}", check_id=check.id, problem_count=len(problems))
@@ -178,7 +195,8 @@ def render_text(results: list[dict[str, Any]]) -> str:
     words = {"fail": "FAILED", "could_not_run": "COULD NOT RUN", "not_loaded": "not loaded", "pass": "passed"}
     lines = []
     for r in sorted(results, key=lambda r: order[r["status"]]):
-        lines.append(f"{words[r['status']]:<14}{r['title']} [{r['check_id']}]" + (f" - {r['problem_count']} problems" if r["status"] == "fail" else ""))
+        lines.append(f"{words[r['status']]:<14}{r['title']} [{r['check_id']}]" + (f" - {r['problem_count']} problems" if r["status"] == "fail" else "")
+                     + (f" ({r['known']} known errors of the publisher, see inventory/corrections/known_errors.yaml)" if r.get("known") else ""))
         lines += [f"                {text}" for text in (r["problems"][:5] if r["status"] != "pass" else [])]
     passed = sum(r["status"] == "pass" for r in results)
     absent = sum(r["status"] == "not_loaded" for r in results)

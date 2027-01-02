@@ -7,6 +7,8 @@
 #   evidence   pages that say so, official ones first
 #   explains_seats  two seats that seem held at once only because of this error
 #   reported   whether the publisher has been told: no, or the link
+#   problems   for a data check: its exact lines that were confirmed at the source. The check still runs and counts them,
+#              but only a line that is not listed here makes it fail. A changed value is a new line.
 version: 1
 errors:
   - id: koehler-oh-house-not-senate
@@ -61,6 +63,71 @@ errors:
     found: 2027-01-01
     reported: no
     note: Every one was compared with the filed report and is printed that way. Leave them out of any measure of days between trade and report, and say how many were left out.
+    problems:
+      - "report 20000456 line 9: traded 2014-03-20, filed 2014-03-12"
+      - "report 20000757 line 1: traded 2014-05-15, filed 2014-05-14"
+      - "report 20001179 line 1: traded 2014-06-24, filed 2014-06-20"
+      - "report 20002235 line 5: traded 2014-12-17, filed 2014-12-16"
+      - "report 20002696 line 7: traded 2015-12-12, filed 2015-03-16"
+      - "report 20002703 line 5: traded 2015-03-18, filed 2015-03-11"
+      - "report 20003703 line 2: traded 2016-07-31, filed 2015-09-02"
+      - "report 20004186 line 13: traded 2017-11-25, filed 2015-12-11"
+      - "report 20004369 line 2: traded 2016-01-29, filed 2016-01-10"
+      - "report 20004450 line 1: traded 2016-01-29, filed 2016-01-21"
+      - "report 20004450 line 2: traded 2016-01-29, filed 2016-01-21"
+      - "report 20005605 line 2: traded 2016-08-02, filed 2016-08-01"
+      - "report 20006339 line 42: traded 2016-12-22, filed 2016-12-11"
+      - "report 20006343 line 1: traded 2016-12-12, filed 2016-12-11"
+      - "report 20006343 line 2: traded 2016-12-12, filed 2016-12-11"
+      - "report 20006343 line 3: traded 2016-12-12, filed 2016-12-11"
+      - "report 20006343 line 4: traded 2016-12-12, filed 2016-12-11"
+      - "report 20006343 line 5: traded 2016-12-12, filed 2016-12-11"
+      - "report 20006470 line 14: traded 2017-12-05, filed 2017-01-18"
+      - "report 20006470 line 6: traded 2017-11-17, filed 2017-01-18"
+      - "report 20006695 line 1: traded 2017-02-07, filed 2017-02-06"
+      - "report 20006747 line 5: traded 2017-02-16, filed 2017-02-13"
+      - "report 20006747 line 6: traded 2017-02-16, filed 2017-02-13"
+      - "report 20007016 line 1: traded 2017-04-10, filed 2017-04-06"
+      - "report 20007016 line 2: traded 2017-04-10, filed 2017-04-06"
+      - "report 20007016 line 3: traded 2017-04-10, filed 2017-04-06"
+      - "report 20007037 line 1: traded 2017-04-11, filed 2017-04-07"
+      - "report 20007311 line 1: traded 2017-05-22, filed 2017-05-17"
+      - "report 20007324 line 1: traded 2017-05-22, filed 2017-05-18"
+      - "report 20007536 line 1: traded 2017-06-30, filed 2017-06-28"
+      - "report 20007751 line 4: traded 2017-08-10, filed 2017-08-07"
+      - "report 20008147 line 19: traded 2017-10-06, filed 2017-10-04"
+      - "report 20008250 line 1: traded 2017-10-25, filed 2017-10-20"
+      - "report 20008757 line 2: traded 2018-12-07, filed 2018-01-18"
+      - "report 20008757 line 3: traded 2018-12-21, filed 2018-01-18"
+      - "report 20008757 line 8: traded 2018-12-07, filed 2018-01-18"
+      - "report 20009624 line 2: traded 2018-05-28, filed 2018-05-23"
+      - "report 20010199 line 1: traded 2018-09-24, filed 2018-09-02"
+      - "report 20010637 line 10: traded 2019-10-19, filed 2018-11-12"
+      - "report 20010975 line 29: traded 2019-12-21, filed 2019-01-11"
+      - "report 20011039 line 13: traded 2019-12-21, filed 2019-01-23"
+      - "report 20011039 line 150: traded 2019-12-21, filed 2019-01-23"
+      - "report 20011087 line 21: traded 2019-12-24, filed 2019-02-02"
+      - "report 20011996 line 4: traded 2019-07-17, filed 2019-07-12"
+      - "report 20013832 line 10: traded 2020-12-26, filed 2020-01-02"
+      - "report 20013832 line 4: traded 2020-12-24, filed 2020-01-02"
+      - "report 20013919 line 28: traded 2020-12-18, filed 2020-01-31"
+      - "report 20017001 line 5: traded 2020-07-23, filed 2020-07-21"
+      - "report 20018129 line 1: traded 2021-02-22, filed 2021-02-02"
+      - "report 20018190 line 23: traded 2021-02-22, filed 2021-02-13"
+      - "report 20018465 line 40: traded 2021-04-30, filed 2021-04-27"
+      - "report 20020487 line 1: traded 2022-02-23, filed 2022-02-18"
+      - "report 20020487 line 2: traded 2022-02-23, filed 2022-02-18"
+      - "report 20020894 line 4: traded 2022-12-31, filed 2022-05-27"
+      - "report 20022068 line 7: traded 2022-12-21, filed 2022-12-06"
+      - "report 20022227 line 4: traded 2023-12-07, filed 2023-01-05"
+      - "report 20024212 line 4: traded 2024-01-25, filed 2024-01-24"
+      - "report 20024632 line 1: traded 2024-03-20, filed 2024-03-07"
+      - "report 20030312 line 4: traded 2025-05-17, filed 2025-05-11"
+      - "report 20033330 line 1: traded 2025-10-24, filed 2025-10-22"
+      - "report 20033889 line 1: traded 2026-12-26, filed 2026-02-09"
+      - "report 20034099 line 5: traded 2026-06-11, filed 2026-06-01"
+      - "report 20035067 line 1: traded 2026-07-31, filed 2026-07-27"
+      - "report 20035563 line 32: traded 2026-10-28, filed 2026-10-27"
   - id: nelson-tx-secretary-end
     dataset: openstates.legislation
     record: ocd-person/ff63d52e-ec3f-4749-9b96-8e8323cd655f
@@ -85,3 +152,73 @@ errors:
     evidence: ["the kept FEC file itself; inventory/checks.yaml, check election-results-add-up"]
     found: 2026-12-31
     reported: no
+  - id: us-code-titles-not-published
+    dataset: uscode
+    record: check us-code-titles-absent
+    published: 16 titles and appendices of the U.S. Code are missing from GovInfo's editions of 1994 to 2005, among them title 7 of 1994 and title 26 of 2004
+    correct: the editions around them have these titles, and they were in force
+    evidence: ["https://www.govinfo.gov/sitemap/USCODE_1994_sitemap.xml and the same list of every other year named; none lists the title, and GovInfo has no record of it (read 2027-01-02)"]
+    found: 2027-01-02
+    reported: no
+    note: Do not read a missing title as a repealed one. Use the edition of the year before or after.
+    problems:
+      - "1994 title28: the publisher has no text of it for this year"
+      - "1994 title39: the publisher has no text of it for this year"
+      - "1994 title7: the publisher has no text of it for this year"
+      - "1995 title18: the publisher has no text of it for this year"
+      - "1996 title28: the publisher has no text of it for this year"
+      - "1998 title11: the publisher has no text of it for this year"
+      - "1998 title11-app: the publisher has no text of it for this year"
+      - "2001 title5: the publisher has no text of it for this year"
+      - "2001 title5-app: the publisher has no text of it for this year"
+      - "2002 title10: the publisher has no text of it for this year"
+      - "2003 title50: the publisher has no text of it for this year"
+      - "2003 title50-app: the publisher has no text of it for this year"
+      - "2004 title10: the publisher has no text of it for this year"
+      - "2004 title26: the publisher has no text of it for this year"
+      - "2004 title46: the publisher has no text of it for this year"
+      - "2005 title46: the publisher has no text of it for this year"
+  - id: us-code-appendices-only-as-pdf
+    dataset: uscode
+    record: check us-code-titles-absent
+    published: 8 appendices of the U.S. Code of 1994 to 2005 have no page of text; the record of each title lists a PDF without a name instead
+    correct: unknown
+    evidence: ["GovInfo's record of each title, kept in core.usc_edition.only_pdf; docs/datasets/uscode.md"]
+    found: 2027-01-02
+    reported: no
+    note: Four of the five unnamed PDFs that were opened are the appendix of their title. Reading the 47 PDFs is Linear CLO-323.
+    problems:
+      - "1994 title18-app: the publisher has no text of it for this year"
+      - "1998 title26-app: the publisher has no text of it for this year"
+      - "1999 title26-app: the publisher has no text of it for this year"
+      - "2004 title11-app: the publisher has no text of it for this year"
+      - "2004 title18-app: the publisher has no text of it for this year"
+      - "2004 title28-app: the publisher has no text of it for this year"
+      - "2005 title11-app: the publisher has no text of it for this year"
+      - "2005 title18-app: the publisher has no text of it for this year"
+  - id: us-code-title-34-not-in-use
+    dataset: uscode
+    record: check us-code-titles-absent
+    published: the editions of 2011 to 2016 have no title 34
+    correct: "no gap in the law: old title 34 (Navy) had been repealed, and a new title 34 (Crime Control and Law Enforcement) began in 2017"
+    evidence: ["https://uscode.house.gov/editorialreclassification/t34/index.html", "https://www.govinfo.gov/sitemap/USCODE_2011_sitemap.xml and the lists of 2012 to 2016 (read 2027-01-02)"]
+    found: 2027-01-02
+    reported: no
+    problems:
+      - "2011 title34: the publisher has no text of it for this year"
+      - "2012 title34: the publisher has no text of it for this year"
+      - "2013 title34: the publisher has no text of it for this year"
+      - "2014 title34: the publisher has no text of it for this year"
+      - "2015 title34: the publisher has no text of it for this year"
+      - "2016 title34: the publisher has no text of it for this year"
+  - id: michigan-unemployed-1998-07
+    dataset: bls.laus
+    record: check unemployment-adds-up
+    published: the unemployed of Michigan's 83 counties add up to 304,351 for July 1998, but the state figure is 261,674
+    correct: unknown
+    evidence: ["both files of the Bureau of Labor Statistics hold the same figures: the API's local area series and the bulk survey la (https://download.bls.gov/pub/time.series/la/), compared 2027-01-02"]
+    found: 2026-12-28
+    reported: no
+    note: June and August 1998 match within 3 people. July was the time of the strike at General Motors in Flint; that this is the cause is a guess. Use the state figure for the state.
+    problems:
+      - "Michigan: 1 months, such as 199807: the counties differ from the state by more than 0.1 percent of the labor force"

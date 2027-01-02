@@ -84,6 +84,25 @@ def test_a_failure_is_stored_and_raised_until_it_passes_and_a_check_cannot_write
 
 
 @pytest.mark.db
+def test_a_confirmed_publisher_error_is_counted_but_only_a_new_problem_fails(database: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "known_errors.yaml"
+    path.write_text('errors:\n  - {id: a, record: check demo, problems: ["row 1: odd"]}\n  - {id: b, record: check demo, problems: ["row 2: odd"]}\n  - {id: c, record: check other}\n')
+    known = dc.load_known(path)
+    assert known == {"demo": {"row 1: odd", "row 2: odd"}}
+    monkeypatch.setattr(dc, "load_known", lambda: known)
+
+    def run(last: int, detail: str = "odd", check_id: str = "demo") -> dict:
+        return dc.run_checks([dc.Check(check_id, "all", "Demo", f"SELECT 'row ' || n AS item, '{detail}' AS detail FROM generate_series(1, {last}) n")])[0]
+
+    passed, new = run(2), run(3)
+    assert (passed["status"], passed["problem_count"], passed["known"]) == ("pass", 0, 2)
+    assert "2 known errors of the publisher" in dc.render_text([passed])
+    assert (new["status"], new["problems"], new["known"]) == ("fail", ["row 3: odd"], 2)
+    assert run(1, detail="odder")["status"] == "fail", "a changed value is a new problem"
+    assert run(1, check_id="other")["status"] == "fail", "an entry without listed problems excuses nothing"
+
+
+@pytest.mark.db
 def test_a_check_can_run_once_per_listed_value(database: None) -> None:
     check = dc.Check("parts", "all", "Parts", "SELECT %(each)s::text AS item, 'odd' AS detail WHERE %(each)s % 2 = 1".replace("% 2", "%% 2"),
                      each="SELECT generate_series(1, 4)")
