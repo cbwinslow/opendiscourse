@@ -155,13 +155,14 @@ errors:
   - id: us-code-titles-not-published
     dataset: uscode
     record: check us-code-titles-absent
-    published: 16 titles and appendices of the U.S. Code are missing from GovInfo's editions of 1994 to 2005, among them title 7 of 1994 and title 26 of 2004
-    correct: the editions around them have these titles, and they were in force
-    evidence: ["https://www.govinfo.gov/sitemap/USCODE_1994_sitemap.xml and the same list of every other year named; none lists the title, and GovInfo has no record of it (read 2027-01-02)"]
+    published: 17 titles and appendices of the U.S. Code are missing from GovInfo's editions of 1994 to 2005, among them title 7 of 1994 and title 26 of 2004
+    correct: unknown; GovInfo's editions around them do have these titles
+    evidence: ["https://www.govinfo.gov/sitemap/USCODE_1994_sitemap.xml and the same list of every other year named; none lists the title, and GovInfo has no record of it (read 2027-01-02)", "https://www.govinfo.gov/metadata/pkg/USCODE-1994-title18/mods.xml names no appendix and no unnamed PDF (read 2027-01-02)"]
     found: 2027-01-02
     reported: no
     note: Do not read a missing title as a repealed one. Use the edition of the year before or after.
     problems:
+      - "1994 title18-app: the publisher has no text of it for this year"
       - "1994 title28: the publisher has no text of it for this year"
       - "1994 title39: the publisher has no text of it for this year"
       - "1994 title7: the publisher has no text of it for this year"
@@ -181,14 +182,13 @@ errors:
   - id: us-code-appendices-only-as-pdf
     dataset: uscode
     record: check us-code-titles-absent
-    published: 8 appendices of the U.S. Code of 1994 to 2005 have no page of text; the record of each title lists a PDF without a name instead
+    published: 7 appendices of the U.S. Code of 1998 to 2005 have no page of text; the record of each title lists a PDF without a name instead
     correct: unknown
     evidence: ["GovInfo's record of each title, kept in core.usc_edition.only_pdf; docs/datasets/uscode.md"]
     found: 2027-01-02
     reported: no
     note: Four of the five unnamed PDFs that were opened are the appendix of their title. Reading the 47 PDFs is Linear CLO-323.
     problems:
-      - "1994 title18-app: the publisher has no text of it for this year"
       - "1998 title26-app: the publisher has no text of it for this year"
       - "1999 title26-app: the publisher has no text of it for this year"
       - "2004 title11-app: the publisher has no text of it for this year"
@@ -201,7 +201,7 @@ errors:
     record: check us-code-titles-absent
     published: the editions of 2011 to 2016 have no title 34
     correct: "no gap in the law: old title 34 (Navy) had been repealed, and a new title 34 (Crime Control and Law Enforcement) began in 2017"
-    evidence: ["https://uscode.house.gov/editorialreclassification/t34/index.html", "https://www.govinfo.gov/sitemap/USCODE_2011_sitemap.xml and the lists of 2012 to 2016 (read 2027-01-02)"]
+    evidence: ["GovInfo's own text of title 34 in the edition of 2010 says: Navy, repealed by the act of Aug. 10, 1956", "https://uscode.house.gov/editorialreclassification/t34/index.html (new title 34, online since Sept. 1, 2017)", "https://www.govinfo.gov/sitemap/USCODE_2011_sitemap.xml and the lists of 2012 to 2016 (read 2027-01-02)"]
     found: 2027-01-02
     reported: no
     problems:

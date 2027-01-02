@@ -72,7 +72,10 @@ def test_parts_problems_and_commands_are_reported_in_words(tmp_path: Path) -> No
         progress._SOURCES: [_source(failing=[failing])],
         progress._RECENT: [{"command": "load-epa-tri", "argv": ["load-epa-tri", "--year", "2021"], "finished_at": NOW, "seconds": 9, "exit_code": 0, "error": None}],
     })
-    found = progress.get_progress(conn, manifest)
+    known = tmp_path / "known_errors.yaml"
+    known.write_text('errors: [{record: check other, problems: ["a: 1", "b: 2"]}]', encoding="utf-8")
+    found = progress.get_progress(conn, manifest, known)
+    assert found["sources"][0]["title"] == "TRI (2 known errors or gaps of the publisher)", "a passed check must not hide what the publisher got wrong"
     assert found["parts"] == [{"dataset_id": "epa.tri", "title": "Toxic releases", "unit": "years", "held": 6, "published": 39}]
     assert found["sources"][0]["state"] == "problems" and found["sources"][0]["failing"][0]["title"] == "Every year is loaded"
     assert found["recent"][0]["line"] == "load-epa-tri --year 2021"
