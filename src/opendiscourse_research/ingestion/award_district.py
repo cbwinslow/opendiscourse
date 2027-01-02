@@ -43,7 +43,13 @@ from .connector import ConnectorContext
 
 SOURCE_ID = "usaspending.award_districts"
 BOUNDARY_VINTAGE = 2024
-APPROVED_YEARS = range(2008, 2027)  # the API refuses years before FY2008; each year is about 1 MB
+FIRST_YEAR = 2008  # the API refuses earlier years; each year is about 1 MB
+
+
+def approved_years(today: date | None = None) -> range:
+    """Fiscal years that can be loaded: 2008 to the one running today, which starts each 1 October."""
+    today = today or datetime.now(UTC).date()
+    return range(FIRST_YEAR, today.year + (today.month >= 10) + 1)
 
 
 class AwardDistrictError(ValueError):
@@ -92,8 +98,9 @@ class AwardDistrictConnector:
         retain_dir: Path | None = None,
         snapshot_date: date | None = None,
     ) -> None:
-        if fiscal_year not in APPROVED_YEARS:
-            raise ValueError(f"fiscal year {fiscal_year} is not approved; approved: {APPROVED_YEARS.start}-{APPROVED_YEARS.stop - 1}")
+        years = approved_years()
+        if fiscal_year not in years:
+            raise ValueError(f"fiscal year {fiscal_year} is not approved; approved: {years.start}-{years.stop - 1}")
         self.groups = groups or tuple(provider.AWARD_GROUPS)
         bad = [g for g in self.groups if g not in provider.AWARD_GROUPS] + [s for s in scopes if s not in provider.SCOPES]
         if bad:
